@@ -56,9 +56,9 @@ int app_track_ab_start(App *a)
     if (car_race_track_find(stem) < 0) return snprintf(a->status, sizeof a->status, "A/B: %s is not a track of the CD", stem), 0;
     if (!app_check_game(a)) return a->settings_dialog = 1, 0;
     if (a->export_src.cd[0] == '\0') return snprintf(a->status, sizeof a->status, "A/B: the game's files were not found (start the editor with --cd DIR)"), 0;
-    RoadReshapeList *const list = calloc(1, sizeof *list);
+    KitNumbering *const list = calloc(1, sizeof *list);
     if (list == NULL) return snprintf(a->status, sizeof a->status, "A/B: out of memory"), 0;
-    kit_reshape_list(a->dir, plan->stage, list);   /* a cut or a repeat numbers the built road's nodes anew */
+    kit_numbering(a->dir, plan->stage, list);   /* a cut or a repeat numbers the built road's nodes anew */
     unsigned built = 0;
     const unsigned from = (unsigned)(a->kit_from < 0 ? 0 : a->kit_from), run_off = (unsigned)atoi(a->kit_info.run_off);
     const unsigned node = kit_reshape_built_node(list, from, (unsigned)plan->nodes, &built);

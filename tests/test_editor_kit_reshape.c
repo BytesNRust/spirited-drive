@@ -28,6 +28,53 @@ static const char *list_text(const char *kit)
     return text;
 }
 
+static void write_stage_file(const char *kit, const char *name, const char *with)
+{
+    snprintf(path, sizeof path, "%s/stage1/%s", kit, name);
+    FILE *f = fopen(path, "wb");
+    CHECK(f != NULL);
+    if (f != NULL) {
+        fputs(with, f);
+        fclose(f);
+    }
+}
+
+/* a stretch drawn anew makes the road longer: the plan draws it, and every node past it is numbered so much higher */
+static void test_redrawn(const char *kit)
+{
+    static KitNumbering numbering;
+    remove((snprintf(path, sizeof path, "%s/stage1/%s", kit, KIT_RESHAPE_FILE), path));
+    CHECK(kit_plan_load(kit, 1, &base, why, sizeof why) && base.redraws == 0);
+    write_stage_file(kit, KIT_REDRAW_FILE, "redraw 4 36 40 120\n");
+    CHECK(kit_plan_load(kit, 1, &moved, why, sizeof why));
+    CHECK(moved.redraws == 1 && moved.built_nodes > moved.nodes);
+    const int added = moved.built_nodes - moved.nodes;
+    CHECK(added > 0 && hypot(moved.built[36 + added].x - base.centre[36].x, moved.built[36 + added].z - base.centre[36].z) < 0.5);
+
+    kit_numbering(kit, 1, &numbering);
+    unsigned built = 0;
+    CHECK(kit_reshape_built_node(&numbering, 100, (unsigned)base.nodes, &built) == (unsigned)(100 + added) && built == (unsigned)(base.nodes + added));
+    CHECK(kit_reshape_built_node(&numbering, 2, (unsigned)base.nodes, &built) == 2);
+    CHECK(kit_reshape_built_node(&numbering, 20, (unsigned)base.nodes, &built) == (unsigned)(4 + (20 - 4) * (32 + added) / 32));
+    size_t size = strlen("lamp 100\n");
+    char *out = kit_reshape_built_text(&numbering, strdup("lamp 100\n"), &size);
+    char want[32];
+    snprintf(want, sizeof want, "lamp %d\n", 100 + added);
+    CHECK(out != NULL && size == strlen(want) && memcmp(out, want, size) == 0);
+    free(out);
+
+    /* a cut past it: in the tables' nodes, on the road already longer */
+    write_stage_file(kit, KIT_RESHAPE_FILE, "first\tat\tlast\tdx\tdz\ncut\t60\t8\n");
+    CHECK(kit_plan_load(kit, 1, &moved, why, sizeof why) && moved.built_nodes == moved.nodes + added - 8);
+    kit_numbering(kit, 1, &numbering);
+    CHECK(kit_reshape_built_node(&numbering, 100, (unsigned)base.nodes, &built) == (unsigned)(100 + added - 8));
+    size = strlen("lamp 100\n");
+    out = kit_reshape_built_text(&numbering, strdup("lamp 100\n"), &size);
+    snprintf(want, sizeof want, "lamp %d\n", 100 + added - 8);
+    CHECK(out != NULL && size == strlen(want) && memcmp(out, want, size) == 0);
+    free(out);
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 2);
@@ -149,14 +196,15 @@ int main(int argc, char **argv)
     kit_road_history_free(&history);
 
     /* where a node of the tables is on the road the game builds: nodes 100..199 are cut and the 20 before node 60 repeated */
-    RoadReshapeList list = { 0 };
-    list.splice_count = 2;
-    list.splice[0] = (RoadSplice){ 60, 20 };
-    list.splice[1] = (RoadSplice){ 100, -100 };
+    KitNumbering list = { 0 };
+    list.list.splice_count = 2;
+    list.list.splice[0] = (RoadSplice){ 60, 20 };
+    list.list.splice[1] = (RoadSplice){ 100, -100 };
     unsigned built = 0;
     CHECK(kit_reshape_built_node(&list, 10, 400, &built) == 10 && built == 320);
     CHECK(kit_reshape_built_node(&list, 75, 400, &built) == 95);
     CHECK(kit_reshape_built_node(&list, 150, 400, &built) == 120);   /* cut: the road goes on at the join */
     CHECK(kit_reshape_built_node(&list, 399, 400, &built) == 319);
+    test_redrawn(kit);
     return TEST_REPORT();
 }

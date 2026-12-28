@@ -176,32 +176,104 @@ int kit_reshape_drag(const char *kit, int stage, int first, int at, int last, do
     return kit_reshape_edit(kit, stage, &by, history, why, cap);
 }
 
-void kit_reshape_list(const char *kit, int stage, RoadReshapeList *list)
+int kit_redraw_apply(const char *kit, int stage, uint8_t **tri, size_t *size, RoadReshapeList *splices, KitNumbering *numbering, char *why, size_t cap)
+{
+    char rel[64], path[PATH_MAX];
+    ExchangeError err = { { 0 } };
+    numbering->redraws = 0;
+    snprintf(rel, sizeof rel, "stage%d/%s", stage, KIT_REDRAW_FILE);
+    if (!fsio_find_ci(kit, rel, path, sizeof path)) return 1;
+    size_t len = 0;
+    uint8_t *text = fsio_read_file(path, &len, &err);
+    RoadRedrawList list;
+    int added[ROAD_REDRAWS_MAX] = { 0 };
+    const int ok = text != NULL && road_redraw_parse((const char *)text, len, &list, &err) && road_redraw_apply(tri, size, &list, splices, added, &err);
+    free(text);
+    if (!ok) return snprintf(why, cap, "%s: %s", rel, err.message), 0;
+    numbering->redraws = list.count;
+    for (int i = 0; i < list.count; ++i) numbering->redraw[i] = (KitRedrawn){ list.redraw[i].first, list.redraw[i].last, added[i] };
+    return 1;
+}
+
+/* the stretches of the kit's road as the build draws them: on the base road with the list's moves */
+static void read_redrawn(const char *kit, int stage, KitNumbering *numbering)
+{
+    char rel[64], path[PATH_MAX], why[256];
+    ExchangeError err = { { 0 } };
+    size_t size = 0;
+    numbering->redraws = 0;
+    snprintf(rel, sizeof rel, "stage%d/%s", stage, KIT_REDRAW_FILE);
+    if (!fsio_find_ci(kit, rel, path, sizeof path)) return;
+    snprintf(rel, sizeof rel, "base/%d/road.tri", stage);
+    uint8_t *data = fsio_find_ci(kit, rel, path, sizeof path) ? fsio_read_file(path, &size, &err) : NULL;
+    if (data == NULL) return;
+    RoadReshapeList moves, splices = numbering->list;
+    int reshaped = 0;
+    if (!kit_reshape_apply(kit, stage, data, size, &moves, &reshaped, why, sizeof why) || !kit_redraw_apply(kit, stage, &data, &size, &splices, numbering, why, sizeof why))
+        numbering->redraws = 0;
+    free(data);
+}
+
+/* the nodes the stretches that end at or before `node` add */
+static int added_before(const KitNumbering *numbering, int node)
+{
+    int added = 0;
+    for (int i = 0; i < numbering->redraws; ++i)
+        if (numbering->redraw[i].last <= node) added += numbering->redraw[i].added;
+    return added;
+}
+
+void kit_numbering(const char *kit, int stage, KitNumbering *numbering)
 {
     char path[PATH_MAX], why[256];
     size_t len = 0;
-    char *text = read_list(kit, stage, path, sizeof path, list, &len, why, sizeof why);
-    if (text == NULL) memset(list, 0, sizeof *list);
+    char *text = read_list(kit, stage, path, sizeof path, &numbering->list, &len, why, sizeof why);
+    if (text == NULL) memset(&numbering->list, 0, sizeof numbering->list);
     free(text);
+    read_redrawn(kit, stage, numbering);
 }
 
-unsigned kit_reshape_built_node(const RoadReshapeList *list, unsigned node, unsigned nodes, unsigned *built)
+unsigned kit_reshape_built_node(const KitNumbering *numbering, unsigned node, unsigned nodes, unsigned *built)
 {
-    int count = (int)nodes;
+    const RoadReshapeList *const list = &numbering->list;
+    int count = (int)nodes + added_before(numbering, (int)nodes);
     for (int i = 0; i < list->splice_count; ++i) count += list->splice[i].nodes;
     *built = count > 0 ? (unsigned)count : 0;
+    for (int i = 0; i < numbering->redraws; ++i) {   /* inside a redrawn stretch: as far along it */
+        const KitRedrawn *const r = &numbering->redraw[i];
+        if ((int)node <= r->first || (int)node >= r->last) continue;
+        const int at = road_reshape_built_index(list, r->first);
+        return (unsigned)((at >= 0 ? at : r->first) + added_before(numbering, r->first) + ((int)node - r->first) * (r->last - r->first + r->added) / (r->last - r->first));
+    }
     for (unsigned n = node; n < nodes; ++n) {
         const int at = road_reshape_built_index(list, (int)n);
-        if (at >= 0) return (unsigned)at;
+        if (at >= 0) return (unsigned)(at + added_before(numbering, (int)n));
     }
     return *built > 0 ? *built - 1 : 0;   /* everything from it on is cut */
 }
 
-char *kit_reshape_built_text(const RoadReshapeList *list, char *text, size_t *size)
+char *kit_reshape_built_text(const KitNumbering *numbering, char *text, size_t *size)
 {
-    if (text == NULL || list == NULL || list->splice_count == 0) return text;
+    if (text == NULL || numbering == NULL) return text;
+    int done[ROAD_REDRAWS_MAX] = { 0 };
+    for (int step = 0; step < numbering->redraws; ++step) {   /* the last stretch first: the earlier ones' nodes keep their numbers */
+        int next = -1;
+        for (int i = 0; i < numbering->redraws; ++i)
+            if (!done[i] && (next < 0 || numbering->redraw[i].first > numbering->redraw[next].first)) next = i;
+        done[next] = 1;
+        const KitRedrawn *const r = &numbering->redraw[next];
+        size_t len = 0;
+        char *const made = road_reshape_renumber(text, *size, r->first, r->last, r->added, &len);
+        free(text);
+        if (made == NULL) return NULL;
+        text = made;
+        *size = len;
+    }
+    if (numbering->list.splice_count == 0) return text;
+    RoadReshapeList splices = numbering->list;
+    for (int i = 0; i < splices.splice_count; ++i) splices.splice[i].at += added_before(numbering, splices.splice[i].at);
     size_t len = 0;
-    char *const built = road_reshape_remap(list, text, *size, &len);
+    char *const built = road_reshape_remap(&splices, text, *size, &len);
     free(text);
     if (built == NULL) return NULL;
     *size = len;
