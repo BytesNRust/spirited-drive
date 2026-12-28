@@ -45,4 +45,7 @@ void hud_colours(RacePalette *p, HudColours *c);
  * (palette_emissive) and recoloured it, the usable entry nearest the colour it had. */
 uint32_t hud_colour_keep(const RacePalette *p, const uint8_t *at_start, uint32_t index);
 
+/* port: the same for every pixel of the shapes of a bank the HUD draws from, mapped onto the palette before the lamps took their entries. */
+void hud_bank_keep(const RacePalette *p, const uint8_t *at_start, uint8_t *bank);
+
 #endif

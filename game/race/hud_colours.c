@@ -6,6 +6,10 @@
 
 #include <string.h>
 
+enum { BANK_COUNT = 8, BANK_DIRECTORY = 0x10, BANK_ENTRY = 8, SHAPE_PIXELS = 0x10 };   /* an FSH bank (race_palette.c) */
+
+static uint32_t le32(const uint8_t *b) { return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
+
 static const uint8_t COLOURS[HUD_COLOURS][3] = {
     { 0x3f, 0, 0 }, { 0x20, 0, 0 }, { 0, 0x3f, 0 }, { 0, 0x20, 0 }, { 0, 0, 0x3f }, { 0, 0, 0x20 },
     { 0x3f, 0x3f, 0 }, { 0x20, 0x20, 0 }, { 0x3f, 0x3f, 0x3f }, { 0, 0, 0 }, { 6, 6, 6 }, { 0x10, 0x10, 0x10 },
@@ -40,4 +44,17 @@ uint32_t hud_colour_keep(const RacePalette *p, const uint8_t *at_start, uint32_t
     const uint8_t *const was = at_start + 4 * index;
     const PaletteMatch m = { p->inverse, p->screen_rgbx, p->enabled };
     return (uint32_t)palette_match_rgb(&m, (uint32_t)was[0] | (uint32_t)was[1] << 8 | (uint32_t)was[2] << 16);
+}
+
+void hud_bank_keep(const RacePalette *p, const uint8_t *at_start, uint8_t *bank)
+{
+    uint8_t table[RACE_PALETTE_COLOURS];
+    for (int i = 0; i < RACE_PALETTE_COLOURS; i++) table[i] = (uint8_t)hud_colour_keep(p, at_start, (uint32_t)i);
+    for (uint32_t i = le32(bank + BANK_COUNT); i-- > 0;) {
+        const uint8_t *const entry = bank + BANK_DIRECTORY + BANK_ENTRY * i;
+        if (entry[0] == '!') continue;   /* the bank's palette, not screen pixels */
+        uint8_t *const shape = bank + le32(entry + 4);
+        const uint32_t pixels = (uint32_t)(shape[4] | shape[5] << 8) * (uint32_t)(shape[6] | shape[7] << 8);
+        palette_remap_pixels(shape + SHAPE_PIXELS, table, pixels);   /* a shape under two names: mapping twice changes nothing */
+    }
 }

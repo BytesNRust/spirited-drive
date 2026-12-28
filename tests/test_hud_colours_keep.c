@@ -35,6 +35,22 @@ int main(void)
     palette_emissive_set(aside);
     CHECK_EQ_INT(hud_colour_keep(&p, at_start, TAKEN), OTHER_GREY);   /* the nearest usable to the colour it had, not to the red */
     CHECK_EQ_INT(hud_colour_keep(&p, at_start, PLAIN), PLAIN);
+
+    /* and the art the HUD draws from its bank: the dial's dither shade on a taken entry came out as the lamp's colour, speckles over the face */
+    static uint8_t bank[] = {
+        'S', 'H', 'P', 'I', 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0,   /* two entries */
+        '!', 'p', 'a', 'l', 32, 0, 0, 0,                          /* the palette, never remapped */
+        't', 'a', 'c', 'h', 52, 0, 0, 0,
+        0x22, 0, 0, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,  TAKEN, PLAIN, TAKEN, 0xff,   /* 32 */
+        0x7b, 0, 0, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,  TAKEN, PLAIN, TAKEN, 0xff,   /* 52 */
+    };
+    hud_bank_keep(&p, at_start, bank);
+    const uint8_t *const art = bank + 52 + 16;
+    CHECK_EQ_INT(art[0], OTHER_GREY);
+    CHECK_EQ_INT(art[1], PLAIN);
+    CHECK_EQ_INT(art[2], OTHER_GREY);
+    CHECK_EQ_INT(art[3], 0xff);             /* see-through stays */
+    CHECK_EQ_INT(bank[32 + 16], TAKEN);     /* the '!' shapes are not pixels of the screen's */
     palette_emissive_set(NULL);
     return TEST_REPORT();
 }
