@@ -1,7 +1,7 @@
 #!/bin/sh
 # A tunnel with its own `tunnel_look` takes its light from that line, not from the time's default line: the default is what a tunnel without one takes. City's long tunnel (nodes 1064..1172), by day, from the cockpit
 # at node 1100: the road with its lamps' pools, the walls, the ceiling and the glow of the ceiling's lamps. With the tunnel's own 90 %, the default at 70 % or 20 % gives the same picture, with the lamps at 100 and at 0.
-# The same for the reach of its pools: the tunnel's own `reach` wins over the default's, and a line without one takes the default's. A tunnel with no line of its own follows the default.
+# The same for the reach of its pools: the tunnel's own `reach` wins over the default's, and a line without one takes the default's; a `reach` on a line without `lamps` counts too. A tunnel with no line of its own follows the default.
 # usage: tests/tunnel_own_look_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
 bin=$1
@@ -21,6 +21,10 @@ wait
 shot dflt70 "$(d 70 100 1)" "" & shot dflt20 "$(d 20 100 1)" "" & shot reach1 "$(d 70 100 1)" "90 lamps 100 reach 1" & shot reach4 "$(d 70 100 4)" "90 lamps 100 reach 1" &
 wait
 shot inherit4 "$(d 70 100 4)" "90 lamps 100" &
+wait
+# a reach without `lamps` counts too: on the tunnel's line, on the default's, and alone on a tunnel's line
+shot alone1 "$(d 70 100 4)" "90 reach 1" & shot bare1 "70 ffffff reach 1" "" & shot bare4 "70 ffffff reach 4" "" &
+shot dflt4 "$(d 70 100 4)" "" & shot onlyr "$(d 70 100 4)" "reach 1" &
 wait
 python3 -I - "$work" << 'PY' || exit 1
 import sys
@@ -47,6 +51,13 @@ if differ("reach1", "inherit4") < 5000:
     print("FAIL: a tunnel's line without a reach does not take the default's"); ok = False
 if differ("own70", "own70off") < 5000:
     print("FAIL: no lamps' pools inside the tunnel (lamps 100 and 0 give the same picture)"); ok = False
+n = differ("alone1", "reach4")
+if n:
+    print("FAIL: a tunnel's reach without its own lamps does not count: %d pixels from the same with lamps" % n); ok = False
+if differ("bare1", "bare4") < 5000:
+    print("FAIL: the default's reach without lamps does not count"); ok = False
+if differ("onlyr", "dflt4") < 5000:
+    print("FAIL: a tunnel's line with only a reach does not count"); ok = False
 sys.exit(0 if ok else 1)
 PY
 echo "tunnel_own_look_game: ok" && rm -rf "${work:?}"
