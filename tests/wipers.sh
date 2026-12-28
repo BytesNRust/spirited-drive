@@ -1,6 +1,6 @@
 #!/bin/bash
 # wipers: on by default in Restomod (unset draws the frame of 1; in Restored unset is 0); 1 in rain draws the sweeping blades and hides the art's own, so the frame changes; 1 in the dry
-# is the frame as it was (the blades parked in the art, nothing drawn).
+# is the frame as it was (the blades parked in the art, nothing drawn), unless the car has its own drawings (BYTES-482): those are parked on the glass.
 # (the 640x480 path too)
 # usage: wipers.sh TNFS REPO WORK [DATA]
 set -u
@@ -38,14 +38,22 @@ shot "" rain n_unset; shot 0 rain n_off; shot 1 rain n_on
 UW=$USER_SAVE
 cmp -s "$WORK/n_unset.ppm" "$WORK/n_off.ppm" || fail "640x480: the setting at 0 changes the frame"
 cmp -s "$WORK/n_off.ppm" "$WORK/n_on.ppm" && fail "640x480: the setting at 1 changes nothing in rain"
-# BYTES-482: a car with drawings in the player's dash_wide folder has them swept in the lines' place; none shows in the dry
-mkdir -p "$UW/dash_wide"
-for c in "$REPO"/data/dash_wide/*.txt; do
-    stem=$(basename "$c" .txt)
-    printf 'wiper=640 440 860 420 690 280\n' > "$UW/dash_wide/$stem.txt"
-    cp "$REPO/tests/data/wiper_side.png" "$UW/dash_wide/${stem}_wiper_side.png"
-done
-shot 1 rain rain_drawn; shot 1 clear dry_drawn
+# BYTES-482: a car with drawings in the player's dash_wide folder has them swept in the lines' place, and parked in the dry too; with the setting at 0 neither
+own_drawings() {   # the user folder that gets them
+    mkdir -p "$1/dash_wide"
+    for c in "$REPO"/data/dash_wide/*.txt; do
+        local stem; stem=$(basename "$c" .txt)
+        printf 'wiper=640 440 860 420 690 280\n' > "$1/dash_wide/$stem.txt"
+        cp "$REPO/tests/data/wiper_side.png" "$1/dash_wide/${stem}_wiper_side.png"
+    done
+}
+own_drawings "$UW"
+shot 1 rain rain_drawn; shot 1 clear dry_drawn; shot 0 clear dry_drawn_off
 cmp -s "$WORK/rain_on.ppm" "$WORK/rain_drawn.ppm" && fail "the car's own wiper drawings change nothing in rain"
-cmp -s "$WORK/dry_off.ppm" "$WORK/dry_drawn.ppm" || fail "the car's own wiper drawings change the frame in the dry"
+cmp -s "$WORK/dry_off.ppm" "$WORK/dry_drawn.ppm" && fail "the car's own wiper drawings are not parked on the screen in the dry"
+cmp -s "$WORK/dry_off.ppm" "$WORK/dry_drawn_off.ppm" || fail "the setting at 0 changes the frame in the dry, drawings or not"
+own_drawings "$WORK/user_narrow"
+UW=$WORK/user_narrow
+shot 0 clear n_dry_off; shot 1 clear n_dry_drawn
+cmp -s "$WORK/n_dry_off.ppm" "$WORK/n_dry_drawn.ppm" && fail "640x480: the drawings are not parked on the screen in the dry"
 echo PASS
