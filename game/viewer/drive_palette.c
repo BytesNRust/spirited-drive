@@ -468,6 +468,8 @@ static void keep_hud_colours(DriveHud *hud, const RacePalette *p, const uint8_t 
     uint32_t *const colour[] = { &hud->needle_colour, &hud->road_colour, &hud->frame_colour, &hud->mirror.enclosed_colour, &hud->mirror.property8_colour };
     for (size_t i = 0; i < sizeof colour / sizeof colour[0]; i++) *colour[i] = hud_colour_keep(p, at_hud, *colour[i]);
     for (int i = 0; i < HUD_MAP_COLOURS; i++) hud->car_colours[i] = (uint8_t)hud_colour_keep(p, at_hud, hud->car_colours[i]);
+    hud_bank_keep(p, at_hud, hud->bank);   /* the dials, the digits: a dither shade on a taken entry speckled the rev counter (the night's tunnel lamps) */
+    if (hud->units_bank != NULL) hud_bank_keep(p, at_hud, hud->units_bank);
 }
 
 int drive_palette_build(const RaceState *race, const Chunk *fam, CarLoad *const cars[RACE_CARS], uint8_t *carpal,
