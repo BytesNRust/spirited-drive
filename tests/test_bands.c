@@ -130,6 +130,34 @@ static void test_palette_to_xrgb_pitch(void)
     free(px), free(got);
 }
 
+static void whole_row(const void *ctx, uint32_t *px, const uint32_t *above, int y, int width)
+{
+    (void)ctx, (void)y;
+    for (int x = 0; x < width; x++) px[x] = (px[x] & 0xffff00u) | (above[x] & 0xffu);
+}
+
+/* an overlay that asks for whole rows gets each with the row above it as the frame has it, from any number of threads */
+static void test_palette_to_xrgb_rows(void)
+{
+    PlatformColor palette[256];
+    for (int i = 0; i < 256; i++) palette[i] = (PlatformColor){ (uint8_t)(i * 7), (uint8_t)(i * 13 + 5), (uint8_t)(255 - i) };
+    const int w = 700, h = 128;
+    uint8_t *px = malloc((size_t)w * h);
+    uint32_t *got = malloc((size_t)w * h * 4);
+    for (int i = 0; i < w * h; i++) px[i] = (uint8_t)((i * 2654435761u) >> 23);
+    const PlatformOverlay overlay = { .w = w, .h = h, .row = whole_row };
+    platform_set_present_overlay(&overlay);
+    for (int threads = 0; threads <= 4; threads++) {
+        platform_palette_to_xrgb(px, palette, got, w, h, threads);
+        for (int i = 0; i < w * h; i++) {
+            const PlatformColor c = palette[px[i]], up = palette[px[i < w ? i : i - w]];
+            CHECK(got[i] == ((uint32_t)c.r << 16 | (uint32_t)c.g << 8 | up.b));
+        }
+    }
+    platform_set_present_overlay(NULL);
+    free(px), free(got);
+}
+
 /* The render threads come from two places: the Graphics screen's own setting (port.cfg's render_bands) and the
  * TNFS_BANDS environment variable. The environment variable wins when it is set, and the setting is used otherwise.
  * "auto" is the logical cores, at most eight. */
@@ -201,6 +229,7 @@ int main(void)
     test_empty_range();
     test_palette_to_xrgb();
     test_palette_to_xrgb_pitch();
+    test_palette_to_xrgb_rows();
     test_the_environment_wins_over_the_setting();
     test_applying_the_setting();
     test_setup_text();

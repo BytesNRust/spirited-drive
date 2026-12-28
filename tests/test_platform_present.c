@@ -112,7 +112,7 @@ static void overlay_case(int width, int height, int threads)
     uint32_t *want = malloc(count * 4);
     PlatformColor palette[256];
     for (int i = 0; i < 256; i++) palette[i] = (PlatformColor){ (uint8_t)i, (uint8_t)(i * 3), (uint8_t)(255 - i) };
-    const PlatformOverlay o = { 7, 40, width, 100, invert, NULL };   /* past the right edge: clipped */
+    const PlatformOverlay o = { 7, 40, width, 100, invert, NULL, NULL };   /* past the right edge: clipped */
     for (size_t i = 0; i < count; i++) {
         px[i] = (uint8_t)(i * 31);
         const int x = (int)(i % (size_t)width), y = (int)(i / (size_t)width);

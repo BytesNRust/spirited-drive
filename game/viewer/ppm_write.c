@@ -13,6 +13,31 @@ static const uint8_t *mask_palette(uint8_t m, const uint8_t *rgb, const uint8_t 
     return m == 1 ? world_rgb : m == 2 ? half_rgb : m >= 3 && lit_rgb != NULL ? lit_rgb : rgb;
 }
 
+/* pixel `i` of the picture as XRGB, before any overlay */
+static uint32_t pixel_xrgb(const ViewerImage *im, int i)
+{
+    const uint8_t *pal = im->mask == NULL ? im->rgb : mask_palette(im->mask[i], im->rgb, im->world, im->half, im->lit, im->colours, im->colour_count);
+    const uint8_t *c = pal + 3 * im->pixels[i];
+    return (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2];
+}
+
+static void put_rgb(uint8_t *p, uint32_t v) { p[0] = (uint8_t)(v >> 16), p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)v; }
+
+/* an overlay that filters along whole rows: each row of the run made whole, its part of the run kept */
+static void overlay_rows(const ViewerImage *im, int at, int run, uint8_t *out)
+{
+    const PlatformOverlay *o = im->overlay;
+    const int width = im->width;
+    if (width > PLATFORM_OVERLAY_ROW) return;
+    for (int y = at / width; y * width < at + run; y++) {
+        uint32_t line[PLATFORM_OVERLAY_ROW], above[PLATFORM_OVERLAY_ROW];
+        for (int x = 0; x < width; x++) line[x] = pixel_xrgb(im, y * width + x), above[x] = pixel_xrgb(im, (y > 0 ? y - 1 : 0) * width + x);
+        o->row(o->ctx, line, above, y, width);
+        for (int x = 0; x < width; x++)
+            if (y * width + x >= at && y * width + x < at + run) put_rgb(out + 3 * (y * width + x - at), line[x]);
+    }
+}
+
 /* the overlay over the RGB24 pixels of a run from `at`, a row's part at a time */
 static void overlay_rgb(const PlatformOverlay *o, int width, int at, int run, uint8_t *out)
 {
@@ -27,8 +52,7 @@ static void overlay_rgb(const PlatformOverlay *o, int width, int at, int run, ui
             uint8_t *p = out + 3 * (y * width + x - at);
             for (int i = 0; i < n; i++) span[i] = (uint32_t)p[3 * i] << 16 | (uint32_t)p[3 * i + 1] << 8 | p[3 * i + 2];
             o->blend(o->ctx, span, x, y, n);
-            for (int i = 0; i < n; i++)
-                p[3 * i] = (uint8_t)(span[i] >> 16), p[3 * i + 1] = (uint8_t)(span[i] >> 8), p[3 * i + 2] = (uint8_t)span[i];
+            for (int i = 0; i < n; i++) put_rgb(p + 3 * i, span[i]);
             x += n;
         }
     }
@@ -36,12 +60,10 @@ static void overlay_rgb(const PlatformOverlay *o, int width, int at, int run, ui
 
 void track_viewer_image_rgb(const ViewerImage *im, int at, int run, uint8_t *out)
 {
-    for (int i = 0; i < run; i++) {
-        const uint8_t *pal = im->mask == NULL ? im->rgb : mask_palette(im->mask[at + i], im->rgb, im->world, im->half, im->lit, im->colours, im->colour_count);
-        const uint8_t *c = pal + 3 * im->pixels[at + i];
-        out[3 * i] = c[0], out[3 * i + 1] = c[1], out[3 * i + 2] = c[2];
-    }
-    if (im->overlay != NULL) overlay_rgb(im->overlay, im->width, at, run, out);
+    for (int i = 0; i < run; i++) put_rgb(out + 3 * i, pixel_xrgb(im, at + i));
+    if (im->overlay == NULL) return;
+    if (im->overlay->row != NULL) overlay_rows(im, at, run, out);
+    else overlay_rgb(im->overlay, im->width, at, run, out);
 }
 
 int track_viewer_write_ppm_image(const char *path, const ViewerImage *im)
