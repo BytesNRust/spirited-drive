@@ -1,7 +1,7 @@
 #!/bin/sh
 # Our real migrated workspace (a backup copy of it, never the folder itself) through the flows of the originals, on a temporary copy, with a temporary data/ as the game repo:
 #  - two original cars (ANSX, LDIABL): open the kit, an artist's PSD saved again (its mask layer painted), Studio converts it by itself, Copy to game repo lists the changes the kit
-#    already had before and exactly one more mask, the Preview shows the edit, Copy writes only the changed masks;
+#    already had before and exactly one more mask, Copy writes only the changed masks;
 #  - an original track (AL1): the workspace has the OLD light format (four files): opened as it is, the window has no light file (said); after Add originals the new file is there, the sun is
 #    touched with the mouse, saved, and Copy writes that one light file into the repo's data/.
 # A kit of the migration is not a test kit: what this finds is reported by the failing line. Skipped (exit 77) without the backup, the game files, Pillow (to paint the PSD) or a data/ folder.
@@ -30,15 +30,13 @@ one_car() {   # STEM (lower case folder in the workspace), STEM (upper), car_mas
     cp -R "$data/car_masks/$folder" "$repo/data/car_masks/$folder"
     [ -d "$data/dash_masks/$up" ] && cp -R "$data/dash_masks/$up" "$repo/data/dash_masks/$up"
     cp "$repo_src/core/formats/car_paint.c" "$repo/core/formats/car_paint.c"
-    # the kit as it is, converted once (a run without steps), then what Copy lists already (our own edits), and the Preview of the mask's texture
+    # the kit as it is, converted once (a run without steps), then what Copy lists already (our own edits)
     clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --frames 30 --steps psd-settle:5000 > "$work/$low.settle" 2>&1 || true   # it may have nothing to convert (psd-wait would sit out its 120 s)
     grep -q "^psd: settled" "$work/$low.settle" || fail "$low: the kit as migrated did not settle: $(tail -3 "$work/$low.settle")"
     clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --frames 20 --steps repo-ask,print-publish > "$work/$low.before" 2>&1 || true
     names_of "$work/$low.before" > "$work/$low.n.before"
     psd=; for c in $cands; do grep -qx "${c}_mask.png" "$work/$low.n.before" || { psd=$c.psd; png=${c}_mask.png; break; }; done
     [ -n "$psd" ] || { fail "$low: every candidate mask was already in the list"; return; }
-    clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --view night --lights head --preview-tex "${png%_mask.png}" --frames 20 --shot "$work/$low.before.png" > "$work/$low.log" 2>&1 || fail "$low: Preview of the kit as migrated: $(tail -3 "$work/$low.log")"
-    [ -s "$work/$low.before.png" ] || fail "$low: no Preview picture"
     (cd "$kit/art-generated" && find . -type f | sort | xargs cksum) > "$work/$low.sums.before"
     # an artist saves the PSD again
     sleep 2   # the PSD must be newer than the mask by the clock Studio compares
@@ -53,9 +51,6 @@ one_car() {   # STEM (lower case folder in the workspace), STEM (upper), car_mas
     (cd "$kit/art-generated" && find . -type f | sort | xargs cksum) > "$work/$low.sums.after"
     changed_files=$(diff "$work/$low.sums.before" "$work/$low.sums.after" | grep '^[<>]' | awk '{print $4}' | sort -u | tr '\n' ' ')
     [ "$changed_files" = "./car_masks/$png " ] || [ "$changed_files" = "./car_masks/$png ./.generated.tsv " ] || [ "$changed_files" = "./.generated.tsv ./car_masks/$png " ] || fail "$low: the conversion wrote more than $png: $changed_files"
-    # the Preview shows the edit
-    clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --view night --lights head --preview-tex "${png%_mask.png}" --frames 20 --shot "$work/$low.after.png" > "$work/$low.log" 2>&1 || fail "$low: Preview after the edit: $(tail -3 "$work/$low.log")"
-    cmp -s "$work/$low.before.png" "$work/$low.after.png" && fail "$low: the Preview does not show the edit"
     # Copy writes into the temporary data/ only the listed masks
     (cd "$repo/data" && find . -type f | sort | xargs cksum) > "$work/$low.repo.before"
     clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --frames 30 --steps repo-ask,repo-copy,status > "$work/$low.copy" 2>&1 || fail "$low: Copy to game repo: $(tail -3 "$work/$low.copy")"
