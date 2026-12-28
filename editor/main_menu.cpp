@@ -1,4 +1,5 @@
 // The main menu bar and its popups (main_menu.h), moved out of ui.cpp.
+#include <cstring>
 #include "status_bar.h"
 #include "project_bar.h"
 #include "step_nav.h"
@@ -297,7 +298,7 @@ void confirm_popup(App *a)
                                                                                                                               : a->confirm == APP_ACT_LIGHT_AT ? "choosing another light folder"
                                                                                                                                                                : a->confirm == APP_ACT_MAIN ? "going to the main menu"
                                                                                                                                                                : "opening another project";
-        ImGui::Text("Save the changes to \"%s\" before %s?", a->kind == APP_KIND_CAR ? a->car.info.id : a->kind == APP_KIND_LIGHT || a->kind == APP_KIND_KIT ? "the light file" : a->project.id, then);
+        ImGui::Text("Save the changes to \"%s\" before %s?", a->kind == APP_KIND_CAR ? a->car.info.id : a->kind == APP_KIND_LIGHT ? "the light file" : a->kind == APP_KIND_KIT ? (strrchr(a->dir, '/') ? strrchr(a->dir, '/') + 1 : a->dir) : a->project.id, then);
         ImGui::Dummy(ImVec2(0, 8));
         int answer = -1;
         if (answer_button("Save", "confirm_save", true)) answer = APP_ANSWER_SAVE;

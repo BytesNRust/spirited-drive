@@ -1,4 +1,5 @@
 /* Adding textures to a stage's scenery and road banks, and removing what was added (kit_art.h). */
+#include "kit_unsaved.h"
 #include "kit_art_internal.h"
 
 #include "formats/track_piece.h"
@@ -73,7 +74,7 @@ static int put_descriptor(Road *r, int descriptor, const char *with, size_t with
         out[total] = '\0';
         free(r->descriptors);
         r->descriptors = out, r->descriptors_n = total;
-        return fsio_write_atomic(r->path, (const uint8_t *)out, total, err);
+        return kit_unsaved_write_atomic(r->path, (const uint8_t *)out, total, err);
     }
     exchange_fail(err, "%s has no row %d", r->path, descriptor);
     return 0;
@@ -238,7 +239,7 @@ static int write_under(const char *kit, int stage, int part, const char *dir, co
 {
     char rel[64 + KIT_ART_NAME], path[1024];
     snprintf(rel, sizeof rel, "%s/%s", dir, name);
-    if (kit_art_path(kit, stage, part, rel, path, sizeof path)) return fsio_write_file(path, data, size, 1, err);
+    if (kit_art_path(kit, stage, part, rel, path, sizeof path)) return kit_unsaved_write(path, data, size, 1, err);
     exchange_fail(err, "%s: the path is too long", rel);
     return 0;
 }
@@ -440,8 +441,8 @@ int kit_art_remove_added(const char *kit, int stage, const FileSet *made, const 
             if (ok) {
                 const size_t gone = row_n + (at + row_n < table_n);
                 without = spliced(table, table_n, at, gone, "", 0, &left);
-                ok = without != NULL && fsio_write_atomic(tsv, (const uint8_t *)without, left, err)
-                     && kit_art_path(kit, stage, parts[b], name, file, sizeof file) && fsio_remove(file);
+                ok = without != NULL && kit_unsaved_write_atomic(tsv, (const uint8_t *)without, left, err)
+                     && kit_art_path(kit, stage, parts[b], name, file, sizeof file) && kit_unsaved_remove(file);
             }
             free(without);
             free(table);
