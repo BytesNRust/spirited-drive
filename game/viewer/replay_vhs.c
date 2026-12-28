@@ -206,7 +206,7 @@ static void tape_row(const void *ctx, uint32_t *px, const uint32_t *above, int y
 
 int vhs_replay_shown(int replay, int phase)
 {
-    return replay != 0 || phase == 2 || phase == 4;
+    return replay != 0 || phase == 2 || phase == 3 || phase == 4;
 }
 
 int vhs_searching(int phase)
