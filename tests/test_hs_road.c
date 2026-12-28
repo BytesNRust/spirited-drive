@@ -74,6 +74,7 @@ static size_t land_block(size_t at, int block)
     memset(land + at, 0xfe, 14), at += 16;       /* the list before the polygons ends in zeros: two bytes early they read as polygons too */
     at = land_polygon(at, 4, 7);
     at = land_polygon(at, 0, 9);
+    land[at - 3] = 0x30;                                                          /* this quad's picture is turned */
     if (odd_flag) land[at - 2] = 0x20;
     if (odd_chunk && block == 0) land[head + 24] = 1;
     if (!odd_chunk) {                                                           /* chunk 24: a lane line in block 0, something else flat in block 1 */
@@ -146,6 +147,7 @@ static void check_land(void)
         CHECK(frd.quads[1].corner[0][0] == 3 && frd.quads[1].corner[1][0] == 13);
         CHECK(frd.quads[1].corner[3][0] == 3 && frd.quads[1].corner[3][2] == 20);
         CHECK_EQ_INT(frd.quads[1].texture, 9);
+        CHECK_EQ_INT(frd.quads[1].texture_flags, 0x30);
         CHECK_EQ_INT(frd.quads[0].shade[0], 10);                                    /* the disc's baked light, as its brightness */
         CHECK_EQ_INT(frd.quads[0].shade[1], 96);
         CHECK_EQ_INT(frd.quads[1].shade[3], 40);

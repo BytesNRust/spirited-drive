@@ -107,6 +107,8 @@ static int by_group(const void *x, const void *y)
 }
 
 /* the `count` faces as one object */
+enum { HALF_TURN = 0x30 };
+
 static int add_faces(Nfs3Frd *frd, const Nfs3Quad *quads, const Face *face, int count)
 {
     Nfs3Object *o = nfs3_frd_add_object(frd, 4 * count, count);
@@ -123,8 +125,10 @@ static int add_faces(Nfs3Frd *frd, const Nfs3Quad *quads, const Face *face, int 
             for (int k = 0; k < 3; ++k) o->vertices[4 * i + v][k] = (float)(q->corner[v][k] - o->position[k]);
             o->polygons[i].vertex[v] = (uint16_t)(4 * i + v);
         }
-        /* no turn: a ground quad's vertices come in its picture's order (its cliffs and banks are drawn that way on disc) */
-        o->polygons[i].texture = (uint16_t)(4 * (q->texture % (UINT16_MAX / 4)));
+        /* a ground quad's vertices come in its picture's order (its cliffs and banks are drawn that way on disc), except where both of these bits say the
+         * picture is half a turn round: boards whose vertices start at their foot. One bit alone would be a mirror, which a turn cannot say: left as it is */
+        const int turned = (q->texture_flags & HALF_TURN) == HALF_TURN;
+        o->polygons[i].texture = (uint16_t)(4 * (q->texture % (UINT16_MAX / 4)) + (turned ? 2 : 0));
     }
     return 1;
 }

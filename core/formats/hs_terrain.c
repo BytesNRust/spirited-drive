@@ -94,7 +94,7 @@ static void add_quads(const uint8_t *polygons, int count, const uint8_t *vertice
 {
     for (int i = 0; i < count; ++i, polygons += POLYGON) {
         Nfs3Quad *q = &frd->quads[frd->quad_count++];
-        *q = (Nfs3Quad){ .texture = (uint16_t)u16(polygons + 8) };
+        *q = (Nfs3Quad){ .texture = (uint16_t)u16(polygons + 8), .texture_flags = (uint16_t)u16(polygons + 10) };
         for (int c = 0; c < 4; ++c) {
             for (int k = 0; k < 3; ++k) q->corner[c][k] = number(vertices + 12 * u16(polygons + 2 * c) + 4 * k);
             q->shade[c] = nfs3_brightness(colours + 4 * u16(polygons + 2 * c));
