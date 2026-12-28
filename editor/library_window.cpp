@@ -117,10 +117,17 @@ static void library_open(App *a, const LibraryRow &r)
         return;
     }
     app_tweak_list_refresh(a);
-    for (int i = 0; i < a->tweak_rows; ++i) {
-        if (a->tweak_row[i].has && strcmp(a->tweak_row[i].id, r.id) == 0 && app_tweak_open_row_window(a, i)) return;
+    const TweakRow *row = nullptr;
+    for (int i = 0; i < a->tweak_rows && row == nullptr; ++i) {
+        if (a->tweak_row[i].has && strcmp(a->tweak_row[i].id, r.id) == 0) row = &a->tweak_row[i];
     }
-    snprintf(a->status, sizeof a->status, "%s: the game's files for this tweak are not found", r.id);
+    if (row != nullptr && row->usable && app_tweak_open_row_window(a, (int)(row - a->tweak_row))) return;
+    if (a->create.busy || a->open_error[0] != '\0') return;   // one is being made, or the open has said why itself
+    const char *why = row == nullptr ? "the game's files for this tweak are not found" : !row->usable ? row->why : a->status;
+    char said[APP_MSG];
+    snprintf(said, sizeof said, "Could not open %s: %s", r.id, why);
+    snprintf(a->open_error, sizeof a->open_error, "%s", said);
+    snprintf(a->status, sizeof a->status, "%s", said);
 }
 
 // Delete asks, then moves the project's folder to the system trash (trash.h); Escape or Cancel keeps it
