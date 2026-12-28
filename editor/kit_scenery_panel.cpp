@@ -95,7 +95,7 @@ void kit_scenery_panel(App *a)
         } else {
             ImGui::Text("%d / %d objects", s->count, s->room);
             ImGui::SameLine();
-            help_marker("The road's table has room for 999 objects. Some stages are almost full (the Alpine track has one with 998): remove objects before adding there. "
+            help_marker("A stage takes up to 4095 objects. With more than 999, the road gets a longer list and the game draws more of them at once. "
                         "A changed road starts the track's records anew.");
             ImGui::Text("%u kinds", (unsigned)s->view.descriptor_count);
             ImGui::SameLine();
