@@ -106,7 +106,7 @@ void node_row(App *a)
     LightUi &ui = a->light;
     const int last = ui.session.has_file ? static_cast<int>(ui.session.nodes) - 1 : 0;
     const bool own = a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT;
-    ImGui::TextUnformatted(own ? "At node" : "Photo at node");
+    ImGui::TextUnformatted(own || app_live_retouch(a) ? "At node" : "Photo at node");
     ImGui::SameLine();
     help_marker(own ? "The road node a line added here (brightness, tone, lamp) starts at." : "The road node the car is put at for the photo (the game's TNFS_START_NODE). The photo is the game run headless, a moment after each change.");
     int node = ui.node;

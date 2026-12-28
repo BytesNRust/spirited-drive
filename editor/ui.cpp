@@ -377,8 +377,10 @@ int mode_panels(const App *a, const char *out[], int cap)
     if (a->kind == APP_KIND_LIGHT) {
         const char *const light[] = { PANEL_LIGHT, PANEL_LIGHT_PHOTO, PANEL_LIGHT_COMPARE, PANEL_LIVE, PANEL_TRACK_MASKS, PANEL_TWEAK, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG, PANEL_DRIVE };
         const int n = a->original_dir[0] != '\0' ? 10 : 3;   // the live view, the masks, the tweak and the Drive window are an original track's
-        for (int i = 0; i < n && i < cap; ++i) out[i] = light[i];
-        return cap < n ? cap : n;
+        int kept = 0;
+        for (int i = 0; i < n && kept < cap; ++i)
+            if (a->original_dir[0] == '\0' || light[i] != PANEL_LIGHT_PHOTO) out[kept++] = light[i];   // a Retouch's Live view took the photo's place
+        return kept;
     }
     if (a->kind == APP_KIND_IMPORT) {
         const char *const import[] = { PANEL_KIT, PANEL_LIVE, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG };
@@ -736,10 +738,11 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (a->confirm == APP_ACT_NONE) light_shortcuts(a);
         if (panel_open(PANEL_LIGHT)) light_panel(a);
         if (tweak && panel_open(PANEL_TWEAK)) tweak_panel(a);
-        if (panel_open(PANEL_LIGHT_PHOTO)) light_photo_panel(a, light_texture(ren, a));
+        if (!app_live_retouch(a) && panel_open(PANEL_LIGHT_PHOTO)) light_photo_panel(a, light_texture(ren, a));
         if (a->original_dir[0] != '\0') {
             static const char *const NEAR_LIVE[] = { PANEL_LIGHT_PHOTO };
             dock_beside(dock, PANEL_LIVE, NEAR_LIVE, 1);   // a layout saved before the Retouch had the view
+            if (strcmp(step_nav_active(a), "Light") == 0) app_live_auto(a);
             if (panel_open(PANEL_LIVE)) live_view_panel(a, ren);
             else app_live_stop(a);
             static const char *const NEAR_DRIVE[] = { PANEL_LIGHT_COMPARE };

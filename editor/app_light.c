@@ -552,6 +552,7 @@ int app_light_poll(App *a, double now)
         set_error(a, ui->photo.why);
         ui->photo.why[0] = '\0';   /* said once */
     }
+    if (app_live_retouch(a)) ui->photo_serial = ui->edit_serial;   /* a Retouch has no photo: its Live view shows the track */
     if (ui->session.has_file && ui->edit_serial != ui->photo_serial && now - ui->edit_at >= LIGHT_UI_SETTLE) return app_light_photo(a);
     /* the comparison pictures wait for the window's own photo (one game at a time) and for a change to settle */
     const int waiting = ui->photo.state == LIGHT_PHOTO_RUNNING || ui->edit_serial != ui->photo_serial || now - ui->edit_at < LIGHT_UI_SETTLE;
@@ -564,7 +565,7 @@ int app_light_poll(App *a, double now)
 int app_light_photo_due(const App *a)
 {
     const LightUi *ui = &a->light;
-    return a->kind == APP_KIND_LIGHT && ui->open && ui->session.has_file && ui->edit_serial != ui->photo_serial && ui->drive.state != LIGHT_DRIVE_RUNNING;
+    return a->kind == APP_KIND_LIGHT && !app_live_retouch(a) && ui->open && ui->session.has_file && ui->edit_serial != ui->photo_serial && ui->drive.state != LIGHT_DRIVE_RUNNING;
 }
 
 int app_light_here(const App *a)

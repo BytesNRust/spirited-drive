@@ -210,7 +210,7 @@ void footprint(const Cells &c, ImDrawList *dl, ImVec2 at, float width)
 }
 
 // the tools, and the settings of the one picked
-void toolbar()
+void toolbar(const App *a)
 {
     static const struct { const char *label, *probe; } TOOLS[] = { { "Lighten", "light_brush_lighten" }, { "Darken", "light_brush_darken" }, { "Flatten", "light_brush_flatten" }, { "Erase", "light_brush_erase" }, { "Smooth", "light_brush_smooth" } };
     if (ImGui::RadioButton("Look", !g_painting_on)) g_painting_on = false;
@@ -224,7 +224,7 @@ void toolbar()
     }
     if (!g_painting_on) {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled("a click takes the photo there; pick a tool to paint");
+        ImGui::TextDisabled("a click takes the %s there; pick a tool to paint", app_live_retouch(a) ? "view" : "photo");
         return;
     }
     // each slider says what it is inside itself, and they share the row: the photo's window is narrow
@@ -328,7 +328,7 @@ void light_band_draw(App *a)
     ImGui::SameLine();
     copy_paint_menu(a);
 
-    toolbar();
+    toolbar(a);
 
     ImDrawList *dl = ImGui::GetWindowDrawList();
     const ImVec2 top = ImGui::GetCursorScreenPos();

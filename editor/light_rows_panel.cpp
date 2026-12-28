@@ -182,7 +182,7 @@ void lt::rows_rows(App *a)
     const char *track = a->light.session.track;
     const unsigned node = static_cast<unsigned>(a->light.node);
     if (light_photo_made_rows(&a->light.photo, track, letter, node) == nullptr) {
-        ImGui::TextDisabled("No photo of this time yet.");
+        ImGui::TextDisabled(app_live_retouch(a) ? "No values of this time yet: start the Live view." : "No photo of this time yet.");
         return;
     }
     rows_list(a, track, letter);

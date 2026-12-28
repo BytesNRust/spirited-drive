@@ -22,6 +22,7 @@ typedef struct {
     /* the rest is the session's */
     char *const *base;
     char game[1024], data[1024], temp[1024], user[1024], id[64];
+    char rows[1040];   /* a track of the game's: where it writes the light rows it makes */
     int stage;              /* LiveClientSetup's */
     int car;                /* LiveClientSetup's: set after the start, before the game runs, as the next */
     LiveConditions conditions;   /* its rally is dropped when the track has no rally art */
