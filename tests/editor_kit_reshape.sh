@@ -86,5 +86,20 @@ run "$layout,ui-click:kit_point_x,ui-text:400,key:Return,patience:5,status" || f
 grep -q '^status: road: point [0-9]*: the road would ' "$work/log" || fail "the refusal is not in plain words: $(grep '^status' "$work/log")"
 [ ! -f "$kit/stage1/reshape.tsv" ] || fail "the refused move was written"
 
+# a stretch drawn anew from the Layout step: asked first, written whole segments, undone; a click on the plan is a point of it, not a pick
+draw="ui-click:step_Layout,patience:10,ui-at:kit_road_from,0.2,ui-text:41,key:Return,ui-click:kit_road_to,ui-text:71,key:Return,patience:5,ui-click:kit_redraw"
+rm -f "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv" "$kit/stage1/redraw.tsv"
+run "$draw,patience:5,ui-click:kit_redraw_apply,patience:5,ui-click:kit_redraw_ok,patience:5,status" || fail "Draw anew: $(tail -5 "$work/log")"
+grep -q '^redraw 40 72' "$kit/stage1/redraw.tsv" 2>/dev/null || fail "Draw anew wrote no line: $(cat "$kit/stage1/redraw.tsv" 2>&1) $(tail -3 "$work/log")"
+grep -q '^status: nodes 40 to 72 drawn anew.*records anew' "$work/log" || fail "the status does not say what was drawn: $(grep '^status' "$work/log")"
+rm -f "$kit/stage1/redraw.tsv"
+run "$draw,patience:5,ui-click:kit_redraw_apply,patience:5,ui-click:kit_redraw_ok,patience:5,undo,status" || fail "Draw anew and Undo: $(tail -5 "$work/log")"
+grep -q '^redraw ' "$kit/stage1/redraw.tsv" 2>/dev/null && fail "Undo did not take the drawing back: $(cat "$kit/stage1/redraw.tsv")"
+run "$draw,patience:5,ui-at:kit_plan,0.5,patience:5,status" || fail "a point clicked: $(tail -5 "$work/log")"
+grep -q '^status: point 1 of 16' "$work/log" || fail "a click on the plan gave no point: $(grep '^status' "$work/log")"
+rm -f "$kit/stage1/redraw.tsv"
+run "$draw,patience:5,ui-click:kit_redraw_apply,patience:5,ui-click:kit_redraw_ok,patience:5,ui-click:kit_redraw_remove,status" || fail "taking the drawing away: $(tail -5 "$work/log")"
+grep -q '^redraw ' "$kit/stage1/redraw.tsv" 2>/dev/null && fail "the drawing stayed: $(cat "$kit/stage1/redraw.tsv")"
+
 [ "$failures" = 0 ] || exit 1
 echo ok

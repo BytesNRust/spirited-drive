@@ -334,6 +334,26 @@ int app_kit_reshape_splice(App *a, int repeat)
     return 1;
 }
 
+int app_kit_redraw(App *a, int remove)
+{
+    char why[APP_MSG] = "";
+    if (a->kit_plan == NULL || a->kit_plan->nodes == 0) return 0;
+    if (a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) return 0;
+    const int stage = a->kit_plan->stage, before = a->kit_plan->built_nodes;
+    const int ok = remove ? kit_redraw_remove(a->dir, stage, a->kit_from, a->kit_to, a->kit_road, why, sizeof why)
+                          : kit_redraw_set(a->dir, stage, a->kit_draw_first, a->kit_draw_last, (const double(*)[2])a->kit_draw, a->kit_draw_count, a->kit_road, why, sizeof why);
+    if (!ok) {
+        snprintf(a->status, sizeof a->status, "road: %s", why);
+        return 0;
+    }
+    a->kit_drawing = 0;
+    plan_reread(a);
+    const int after = a->kit_plan != NULL ? a->kit_plan->built_nodes : 0;
+    if (remove) snprintf(a->status, sizeof a->status, "the stretch is the road's own again: %d nodes (%d before); a changed road starts its records anew", after, before);
+    else snprintf(a->status, sizeof a->status, "nodes %d to %d drawn anew: the road has %d nodes (%d before); a changed road starts its records anew", a->kit_draw_first, a->kit_draw_last, after, before);
+    return 1;
+}
+
 int app_kit_road_raise(App *a, double metres)
 {
     char why[APP_MSG] = "";
