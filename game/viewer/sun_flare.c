@@ -51,13 +51,46 @@ static uint8_t lit(const SunFlareFrame *f, int16_t made[256], const uint8_t colo
     return (uint8_t)made[entry];
 }
 
+/* the same for the sky, whose pixels are colours and not entries: the palette's colour nearest the sky's plus the light, the dot pattern's push between two of
+ * them, and never a darker one than the sky's (the sun's disc stays) */
+typedef struct {
+    uint32_t sky, out;
+    int set;
+} Lit;
+
+static int light_of(uint32_t c) { return (int)(3 * (c >> 16 & 255) + 6 * (c >> 8 & 255) + (c & 255)); }
+
+static uint32_t lit_sky(const SunFlareFrame *f, Lit *made, const uint8_t colour[3], uint32_t sky, int level, int bayer)
+{
+    Lit *const m = made + bayer;
+    if (!m->set || m->sky != sky) {
+        int c[3];
+        for (int i = 0; i < 3; i++) {
+            c[i] = (int)(sky >> (16 - 8 * i) & 255) + colour[i] * level / LEVELS + 2 * bayer - 15;
+            c[i] = c[i] > 255 ? 255 : c[i] < 0 ? 0 : c[i];
+        }
+        const uint8_t *const rgb = f->palette + 3 * palette_nearest(f->palette, f->usable, c[0], c[1], c[2]);
+        const uint32_t word = (uint32_t)rgb[0] << 16 | (uint32_t)rgb[1] << 8 | rgb[2];
+        *m = (Lit){ sky, light_of(word) > light_of(sky) ? word : sky, 1 };
+    }
+    return m->out;
+}
+
+/* the light in steps of 4 levels, dithered between them; 0 none */
+static int level_of(int light, int bayer)
+{
+    const int level = (light * (LEVELS / 4) + bayer * (ONE / 16)) / ONE * 4;
+    return level < LEVELS / 2 ? level : LEVELS / 2 - 1;
+}
+
 static void draw_part(const SunFlareFrame *f, int which, const Part *p)
 {
     static const int BAYER[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
     static int16_t made[PARTS][LEVELS / 2][256];   /* kept while the palette and the part's colour stay */
     static uint8_t from[PARTS][3], palette[768];
-    if (memcmp(palette, f->palette, 768) != 0) memset(made, 0xff, sizeof made), memcpy(palette, f->palette, 768);
-    if (memcmp(from[which], p->colour, 3) != 0) memset(made[which], 0xff, sizeof made[which]), memcpy(from[which], p->colour, 3);
+    static Lit skies[PARTS][LEVELS / 2][16];
+    if (memcmp(palette, f->palette, 768) != 0) memset(made, 0xff, sizeof made), memset(skies, 0, sizeof skies), memcpy(palette, f->palette, 768);
+    if (memcmp(from[which], p->colour, 3) != 0) memset(made[which], 0xff, sizeof made[which]), memset(skies[which], 0, sizeof skies[which]), memcpy(from[which], p->colour, 3);
     uint16_t table[STEPS];
     part_table(p, table);
     const int cx = (int)lroundf(p->x), cy = (int)lroundf(p->y), r = (int)p->r, rr = r * r;
@@ -71,22 +104,10 @@ static void draw_part(const SunFlareFrame *f, int which, const Part *p)
         const int *const bayer = BAYER[y & 3];
         for (int x = first; x <= last; x++) {
             const uint32_t d = (uint32_t)((x - cx) * (x - cx) + dy * dy), step = (uint32_t)((uint64_t)d * scale >> 16);
-            const int light = table[step < STEPS ? step : STEPS - 1];
-            if (row[x] == f->marker) {   /* the sky: in full colour */
-                const int push = bayer[x & 3] * (ONE / 16);
-                uint32_t word = under[x];
-                for (int shift = 16, i = 0; i < 3; i++, shift -= 8) {
-                    const int v = (int)(word >> shift & 255) + ((p->colour[i] * light + push) / ONE);
-                    word = (word & ~(255u << shift)) | (uint32_t)(v > 255 ? 255 : v) << shift;
-                }
-                under[x] = word;
-            } else {   /* the world: the palette's own entries, dithered between steps of 4 levels */
-                const int level = (light * (LEVELS / 4) + bayer[x & 3] * (ONE / 16)) / ONE * 4;
-                if (level > 0) {
-                    const int l = level < LEVELS / 2 ? level : LEVELS / 2 - 1;
-                    row[x] = lit(f, made[which][l], p->colour, row[x], l);
-                }
-            }
+            const int level = level_of(table[step < STEPS ? step : STEPS - 1], bayer[x & 3]);
+            if (level <= 0) continue;
+            if (row[x] == f->marker) under[x] = lit_sky(f, skies[which][level], p->colour, under[x], level, bayer[x & 3]);
+            else row[x] = lit(f, made[which][level], p->colour, row[x], level);
         }
     }
 }
