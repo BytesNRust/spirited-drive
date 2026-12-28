@@ -179,6 +179,17 @@ static void reflect_low_light(void)
 
 static int tunnel_pool_was;   /* the tunnel pool had a car last frame: the road is lit once more when it has none */
 
+/* port (dev, env only): TNFS_HEADLIGHTS_OFF=1, for captures and tests: no car's headlights light anything (the pools stay empty, the night stays as dark as it is without them) */
+static int headlights_off(void)
+{
+    static int off = -1;
+    if (off < 0) {
+        const char *const env = getenv("TNFS_HEADLIGHTS_OFF");
+        off = env != NULL && atoi(env) != 0;
+    }
+    return off;
+}
+
 /* port (tunnel_pool): by day, dawn and dusk the player's lit lamps are the one pool, lighting only a tunnel whose lamps are at 0 % (track_node_light.c reads it for those nodes only) */
 static void feed_tunnel_pool(void)
 {
@@ -187,7 +198,7 @@ static void feed_tunnel_pool(void)
     tunnel_pool_was = pool->count > 0;
     pool->count = 0;
     pool->ring = light_effects->nodes;
-    if (shadow_race == NULL) return;
+    if (shadow_race == NULL || headlights_off()) return;
     const Car *const car = shadow_race->cars[race_slot(shadow_race->player)];
     if (car == NULL || !drive_lamps_low(car->index)) return;
     pool->tunnel = road_tunnels(shadow_race, light_effects->nodes);
@@ -224,7 +235,7 @@ void headlights_update(void)
     pool->count = 0;
     pool->ring = light_effects->nodes;
     reflect_lamps_on = 0;   /* port (reflectors): only the player's lamps */
-    if (shadow_race == NULL) return;
+    if (shadow_race == NULL || headlights_off()) return;
     const int32_t ring = (int32_t)pool->ring;
     if (of_ring != pool->ring) of_ring = pool->ring, memset(seen, 0, sizeof seen), memset(travel, 0, sizeof travel);   /* another track */
     pool->tunnel = road_tunnels(shadow_race, light_effects->nodes);
