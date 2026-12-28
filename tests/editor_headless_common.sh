@@ -18,7 +18,11 @@ gate_reasons() {
 # a failure also says which check it was, in a GATE-LOG line (tools/ci_gate_notes.sh prints it in the Gate's public log): our own words up to the first colon, never the output after it
 fail() {
     echo "FAIL: $*" >&2; failures=$((failures + 1))
-    gate_msg="$*"; gate_msg=${gate_msg%%:*}
+    gate_msg="$*"
+    if [ -n "${low:-}" ] && [ "${gate_msg#"$low: "}" != "$gate_msg" ]; then   # a car's check (editor_real_workspace.sh): the car, then the check; the reason is in that car's logs
+        gate_msg=${gate_msg#"$low: "}; gate_msg="$low: ${gate_msg%%:*}"
+        cat "$work/$low".migrate "$work/$low".settle "$work/$low".before "$work/$low".after "$work/$low".copy "$work/$low".log >"$work/log" 2>/dev/null || true   # its text logs, not its pictures
+    else gate_msg=${gate_msg%%:*}; fi
     echo "GATE-LOG: $(basename "$0" .sh) ${part:-}: $gate_msg"
     [ ! -f "$work/log" ] || gate_reasons | sed "s/^/GATE-LOG: $(basename "$0" .sh) ${part:-}: /"
 }
