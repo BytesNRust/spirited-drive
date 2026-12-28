@@ -231,6 +231,7 @@ if [ -r "$repo/original/SIMDATA/CARFAMS/WAGON.CFM" ] && [ -d "$repo/data/car_mas
     m="$work/real/wagon/art-generated/car_masks/side_mask.png"
     "$editor" "$work/real/wagon" --mask side --view night --lights head --preview-tex side --frames 14 --shot "$work/mask-before.png" >"$work/log" 2>&1 || fail "mask view of the real Wagon: $(cat "$work/log")"
     cmp -s "$m" "$repo/data/car_masks/Wagon/side_mask.png" || fail "opening a mask changed the file"
+    chmod -R u+w "$work/real/wagon"/art-generated   # what Studio makes there is read-only; this stands for a change from outside
     python3 -I "$(dirname "$0")/mask_poke.py" "$m" 142 26 8 5 248 || fail "the outside change of the mask"
     cp "$m" "$work/mask-poked.png"
     "$editor" "$work/real/wagon" --mask side --view night --lights head --preview-tex side --frames 14 --shot "$work/mask-after.png" >"$work/log" 2>&1 || fail "mask view of the changed mask: $(cat "$work/log")"
@@ -250,6 +251,7 @@ fi
 if [ "$part" = c ] && [ -r "$repo/original/SIMDATA/CARFAMS/WAGON.CFM" ] && [ -d "$repo/data/car_masks/Wagon" ]; then   # what part a leaves for the blocks below: the real Wagon's kit, its side mask changed from outside
     mkdir "$work/real"
     "$editor" --export-car Wagon --into "$work/real" --cd "$repo/original" --port-data "$repo/data" --frames 1 >"$work/log" 2>&1 || fail "export of the real Wagon: $(cat "$work/log")"
+    chmod -R u+w "$work/real/wagon"/art-generated   # what Studio makes there is read-only; this stands for a change from outside
     python3 -I "$(dirname "$0")/mask_poke.py" "$work/real/wagon/art-generated/car_masks/side_mask.png" 142 26 8 5 248 || fail "the outside change of the mask"
 fi
 
@@ -319,6 +321,7 @@ if want d && [ -d "$work/real/p911" ]; then
     m="$p911/art-generated/car_masks/frnt_mask.png"
     [ -f "$m" ] || fail "the exported 911 has no art-generated/car_masks/frnt_mask.png"
     cp "$m" "$work/frnt-before.png"
+    chmod -R u+w "$p911"/art-generated   # what Studio makes there is read-only; this stands for a change from outside
     python3 -I "$(dirname "$0")/mask_poke.py" "$m" 4 4 6 6 200 || fail "the outside change of the exported 911's mask"
     "$editor" "$p911" --mask frnt --frames 8 >"$work/log" 2>&1 || fail "mask view on the exported 911: $(cat "$work/log")"
     cmp -s "$m" "$work/frnt-before.png" && fail "the outside change of the exported 911's mask was not written"

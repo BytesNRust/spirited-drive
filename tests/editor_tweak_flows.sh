@@ -19,7 +19,7 @@ cp -R "$repo/data" "$work/r/data" && cp "$repo/core/formats/car_paint.c" "$work/
 # --game a path with no game: the Studio does not find ./tnfs beside it (ctest's folder) and start the game for the Tweak panel's light photos, which no check here looks at
 studio() { "$editor" "$@" --game "$work/no-game" --cd "$orig" --art-dir "$work/art" --user "${UDIR:-$work/u}" --workspace "$work/ws" >"$work/log" 2>&1; }
 opts="--port-data $work/r/data"
-poke() { python3 -I "$here/mask_poke.py" "$@" >/dev/null; }
+poke() { chmod u+w "$1" && python3 -I "$here/mask_poke.py" "$@" >/dev/null; }   # what Studio makes in a kit is read-only: this stands for a change from outside
 same() { cmp -s "$1" "$2"; }
 
 if [ "$part" != b ]; then

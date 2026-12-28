@@ -39,7 +39,9 @@ wagon=$(cd "$work/cars/wagon" && pwd -P)
 mask=art-generated/car_masks/side_mask.png
 open="ui-click:files_row_art-generated,patience:3,ui-click:files_row_art-generated/car_masks,patience:3"
 out=$(run "$wagon" --steps "$front,$open,ui-absent:files_revert_side_mask.png" 2>&1) || fail "an untouched mask offers Revert: $out"
+chmod u+w "$wagon/$mask"   # read-only, as all Studio makes: this stands for a change from outside
 cp "$wagon/art-generated/car_masks/rear_mask.png" "$wagon/$mask"
+chmod u-w "$wagon/$mask"   # read-only again: Revert has to write over it
 out=$(run "$wagon" --steps "$front,$open,ui-click:files_revert_side_mask.png,patience:3,ui-click:files_revert_no,patience:3" 2>&1) || fail "Revert, then Cancel: $out"
 cmp -s "$wagon/$mask" "$game/side_mask.png" && fail "Cancel reverted the mask"
 out=$(run "$wagon" --steps "$front,$open,ui-click:files_revert_side_mask.png,patience:3,ui-click:files_revert_yes,patience:5,ui-absent:files_revert_side_mask.png" 2>&1) || fail "Revert: $out"
