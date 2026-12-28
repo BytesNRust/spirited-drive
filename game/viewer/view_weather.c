@@ -133,7 +133,16 @@ static void draw_camera_base(void *user, const View *view, const FshEntry *textu
             }
         }
         modern_road_cell_lit(user, view, texture, uv, cam, transparent(texture), tables, dark);
-    } else modern_road_cell(user, view, texture, uv, cam, transparent(texture));
+    } else {
+        float lamp_heat[4];
+        const uint8_t (*lamp_top)[256] = NULL;
+        /* port (`lamp`): a polygon at full light in all its corners takes a lamp's pool too: the lamps lift the corners there where they are strongest, and without it that road was the plain
+         * night palette, a black lane beside the lit one */
+        if (lit_active && (track_light_tunnel & 7) == 0 && lit_tables_for(texture) == lit_tables && lamp_polygon(lamp_heat, &lamp_top)) {
+            const float none[4] = { 0, 0, 0, 0 };
+            modern_road_cell_lit_warm(user, view, texture, uv, cam, transparent(texture), lit_tables, none, lamp_top, lamp_heat, LAMP_STEPS);
+        } else modern_road_cell(user, view, texture, uv, cam, transparent(texture));
+    }
 }
 
 static void draw_camera_polygon(void *user, const View *view, const FshEntry *texture, const int32_t uv[8],
