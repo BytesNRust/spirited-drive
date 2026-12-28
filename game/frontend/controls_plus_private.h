@@ -43,7 +43,7 @@ enum { ROW_TOP = 100, ROW_PITCH = 21, ROW_TALL = 19, GROUP_GAP = 8, DEFAULTS_GAP
        LETTERS_MIDDLE = 13 };   /* graver18's capitals are y 5..21 of the line: their middle, where a triangle beside a row is centred */
 /* the tuning page's rows are as far apart as its '%' needs: graver18's reaches y 5..21 of its line and the row's shadow falls below that. The page
  * has only five lines, so it has the room. */
-enum { FEEDBACK_PITCH = 22, WHEEL_PITCH = 19, TUNE_PITCH = 28, PEDAL_PITCH = 24, HOTKEY_PITCH = 20, HOTKEY_DEFAULTS_GAP = 6, HOTKEY_LIFT = 20 };
+enum { FEEDBACK_PITCH = 22, WHEEL_PITCH = 19, TUNE_PITCH = 28, PEDAL_PITCH = 24, HOTKEY_PITCH = 19, HOTKEY_DEFAULTS_GAP = 4, SHORT_DEFAULTS_GAP = 6 };
 /* the actions each bind page shows, in its order. The buttons page is the keyboard's list; Pause and the race menu are the race's keys, with the hotkeys */
 static const PortAction BUTTON_ROWS[] = { ACT_STEER_LEFT, ACT_STEER_RIGHT, ACT_GAS, ACT_BRAKE, ACT_GEAR_UP, ACT_GEAR_DOWN,
                                           ACT_HANDBRAKE, ACT_HORN, ACT_CAMERA, ACT_NITRO, ACT_LOOK_BACK };   /* Look back last: it may be hidden */
@@ -266,13 +266,12 @@ static inline int group_line(const Run *r, int page, int group)
 }
 
 /* a group after the first is GROUP_GAP lower than the lines above it */
-/* the hotkeys page has fifteen lines and Defaults under them: close together, and a smaller gap before Defaults, keeps it above the buttons. The buttons page is the keyboard's */
+/* the hotkeys page has its heading, fifteen rows and Defaults: close together, and a smaller gap before Defaults, keeps it between the title and the buttons. The buttons page is the keyboard's */
 /* the buttons page of a wheel (two rows longer) has its rows closer, so that Defaults stays above the buttons; set when the screen opens */
 extern int wheel_buttons_page;   /* defined in controls_plus.c */
 /* a wheel's Feedback page has two rows more than a pad's: closer too. Kept up to date as the device changes */
 static inline int pitch_of(int page) { return page == ACTION_PAGE - KEYBOARD_PAGE && wheel_buttons_page ? WHEEL_PITCH : page == FORCE_PAGE - KEYBOARD_PAGE ? FEEDBACK_PITCH : page == TUNE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : page == PEDALS_PAGE - KEYBOARD_PAGE ? PEDAL_PITCH : page == HOTKEY_PAGE - KEYBOARD_PAGE ? HOTKEY_PITCH : ROW_PITCH; }
-/* the hotkeys page's fifteen lines and Defaults start HOTKEY_LIFT higher than the other pages': they would end below the band */
-static inline int line_y(int page, int line, int group) { return ROW_TOP - (page == HOTKEY_PAGE - KEYBOARD_PAGE ? HOTKEY_LIFT : 0) + (page >= TUNE_PAGE - KEYBOARD_PAGE && page <= FORCE_PAGE - KEYBOARD_PAGE ? TUNE_DROP : 0) + line * pitch_of(page) + (group > 0 ? GROUP_GAP : 0); }
+static inline int line_y(int page, int line, int group) { return ROW_TOP + (page >= TUNE_PAGE - KEYBOARD_PAGE && page <= FORCE_PAGE - KEYBOARD_PAGE ? TUNE_DROP : 0) + line * pitch_of(page) + (group > 0 ? GROUP_GAP : 0); }
 
 static inline int row_y(const Run *r, int row)
 {
@@ -281,7 +280,7 @@ static inline int row_y(const Run *r, int row)
     const int page = r->page - KEYBOARD_PAGE, group = group_of(r, page, row);
     const int first = group == 0 ? 0 : group0_rows(r, page);
     const int line = group_line(r, page, group) + (GROUP_HEADER[page][group] != NULL) + (row - first);
-    return line_y(page, line, group) + ((r->page == KEYBOARD_PAGE && row == key_rows(r)) || (bind_page(r) && row == bind_rows(r)) || (tune_page(r) && r->page != FORCE_PAGE && row == tune_rows(r)) || (r->page == FORCE_PAGE && group > 0) ? (r->page == HOTKEY_PAGE || r->page == PEDALS_PAGE || r->page == TUNE_PAGE ? HOTKEY_DEFAULTS_GAP : DEFAULTS_GAP) : 0);   /* a blank row's worth (the hub's gap above Restore all defaults) before Defaults */
+    return line_y(page, line, group) + ((r->page == KEYBOARD_PAGE && row == key_rows(r)) || (bind_page(r) && row == bind_rows(r)) || (tune_page(r) && r->page != FORCE_PAGE && row == tune_rows(r)) || (r->page == FORCE_PAGE && group > 0) ? (r->page == HOTKEY_PAGE ? HOTKEY_DEFAULTS_GAP : r->page == PEDALS_PAGE || r->page == TUNE_PAGE ? SHORT_DEFAULTS_GAP : DEFAULTS_GAP) : 0);   /* a blank row's worth (the hub's gap above Restore all defaults) before Defaults */
 }
 
 static inline int header_y(const Run *r, int page, int group) { return line_y(page, group_line(r, page, group), group); }
