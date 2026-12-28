@@ -204,6 +204,21 @@ static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
 }
 
 /* a block of the sky, `step` pixels a side (the art's texels are that size), is one computed colour */
+/* the clear sky is 1996's: flat colours of the VGA's 6 bits (16 an hour, the sun's and the star's counted), an ordered dot pattern between them */
+enum { BANDS = 11 };
+static const uint8_t DOTS[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
+
+/* `k` of the way from `from` to `to`, at 6 bits a channel, shown as the VGA shows them (the top bits again below) */
+static uint32_t flat(const uint8_t from[3], const uint8_t to[3], float k)
+{
+    uint32_t word = 0;
+    for (int i = 0; i < 3; i++) {
+        const uint32_t v = (uint32_t)((float)from[i] + (float)(to[i] - from[i]) * k + 0.5f) & 0xFCu;
+        word = word << 8 | v | v >> 6;
+    }
+    return word;
+}
+
 static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
 {
     const int w = s->width, h = s->height, up = s->line - y;
@@ -213,41 +228,50 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
     float t = (float)up / (float)(h * 9 / 16);
     t = t > 1.0f ? 1.0f : t;
     t = sqrtf(t) * 0.5f + t * 0.5f;
-    uint8_t base[3];
-    gen_sky_colour(s->hour, t, base);
+    float band = t * (float)(BANDS - 1);   /* where the row is between two of the gradient's colours */
+    const int low = band >= (float)(BANDS - 1) ? BANDS - 2 : (int)band;
+    band -= (float)low;
+    uint8_t rgb[3], middle[3];
+    uint32_t gradient[2];
+    for (int i = 0; i < 2; i++) {
+        gen_sky_colour(s->hour, ((float)(low + i) + 0.5f) / (float)BANDS, rgb);
+        gradient[i] = flat(rgb, rgb, 0.0f);
+    }
+    gen_sky_colour(s->hour, 0.5f, middle);
+    const uint32_t cloud[2] = { flat(middle, CLOUD[s->hour], 0.45f), flat(middle, CLOUD[s->hour], 0.85f) };
+    const uint32_t star = flat(STAR, STAR, 0.0f);
     const float distance = focal / ((float)up + 0.035f * focal) * 64.0f;   /* the cloud layer's on this row */
     const float fade = (up >= h / 14 ? 0.85f : 0.85f * (float)up / (float)(h / 14)) / 255.0f;
     for (int x = 0; x < w; x += step) {
         const float angle = atanf(((float)x - (float)w / 2) / focal) + heading;
         const int u = (int)(cosf(angle) * distance) & (GEN_SKY_CLOUD_SIDE - 1), v = (int)(sinf(angle) * distance) & (GEN_SKY_CLOUD_SIDE - 1);
         const float a = (float)s->cover[(size_t)v * GEN_SKY_CLOUD_SIDE + u] * fade;
-        float c[3];
-        for (int i = 0; i < 3; i++) c[i] = (float)base[i] + ((float)CLOUD[s->hour][i] - (float)base[i]) * a;
+        const float dot = ((float)DOTS[(y / step) & 3][(x / step) & 3] + 0.5f) / 16.0f;
+        const float level = a / 0.425f;   /* none, the half tone, the full one */
+        const int thick = (int)level + (level - (float)(int)level > dot);
+        uint32_t word = thick == 0 ? gradient[band > dot] : cloud[thick > 1];
         if (s->hour == GEN_SKY_NIGHT && a < 0.2f && up > h / 20) {   /* stars fixed to the compass */
             const int across = (int)((float)turn * (6.2831853f / 16777216.0f) * focal) + x - w / 2 + 100000;
             uint32_t n = (uint32_t)(across / step) * 374761393u + (uint32_t)(up / step) * 668265263u;
             n = (n ^ (n >> 13)) * 1274126177u;
-            if ((n ^ (n >> 16)) % 700u == 0)
-                for (int i = 0; i < 3; i++) c[i] = (float)STAR[i];
+            if ((n ^ (n >> 16)) % 700u == 0) word = star;
         }
-        const float dither = (float)(((x / step * 5 + y / step * 3) & 7) - 4) / 8.0f;   /* under one step: no banding */
-        const uint32_t word = xrgb(c, dither);
         for (int k = 0; k < step && x + k < w; k++) row[x + k] = word;
     }
 }
 
-/* the sun's or moon's soft disc over a painted row, by the pixel; the clouds dim it */
+/* the sun's or moon's disc over a painted row, by the pixel: its own colour inside a ring of a half tone */
 static void disc_row(const GenSkyShot *s, uint32_t *row, int y)
 {
     const int r = s->height / 40, dy = y - s->body_y;
     if (!s->body || dy < -r - 1 || dy > r + 1) return;
+    uint8_t middle[3];
+    gen_sky_colour(s->hour, 0.5f, middle);
+    const uint32_t ring = flat(middle, SUN[s->hour], 0.5f), disc = flat(SUN[s->hour], SUN[s->hour], 0.0f);
     for (int x = s->body_x - r - 1; x <= s->body_x + r + 1; x++) {
         if (x < 0 || x >= s->width) continue;
         const int cover = gen_sky_disc(x - s->body_x, dy, r);
-        for (int shift = 16, i = 0; i < 3; i++, shift -= 8) {
-            const int from = (int)(row[x] >> shift & 255), to = from + (SUN[s->hour][i] - from) * cover / 255;
-            row[x] = (row[x] & ~(255u << shift)) | (uint32_t)to << shift;
-        }
+        if (cover >= 64) row[x] = cover >= 170 ? disc : ring;
     }
 }
 

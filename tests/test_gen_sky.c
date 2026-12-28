@@ -97,7 +97,7 @@ static void test_the_frame_is_painted_by_the_horizon(void)
     GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL };
     gen_sky_paint(&shot, &out[0][0], 0, H);
     uint8_t top[3], low[3], ground[3], cloud[3];
-    gen_sky_colour(GEN_SKY_DUSK, 1.0f, top), gen_sky_colour(GEN_SKY_DUSK, 0.0f, low), gen_sky_ground_colour(GEN_SKY_DUSK, ground);
+    gen_sky_colour(GEN_SKY_DUSK, 10.5f / 11, top), gen_sky_colour(GEN_SKY_DUSK, 0.5f / 11, low),   /* the first and last of the 11 flat colours */ gen_sky_ground_colour(GEN_SKY_DUSK, ground);
     CHECK(near_rgb(out[0][10], top, 3));
     CHECK(near_rgb(out[LINE][10], low, 3));
     CHECK(near_rgb(out[LINE + 1][10], ground, 0) && near_rgb(out[H - 1][W - 1], ground, 0));
@@ -105,6 +105,57 @@ static void test_the_frame_is_painted_by_the_horizon(void)
     gen_sky_paint(&shot, &out[0][0], 0, H);
     gen_sky_cloud_colour(GEN_SKY_DUSK, cloud);
     CHECK(near_rgb(out[10][10], cloud, 30) && !near_rgb(out[10][10], top, 30));
+}
+
+/* 1996's way: the clear sky in a handful of flat colours of the VGA's 6 bits, the sun, the clouds and the stars among them */
+static int clear_colours(GenSkyHour hour, const uint8_t *cover, uint32_t *seen, int most)
+{
+    static uint32_t out[H][W];
+    const GenSkyShot shot = { hour, W, H, LINE, 0, 1, 100, 50, cover, NULL, 0, 0, NULL };
+    gen_sky_paint(&shot, &out[0][0], 0, H);
+    int n = 0;
+    for (int y = 0; y <= LINE; y++)
+        for (int x = 0; x < W; x++) {
+            int i = 0;
+            while (i < n && seen[i] != out[y][x]) i++;
+            if (i == n && n < most) seen[n++] = out[y][x];
+        }
+    return n;
+}
+
+static void test_the_clear_sky_is_a_few_flat_colours(void)
+{
+    static uint8_t cover[N];
+    for (int h = 0; h < GEN_SKY_HOURS; h++) {
+        gen_sky_clouds((GenSkyHour)h, cover);
+        uint32_t seen[64];
+        const int n = clear_colours((GenSkyHour)h, cover, seen, 64);
+        CHECK(n <= 16);
+        for (int i = 0; i < n; i++) CHECK((seen[i] & 0x030303u) == (seen[i] >> 6 & 0x030303u));   /* the two low bits are the top two again */
+    }
+}
+
+/* between two of them an ordered dot pattern, not a hard edge: a row has one or two of them, repeating every four pixels */
+static void test_the_gradient_is_dithered(void)
+{
+    static uint8_t cover[N];
+    static uint32_t out[H][W];
+    const GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL };
+    gen_sky_paint(&shot, &out[0][0], 0, H);
+    int mixed = 0;
+    for (int y = 0; y <= LINE; y++) {
+        int others = 0;
+        uint32_t other = out[y][0];
+        for (int x = 0; x < W; x++) {
+            if (x >= 4) CHECK(out[y][x] == out[y][x - 4]);
+            if (out[y][x] != out[y][0]) {
+                if (others == 0) other = out[y][x], others = 1;
+                CHECK(out[y][x] == other);
+            }
+        }
+        mixed += others;
+    }
+    CHECK(mixed > LINE / 4);
 }
 
 /* rain and snow: a covered sky of the weather's own colour, which it is at the horizon; no sun, and it drifts */
@@ -261,7 +312,7 @@ static void test_the_sun_and_the_stars(void)
     gen_sky_paint(&shot, &out[0][0], 0, H);
     uint8_t sun[3];
     gen_sky_sun_colour(GEN_SKY_DUSK, sun);
-    CHECK(near_rgb(out[50][100], sun, 1) && !near_rgb(out[50][130], sun, 20));
+    CHECK(near_rgb(out[50][100], sun, 3) && !near_rgb(out[50][130], sun, 20));
     int stars[2] = { 0, 0 };
     for (int night = 0; night < 2; night++) {
         shot.hour = night ? GEN_SKY_NIGHT : GEN_SKY_DUSK, shot.body = 0;
@@ -347,6 +398,8 @@ int main(void)
     test_the_sky_shows_through_the_marker();
     test_the_frame_is_painted_by_the_horizon();
     test_the_clouds_turn_with_the_view();
+    test_the_clear_sky_is_a_few_flat_colours();
+    test_the_gradient_is_dithered();
     test_the_overcast_takes_the_weathers_colour();
     test_the_storms_clouds_are_heavier_than_the_rains();
     test_fog_is_an_almost_plain_sky();

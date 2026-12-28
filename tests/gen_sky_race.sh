@@ -39,6 +39,15 @@ changed = sum(a[i:i + 3] != b[i:i + 3] for i in range(0, len(a), 3))
 if changed * 2 < len(a) // 3:
     sys.exit('restomod: the mirror keeps the old sky (%d pixels of %d changed)' % (changed, len(a) // 3))
 PY
+# and the clear sky reaches the screen in its few flat colours: a box of open sky above CY1's left sign
+python3 -I - "$work/sky.ppm" <<'PY'
+import sys
+_, size, _, pixels = open(sys.argv[1], 'rb').read().split(b'\n', 3)
+width = int(size.split()[0])
+colours = {pixels[i:i + 3] for y in range(200, 265) for i in range(3 * (y * width + 480), 3 * (y * width + 590), 3)}
+if not 2 <= len(colours) <= 16:
+    sys.exit('restomod: the clear sky has %d colours' % len(colours))
+PY
 # at dusk the road takes the sky's own light too
 hour=dusk
 frame dusk restomod 0

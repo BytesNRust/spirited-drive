@@ -1,5 +1,5 @@
 /* port (generated sky): Restomod's sky for the CD's tracks, painted by the game and not by a picture: a gradient by the hour, clouds of the hour's own, the
- * sun or the moon with a soft edge. Pure: colours and coverage, no screen. */
+ * sun or the moon with a soft edge. The clear sky is flat colours of the VGA's 6 bits with a dot pattern between them. Pure: colours and coverage, no screen. */
 #ifndef GAME_VIEWER_GEN_SKY_H
 #define GAME_VIEWER_GEN_SKY_H
 
