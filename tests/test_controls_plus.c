@@ -2432,6 +2432,15 @@ static void test_the_hotkey_page_has_the_rev_counter_row(void)
     r.finish = 1;
     run(&r, KEYS(OPEN_HOTKEYS, 0), PADS(idle()));
     CHECK(shown(&r.fake, "Rev counter gauge"));
+    /* the page's words keep to the band, from its heading down: higher, the heading is under the title "Controls Setup" */
+    const Text *head = NULL, *defaults = drawn_as(&r.fake, "Defaults");
+    for (int i = 0; i < r.fake.drawn_count; i++)   /* drawn_as leaves headers out */
+        if (r.fake.drawn[i].kind == HEADER && strcmp(r.fake.drawn[i].text, "In-race hotkeys") == 0) head = &r.fake.drawn[i];
+    CHECK(head != NULL && defaults != NULL);
+    if (head != NULL && defaults != NULL) {
+        CHECK(head->y >= BAND_TOP);
+        CHECK(defaults->y + 21 <= BAND_BOTTOM);
+    }
 }
 
 /* one blank row before Defaults on Keyboard keys, as the hub has before Restore all defaults (the extra gap is not the rows' pitch) */
