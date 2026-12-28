@@ -95,11 +95,14 @@ int wide_board_on(void)
 /* port: the view the 3D objects' pixels clip and project by when Modern 3D is on, else NULL (the exe's mappers) */
 const View *modern_view(const View *view) { return modern ? view : NULL; }
 
+/* port: a polygon of a tunnel whose light the file sets (`tunnel_look`) goes through the tunnel's tables even with full light at all its corners (the walls of an open tunnel): that light is in the tables, not in the bytes */
+static int file_tunnel(void) { return (track_light_tunnel & 7) == 1 && light_effects != NULL && light_effects->look_set; }
+
 /* port: the near road clipped, unsnapped and perspective-correct (Modern 3D) */
 static void draw_camera_base(void *user, const View *view, const FshEntry *texture, const int32_t uv[8],
                         const int32_t *const cam[4])
 {
-    if (lit_active && (lit_tinted || (track_light_tunnel >> 3) != 0 || lit_corner[0] < 255 || lit_corner[1] < 255 || lit_corner[2] < 255 || lit_corner[3] < 255)) {
+    if (lit_active && (lit_tinted || file_tunnel() || (track_light_tunnel >> 3) != 0 || lit_corner[0] < 255 || lit_corner[1] < 255 || lit_corner[2] < 255 || lit_corner[3] < 255)) {
         /* the intensities at the polygon's corners: cam's corner i is the polygon's own corner i (uv is only the polygon's piece of its texture, a lane's quarter of a strip's, so the light is not
          * found by uv across the whole texture: it stopped short of the corners and the next polygon's edge started at another value, a hard step of the cone's light at every row) */
         float dark[4];
