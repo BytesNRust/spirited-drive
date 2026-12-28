@@ -71,12 +71,14 @@ grep -q 'apply to game repo: .*old copy' "$work/log" || fail "Apply took a light
 studio --frames 4 --steps tweak-open-row:Wagon,tweak-status || fail "Wagon open: $(tail -3 "$work/log")"
 kit=$(ls -d "$work"/ws/cars/* | head -n 1)
 m=$(ls -S "$kit/art-generated/car_masks"/*_mask.png 2>/dev/null | head -n 1)
+chmod u+w "$m"   # Studio keeps art-generated read-only; this is a change from outside
 python3 -I "$here/mask_poke.py" "$m" 30 30 20 20 200
 studio --frames 4 --steps tweak-open-row:Wagon,tweak-check   # the step fails: the run ends there
 grep -q '^check: car_masks/Wagon/.*texel (30,30) is 200,200,200' "$work/log" || fail "Check did not name the texel: $(grep -E '^check|^status' "$work/log")"
 studio --frames 4 --steps tweak-open-row:Wagon,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_pack,status
 grep -q '^status: pack zip: not made: car_masks/Wagon/' "$work/log" || fail "Pack zip did not refuse the mask: $(grep status "$work/log")"
 [ ! -e "$work/ws/tweaks/wagon-tweak/build/wagon-tweak.zip" ] || fail "a zip was made from a mask with a texel that is no class"
+chmod u+w "$m"   # Studio keeps art-generated read-only; this is a change from outside
 python3 -I "$here/mask_poke.py" "$m" 30 30 20 20 255
 studio --frames 4 --steps tweak-open-row:Wagon,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_pack,status || fail "Wagon pack: $(tail -3 "$work/log")"
 grep -q '^status: pack zip: 1 file packed' "$work/log" || fail "a class value was refused: $(grep status "$work/log")"
