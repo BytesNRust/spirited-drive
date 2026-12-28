@@ -17,6 +17,7 @@ mask="$car/art-generated/car_masks/side_mask.png"
 
 studio --export-car Wagon --into "$work/ws/cars" --cd "$orig" --port-data "$data" --frames 1 || fail "Export original car: $(cat "$work/log")"
 [ -f "$mask" ] || { fail "Export made no kit"; exit "$failures"; }
+chmod u+w "$mask"   # Studio keeps art-generated read-only; this is a change from outside
 python3 -I "$(dirname "$0")/mask_poke.py" "$mask" 142 26 8 5 248 || fail "the outside change of the mask"
 
 studio "$car" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps race,status,race-log,race-stop || fail "Test drive: $(cat "$work/log")"
@@ -31,6 +32,7 @@ grep -q '^race end: Stopped.' "$work/log" || fail "Stop did not end the game: $(
 # each run's arguments and whether the mask variables reached it.
 rx="$work/ws/cars/mrx7"
 studio --export-car MRX7 --into "$work/ws/cars" --cd "$orig" --port-data "$data" --frames 1 || fail "Export original car MRX7: $(cat "$work/log")"
+chmod u+w "$rx/art-generated/car_masks/frnt_mask.png"   # Studio keeps art-generated read-only; this is a change from outside
 python3 -I "$(dirname "$0")/mask_poke.py" "$rx/art-generated/car_masks/frnt_mask.png" 20 12 6 4 248 || fail "the outside change of the RX-7's mask"
 printf '#!/bin/sh\necho "$* CAR_MASKS=${TNFS_CAR_MASKS:-none}" >>"%s"\nexec "%s" "$@"\n' "$work/runs" "$tnfs" >"$work/wrapper"
 chmod +x "$work/wrapper"

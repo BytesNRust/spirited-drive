@@ -46,6 +46,7 @@ grep -q "^sources: tnfs=o .* cd=o found=1\$" "$work/log" || fail "the kept CD is
 kit=$(ls -d "$work"/ws/cars/* | head -n 1)
 m=$(ls -S "$kit/art-generated/car_masks"/*_mask.png 2>/dev/null | head -n 1)
 [ -n "$m" ] || fail "the Viper's kit has no mask"
+chmod u+w "$m"   # Studio keeps art-generated read-only; this is a change from outside
 python3 -I "$here/mask_poke.py" "$m" 30 30 20 20 255
 run --game "$work/none" --frames 4 --steps "$row,ui-click:tweak_check,tweak-check" || fail "Check after the change: $(grep -E '^check|^tweak' "$work/log")"
 grep -q '^check: ok' "$work/log" || fail "Check: $(grep '^check' "$work/log")"
