@@ -87,8 +87,9 @@ static void test_the_items_shadow(void)
     CHECK(text_soft_item_shadow(m, W, H, 14, 14) >= TEXT_SOFT_ITEM_HARD_LEVEL);
     CHECK(text_soft_item_shadow(m, W, H, 15, 15) >= TEXT_SOFT_ITEM_HARD_LEVEL);
     CHECK(TEXT_SOFT_ITEM_HARD_LEVEL >= 14);   /* near black */
-    const int near = text_soft_item_shadow(m, W, H, 17, 17), far = text_soft_item_shadow(m, W, H, 20, 20);
+    const int near = text_soft_item_shadow(m, W, H, 17, 17), far = text_soft_item_shadow(m, W, H, 19, 19);
     CHECK(near >= 4 && near <= TEXT_SOFT_ITEM_SOFT_LEVEL);
+    CHECK_EQ_INT(near, 8);   /* one step lighter than the blurred coverage alone would make it */
     CHECK(TEXT_SOFT_ITEM_SOFT_LEVEL <= TEXT_SOFT_ITEM_HARD_LEVEL - 4);   /* the two are told apart */
     CHECK(far > 0 && far < near);
     CHECK_EQ_INT(text_soft_item_shadow(m, W, H, 13 + TEXT_SOFT_ITEM_REACH + 1, 13 + TEXT_SOFT_ITEM_REACH + 1), 0);
@@ -99,7 +100,7 @@ static void test_the_items_shadow(void)
     for (int y = 4; y < 14; y++)
         for (int x = 10; x < 13; x++) m[y * W + x] = 15;
     const int past = text_soft_item_shadow(m, W, H, 16, 18);
-    CHECK(past >= 5 && past <= TEXT_SOFT_ITEM_SOFT_LEVEL);
+    CHECK_EQ_INT(past, 4);
 }
 
 /* the grain: about a quarter of the pixels, the same each time */
