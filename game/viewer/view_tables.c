@@ -202,7 +202,7 @@ enum { TUNNEL_LAMP_CACHE = 96 };   /* a colour of its own for a tunnel (tunnel_l
 static LampSlot tunnel_lamp_cache[TUNNEL_LAMP_CACHE];
 int tunnel_lamp_cache_used, tunnel_lamp_cache_next;
 
-/* i193: TNFS_LAMP_HUE=0 (dev only, an A/B override for before / after pictures) matches the tunnel lamps' pools by the plain nearest colour, as before */
+/* i193: the lamps' pools keep the light's hue, on the open road as in a tunnel. TNFS_LAMP_HUE=0 (dev only, an A/B override for before / after pictures) matches them by the plain nearest colour, as before */
 static int lamp_hue_on(void)
 {
     static int on = -1;
@@ -219,7 +219,7 @@ static void lamp_step_make(LampSlot *slot, int s, int tunnel)
     const int bucket = slot->key[3];
     float add[3];
     for (int k = 0; k < 3; k++) add[k] = 255.0f * LAMP_ADD * LAMP_BUCKET[bucket] * (float)slot->key[k] / LAMP_KEY_STEPS * (float)s / LAMP_STEPS;
-    const int hue = tunnel && lamp_hue_on();   /* i193: the tunnel lamps' pools keep the light's hue */
+    const int hue = lamp_hue_on();
     if (tunnel && slot->key[4] != 0) {   /* a tunnel of its own look: the lamp's light over that look, not the time's */
         float grey[3], cast[3];
         zone_look(&light_effects->tone[slot->key[4] - 1], grey, cast);
