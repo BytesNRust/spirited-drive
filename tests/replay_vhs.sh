@@ -5,11 +5,11 @@ tnfs=$1 orig=$2
 [ -f "$orig/SIMDATA/MISC/CL1.TRI" ] || { echo "skip: no CL1.TRI"; exit 77; }
 work=$(mktemp -d); trap 'rm -rf "${work:?}"' EXIT
 
-shot() {   # NAME MODE VHS REPLAY_AT [REPLAY_BACK]
+shot() {   # NAME MODE VHS REPLAY_AT [REPLAY_BACK [REPLAY_BUTTONS]]
     mkdir -p "$work/$1"
     echo "profile=$2" > "$work/$1/port.cfg"
     echo "replay_vhs=$3" > "$work/$1/$2.cfg"
-    TNFS_REPLAY_AT=$4 TNFS_REPLAY_BACK=${5:--1} TNFS_AUDIO_DUMP="$work/$1.wav" TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_NO_SEND=1 TNFS_WEATHER=clear SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+    TNFS_REPLAY_AT=$4 TNFS_REPLAY_BACK=${5:--1} TNFS_REPLAY_BUTTONS=${6:-} TNFS_AUDIO_DUMP="$work/$1.wav" TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_NO_SEND=1 TNFS_WEATHER=clear SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
         "$tnfs" --data "$orig" --user "$work/$1" --drive CL1 --car 3 --node 300 --screenshot "$work/$1.ppm" >"$work/out" 2>"$work/err" ||
         { echo "FAIL: $1 did not race: $(tail -3 "$work/err")" >&2; exit 1; }
 }
@@ -26,6 +26,15 @@ w, lines = map(int, h[1].split())
 print(sum(h[3][3 * (y * w + x):3 * (y * w + x) + 3] == b"\xf0\xf0\xf0" for y in range(lines // 4) for x in range(w // 3)))' "$1"; }
 [ "$(label "$work/replay_on.ppm")" -gt 100 ] || { echo "FAIL: no label on the tape" >&2; exit 1; }
 [ "$(label "$work/replay_off.ppm")" -lt 20 ] || { echo "FAIL: the label check counts the picture itself" >&2; exit 1; }
+# the pause button: the label says PAUSE ||, longer than PLAY >
+right() { python3 -I -c '
+import sys
+d = open(sys.argv[1], "rb").read()
+h = d.split(b"\n", 3)
+w, lines = map(int, h[1].split())
+print(max([x for y in range(lines // 8, lines // 5) for x in range(w // 3) if h[3][3 * (y * w + x):3 * (y * w + x) + 3] == b"\xf0\xf0\xf0"], default=0))' "$1"; }
+shot replay_pause restomod 2 100 -1 130:5
+[ "$(right "$work/replay_pause.ppm")" -gt "$(right "$work/replay_on.ppm")" ] || { echo "FAIL: no PAUSE on a paused replay" >&2; exit 1; }
 # the two strengths are two pictures
 shot replay_soft restomod 1 100
 ! cmp -s "$work/replay_soft.ppm" "$work/replay_on.ppm" || { echo "FAIL: Soft looks like Full" >&2; exit 1; }

@@ -315,10 +315,12 @@ static void label(int deck, uint8_t *marks)
 static int deck(void)
 {
     /* the race's phase and the replay control held: 1 and 2 are back and end, 3 back, 4 forward, 5 and up the play buttons */
-    CHECK(vhs_deck(1, 0) == VHS_PLAYING && vhs_deck(2, 0) == VHS_PLAYING && vhs_deck(3, 0) == VHS_CATCHING);
-    CHECK(vhs_deck(4, 0) == VHS_PAUSED && vhs_deck(4, 5) == VHS_PAUSED);
-    CHECK(vhs_deck(4, 1) == VHS_REWINDING && vhs_deck(4, 3) == VHS_REWINDING);
-    CHECK(vhs_deck(4, 2) == VHS_FORWARDING && vhs_deck(4, 4) == VHS_FORWARDING);
+    CHECK(vhs_deck(1, 0, 0) == VHS_PLAYING && vhs_deck(2, 0, 0) == VHS_PLAYING && vhs_deck(3, 0, 0) == VHS_CATCHING);
+    CHECK(vhs_deck(2, 0, 1) == VHS_PAUSED);   /* the pause button: the phase stays 2 and the tick count stands */
+    CHECK(vhs_deck(1, 0, 1) == VHS_PLAYING);
+    CHECK(vhs_deck(4, 0, 0) == VHS_PAUSED && vhs_deck(4, 5, 0) == VHS_PAUSED);
+    CHECK(vhs_deck(4, 1, 0) == VHS_REWINDING && vhs_deck(4, 3, 0) == VHS_REWINDING);
+    CHECK(vhs_deck(4, 2, 0) == VHS_FORWARDING && vhs_deck(4, 4, 0) == VHS_FORWARDING);
     static uint8_t marks[5][W / 3 * (H / 5)];
     const int states[5] = { VHS_PLAYING, VHS_CATCHING, VHS_PAUSED, VHS_REWINDING, VHS_FORWARDING };
     for (int i = 0; i < 5; i++) label(states[i], marks[i]);
