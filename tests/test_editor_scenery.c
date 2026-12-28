@@ -121,6 +121,25 @@ static void test_build(const char *generic)
     release(&t);
 }
 
+/* a textured 2 x 2 m wall in `dir`: wall.obj, wall.mtl, wall.png */
+static void write_wall(const char *dir)
+{
+    char png_path[256], mtl_path[256], obj_path[256];
+    snprintf(png_path, sizeof png_path, "%s/wall.png", dir);
+    snprintf(mtl_path, sizeof mtl_path, "%s/wall.mtl", dir);
+    snprintf(obj_path, sizeof obj_path, "%s/wall.obj", dir);
+    uint8_t red[16 * 16 * 4], *png = NULL;
+    for (int i = 0; i < 16 * 16; ++i) red[4 * i] = 200, red[4 * i + 1] = 40, red[4 * i + 2] = 40, red[4 * i + 3] = 255;
+    size_t png_len = 0;
+    CHECK(png_write_rgba(red, 16, 16, &png, &png_len) == PNG_OK);
+    FILE *picture = fopen(png_path, "wb");
+    CHECK(picture != NULL && fwrite(png, 1, png_len, picture) == png_len);
+    if (picture != NULL) fclose(picture);
+    free(png);
+    put(mtl_path, "newmtl wall\nmap_Kd wall.png\n");
+    put(obj_path, "mtllib wall.mtl\nv -1 0 0\nv 1 0 0\nv 1 2 0\nv -1 2 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl wall\nf 1/1 2/2 3/3 4/4\n");
+}
+
 /* a model of the author's own on a from-scratch track: kept in the project the way a track kit keeps one, in the art Build packs, placed like a picture */
 static void test_model(const char *generic)
 {
@@ -134,16 +153,7 @@ static void test_model(const char *generic)
     Project p;
     Trace t;
     CHECK(project_open("scenery_model", &p, &t, why, sizeof why));
-    uint8_t red[16 * 16 * 4], *png = NULL;
-    for (int i = 0; i < 16 * 16; ++i) red[4 * i] = 200, red[4 * i + 1] = 40, red[4 * i + 2] = 40, red[4 * i + 3] = 255;
-    size_t png_len = 0;
-    CHECK(png_write_rgba(red, 16, 16, &png, &png_len) == PNG_OK);
-    FILE *picture = fopen("scenery_model/wall.png", "wb");
-    CHECK(picture != NULL && fwrite(png, 1, png_len, picture) == png_len);
-    if (picture != NULL) fclose(picture);
-    free(png);
-    put("scenery_model/wall.mtl", "newmtl wall\nmap_Kd wall.png\n");
-    put("scenery_model/wall.obj", "mtllib wall.mtl\nv -1 0 0\nv 1 0 0\nv 1 2 0\nv -1 2 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl wall\nf 1/1 2/2 3/3 4/4\n");
+    write_wall("scenery_model");
     TrackSceneryPicture pictures[TRACK_SCENERY_PICTURES_MAX];
     CHECK_EQ_INT(project_art_add_model("scenery_model", generic, "scenery_model/none.obj", why, sizeof why), -1);
     CHECK(why[0] != '\0');
@@ -348,6 +358,46 @@ static void test_app(const char *generic)
     free(a);
 }
 
+/* the panel's «Add the model»: the model is the picture to place, a click places it, Build takes it */
+static void test_app_model(const char *generic)
+{
+    char why[512] = "", zip[1024] = "", note[APP_MSG];
+    remove("scenery-app-model/trace.json");
+    for (int k = 0; k < TRACK_SCENERY_MODELS_MAX; ++k) {
+        char old[64];
+        snprintf(old, sizeof old, "scenery-app-model/stage1/objects/%02d.pair", k);
+        (void)remove(old);
+    }
+    CHECK(project_create("scenery-app-model", "scenery-app-model", generic, why, sizeof why));
+    App *a = calloc(1, sizeof *a);
+    CHECK(a != NULL && app_open(a, "scenery-app-model", "./tnfs", "", generic));
+    if (a == NULL) return;
+    app_recompute(a);
+    write_wall("scenery-app-model");
+    CHECK_EQ_INT(app_scenery_models(a), 0);
+    snprintf(a->kit_obj, sizeof a->kit_obj, "scenery-app-model/none.obj");
+    a->status[0] = '\0';
+    CHECK(!app_scenery_add_model(a));
+    CHECK(a->status[0] != '\0');
+    CHECK_EQ_INT(app_scenery_models(a), 0);
+    snprintf(a->kit_obj, sizeof a->kit_obj, "scenery-app-model/wall.obj");
+    CHECK(app_scenery_add_model(a));
+    CHECK_EQ_INT(app_scenery_models(a), 1);
+    CHECK_EQ_INT(a->scenery_picture, TRACK_SCENERY_BITMAPS_MAX);
+    CHECK_EQ_INT(app_scenery_pictures(a), 6);   /* the flat ones, as before */
+    CHECK_EQ_INT(a->live_art_count, TRACK_SCENERY_BITMAPS_MAX + 1);
+    CHECK(app_scenery_has_picture(a, 0) && app_scenery_has_picture(a, TRACK_SCENERY_BITMAPS_MAX));
+    CHECK(!app_scenery_has_picture(a, 6) && !app_scenery_has_picture(a, TRACK_SCENERY_BITMAPS_MAX + 1));
+    const double x = a->nodes[20].position[0] / 65536.0, z = a->nodes[20].position[2] / 65536.0;
+    CHECK(app_scenery_click(a, x + 9, z, 3));
+    CHECK(a->trace.scenery_count == 1 && a->trace.scenery[0].picture == TRACK_SCENERY_BITMAPS_MAX);
+    CHECK(!app_scenery_note(a, note, sizeof note));
+    CHECK(app_save(a));
+    CHECK(build_project("scenery-app-model", &a->project, &a->trace, zip, sizeof zip, why, sizeof why));
+    app_free(a);
+    free(a);
+}
+
 int main(int argc, char **argv)
 {
     char why[256] = "";
@@ -397,7 +447,7 @@ int main(int argc, char **argv)
     open_fails("{\"node\": 2, \"picture\": 128}", "picture");
     open_fails("{\"node\": 2, \"picture\": 0, \"side_m\": 101}", "side_m");
     test_ops();
-    if (argc > 1) test_build(argv[1]), test_model(argv[1]), test_app(argv[1]);
+    if (argc > 1) test_build(argv[1]), test_model(argv[1]), test_app(argv[1]), test_app_model(argv[1]);
     else CHECK(0);
     return TEST_REPORT();
 }

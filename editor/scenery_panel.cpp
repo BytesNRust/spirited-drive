@@ -41,7 +41,7 @@ void thumbs_of(const App *a)
 const Thumb &thumb(SDL_Renderer *ren, const TrackTexSet *art, int picture)
 {
     Thumb &t = g_thumb[picture];
-    if (t.tried || art == nullptr) return t;
+    if (t.tried || art == nullptr || picture >= TRACK_SCENERY_BITMAPS_MAX) return t;   // a model has no miniature
     t.tried = true;
     char name[TRACK_TEX_NAME];
     snprintf(name, sizeof name, "scenery_%02d", picture);
@@ -58,6 +58,13 @@ const Thumb &thumb(SDL_Renderer *ren, const TrackTexSet *art, int picture)
     return t;
 }
 
+// "3" for a flat picture, "Model 1" for one of the track's own 3D models
+void name_of(char *out, size_t cap, int picture)
+{
+    if (picture >= TRACK_SCENERY_BITMAPS_MAX) snprintf(out, cap, "Model %d", picture - TRACK_SCENERY_BITMAPS_MAX + 1);
+    else snprintf(out, cap, "%d", picture + 1);
+}
+
 // a picture at `height` points, its size in the world as the tip
 void image(const Thumb &t, float height)
 {
@@ -69,26 +76,36 @@ void image(const Thumb &t, float height)
     ImGui::SetItemTooltip("%.1f m wide, %.1f m tall", (double)t.w / TRACK_SCENERY_PX_PER_M, (double)t.h / TRACK_SCENERY_PX_PER_M);
 }
 
-// the picture's number and its miniature, as a combo; true when another was chosen
+// one line of the combo; true when chosen
+bool picture_row(SDL_Renderer *ren, App *a, int i, int *picture)
+{
+    ImGui::PushID(i);
+    char label[24];
+    name_of(label, sizeof label, i);
+    const float row = 2 * ImGui::GetTextLineHeight();
+    const bool chose = ImGui::Selectable(label, i == *picture, 0, ImVec2(0, row));
+    if (chose) *picture = i;
+    char probe[32];
+    snprintf(probe, sizeof probe, "scenery_picture_%d", i);
+    ui_probe(probe);
+    if (i < TRACK_SCENERY_BITMAPS_MAX) {
+        ImGui::SameLine(3 * ImGui::GetFontSize());
+        image(thumb(ren, app_scenery_art(a), i), row);
+    }
+    ImGui::PopID();
+    return chose;
+}
+
+// the picture's number and its miniature, as a combo (the models after the pictures); true when another was chosen
 bool picture_combo(SDL_Renderer *ren, App *a, const char *id, int *picture)
 {
-    const int count = app_scenery_pictures(a);
+    const int count = app_scenery_pictures(a), models = app_scenery_models(a);
     char label[24];
-    snprintf(label, sizeof label, "%d", *picture + 1);
+    name_of(label, sizeof label, *picture);
     bool changed = false;
     if (ImGui::BeginCombo(id, label, ImGuiComboFlags_HeightLargest)) {   // every picture in sight
-        for (int i = 0; i < count && i < TRACK_SCENERY_BITMAPS_MAX; ++i) {
-            ImGui::PushID(i);
-            snprintf(label, sizeof label, "%d", i + 1);
-            const float row = 2 * ImGui::GetTextLineHeight();
-            if (ImGui::Selectable(label, i == *picture, 0, ImVec2(0, row))) *picture = i, changed = true;
-            char probe[32];
-            snprintf(probe, sizeof probe, "scenery_picture_%d", i);
-            ui_probe(probe);
-            ImGui::SameLine(3 * ImGui::GetFontSize());
-            image(thumb(ren, app_scenery_art(a), i), row);
-            ImGui::PopID();
-        }
+        for (int i = 0; i < count && i < TRACK_SCENERY_BITMAPS_MAX; ++i) changed |= picture_row(ren, a, i, picture);
+        for (int i = 0; i < models; ++i) changed |= picture_row(ren, a, TRACK_SCENERY_BITMAPS_MAX + i, picture);
         ImGui::EndCombo();
     }
     return changed;
@@ -116,7 +133,9 @@ void list(App *a, SDL_Renderer *ren)
             if (ImGui::Selectable(label, a->scenery_sel == i, ImGuiSelectableFlags_SpanAllColumns)) a->scenery_sel = i;
             if (i == 0) ui_probe("scenery_row0");
             ImGui::TableNextColumn();
-            ImGui::Text("%d", it.picture + 1);
+            char name[24];
+            name_of(name, sizeof name, it.picture);
+            ImGui::TextUnformatted(name);
             ImGui::SameLine();
             image(thumb(ren, app_scenery_art(a), it.picture), ImGui::GetTextLineHeight());
             if (i == 0) ui_probe("scenery_list_picture");
@@ -139,14 +158,32 @@ bool number(const char *label, const char *probe, double *value, double most, do
     return changed;
 }
 
+// the track's own 3D models: the same field and button as a retouched track's (kit_scenery_panel.cpp)
+void add_model(App *a)
+{
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
+    ImGui::InputText("##scenery_model", a->kit_obj, sizeof a->kit_obj);
+    ui_probe("scenery_model");
+    ImGui::SameLine();
+    if (ImGui::Button("Choose...")) a->import_dialog = 5;
+    ImGui::BeginDisabled(a->kit_obj[0] == '\0');
+    if (ImGui::Button("Add the model")) app_scenery_add_model(a);
+    ui_probe("scenery_add_model");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    help_marker("An OBJ file, its MTL and PNG pictures beside it, in metres, up to 1000 polygons and 200 m across. A track takes 64 3D models.");
+}
+
 void chosen(App *a, SDL_Renderer *ren)
 {
     TrackSceneryItem &it = a->trace.scenery[a->scenery_sel];
     bool changed = false;
     ImGui::SetNextItemWidth(-7 * ImGui::GetFontSize());
     changed |= picture_combo(ren, a, "Picture", &it.picture);
-    image(thumb(ren, app_scenery_art(a), it.picture), 3 * ImGui::GetTextLineHeight());
-    ui_probe("scenery_chosen_picture");
+    if (it.picture < TRACK_SCENERY_BITMAPS_MAX) {   // a model has no miniature
+        image(thumb(ren, app_scenery_art(a), it.picture), 3 * ImGui::GetTextLineHeight());
+        ui_probe("scenery_chosen_picture");
+    }
     ImGui::SetNextItemWidth(-7 * ImGui::GetFontSize());
     if (ImGui::InputInt("Point", &it.node, 1, 10)) {
         changed = true;
@@ -176,8 +213,8 @@ void scenery_panel(App *a, SDL_Renderer *ren)
         const int pictures = app_scenery_pictures(a);
         thumbs_of(a);
         if (a->scenery_sel >= a->trace.scenery_count) a->scenery_sel = -1;
-        if (a->scenery_picture >= pictures) a->scenery_picture = 0;
-        if (pictures == 0) {
+        if (!app_scenery_has_picture(a, a->scenery_picture)) a->scenery_picture = 0;
+        if (pictures == 0 && app_scenery_models(a) == 0) {
             ImGui::TextWrapped("The track's art has no scenery pictures.");
         } else {
             bool place = a->scenery_place != 0;
@@ -191,6 +228,7 @@ void scenery_panel(App *a, SDL_Renderer *ren)
             ImGui::SameLine();
             image(thumb(ren, app_scenery_art(a), a->scenery_picture), 2 * ImGui::GetTextLineHeight());
         }
+        add_model(a);
         ImGui::Text("%d / %d objects", a->trace.scenery_count, (int)TRI_SCENERY_MAX);
         if (a->trace.scenery_count > 0) list(a, ren);
         if (a->scenery_sel >= 0 && a->scenery_sel < a->trace.scenery_count) {
