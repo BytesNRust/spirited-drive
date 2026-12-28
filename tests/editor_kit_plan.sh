@@ -37,8 +37,12 @@ run "patience:5,kit-plan,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:
 roofs=$(sed -n 's/^kit plan: stage 1 .* roof \([0-9]*\)$/\1/p' "$work/log" | tr '\n' ' ')
 echo "$roofs" | awk '{ exit !(NF == 3 && $2 == $1 + 11 && $3 == $1) }' || fail "the plan does not show the roofed stretch: '$roofs' $(grep -i '^kit plan' "$work/log")"
 
+# the edges (walls, shoulders, kinds, ground, fences) are typed on the Edges and scenery step, as on a track drawn from nothing: not on the Card
+run "patience:5,ui-click:step_Card,patience:5,ui-click:kit_road_left_wall" && fail "the walls are still on the Card step"
+edges="ui-click:step_Edges and scenery,patience:5,ui-click:kit_road_edges,patience:5"
+
 # a stretch picked by its node numbers, its left wall typed, then Undo
-run "patience:5,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:kit_road_to,ui-text:20,key:Return,kit-road,ui-click:kit_road_left_wall,ui-text:9.5,key:Return,patience:5,kit-road,undo,patience:5,kit-road" ||
+run "patience:5,$edges,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:kit_road_to,ui-text:20,key:Return,kit-road,ui-click:kit_road_left_wall,ui-text:9.5,key:Return,patience:5,kit-road,undo,patience:5,kit-road" ||
     fail "editing a stretch: $(tail -5 "$work/log")"
 [ "$(grep -c '^kit road: from 10 to 20 ' "$work/log")" -eq 3 ] || fail "the stretch was not picked: $(grep -i 'kit road' "$work/log")"
 grep '^kit road:' "$work/log" | sed -n 1p | grep -q 'changed 0$' || fail "an untouched road reads as changed: $(grep 'kit road' "$work/log")"
@@ -46,7 +50,7 @@ grep '^kit road:' "$work/log" | sed -n 2p | grep -q 'left-wall 9.500 .*changed 1
 grep '^kit road:' "$work/log" | sed -n 3p | grep -q 'changed 0$' || fail "Undo did not take it back: $(grep 'kit road' "$work/log")"
 
 # the lanes of the stretch typed
-run "patience:5,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:kit_road_to,ui-text:20,key:Return,ui-click:kit_road_left_lanes,ui-text:3,key:Return,patience:5,kit-road" ||
+run "patience:5,ui-click:step_Card,patience:5,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:kit_road_to,ui-text:20,key:Return,ui-click:kit_road_left_lanes,ui-text:3,key:Return,patience:5,kit-road" ||
     fail "editing the lanes: $(tail -5 "$work/log")"
 grep -q '^kit road: from 10 to 20 .* lanes 3 ' "$work/log" || fail "the typed lanes did not reach the stretch: $(grep 'kit road' "$work/log")"
 

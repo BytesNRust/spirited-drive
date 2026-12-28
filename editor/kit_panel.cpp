@@ -300,20 +300,51 @@ void splice_buttons(App *a, const KitPlan &p)
     if (p.splices > 0) ImGui::Text("Built road  %d nodes (%d before cuts and repeats)", p.built_nodes, p.nodes);
 }
 
-void stretch_rows(App *a, const KitPlan &p)
+// the edges of the road (walls, shoulders, their kinds, the ground past them, fences): the Edges and scenery step's; the rest of the stretch is the Card's
+bool edge_field(int f)
+{
+    return f != KIT_ROAD_LEFT_LANES && f != KIT_ROAD_RIGHT_LANES && f != KIT_ROAD_PROPERTY && f < KIT_ROAD_SPEED_LIMIT;
+}
+
+// the fields of one of the two steps, four to a line
+void field_rows(App *a, const KitPlan &p, bool edges, float width)
 {
     static const char *const LABEL[KIT_ROAD_TEXTURE] = { "Left wall (m)", "Right wall (m)", "Left shoulder (m)", "Right shoulder (m)", "Left lanes", "Right lanes",
                                                         "Left wall kind", "Right wall kind", "Left ground", "Right ground", "Road property",
                                                         "Left fence", "Right fence", "Low fence", "Fence picture", "Speed limit (m/s)", "Chase speed (m/s)", "Speed cap (m/s)" };
+    for (int f = 0, shown = 0; f < KIT_ROAD_TEXTURE; ++f) {
+        if (edge_field(f) != edges) continue;
+        if (shown++ % 4 != 0) ImGui::SameLine();
+        stretch_value(a, p, (KitRoadField)f, width);
+        ImGui::SameLine();
+        ImGui::TextUnformatted(LABEL[f]);
+    }
+}
+
+void edge_rows(App *a, const KitPlan &p)
+{
+    const bool open = ImGui::CollapsingHeader("Edges of the picked stretch");
+    ui_probe("kit_road_edges");
+    if (!open) return;
+    const float width = ImGui::GetFontSize() * 5;
+    stretch_ends(a, p, width);
+    ImGui::SameLine();
+    help_marker("The nodes are the plan's; what is typed here goes to every node of the stretch. Wall kind 0 is an open wall in a crash. Ground is what is past the shoulder. "
+                "A fence is of segments of 4 nodes, so a pick changes every segment it touches: 0 none or 1 there, low or tall for both sides, with one of 32 pictures. "
+                "A changed road starts the track's records anew.");
+    field_rows(a, p, true, width);
+}
+
+void stretch_rows(App *a, const KitPlan &p)
+{
     const float width = ImGui::GetFontSize() * 5;
     stretch_ends(a, p, width);
     ImGui::SameLine();
     help_marker("Click the road in the plan to pick a node, Shift+click to stretch the pick to another. Drive from here runs a time trial from the stretch's first node, with the car of the Drive dialog. "
                 "The road's shape is changed on the Layout step, and the plan keeps the road's own nodes: red is cut, violet repeated, the thin line the road that will be built. What is typed below goes to every node of the stretch. A changed road "
-                "starts the track's records anew.\nWall kind 0 is an open wall in a crash. Ground is what is past the shoulder. Road property: 4 a roof (tunnel), "
+                "starts the track's records anew. Walls, shoulders and fences are on the Edges and scenery step.\nRoad property: 4 a roof (tunnel), "
                 "5 an open wall, 7, 9, 12 and 13 closed in. The plan marks a road's own roof in brown, a tunnel of the light file in blue.\n"
-                "Fence and speeds are of segments of 4 nodes: a pick changes every segment it touches. A fence is 0 none or 1 there, low or tall for both sides, with one of "
-                "32 pictures. Speeds are the computer drivers'.");
+                "Speeds are of segments of 4 nodes: a pick changes every segment it touches. They are the computer drivers'.");
     ImGui::SameLine();
     drive_button(a);
     if (a->kit_info.looks_like[0] != '\0') {
@@ -326,12 +357,7 @@ void stretch_rows(App *a, const KitPlan &p)
         ImGui::EndDisabled();
     }
     if (p.splices > 0) ImGui::Text("Built road  %d nodes (%d before cuts and repeats)", p.built_nodes, p.nodes);
-    for (int f = 0; f < KIT_ROAD_TEXTURE; ++f) {
-        if (f % 4 != 0) ImGui::SameLine();
-        stretch_value(a, p, (KitRoadField)f, width);
-        ImGui::SameLine();
-        ImGui::TextUnformatted(LABEL[f]);
-    }
+    field_rows(a, p, false, width);
     texture_rows(a, p, width);
     terrain_rows(a, p);
 }
@@ -534,6 +560,7 @@ void plan_view(App *a)
     const bool layout = std::strcmp(step_nav_active(a), "Layout") == 0;
     const bool card = !objects && !layout;
     if (card) stretch_rows(a, *p);
+    if (objects) edge_rows(a, *p);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     ImVec2 size = ImGui::GetContentRegionAvail();
     if (size.x < 1) return;   // no height left is a scroll, not no plan
