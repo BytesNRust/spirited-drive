@@ -6,6 +6,7 @@
 #define TNFS_ROAD_REDRAW_H
 
 #include "formats/road_path.h"
+#include "formats/road_reshape.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -21,5 +22,23 @@ typedef struct {
 /* The new TRI in *out (malloc'd, *out_size bytes). 0 with `err` and *out NULL: the stretch, the line's limits (road_path.h), or a TRI that cannot
  * take it. */
 int road_redraw(const uint8_t *tri, size_t size, const RoadRedraw *by, uint8_t **out, size_t *out_size, ExchangeError *err);
+
+/* The stretches a track kit draws anew (stage<n>/redraw.tsv): "redraw FIRST LAST [X Z ...]" a line, '#' a comment. Nodes are the road's before any of them
+ * (its tables'), so they do not overlap; two may share an end. */
+enum { ROAD_REDRAWS_MAX = 8 };
+#define KIT_REDRAW_FILE "redraw.tsv"
+
+typedef struct {
+    int count;
+    RoadRedraw redraw[ROAD_REDRAWS_MAX];
+} RoadRedrawList;
+
+int road_redraw_parse(const char *text, size_t len, RoadRedrawList *list, ExchangeError *err);
+size_t road_redraw_format(const RoadRedrawList *list, char *out, size_t cap);   /* 0 when it does not fit */
+
+/* The whole list on the road in *tri (malloc'd, replaced), from the last stretch back. added[i]: the nodes stretch i gained (or lost), for the light and places
+ * lines (road_reshape_renumber, the last stretch first). The cuts and repeats of `splices` (same numbering; may be NULL) move with the road; one that touches a
+ * stretch is refused. 0 with `err` and everything untouched. */
+int road_redraw_apply(uint8_t **tri, size_t *size, const RoadRedrawList *list, RoadReshapeList *splices, int *added, ExchangeError *err);
 
 #endif

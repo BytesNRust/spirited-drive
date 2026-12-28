@@ -4,6 +4,7 @@
 
 #include "formats/mod_ini.h"
 #include "formats/resource_exchange.h"
+#include "formats/road_redraw.h"
 #include "formats/road_reshape.h"
 #include "formats/tri.h"
 #include "formats/track_kit_paths.h"
@@ -263,6 +264,31 @@ static int build_part(const char *kit, const TrackKitPart *part, const char *ste
     return ok;
 }
 
+/* the built light and places files of `root`, one of `text`'s two functions over each */
+typedef char *(*Renumber)(const void *context, const char *text, size_t len, size_t *out_len);
+
+static int renumber_ports(const char *root, FileSet *out, Renumber with, const void *context, ExchangeError *err)
+{
+    for (int part = 0; part < TRACK_KIT_PART_COUNT; ++part) {
+        if (!TRACK_KIT_PARTS[part].port || TRACK_KIT_PARTS[part].tree) continue;
+        char rel[PATH_MAX];
+        snprintf(rel, sizeof rel, TRACK_KIT_PARTS[part].piece, root);
+        for (size_t i = 0; i < out->count; ++i) {
+            SetFile *file = &out->file[i];
+            if (strcmp(file->name, rel) != 0) continue;
+            size_t len = 0;
+            char *text = with(context, (const char *)file->data, file->size, &len);
+            if (text == NULL) return exchange_fail(err, "out of memory"), 0;
+            free(file->data);
+            file->data = (uint8_t *)text;
+            file->size = len;
+        }
+    }
+    return 1;
+}
+
+static char *renumber_spliced(const void *list, const char *text, size_t len, size_t *out_len) { return road_reshape_remap(list, text, len, out_len); }
+
 /* the list's cuts and inserts (formats/road_reshape.h) made on the built road; the light and places files built beside it, keyed by node, follow */
 static int splice_road(SetFile *road, const RoadReshapeList *list, const char *root, FileSet *out, ExchangeError *err)
 {
@@ -273,20 +299,39 @@ static int splice_road(SetFile *road, const RoadReshapeList *list, const char *r
     free(road->data);
     road->data = made;
     road->size = made_size;
-    for (int part = 0; part < TRACK_KIT_PART_COUNT; ++part) {
-        if (!TRACK_KIT_PARTS[part].port || TRACK_KIT_PARTS[part].tree) continue;
-        char rel[PATH_MAX];
-        snprintf(rel, sizeof rel, TRACK_KIT_PARTS[part].piece, root);
-        for (size_t i = 0; i < out->count; ++i) {
-            SetFile *file = &out->file[i];
-            if (strcmp(file->name, rel) != 0) continue;
-            size_t len = 0;
-            char *text = road_reshape_remap(list, (const char *)file->data, file->size, &len);
-            if (text == NULL) return exchange_fail(err, "out of memory"), 0;
-            free(file->data);
-            file->data = (uint8_t *)text;
-            file->size = len;
-        }
+    return renumber_ports(root, out, renumber_spliced, list, err);
+}
+
+typedef struct { const RoadRedraw *by; int added; } Redrawn;
+
+static char *renumber_redrawn(const void *context, const char *text, size_t len, size_t *out_len)
+{
+    const Redrawn *r = context;
+    return road_reshape_renumber(text, len, r->by->first, r->by->last, r->added, out_len);
+}
+
+/* stage n's stretches drawn anew (formats/road_redraw.h) on the built road; the light and places lines follow, and so do `splices`' cuts and repeats */
+static int redraw_road(const char *kit, int n, SetFile *road, RoadReshapeList *splices, const char *root, FileSet *out, ExchangeError *err)
+{
+    char source[PATH_MAX], path[PATH_MAX];
+    snprintf(source, sizeof source, "stage%d/%s", n, KIT_REDRAW_FILE);
+    if (!fsio_find_ci(kit, source, path, sizeof path)) return 1;
+    size_t len = 0;
+    uint8_t *text = fsio_read_file(path, &len, err);
+    if (text == NULL) return 0;
+    RoadRedrawList list;
+    ExchangeError why = { { 0 } };
+    int added[ROAD_REDRAWS_MAX] = { 0 }, done[ROAD_REDRAWS_MAX] = { 0 };
+    const int ok = road_redraw_parse((const char *)text, len, &list, &why) && road_redraw_apply(&road->data, &road->size, &list, splices, added, &why);
+    free(text);
+    if (!ok) return exchange_fail(err, "%s: %s", source, why.message), 0;
+    for (int step = 0; step < list.count; ++step) {   /* the last stretch first: the earlier ones' nodes keep their numbers */
+        int next = -1;
+        for (int i = 0; i < list.count; ++i)
+            if (!done[i] && (next < 0 || list.redraw[i].first > list.redraw[next].first)) next = i;
+        done[next] = 1;
+        const Redrawn r = { &list.redraw[next], added[next] };
+        if (!renumber_ports(root, out, renumber_redrawn, &r, err)) return 0;
     }
     return 1;
 }
@@ -297,18 +342,18 @@ static int reshape_road(const char *kit, const char *stem, int n, FileSet *out, 
 {
     char source[PATH_MAX], path[PATH_MAX], rel[PATH_MAX], root[16];
     snprintf(source, sizeof source, "stage%d/%s", n, KIT_RESHAPE_FILE);
-    if (!fsio_find_ci(kit, source, path, sizeof path)) return 1;
+    snprintf(root, sizeof root, "%s%d", stem, n);
+    snprintf(rel, sizeof rel, TRACK_KIT_PARTS[0].piece, root);
+    SetFile *road = NULL;
+    for (size_t i = 0; i < out->count; ++i)
+        if (strcmp(out->file[i].name, rel) == 0) road = &out->file[i];
+    if (!fsio_find_ci(kit, source, path, sizeof path)) return road == NULL || redraw_road(kit, n, road, NULL, root, out, err);
     size_t len = 0;
     uint8_t *text = fsio_read_file(path, &len, err);
     if (text == NULL) return 0;
     RoadReshapeList list;
     RoadReshapeReport report;
     ExchangeError why = { { 0 } };
-    snprintf(root, sizeof root, "%s%d", stem, n);
-    snprintf(rel, sizeof rel, TRACK_KIT_PARTS[0].piece, root);
-    SetFile *road = NULL;
-    for (size_t i = 0; i < out->count; ++i)
-        if (strcmp(out->file[i].name, rel) == 0) road = &out->file[i];
     /* the base's speeds: a segment whose table row differs was set by hand */
     char base_rel[PATH_MAX], base_path[PATH_MAX];
     snprintf(base_rel, sizeof base_rel, "base/%d/%s", n, TRACK_KIT_PARTS[0].base);
@@ -321,10 +366,12 @@ static int reshape_road(const char *kit, const char *stem, int n, FileSet *out, 
         return 0;
     }
     const int ok = road != NULL && road_reshape_parse((const char *)text, len, &list, &why) &&
-                   road_reshape_apply(road->data, road->size, &list, base + TRI_SPEEDS_OFFSET, &report, &why) && splice_road(road, &list, root, out, &why);
+                   road_reshape_apply(road->data, road->size, &list, base + TRI_SPEEDS_OFFSET, &report, &why);
     free(text);
     free(base);
     if (!ok) { exchange_fail(err, "stage%d/%s", n, why.message); return 0; }
+    if (!redraw_road(kit, n, road, &list, root, out, err)) return 0;
+    if (!splice_road(road, &list, root, out, &why)) { exchange_fail(err, "stage%d/%s", n, why.message); return 0; }
     if (report.slowed > 0)
         printf("%s: the curve at node %d is tighter than the track's: the computer drivers' speed is lowered on %d segments\n", source, report.tighter_node, report.slowed);
     if (report.kept_node >= 0)

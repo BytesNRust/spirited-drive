@@ -177,6 +177,47 @@ static void test_keeps_its_cross_section(uint8_t *base, size_t size)
     free(out);
 }
 
+/* the kit's list: lines of text, applied to the road from the last stretch back, the cuts and repeats after a stretch moved with it */
+static void test_the_list(const uint8_t *base, size_t size)
+{
+    static const char text[] = "# drawn anew\nredraw 20 60 45 240\nredraw 68 100 20 500\n";
+    RoadRedrawList list;
+    ExchangeError err = { { 0 } };
+    CHECK(road_redraw_parse(text, sizeof text - 1, &list, &err));
+    CHECK_EQ_INT(list.count, 2);
+    char again[256];
+    const size_t n = road_redraw_format(&list, again, sizeof again);
+    RoadRedrawList back;
+    CHECK(n > 0 && road_redraw_parse(again, n, &back, &err) && back.count == 2 && back.redraw[1].through[0].z == 500);
+
+    uint8_t *tri = malloc(size);
+    CHECK(tri != NULL);
+    if (tri == NULL) return;
+    memcpy(tri, base, size);
+    size_t tri_size = size;
+    RoadReshapeList splices = { .splice_count = 2, .splice = { { 8, -4 }, { 108, 8 } } };
+    int added[ROAD_REDRAWS_MAX] = { 0, 0 };
+    CHECK(road_redraw_apply(&tri, &tri_size, &list, &splices, added, &err));
+    Tri t;
+    CHECK(tri_open(&t, tri, tri_size) == TRI_OK);
+    CHECK_EQ_INT((int)t.node_count, SEGMENTS * 4 + added[0] + added[1]);
+    CHECK_EQ_INT(splices.splice[0].at, 8);
+    CHECK_EQ_INT(splices.splice[1].at, 108 + added[0] + added[1]);
+    free(tri);
+
+    tri = malloc(size);
+    if (tri == NULL) return;
+    memcpy(tri, base, size);
+    tri_size = size;
+    splices = (RoadReshapeList){ .splice_count = 1, .splice = { { 40, -8 } } };   /* cuts inside the stretch */
+    CHECK(!road_redraw_apply(&tri, &tri_size, &list, &splices, added, &err));
+    CHECK(tri_size == size && memcmp(tri, base, size) == 0);
+    free(tri);
+
+    static const char *const bad[] = { "redraw 20\n", "redraw 20 60 1\n", "redraw 20 60\nredraw 40 80\n", "draw 20 60\n" };
+    for (int i = 0; i < 4; ++i) CHECK(!road_redraw_parse(bad[i], strlen(bad[i]), &list, &err));
+}
+
 static void refused(const uint8_t *base, size_t size, RoadRedraw by)
 {
     uint8_t *out = NULL;
@@ -209,6 +250,7 @@ int main(void)
     base[4] = 0;
     test_on_a_hill(base, size);
     test_lines_renumbered();
+    test_the_list(base, size);
     test_keeps_its_cross_section(base, size);
     free(base);
     return TEST_REPORT();
