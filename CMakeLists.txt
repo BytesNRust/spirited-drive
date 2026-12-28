@@ -4707,6 +4707,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(pedals_hud_shot PROPERTIES TIMEOUT 300)
         add_test(NAME warrior_mirror_hires COMMAND sh ${CMAKE_SOURCE_DIR}/tests/warrior_mirror_hires.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/warrior_mirror_hires)   # the Warrior's dash mirror at the render scale, not the 640 picture doubled (issue 57)
         set_tests_properties(warrior_mirror_hires PROPERTIES TIMEOUT 300)
+        add_test(NAME mirror_night_fill_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/mirror_night_fill_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(mirror_night_fill_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         if(TARGET test_editor_light_compare)
             add_test(NAME editor_light_compare_game COMMAND test_editor_light_compare ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)   # the Track light comparison against the real game
             set_tests_properties(editor_light_compare_game PROPERTIES TIMEOUT 600)

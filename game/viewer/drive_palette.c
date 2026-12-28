@@ -9,6 +9,7 @@
 #include "game/race/car_colours.h"
 #include "game/race/hud_colours.h"
 #include "game/sys/port_log.h"
+#include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
 #include "game/race/lamp_emissive.h"
 #include "game/race/police_lights.h"
@@ -472,6 +473,14 @@ static void keep_hud_colours(DriveHud *hud, const RacePalette *p, const uint8_t 
     if (hud->units_bank != NULL) hud_bank_keep(p, at_hud, hud->units_bank);
 }
 
+/* port (night): 0044bddc fills the mirror's sky with the HUD's grey where the stretch behind is covered, which at night looks like day; Restomod takes a quarter of it */
+static void darken_mirror_fill(DriveHud *hud, const uint8_t rgb[768])
+{
+    if (!drive_light_night() || port_settings_profile() != PROFILE_RESTOMOD) return;
+    const uint8_t *grey = rgb + 3 * (hud->mirror.enclosed_colour & 0xff);
+    hud->mirror.enclosed_colour = (uint32_t)palette_nearest(rgb, palette_usable(), grey[0] / 4, grey[1] / 4, grey[2] / 4);
+}
+
 int drive_palette_build(const RaceState *race, const Chunk *fam, CarLoad *const cars[RACE_CARS], uint8_t *carpal,
                         DriveHud *hud, const DrivePaletteLate *late, const RacePaletteTint *tint, uint8_t rgb[768])
 {
@@ -518,6 +527,7 @@ int drive_palette_build(const RaceState *race, const Chunk *fam, CarLoad *const 
     night_lamps(&p, race, cars, fam, &terrain, track, hud != NULL && hud->cockpit_ready ? hud->cockpit.bank : NULL, hud != NULL && hud->ready ? hud->shade : NULL);
     if (hud != NULL && hud->ready) keep_hud_colours(hud, &p, at_hud);
     palette_finish(&p, hud, late, fitted, before_fit, rgb);
+    if (hud != NULL && hud->ready) darken_mirror_fill(hud, rgb);
     return 1;
 }
 #undef p
