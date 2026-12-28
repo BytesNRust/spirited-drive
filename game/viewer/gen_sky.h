@@ -33,6 +33,9 @@ void gen_sky_deck(GenSkyDeck *deck, const uint8_t *cover);
 
 /* `ref`'s hue at the brightness of `today`, into `out`; `today` itself when `ref` is black */
 void gen_sky_hue(const uint8_t today[3], const uint8_t ref[3], uint8_t out[3]);
+/* the rain's covered sky at dawn and dusk: gen_sky_hue at a third of its saturation, then weighed so that the hour's light shows it as a warm grey,
+ * dusk a little cooler than dawn */
+void gen_sky_warm_grey(GenSkyHour hour, const uint8_t today[3], const uint8_t ref[3], uint8_t out[3]);
 /* how much of the pixel at (dx, dy) from its middle a disc of radius r covers: 0..255 */
 int gen_sky_disc(int dx, int dy, int r);
 

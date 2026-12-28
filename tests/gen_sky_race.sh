@@ -174,7 +174,7 @@ export TNFS_MIRROR=1
 frame mirrored restomod 0
 unset TNFS_MIRROR
 grep -q 'generated sky: TR7 cut by sky_mirror' "$work"/user/logs/spirited-drive*.log || { echo "restomod: mirrored TR7 keeps the unmirrored mask"; exit 1; }
-# at dawn the covered sky of the rain takes the hue of the CD's rain sky (orange brown), not the fog colour's (olive: the dawn's tint cuts its blue)
+# at dawn the covered sky of the rain is a warm grey: red over green over blue, and far less saturated than the CD's rain sky (orange brown)
 hour=dawn cfg=weather=rain track=CL1
 frame dawn_rain restomod 0
 frame dawn_rain_plain restomod 1
@@ -186,11 +186,12 @@ def read(path):
     return int(size.split()[0]), pixels
 (width, a), (_, b) = read(sys.argv[1]), read(sys.argv[2])
 changed = [i for i in range(0, width * 3 * 400, 3) if a[i:i + 3] != b[i:i + 3]]
-def hue(p):
-    r, g, _ = (sum(p[i + c] for i in changed) / max(1, len(changed)) for c in range(3))
-    return r / max(1.0, g)
-print('dawn rain: red over green %.2f, the CD sky %.2f' % (hue(a), hue(b)))
-if len(changed) < width * 400 // 20 or abs(hue(a) - hue(b)) > 0.25:
-    sys.exit("restomod: the rain's covered sky at dawn has not the CD sky's hue")
+def mean(p):
+    return [sum(p[i + c] for i in changed) / max(1, len(changed)) for c in range(3)]
+ours, cd = mean(a), mean(b)
+saturation = lambda m: (max(m) - min(m)) / max(1.0, max(m))
+print('dawn rain: sky %d %d %d, the CD sky %d %d %d' % (*ours, *cd))
+if len(changed) < width * 400 // 20 or not ours[0] > ours[1] > ours[2] or saturation(ours) > 0.6 * saturation(cd):
+    sys.exit("restomod: the rain's covered sky at dawn is not a warm grey")
 PY
 fi
