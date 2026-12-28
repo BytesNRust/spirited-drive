@@ -43,6 +43,8 @@ int track_scenery_room(uint8_t **tri, size_t *size, int pictures, int objects, E
 
 /* Whether a record of `t` holds where `item` stands: each axis from its node within 16 bits of 1/256 m, about 128 m. */
 int track_scenery_holds(const Tri *t, const TrackSceneryItem *item);
+/* the degrees of `turn_deg` a record does not keep: it holds a turn in 256ths, so what a long model needs more than that goes into its mesh */
+double track_scenery_turn_lost(double turn_deg);
 
 /* Writes `count` items into a TRI that has no placements (the generator's): descriptor i is picture i (the flat pictures come first). 0 with `err` and the TRI untouched when an item
  * or the pictures do not fit. */

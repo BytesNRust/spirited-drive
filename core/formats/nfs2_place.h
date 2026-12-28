@@ -38,6 +38,8 @@ int nfs2_object_pair(const Nfs2Shape *shape, Nfs2Texture texture, void *context,
 /* two faces of a shape on the same places, turned against each other, are one board's two sides: they are made to share their vertices, so the game reads a
  * closed board and draws each side from its own side only (High Stakes') */
 void nfs2_one_sided_twins(Nfs2Objects *objects);
+/* the shape turned `degrees` about y, the way a placement's turn goes: x' = x cos + z sin, z' = z cos - x sin */
+void nfs2_shape_turn(Nfs2Shape *shape, double degrees);
 /* every node's edges `by_m` nearer its middle, for what may stand just inside them */
 void nfs2_narrow(Nfs2Node *road, int count, double by_m);
 #define NFS2_UNDER_M 4.5       /* what a car passes under: lower than this over the road is in the way */

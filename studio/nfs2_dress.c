@@ -429,6 +429,31 @@ static int build_kind(Nfs2Dress *d, const Nfs2Kind *kind)
 
 static int hs_scenery(Nfs2Dress *d, const double (*road)[3], int count, ExchangeError *err);
 
+static int item_of(const Nfs2Dress *d, const Tri *t, const Nfs2Chosen *c, int picture, int billboard, TrackSceneryItem *out);
+
+/* a model placed once gets the part of its turn the record drops built into its mesh: without it a long cliff swings up to a metre at its far end and
+ * opens a slit beside the next one. The stage's art is written before the objects are placed, so it is done here */
+static int turn_models(Nfs2Dress *d, const Tri *t, ExchangeError *err)
+{
+    int *uses = calloc((size_t)d->pick.kind_count + 1, sizeof *uses);
+    if (uses == NULL) return exchange_fail(err, "out of memory"), 0;
+    for (int i = 0; i < d->pick.chosen_count; ++i) ++uses[d->pick.chosen[i].kind];
+    int ok = 1;
+    for (int i = 0; ok && i < d->pick.chosen_count; ++i) {
+        const Nfs2Chosen *c = &d->pick.chosen[i];
+        const int kind = d->kind_picture[c->kind];
+        TrackSceneryItem item;
+        if (kind >= 0 || kind == INT16_MIN || uses[c->kind] != 1 || !item_of(d, t, c, 0, 0, &item)) continue;
+        Nfs2Shape *const shape = &d->objects.shapes[d->pick.kinds[c->kind].shape];
+        nfs2_shape_turn(shape, track_scenery_turn_lost(item.turn_deg));
+        Model *const m = &d->models[-1 - kind];
+        free(m->pair), m->pair = NULL;
+        ok = nfs2_object_pair(shape, object_texture, d, &m->pair, &m->len, err);
+    }
+    free(uses);
+    return ok;
+}
+
 /* which objects the stage shows, built: by the generated road's nodes, none standing on the road */
 static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, ExchangeError *err)
 {
@@ -480,6 +505,7 @@ static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, Exchang
     if (ok && (d->kind_picture = malloc(((size_t)d->pick.kind_count + 1) * sizeof *d->kind_picture)) == NULL) ok = 0, exchange_fail(err, "out of memory");
     for (int i = 0; ok && i < d->pick.kind_count; ++i) d->kind_picture[i] = build_kind(d, &d->pick.kinds[i]);
     d->models_fit = d->model_count;
+    ok = ok && turn_models(d, &t, err);
     free(road);
     free(middle);
     return ok;
