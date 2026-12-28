@@ -13,7 +13,9 @@ enum {
     TRACK_SCENERY_SIDE_MAX_M = 100,
     TRACK_SCENERY_HEIGHT_MAX_M = 50,
     TRACK_SCENERY_PICTURES_MAX = 2048,  /* the road file's descriptors (TRI_KINDS_MAX): the CD's declare 64, the engine holds these */
-    TRACK_SCENERY_BITMAPS_MAX = 64      /* flat pictures: a descriptor names one by a quarter of a byte */
+    TRACK_SCENERY_BITMAPS_MAX = 64,     /* flat pictures: a descriptor names one by a quarter of a byte */
+    TRACK_SCENERY_MODELS_MAX = 64,      /* a from-scratch track's own models: pictures from TRACK_SCENERY_BITMAPS_MAX up */
+    TRACK_SCENERY_OWN_MAX = TRACK_SCENERY_BITMAPS_MAX + TRACK_SCENERY_MODELS_MAX   /* the pictures an own track names */
 };
 
 typedef struct {

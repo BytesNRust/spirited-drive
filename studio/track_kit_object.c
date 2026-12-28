@@ -192,6 +192,23 @@ static int keep(const char *kit, int stage, int k, const uint8_t *pair, size_t p
     return 0;
 }
 
+int track_kit_object_count(const char *dir, int stage) { return object_count(dir, stage); }
+
+int track_kit_object_keep(const char *dir, int stage, const char *obj_path, const uint8_t *fam, size_t fam_len, int most, ExchangeError *err)
+{
+    const int k = object_count(dir, stage);
+    if (k >= most) return exchange_fail(err, "the track already has %d 3D models, the most it takes", k), -1;
+    uint8_t *pair = NULL, *made = NULL;
+    size_t pair_len = 0, made_len = 0;
+    char rel[64], path[PATH_MAX];
+    object_rel(rel, sizeof rel, stage, k);
+    snprintf(path, sizeof path, "%s/%s", dir, rel);
+    const int ok = pair_from(obj_path, &pair, &pair_len, err) && fam_object_add(fam, fam_len, pair, pair_len, &made, &made_len, err) &&
+                   fsio_write_file(path, pair, pair_len, 0, err);
+    free(pair), free(made);
+    return ok ? k : -1;
+}
+
 int track_kit_add_object(const char *kit, int stage, const char *obj_path, ExchangeError *err)
 {
     uint8_t *data = NULL, *pair = NULL, *table = NULL;
