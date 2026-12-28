@@ -196,7 +196,7 @@ void sun_rows(App *a)
     const int existing = light_track_get_sun(&f, time_of(a), &s);
     help_marker("The light's direction (compass: north up, the arrow points to where the light comes from), its height above the horizon, and the shadow strength: the light left in "
                 "full shadow, in percent (100 is no shadow). A part that is not ticked is the generator's own (the direction from the sky's glow). At night this is the moon, with no shadow "
-                "by default. Shadows fall only in a clear race, never in fog, rain, storm or snow. The photo follows every change.");
+                "by default. Shadows fall only in a clear race, never in fog, rain, storm or snow. The picture follows every change.");
     bool changed = false;
     sun_dial(s);
     ImGui::SameLine();

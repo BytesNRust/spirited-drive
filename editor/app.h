@@ -619,9 +619,9 @@ int app_drive_start(App *a);
 /* The Live view (live_view.h) of the open track: the project built and the session started (0 with the status saying why); polled every frame with the trace as it is (1 while
  * something is on its way, so the window goes on drawing); ended when stopped or the project is closed. No file is written while it runs. */
 int app_live_start(App *a);
-int app_live_retouch(const App *a);
+int app_live_retouch(const App *a);   /* a track Retouch: the Live view draws the original track, lit with the light being edited */
 /* a Retouch's Live view starts by itself the first time its Light step is shown; Stop is respected */
-void app_live_auto(App *a);   /* a track Retouch: the Live view draws the original track, lit with the light being edited */
+void app_live_auto(App *a);
 int app_live_poll(App *a, double now);
 void app_live_stop(App *a);
 /* a click at the game's pixel (x, y): the node drawn there is selected when the game answers */

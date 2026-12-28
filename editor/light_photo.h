@@ -85,9 +85,9 @@ typedef struct {
  * files, and the game. A job that runs is stopped first. 1, or 0 with `why` (and the state FAILED). */
 int light_photo_start(LightPhotoJob *job, const char *game, const char *cd, const char *track, char letter, unsigned node, int view, int hud, int ticks,
                       const char *file_text, size_t file_size, char *why, size_t why_cap);
-/* the made rows (LT_POINTS values) of a node in the last photo of the time `letter` of `track`, NULL when there is none */
 /* the rows a dump at `path` holds (the Live view's), kept as a photo's are; 0 when it is not whole */
 int light_photo_keep_rows(LightPhotoJob *job, const char *track, char letter, unsigned nodes, const char *path);
+/* the made rows (LT_POINTS values) of a node in the last photo of the time `letter` of `track`, NULL when there is none */
 const unsigned char *light_photo_made_rows(const LightPhotoJob *job, const char *track, char letter, unsigned node);
 /* every frame: takes the game's output and sees whether it ended. 1 while it runs; when it ends the state is DONE (the picture in `rgba`) or FAILED (`why`), and the
  * scratch folder is gone. */
