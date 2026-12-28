@@ -26,6 +26,8 @@ int port_log_open_file(const char *path);
  * (spirited-drive.log, its numbered runs, -unclean, -second and -command) move in on the way, with their names, once: one that is in logs/ already is not written over, and one that
  * cannot be moved stays. The player's folder, not logs/, is what the file does not name (<user>). 1 when it is open. */
 int port_log_open_in(const char *player_dir);
+/* the same files under another name, for a program with its own folder and log (Studio: "studio.log"); the game's older logs beside the player's files are moved for its own name only */
+int port_log_open_named(const char *player_dir, const char *file_name);
 enum { PORT_LOG_RUN_NAME = 120 };
 /* the names (not paths) of the older runs kept beside `path`, newest first: `names` holds `max` of them. How many are there. */
 int port_log_runs(const char *path, char names[][PORT_LOG_RUN_NAME], int max);

@@ -5,6 +5,7 @@
 
 #include "aw6_import.h"
 #include "build.h"
+#include "studio_log.h"
 
 #include <stdio.h>
 #include <unistd.h>
@@ -26,12 +27,16 @@ int app_build_async(App *a, void (*again)(App *a))
     const int own = a->kind == APP_KIND_TRACK && app_track_open(a);
     if (!own && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) return app_build(a) ? APP_BUILT : APP_BUILD_FAILED;
     if (a->build_fresh) return APP_BUILT;
-    if (!app_build_ready(a)) return APP_BUILD_FAILED;
-    if (a->kind == APP_KIND_IMPORT && a->aw6_edited && !app_import_save(a)) return APP_BUILD_FAILED;   /* the package holds the card as the panel shows it */
+    studio_log_action("build", a->dir);
+    if (!app_build_ready(a) || (a->kind == APP_KIND_IMPORT && a->aw6_edited && !app_import_save(a))) {
+        studio_log_result("build", 0, a->status);
+        return APP_BUILD_FAILED;
+    }   /* the package holds the card as the panel shows it */
     a->build_again = again;
     if (!app_job_start(&a->build_job, build_work, a)) {
         a->build_again = NULL;
         snprintf(a->status, sizeof a->status, "build: the build could not start");
+        studio_log_result("build", 0, a->status);
         return APP_BUILD_FAILED;
     }
     snprintf(a->status, sizeof a->status, "building the track...");
@@ -47,6 +52,7 @@ int app_build_poll(App *a)
     if (a->kind == APP_KIND_KIT) app_kit_checked(a, a->build_ok ? "" : a->build_why);
     if (!a->build_ok) {
         snprintf(a->status, sizeof a->status, "build refused: %s", a->build_why);
+        studio_log_result("build", 0, a->status);
         return 0;
     }
     if (a->kind == APP_KIND_KIT) {
@@ -54,6 +60,7 @@ int app_build_poll(App *a)
         app_kit_built(a);
     } else if (a->kind == APP_KIND_IMPORT) app_import_built(a);
     else app_track_built(a, a->build_zip);
+    studio_log_result("build", 1, a->status);
     a->build_fresh = 1;
     again(a);
     a->build_fresh = 0;

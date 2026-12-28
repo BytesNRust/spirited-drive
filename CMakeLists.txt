@@ -1338,16 +1338,17 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
         editor/original_track_trace.c editor/path_expand.c editor/pipes_view.c editor/point_ops.c editor/police_cars.c editor/proc_run.c editor/project_trace.c editor/project.c editor/provenance.c editor/format2.c
         editor/psd_convert.c editor/psd_job.c editor/psd_stale.c editor/race_sheet.c editor/selection.c editor/session.c
-        editor/shortcut_keys.c editor/slope_block.c editor/sources.c editor/status_log.c editor/texture_file.c editor/track_help.c
+        editor/shortcut_keys.c editor/slope_block.c editor/sources.c editor/status_log.c editor/studio_log.c editor/texture_file.c editor/track_help.c
         editor/track_mask_make_psd.c editor/track_masks.c editor/track_tex.c editor/track_undo.c editor/trash.c editor/tweak.c editor/value_help.c
-        editor/view.c editor/window_fit.c editor/wizard.c editor/workspace.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c
+        editor/view.c editor/window_fit.c editor/wizard.c editor/workspace.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c game/sys/port_log.c game/sys/log_path.c
        )
     target_include_directories(tnfs_editor_core PRIVATE editor ${CMAKE_SOURCE_DIR})
     target_compile_definitions(tnfs_editor_core PUBLIC TNFS_RENAME_REPLACES)   # core/win_posix.h; its tests and Studio get it too
     target_link_libraries(tnfs_editor_core PUBLIC tnfs_tools tnfs_ui_kit Threads::Threads)   # tnfs_core comes with tnfs_tools
     target_compile_options(tnfs_editor_core PRIVATE ${TNFS_WARNINGS})
     add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/import_popup.cpp editor/import_nfs_tracks.cpp editor/nfs_import.c editor/app_physics.c editor/physics_popup.cpp editor/handling_panel.cpp editor/main.c editor/main_dialog.c editor/main_game.c editor/main_args.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/steps_at_once.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/live_view_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_band_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_lines_panel.cpp editor/light_rows_panel.cpp editor/light_strip_bar.cpp editor/library_thumbs.cpp editor/photo_thumbs.cpp editor/library_window.cpp editor/command_keys.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/gameplay_panel.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/files_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/pipes_panel.cpp editor/popup_panel.cpp editor/radar_panel.cpp editor/model_toolbar.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/kit_panel.cpp editor/kit_scenery_panel.cpp editor/kit_art_panel.cpp editor/kit_sky_panel.cpp editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/app_catalogue.c launcher/catalogue_get.c editor/catalogue_panel.cpp editor/sound_listen.c editor/scenery_panel.cpp editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp game/platform/sdl3/data_folder.c)
-    target_sources(tnfs-track-editor PRIVATE editor/ui_textures.cpp launcher/manager_fonts.cpp)
+    target_sources(tnfs-track-editor PRIVATE editor/ui_textures.cpp launcher/manager_fonts.cpp ${CMAKE_BINARY_DIR}/generated/tnfs_version.c)
+    set_source_files_properties(editor/main.c PROPERTIES COMPILE_DEFINITIONS STUDIO_GIT_HASH="${TNFS_GIT_HASH}")   # for Studio's log
     target_include_directories(tnfs-track-editor PRIVATE ${CMAKE_SOURCE_DIR} launcher "${CMAKE_BINARY_DIR}/generated")
     target_link_libraries(tnfs-track-editor PRIVATE tnfs_editor_core tnfs_ui_kit SDL3::SDL3 imgui Threads::Threads)
     if(WIN32)   # UTF-8 paths and arguments, as the game has them (game/sys/utf8.manifest)
@@ -2055,6 +2056,7 @@ if(NOT EMSCRIPTEN)
     add_test(NAME editor_scenery_window COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_scenery_window.sh $<TARGET_FILE:tnfs-track-editor>)   # the window's path of the objects beside the road
     add_test(NAME editor_own_pictures COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_own_pictures.sh $<TARGET_FILE:tnfs-track-editor>)   # a from-scratch track's Pictures tab
     add_test(NAME editor_own_sky COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_own_sky.sh $<TARGET_FILE:tnfs-track-editor>)   # a from-scratch track's Sky tab
+        add_test(NAME editor_log_flow COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_log_flow.sh $<TARGET_FILE:tnfs-track-editor>)   # Studio's log: the actions, a refusal and its reason
         add_test(NAME editor_status_bar COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_status_bar.sh $<TARGET_FILE:tnfs-track-editor>)   # the status bar in the user's flows: messages, a job running, a stall
         add_test(NAME editor_library_retouch_ui COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_retouch.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:make_fake_tri>)   # one row for a Retouch and its working copy
         add_test(NAME editor_library_filter COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_filter.sh $<TARGET_FILE:tnfs-track-editor>)   # the Library's Origin filter

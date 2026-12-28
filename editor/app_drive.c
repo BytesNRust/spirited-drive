@@ -1,6 +1,7 @@
 /* Test drive of the open track (app.h): the checks the Drive window's button makes, then the build and the game's run (car_race_start_drive). Its own file:
  * app.c is the session's. */
 #include "app.h"
+#include "studio_log.h"
 
 #include "format2.h"
 
@@ -261,7 +262,8 @@ static void drive_again(App *a) { (void)pieces_start(a, a->drive_from_stage, a->
 
 int app_drive_start(App *a)
 {
-    return pieces_start(a, 0, 0);
+    studio_log_action("drive", a->dir);
+    return studio_log_result("drive", pieces_start(a, 0, 0), a->status);
 }
 
 int app_kit_drive_here(App *a)
@@ -278,13 +280,15 @@ int app_kit_drive_here(App *a)
     drive_choice_load(a->dir, &a->drive);   /* the Drive dialog's car and time of day */
     if (a->drive.car[0] == '\0') snprintf(a->drive.car, sizeof a->drive.car, "0"), a->drive.car_own = 0;   /* none kept: the game's first car, as the dialog starts */
     const unsigned at = light_drive_kit_node(app_kit_circuit(a), built, node, (unsigned)atoi(a->kit_info.run_off));
-    if (!pieces_start(a, plan->stage, at)) return 0;
+    studio_log_action("drive from here", a->dir);
+    if (!studio_log_result("drive from here", pieces_start(a, plan->stage, at), a->status)) return 0;
     snprintf(a->status, sizeof a->status, "drive: from node %u of stage %d: installing, then the game runs: close its window or Stop to end it", at, plan->stage);
     return 1;
 }
 
 void app_drive_finished(App *a)
 {
+    studio_log_message(a->race.ok ? "the drive ended" : "the drive ended with a failure");
     if (a->drive_state_dir[0] == '\0') return;
     const RaceJob *j = &a->race;   /* it ended well, and the game took each own piece (its log says so): a run Stopped before that is no test of the build */
     const int took = (a->drive.track_own != DRIVE_WORKSPACE || j->piece_track > 0) && (a->drive.car_own != DRIVE_WORKSPACE || j->car_piece_n > 0);

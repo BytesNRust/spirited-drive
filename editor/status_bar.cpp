@@ -4,6 +4,7 @@ extern "C" {
 #include "app_sheet.h"
 }
 #include "status_log.h"
+#include "studio_log.h"
 #include "text_elided.h"
 #include "ui_probe.h"
 
@@ -95,13 +96,13 @@ void status_bar_work_end(void) { status_work_end(seconds_now()); }
 void status_bar_turn(const App *a, double seconds)
 {
     const long long when = static_cast<long long>(time(nullptr));
-    status_log_status(&log_, a->status, when);
-    status_log_turn(&log_, seconds, when);
+    if (status_log_status(&log_, a->status, when)) studio_log_message(a->status);
+    if (status_log_turn(&log_, seconds, when)) studio_log_message(log_.slow);
 }
 
 void status_bar_draw(App *a)
 {
-    status_log_status(&log_, a->status, static_cast<long long>(time(nullptr)));
+    if (status_log_status(&log_, a->status, static_cast<long long>(time(nullptr)))) studio_log_message(a->status);
     snprintf(shown_status, sizeof shown_status, "%s", a->status);
     snprintf(shown_slow, sizeof shown_slow, "%s", log_.slow);
     busy_text(a, shown_busy, sizeof shown_busy);

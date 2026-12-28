@@ -2,6 +2,7 @@
 #include "app_kit_textures.h"
 #include "app_drive_settings.h"
 #include "app_internal.h"
+#include "studio_log.h"
 #include "duplicate.h"
 #include "aw6_import.h"
 #include "track_tex.h"
@@ -207,7 +208,16 @@ static int car_into(App *a, const char *dir)
     return 1;
 }
 
+static int open_any(App *a, const char *dir, const char *game, const char *user, const char *generic_art);
+
 int app_open_any(App *a, const char *dir, const char *game, const char *user, const char *generic_art)
+{
+    studio_log_action("open", dir);
+    const int ok = open_any(a, dir, game, user, generic_art);
+    return studio_log_result("open", ok, a->status);
+}
+
+static int open_any(App *a, const char *dir, const char *game, const char *user, const char *generic_art)
 {
     char mod[MOD_INI_ID_MAX + 1];
     if (installed_mod_of(dir, "", mod, sizeof mod)) {   /* an installed mod is no project: nothing is opened and nothing is written in it (no project.ini, trace.json, mod.ini) */
@@ -413,13 +423,22 @@ int app_modified(const App *a)
 
 void app_ask(App *a, AppAction act, const char *path)
 {
-    if (act == APP_ACT_NONE || a->confirm != APP_ACT_NONE || a->go != APP_ACT_NONE) return;
+    if (act == APP_ACT_NONE) return;
+    static const char *const ASKED[] = { "none", "quit", "new", "open", "open recent", "new project", "open folder", "open car", "open car folder", "track light", "choose light folder", "light folder", "main menu" };
+    const char *const what = (size_t)act < sizeof ASKED / sizeof *ASKED ? ASKED[act] : NULL;   /* the rest are file pickers */
+    if (what != NULL) studio_log_action(what, path);
+    if (a->confirm != APP_ACT_NONE || a->go != APP_ACT_NONE) {
+        if (what != NULL) studio_log_result(what, 0, "another question is waiting for its answer");
+        return;
+    }
     if (install_job_busy(&a->install)) {   /* the game's installer is writing the player folder: nothing else until it ends */
         set_status(a, "An install is running: wait for it to end");
+        if (what != NULL) studio_log_result(what, 0, a->status);
         return;
     }
     if (car_race_busy(&a->race)) {   /* the game is running on this project's masks: nothing else until it ends */
         set_status(a, "A race is running: wait for it to end, or press Stop");
+        if (what != NULL) studio_log_result(what, 0, a->status);
         return;
     }
     const int gives = act == APP_ACT_NEW_AT || act == APP_ACT_OPEN_AT || act == APP_ACT_OPEN_CAR_AT || act == APP_ACT_LIGHT_AT;
@@ -437,6 +456,7 @@ void app_ask(App *a, AppAction act, const char *path)
 void app_answer(App *a, int answer)
 {
     if (a->confirm == APP_ACT_NONE) return;
+    studio_log_action(answer == APP_ANSWER_SAVE ? "answer: save" : answer == APP_ANSWER_DISCARD ? "answer: discard" : "answer: cancel", "");
     if (answer == APP_ANSWER_SAVE && !app_save(a)) return;   // it stays waiting: the status says why
     if (answer == APP_ANSWER_SAVE || answer == APP_ANSWER_DISCARD) {
         a->go = a->confirm;
@@ -571,6 +591,7 @@ int app_car_build_poll(App *a)
     }
     else snprintf(a->status, sizeof a->status, "the car could not be built: %s", a->car_build.why);
     a->zip_shared[0] = '\0';
+    studio_log_result("build", a->car_build.ok, a->status);
     app_car_reread(a);
     app_drive_refresh(a);   /* a new zip: the Tested flag is worked out again */
     return 0;
@@ -600,6 +621,7 @@ static int open_read(App *next, const App *a, const char *dir, AppKind kind)
 static int open_take(App *a, App *next, int opened)
 {
     if (!opened) {
+        studio_log_result("open", 0, next->status);
         set_status(a, next->status);
         snprintf(a->open_error, sizeof a->open_error, "%s", next->status);
         app_free(next);
@@ -608,7 +630,7 @@ static int open_take(App *a, App *next, int opened)
     }
     if (next->kind == APP_KIND_LIGHT) {
         app_original_take(a, next);
-        return 1;
+        return studio_log_result("open", 1, a->status);
     }
     app_carry_window(next, a);
     app_free(a);
@@ -616,6 +638,7 @@ static int open_take(App *a, App *next, int opened)
     free(next);
     a->fit_pending = 1;
     remember(a);
+    studio_log_result("open", 1, a->status);
     build_unbuilt_kit(a);
     return 1;
 }
@@ -633,7 +656,7 @@ static int open_in(App *a, const char *dir, AppKind kind)
     if (installed_mod_of(dir, a->workspace, mod, sizeof mod)) {
         snprintf(a->status, sizeof a->status, INSTALLED_MOD_REFUSAL, mod);
         snprintf(a->open_error, sizeof a->open_error, "%s", a->status);
-        return 0;
+        return studio_log_result("open", 0, a->status);
     }
     if (a->opening.busy) return 0;
     App *next = calloc(1, sizeof *next);
@@ -699,10 +722,11 @@ AppRoom app_room(const App *a)
 
 int app_close_project(App *a)
 {
+    studio_log_action("close", a->dir);
     App *next = calloc(1, sizeof *next);
     if (next == NULL) {
         set_status(a, "out of memory");
-        return 0;
+        return studio_log_result("close", 0, a->status);
     }
     app_begin(next, a->game, a->user, a->generic[0] != '\0' ? a->generic : NULL);
     app_carry_window(next, a);
@@ -710,28 +734,30 @@ int app_close_project(App *a)
     *a = *next;
     free(next);
     app_workspace_refresh(a);   /* what came into the workspace while the project was open (the window's list is from before) */
-    return 1;
+    return studio_log_result("close", 1, "");
 }
 
 int app_open_project(App *a, const char *dir)
 {
+    studio_log_action("open", dir);
     char mod[MOD_INI_ID_MAX + 1];
     if (installed_mod_of(dir, a->workspace, mod, sizeof mod)) {   /* not "use New to start one there": New would write a project inside the mod */
         snprintf(a->status, sizeof a->status, INSTALLED_MOD_REFUSAL, mod);
         snprintf(a->open_error, sizeof a->open_error, "%s", a->status);
-        return 0;
+        return studio_log_result("open", 0, a->status);
     }
     if (original_track_present(dir)) return open_in(a, dir, APP_KIND_LIGHT);
     if (!recent_is_project(dir) && !track_kit_present(dir)) {
         set_status(a, "that folder holds no project (no project.ini): use New to start one there");
         snprintf(a->open_error, sizeof a->open_error, "%s", a->status);
-        return 0;
+        return studio_log_result("open", 0, a->status);
     }
     return open_in(a, dir, APP_KIND_TRACK);
 }
 
 int app_open_car(App *a, const char *dir)
 {
+    studio_log_action("open", dir);
     return open_in(a, dir, APP_KIND_CAR);
 }
 
@@ -744,10 +770,11 @@ int app_open_recent(App *a, const char *dir)
 
 int app_new_project(App *a, const char *dir)
 {
+    studio_log_action("new", dir);
     if (recent_is_project(dir) || track_kit_present(dir)) {
         set_status(a, "that folder already holds a project: use Open");
         snprintf(a->open_error, sizeof a->open_error, "%s", a->status);
-        return 0;
+        return studio_log_result("open", 0, a->status);
     }
     const int circuit = a->new_circuit;
     a->new_circuit = 0;
@@ -761,7 +788,7 @@ int app_new_project(App *a, const char *dir)
         if (!project_create(dir, id, a->generic[0] != '\0' ? a->generic : NULL, why, sizeof why) || (!had_road && !project_save_loop(dir, why, sizeof why))) {
             set_status(a, why);
             snprintf(a->open_error, sizeof a->open_error, "%s", why);
-            return 0;
+            return studio_log_result("open", 0, a->status);
         }
     }
     return open_in(a, dir, APP_KIND_TRACK);
@@ -811,7 +838,16 @@ int app_car_is_original(const App *a)
 }
 
 /* Build on a kit: car build's work, in a thread; app_car_build_poll tells its end. The sources are read from disk, so what is not saved is saved first */
+static int build_car(App *a, int files_only);
+
 int app_build_car(App *a, int files_only)
+{
+    studio_log_action("build", a->car.root);
+    if (build_car(a, files_only)) return 1;   /* its end is logged by app_car_build_poll */
+    return studio_log_result("build", 0, a->status);
+}
+
+static int build_car(App *a, int files_only)
 {
     char why[APP_MSG];
     if (car_piece_stem_is_original(a->car.info.stem)) return set_status(a, "build: an original car is the game's own: it has no package to build (its car file is made for the Preview when it opens); Install does not take it either"), 0;
@@ -857,10 +893,18 @@ void app_track_built(App *a, const char *zip)
     app_drive_refresh(a);   /* a new zip: the Tested flag is worked out again */
 }
 
+static int build_track(App *a);
+
 int app_build(App *a)
 {
-    char why[APP_MSG], zip[APP_PATH];
     if (car_kit_open(a)) return app_build_car(a, 0);
+    studio_log_action("build", a->dir);
+    return studio_log_result("build", build_track(a), a->status);
+}
+
+static int build_track(App *a)
+{
+    char why[APP_MSG], zip[APP_PATH];
     if (a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT && !app_track_open(a)) return 0;
     if (!app_build_ready(a)) return 0;
     if (a->kind == APP_KIND_KIT) return app_kit_build(a);

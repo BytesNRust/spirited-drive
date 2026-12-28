@@ -24,11 +24,13 @@ static void add(StatusLog *log, const char *text, long long when)
     if (log->count < STATUS_LOG_KEPT) log->count++;
 }
 
-void status_log_status(StatusLog *log, const char *status, long long when)
+int status_log_status(StatusLog *log, const char *status, long long when)
 {
-    if (strncmp(log->seen, status, sizeof log->seen - 1) == 0) return;
+    if (strncmp(log->seen, status, sizeof log->seen - 1) == 0) return 0;
     snprintf(log->seen, sizeof log->seen, "%s", status);
-    if (log->seen[0] != '\0') add(log, log->seen, when);
+    if (log->seen[0] == '\0') return 0;
+    add(log, log->seen, when);
+    return 1;
 }
 
 const StatusEntry *status_log_at(const StatusLog *log, int i)

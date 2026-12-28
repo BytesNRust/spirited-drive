@@ -37,6 +37,8 @@
 #include "formats/png.h"
 #include "idle.h"
 #include "steps.h"
+#include "studio_log.h"
+#include "tnfs_version.h"
 #include "ui.h"
 #include "window_fit.h"
 #include "sound_listen.h"
@@ -282,6 +284,7 @@ static int run(App *a, const Options *o)
     if (o->shot != NULL) SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         fprintf(stderr, "SDL: %s\n", SDL_GetError());
+        studio_log_message(SDL_GetError());
         return 1;
     }
     int window_w = o->window_w, window_h = o->window_h;
@@ -294,6 +297,7 @@ static int run(App *a, const Options *o)
     SDL_Renderer *ren = win != NULL ? SDL_CreateRenderer(win, NULL) : NULL;
     if (ren == NULL) {
         fprintf(stderr, "SDL window: %s\n", SDL_GetError());
+        studio_log_message(SDL_GetError());
         if (win != NULL) SDL_DestroyWindow(win);
         SDL_Quit();
         return 1;
@@ -307,11 +311,13 @@ static int run(App *a, const Options *o)
         const int n = snprintf(ini, sizeof ini, "%s/track-editor.ini", o->user);
         if (n < 0 || (size_t)n >= sizeof ini || !SDL_CreateDirectory(o->user)) {
             fprintf(stderr, "cannot keep the layout in %s: %s\n", o->user, SDL_GetError());
+            studio_log_message(SDL_GetError());
             ini[0] = '\0';
         }
     }
     if (!ui_open(win, ren, ini[0] != '\0' ? ini : NULL, ui_why, sizeof ui_why)) {
         fprintf(stderr, "%s\n", ui_why);
+        studio_log_message(ui_why);
         SDL_DestroyRenderer(ren);
         SDL_DestroyWindow(win);
         SDL_Quit();
@@ -454,6 +460,11 @@ static int run(App *a, const Options *o)
         app_repo_data_apply(a);   /* the repo kept in workspace.txt feeds the data folder: it is read just above, after main() applied the arguments (it used to be applied before, with nothing read yet) */
     }
     if (o->workspace != NULL && !app_workspace_set(a, o->workspace)) fprintf(stderr, "--workspace %s: %s\n", o->workspace, a->status);
+    struct stat st;
+    studio_log_place("game", a->game, stat(a->game, &st) == 0);
+    studio_log_place("CD files", a->export_src.cd, stat(a->export_src.cd, &st) == 0);
+    studio_log_place("game data", a->data_dir, a->data_dir_ok);
+    studio_log_place("workspace", a->workspace, stat(a->workspace, &st) == 0);
     const int headless = o->frames > 0;
     /* a headless run nobody sees: no display (the dummy video driver) and no picture taken; its frames are laid out, and drawn only when work goes on by the clock (headless_drawn) */
     const char *video = SDL_GetCurrentVideoDriver();
@@ -639,6 +650,22 @@ static int run(App *a, const Options *o)
     return ok && !steps.failed;
 }
 
+/* Studio's log, in its settings folder (studio_log.h). A test's run with a settings folder of its own keeps it there; any other headless run writes none in the player's folder */
+static void open_log(const Options *o)
+{
+    const char *test_prefs = getenv("TNFS_STUDIO_PREFS");
+    const int own = test_prefs != NULL && test_prefs[0] != '\0';
+    if (!own && (o->frames > 0 || o->shot != NULL || o->model_shot != NULL)) return;
+    char *const pref = own ? NULL : SDL_GetPrefPath(NULL, "spirited-drive-studio");
+    const char *const dir = own ? test_prefs : pref;
+    if (dir == NULL) return;
+    char system[200];
+    snprintf(system, sizeof system, "%s, SDL %d.%d.%d, %d logical cpus, %d MB of memory", SDL_GetPlatform(), SDL_VERSIONNUM_MAJOR(SDL_GetVersion()), SDL_VERSIONNUM_MINOR(SDL_GetVersion()),
+             SDL_VERSIONNUM_MICRO(SDL_GetVersion()), SDL_GetNumLogicalCPUCores(), SDL_GetSystemRAM());
+    (void)studio_log_open(dir, TNFS_VERSION, STUDIO_GIT_HASH, system);
+    SDL_free(pref);
+}
+
 int main(int argc, char **argv)
 {
     Options o;
@@ -651,6 +678,7 @@ int main(int argc, char **argv)
         editor_default_game(game, sizeof game, tried, sizeof tried, memo, sizeof memo);
         o.game = game;
     }
+    open_log(&o);
     DataFolder data;   /* the game's player folder, as the game finds it (a test run, with --frames, holds none, and reads one only when no --cd names the game's files) */
     memset(&data, 0, sizeof data);
     data.state = DATA_FOLDER_NONE;
