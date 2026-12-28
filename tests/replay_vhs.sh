@@ -62,3 +62,19 @@ shot stock_off stock 0 100
 shot stock_on stock 2 100
 cmp -s "$work/stock_off.ppm" "$work/stock_on.ppm" || { echo "FAIL: the Stock replay changed" >&2; exit 1; }
 echo ok
+# VHS display set to Fades: the label is there as the replay starts and gone a few seconds in; the tape stays
+fade() {   # NAME FADES REPLAY_AT (the picture is taken at tick 600, so 600 - REPLAY_AT ticks into the replay)
+    mkdir -p "$work/$1"
+    echo "profile=restomod" > "$work/$1/port.cfg"
+    printf 'replay_vhs=2\nreplay_vhs_display=%s\n' "$2" > "$work/$1/restomod.cfg"
+    TNFS_REPLAY_AT=$3 TNFS_AUDIO_DUMP="$work/$1.wav" TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_NO_SEND=1 TNFS_WEATHER=clear SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+        "$tnfs" --data "$orig" --user "$work/$1" --drive CL1 --car 3 --node 300 --screenshot "$work/$1.ppm" >"$work/out" 2>"$work/err" ||
+        { echo "FAIL: $1 did not race: $(tail -3 "$work/err")" >&2; exit 1; }
+}
+fade keeps 0 200
+fade starts 1 280
+fade fades 1 200
+[ "$(label "$work/starts.ppm")" -gt 100 ] || { echo "FAIL: no label as the replay starts" >&2; exit 1; }
+[ "$(label "$work/keeps.ppm")" -gt 100 ] || { echo "FAIL: Always lost the label" >&2; exit 1; }
+[ "$(label "$work/fades.ppm")" -lt 20 ] || { echo "FAIL: the label stays with Fades" >&2; exit 1; }
+! cmp -s "$work/keeps.ppm" "$work/fades.ppm" || { echo "FAIL: the two settings draw the same" >&2; exit 1; }

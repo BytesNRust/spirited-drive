@@ -117,6 +117,10 @@ static void apply(PortExtras *e, const char *key, const char *value)
             e->paint_shine = (int)n;
         return;
     }
+    if (strcmp(key, "replay_vhs_display") == 0) {
+        if (parse_int(value, &n) && (n == 0 || n == 1)) e->replay_vhs_display = (int)n;
+        return;
+    }
     if (strcmp(key, "replay_vhs") == 0) {
         if (parse_int(value, &n) && n >= VHS_OFF && n <= VHS_STRONG)
             e->replay_vhs = (int)n;
@@ -186,8 +190,8 @@ size_t port_extras_format(const PortExtras *e, char *out, size_t size)
     char paint[CAR_PAINT_SLOTS + 1];
     for (int c = 0; c < CAR_PAINT_SLOTS; c++) paint[c] = "0123456789abcdef"[e->car_paint[c] & 15];
     paint[CAR_PAINT_SLOTS] = '\0';
-    const int w = snprintf(out + n, size - (size_t)n, "car_paint=%s\ndifficulty=%d\nunlock_level=%d\nlunar_gravity=%d\npaint_shine=%d\nreplay_vhs=%d\ntraffic_amount=%d\npolice_car=%s\n", paint,
-                           e->difficulty, e->unlock_level, e->lunar_gravity, e->paint_shine, e->replay_vhs, e->traffic_amount, e->police_car);
+    const int w = snprintf(out + n, size - (size_t)n, "car_paint=%s\ndifficulty=%d\nunlock_level=%d\nlunar_gravity=%d\npaint_shine=%d\nreplay_vhs=%d\nreplay_vhs_display=%d\ntraffic_amount=%d\npolice_car=%s\n", paint,
+                           e->difficulty, e->unlock_level, e->lunar_gravity, e->paint_shine, e->replay_vhs, e->replay_vhs_display, e->traffic_amount, e->police_car);
     if (w < 0 || (size_t)w >= size - (size_t)n)
         return 0;
     return (size_t)(n + w);

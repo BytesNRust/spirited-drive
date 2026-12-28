@@ -26,8 +26,19 @@ int vhs_band(uint32_t step, int searching, int height);
 
 enum { VHS_NOISE_SHIFTS = 256, VHS_NOISE_SCALE = 8 };   /* where a line starts in the grain's strip, and the largest render scale's taps */
 
+/* the deck's on-screen display (label and time), Customize's VHS display */
+typedef struct {
+    uint32_t step, since;   /* the last step seen; the one the display came up at */
+    int watching;           /* a replay was on the tape at the last step */
+} VhsDisplay;
+
+/* told of every step: 1 the display is on screen. Without `fades` it always is over a tape; with it, five seconds into playing it goes, and it is back while the deck does
+ * anything else, when the recording starts again and on the next replay. */
+int vhs_display(VhsDisplay *d, int fades, int level, uint32_t step, int deck);
+
 typedef struct {
     int level, width, height, clear_from;
+    int no_letters;                 /* the display is off (vhs_display), the tape stays */
     uint32_t step;                  /* the race's step: the noise and the time come from it */
     uint32_t moved;                 /* the noise's own count: the step, running on while a held tape's step stands */
     uint32_t held, step_before;

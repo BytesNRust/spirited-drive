@@ -53,6 +53,7 @@ static LightEdit light_edit;          /* port (light_edit): the live light edito
 static RaceStats race_stats;          /* port: F12's overlay, its figures and its switch (race_stats.h) */
 static WrongWay wrong_way;            /* port (wrong_way): the player's wrong-way warning (wrong_way.h) */
 static int vhs_wanted = -1;          /* port (replay_vhs): read as the race starts; -1 not read (a headless screenshot) */
+static int vhs_fades;                /* port (replay_vhs_display): read with it */
 static int pedals_hud_on = -1;        /* port (pedals_hud, Restomod): the pedals and wheel readout, as the race started; -1 not read (a headless screenshot) */
 
 
@@ -485,20 +486,41 @@ static const PlatformOverlay *map_backdrop(void)
 }
 
 /* port (replay_vhs): Customize's VHS replay over a replay, Restomod only (the other modes read Off) */
+static void vhs_read(void)
+{
+    const PortExtras e = port_extras_load();
+    vhs_wanted = e.replay_vhs, vhs_fades = e.replay_vhs_display;
+}
+
 static int vhs_level(void)
 {
-    if (vhs_wanted < 0) vhs_wanted = port_extras_load().replay_vhs;
+    if (vhs_wanted < 0) vhs_read();
     return vhs_replay_shown(drive_sim.race.replay, drive_sim.race.phase) ? vhs_wanted : VHS_OFF;
 }
 
-void drive_vhs_sound(void) { drive_audio_tape(drive_sim.race.sound_silent ? VHS_OFF : vhs_level()); }
+static int vhs_deck_now(void) { return vhs_deck(drive_sim.race.phase, drive_replay.dir.button, drive_sim.race.unknown_4c5398 == 0); }
+
+/* 1 when the display is on screen; told of every step, so that a headless run knows it too */
+static int vhs_letters(void)
+{
+    static VhsDisplay display;
+    const int level = vhs_level();
+    return vhs_display(&display, vhs_fades, level, (uint32_t)drive_sim.race.tick, vhs_deck_now());
+}
+
+void drive_vhs_sound(void)
+{
+    (void)vhs_letters();
+    drive_audio_tape(drive_sim.race.sound_silent ? VHS_OFF : vhs_level());
+}
 
 static const PlatformOverlay *frame_overlay(const uint8_t *shown, int width, int height)
 {
     static VhsPicture vhs;
     drive_vhs_sound();
     const int clear_from = vhs_clear_from(height, drive_sim.race.replay != 0 && drive_replay_bare());   /* as drive_hud hides them */
-    return vhs_picture(&vhs, vhs_level(), (uint32_t)drive_sim.race.tick, width, height, clear_from, vhs_deck(drive_sim.race.phase, drive_replay.dir.button, drive_sim.race.unknown_4c5398 == 0), gen_sky_race_overlay(shown, width, height, map_backdrop()));
+    vhs.no_letters = !vhs_letters();
+    return vhs_picture(&vhs, vhs_level(), (uint32_t)drive_sim.race.tick, width, height, clear_from, vhs_deck_now(), gen_sky_race_overlay(shown, width, height, map_backdrop()));
 }
 
 void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette, ViewerImage *out)
@@ -734,7 +756,7 @@ int drive_window(const Track *t, uint8_t *pixels)
     light_edit_start(&light_edit, light_edit_wanted()), light_edit_started = 1;   /* port (light_edit) */
     race_stats_start(&race_stats, port_extras_race_on(RACE_SWITCH_STATS));  /* port: the overlay as the mode's file has it */
     pedals_hud_on = port_extras_load().pedals_hud;
-    vhs_wanted = port_extras_load().replay_vhs;
+    vhs_read();
     wrong_way = (WrongWay){ 0 };   /* port (wrong_way): a new race starts with no warning */
     memset(&drive_interp, 0, sizeof drive_interp);
     drive_interp.on = 1;

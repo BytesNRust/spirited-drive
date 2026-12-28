@@ -159,7 +159,7 @@ static void test_every_screen_shows_its_rows(void)
         "Explode mode", "Nitro mode", "Turbo mode", "No flip on crash", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
         "Unlock Level", "Car Colours", "Body shine", "Particle effects", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
         "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter gauge", "Pedal and steering gauges", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car", "Traffic",
-        "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "Open the log folder", "Star us on GitHub",
+        "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "VHS display", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
     int seen[EXTRAS_ROWS] = { 0 };
     for (int screen = 0; screen < EXTRAS_SCREENS; screen++) {
@@ -234,6 +234,26 @@ static void test_body_shine_row_cycles_and_saves(void)
         run(&r, keys, n);
         CHECK_EQ_INT(r.fake.saved.paint_shine, CASES[c].saved);
         CHECK(shown(&r.fake, "Body shine"));
+        CHECK(shown(&r.fake, CASES[c].word));
+    }
+}
+
+/* port: VHS display, the row after VHS replay: Right steps Always <-> Fades, Done saves it */
+static void test_vhs_display_row_cycles_and_saves(void)
+{
+    static const struct { int rights, saved; const char *word; } CASES[] = { { 1, 1, "Fades" }, { 2, 0, "Always" } };
+    for (int c = 0; c < 2; c++) {
+        Rig r;
+        int keys[48] = {0};
+        int n = keys_to_row(keys, ROW_REPLAY_VHS_DISPLAY);
+        for (int i = 0; i < CASES[c].rights; i++) keys[n++] = RIGHT;
+        n = finish_downs(keys, n, ROW_REPLAY_VHS_DISPLAY);
+        keys[n++] = ENTER;
+        setup(&r);
+        r.e.replay_vhs_display = 0;
+        run(&r, keys, n);
+        CHECK_EQ_INT(r.fake.saved.replay_vhs_display, CASES[c].saved);
+        CHECK(shown(&r.fake, "VHS display"));
         CHECK(shown(&r.fake, CASES[c].word));
     }
 }
@@ -744,7 +764,7 @@ static void test_follow_camera_row_toggles_and_saves(void)
     keys[n++] = ENTER;
     n = finish_downs(keys, n, ROW_FOLLOW_CAMERA);
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 17);   /* before Ghost car, Difficulty, Traffic, Police, Police car, the single race's Traffic, and page 3's ten */
+    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 18);   /* before Ghost car, Difficulty, Traffic, Police, Police car, the single race's Traffic, and page 3's eleven */
     setup(&r);
     CHECK_EQ_INT(r.e.follow_camera, 0);
     run(&r, keys, n);
@@ -1415,6 +1435,7 @@ int main(void)
     test_right_panel_and_rev_counter_rows();
     test_body_shine_row_cycles_and_saves();
     test_vhs_replay_row_cycles_and_saves();
+    test_vhs_display_row_cycles_and_saves();
     test_particle_effects_row_toggles_and_saves();
     test_speed_units_row_reads_mph_in_english();
     test_speed_units_toggle_saves_kmh();

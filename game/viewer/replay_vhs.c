@@ -255,7 +255,7 @@ static void tape_row(const void *ctx, uint32_t *restrict px, const uint32_t *abo
         const int16_t rc = rl > 255 ? 255 : rl, gc = gl > 255 ? 255 : gl, bc = bl > 255 ? 255 : bl;
         px[x] = 0xff000000u | (uint32_t)rc << 16 | (uint32_t)gc << 8 | (uint32_t)bc;
     }
-    letters(v, px, 0, y, width);
+    if (!v->no_letters) letters(v, px, 0, y, width);
 }
 
 int vhs_replay_shown(int replay, int phase)
@@ -270,6 +270,14 @@ int vhs_deck(int phase, int button, int held)
     if (phase != 4) return VHS_PLAYING;
     if (button == REPLAY_TO_START || button == REPLAY_BACK) return VHS_REWINDING;
     return button == REPLAY_TO_END || button == REPLAY_FORWARD ? VHS_FORWARDING : VHS_PAUSED;
+}
+
+int vhs_display(VhsDisplay *d, int fades, int level, uint32_t step, int deck)
+{
+    if (level == VHS_OFF) return d->watching = 0;
+    if (!d->watching || (deck != VHS_PLAYING && deck != VHS_CATCHING) || step < d->step) d->since = step;
+    d->watching = 1, d->step = step;
+    return !fades || step - d->since < 5u * STEPS_A_SECOND;
 }
 
 int vhs_band(uint32_t step, int searching, int height)

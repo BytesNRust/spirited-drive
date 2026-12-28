@@ -58,7 +58,7 @@ const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
     { "Unlocks and mods", 6, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE, ROW_PARTICLES } },
     { "Driving", 8, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_GHOST, ROW_TRAFFIC, ROW_POLICE, ROW_POLICE_CAR, ROW_SINGLE_TRAFFIC } },
     { "Race screen", 10, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_RADAR_BEEP, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH, ROW_PEDALS, ROW_FOLLOW_CAMERA } },
-    { "Miscellaneous", 7, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_REPLAY_VHS, ROW_STATISTICS, ROW_USAGE_ID } },
+    { "Miscellaneous", 8, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_REPLAY_VHS, ROW_REPLAY_VHS_DISPLAY, ROW_STATISTICS, ROW_USAGE_ID } },
 };
 /* the hub's rows past the sub-screens: the actions, by their rows */
 static const int HUB_ACTION[EXTRAS_HUB_ACTIONS] = { ROW_LOG_FOLDER, ROW_STAR, ROW_RESET };
@@ -80,7 +80,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Unlock Level", "Car Colours", "Body shine", "Particle effects",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
     "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter gauge", "Pedal and steering gauges", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car", "Traffic",
-    "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
+    "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "VHS display", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
 /* the file key that says whether a row is free in the mode (port_profile_key_free); NULL: in every mode. Unlock Level is config.dat's, shared */
@@ -90,7 +90,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     NULL, "extra_liveries", "paint_shine", "sparks",
     "units", "no_assists", "bumper_mirror", "bumper_radar", "no_radar_beep",
     "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "pedals_hud", "follow_camera", "ghost", "difficulty", "traffic_amount", "no_police", "police_car", "single_race_traffic",
-    "start", "no_movies", "card_badges", "pad_keyboard", "replay_vhs", NULL, NULL, NULL, "update_check", NULL
+    "start", "no_movies", "card_badges", "pad_keyboard", "replay_vhs", "replay_vhs_display", NULL, NULL, NULL, "update_check", NULL
 };
 
 /* a switch's field, NULL for the rows with more than two values and the actions */
@@ -120,6 +120,7 @@ static int *flag_of(PortExtras *e, int row)
     case ROW_MOVIES: return &e->no_movies;
     case ROW_CARD_BADGES: return &e->card_badges;
     case ROW_PAD_KEYBOARD: return &e->pad_keyboard;
+    case ROW_REPLAY_VHS_DISPLAY: return &e->replay_vhs_display;
     default: return NULL;   /* Lunar Gravity, Unlock Level, Speed units, Dash box, Difficulty, Traffic, Police, Start Screen, Statistics: more values; the rest are actions */
     }
 }
@@ -250,6 +251,7 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     if (warrior_by_level(unlock, row)) snprintf(out, 16, "On (level)");
     else if (lunar_below_level(unlock, row)) snprintf(out, 16, "Off (level 2)");
     else if (row == ROW_PARTICLES) snprintf(out, 16, "%s", on ? "Improved" : "Original");
+    else if (row == ROW_REPLAY_VHS_DISPLAY) snprintf(out, 16, "%s", on ? "Fades" : "Always");
     else if (flag != NULL) snprintf(out, 16, "%s", on ? "On" : "Off");
     else if (row == ROW_UNITS) snprintf(out, 16, "%s", shows_kmh(e) ? "km/h" : "mph");
     else if (row == ROW_UNLOCK) snprintf(out, 16, "%d", unlock);
@@ -272,7 +274,7 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
  * the pitch left blank: only room on the screen, never a row: Up / Down step over them and the pointer finds no band there. */
 static const char *heading_of(int row) { return row == ROW_GHOST ? "Time trial" : row == ROW_TRAFFIC ? "Head-to-head" : row == ROW_SINGLE_TRAFFIC ? "Single race" : NULL; }   /* the block a row of Driving starts */
 static int before_heading(int row) { return row == ROW_DIFFICULTY || row == ROW_GHOST || row == ROW_POLICE_CAR; }   /* the last row of the block above one */
-static int blank_after(int row) { return row == ROW_STATISTICS || row == ROW_REPLAY_VHS || before_heading(row); }
+static int blank_after(int row) { return row == ROW_STATISTICS || row == ROW_REPLAY_VHS_DISPLAY || before_heading(row); }
 
 enum { NONE = -1 };   /* port: no row selected */
 
