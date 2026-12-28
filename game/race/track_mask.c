@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { MAX_SIDE = 4096, REFLECTIVE_FROM = 128, LAMP_RED_FROM = 128, LAMP_GREEN_FROM = 128, LAMP_BLUE_BELOW = 128, MAX_MASKS = TRACK_TEXTURE_SLOTS + TRACK_SCENERY_TEXTURES, MAX_MARKED = 16 };
+enum { MAX_SIDE = 4096, REFLECTIVE_FROM = 128, MAX_MASKS = TRACK_TEXTURE_SLOTS + TRACK_SCENERY_TEXTURES, MAX_MARKED = 16 };
 
 typedef struct {
     const TrackTexture *texture;
@@ -34,7 +34,7 @@ static int parse_marks(const uint8_t *png, size_t len, int width, int height, ui
             const size_t sx = (size_t)x * img.width / (size_t)width, at = sy * img.width + sx, out = (size_t)y * (size_t)width + (size_t)x;
             const uint8_t *c = img.indexed ? img.palette + 3 * img.pixels[at] : img.pixels + 4 * at;
             const int opaque = img.indexed || c[3] != 0;
-            const int yellow = opaque && c[0] >= LAMP_RED_FROM && c[1] >= LAMP_GREEN_FROM && c[2] < LAMP_BLUE_BELOW;
+            const int yellow = opaque && track_mask_yellow(c);
             reflective[out] = (uint8_t)(opaque && c[0] >= REFLECTIVE_FROM && !yellow);
             if (lamp != NULL) lamp[out] = (uint8_t)yellow;
         }

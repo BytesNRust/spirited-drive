@@ -66,6 +66,8 @@ int app_light_kit_stage(App *a, int stage);
 /* An own track's Light step: opens <project>/light/track_light/<STEM>1.txt (made with nothing set when it is not there) on the road as it is; again when the road's node
  * count changed and nothing is unsaved. Called while the step is drawn. */
 void app_light_own_sync(App *a);
+/* the road's lamp textures into light.pools, for the track or stage whose light is open: read then and when the masks change, never per frame */
+void app_light_pools(App *a);
 
 /* The window on another light folder (the Choose... button): refused, with light.error and the status, while the working copy has unsaved changes or when the folder
  * is no light folder (light_session_open's reason); then nothing changes. 1 when it is on the folder, kept as a->light_dir for the rest of the session. */

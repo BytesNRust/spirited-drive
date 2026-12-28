@@ -7,6 +7,7 @@
 #include "light_compare.h"
 #include "light_drive.h"
 #include "light_photo.h"
+#include "light_pools.h"
 #include "light_track_session.h"
 #include "light_track_copy.h"
 
@@ -60,6 +61,7 @@ typedef struct {
     LightCompare compare;        /* part D: the Before picture or the four times of day beside the photo (light_compare.h) */
     unsigned own_tried;          /* an own track's light that did not open: the road's node count + 1 then (1 for a whole track's), so it is not read again every frame */
     int stage, stages;           /* a whole track's: the stage whose light.txt is open (0 for stage 1) and how many there are, read when it is opened */
+    LightPools pools;            /* where the road has lamp textures: read with the session and when the masks change (app_light_pools) */
 } LightUi;
 
 #endif

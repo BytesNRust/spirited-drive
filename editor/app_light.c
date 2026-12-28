@@ -47,6 +47,32 @@ static void set_masks(App *a)
     snprintf(a->light.compare.masks, sizeof a->light.compare.masks, "%s", masks);
 }
 
+void app_light_pools(App *a)
+{
+    LightUi *ui = &a->light;
+    char tri[APP_PATH + 64] = "", look[16] = "", dir[3][APP_PATH + 64] = { "" };
+    const char *stem = NULL;
+    memset(&ui->pools, 0, sizeof ui->pools);
+    if (!ui->open) return;
+    if (a->kind == APP_KIND_KIT) {   /* a stage wears its look's lamps; a mountain look is one a stage */
+        const char *like = a->kit_info.looks_like;
+        if (like[0] != '\0') snprintf(look, sizeof look, strncmp(like, "TR", 2) == 0 ? "%.3s" : "%.2s%d", like, ui->stage + 1);
+        snprintf(tri, sizeof tri, "%s/base/%d/road.tri", a->dir, ui->stage + 1);
+        snprintf(dir[0], sizeof dir[0], "%s/stage%d/masks", a->dir, ui->stage + 1);
+        stem = look;
+    } else if (ui->track >= 0 && (stem = light_ui_track(ui->track)) != NULL) {
+        snprintf(look, sizeof look, "%s", stem);
+        snprintf(tri, sizeof tri, "%s/SIMDATA/MISC/%s.TRI", a->export_src.cd, stem);
+        if (a->original_dir[0] != '\0') snprintf(dir[0], sizeof dir[0], "%s/art-generated/track_masks/%s", a->original_dir, stem);
+        snprintf(dir[1], sizeof dir[1], "%s/track_masks/%s", a->light_dir, stem);
+    } else {
+        return;
+    }
+    if (stem[0] != '\0' && a->export_src.data[0] != '\0') snprintf(dir[2], sizeof dir[2], "%s/track_masks/%s", a->export_src.data, stem);
+    const char *const dirs[3] = { dir[0], dir[1], dir[2] };
+    light_pools_read(&ui->pools, tri, look, dirs, 3);
+}
+
 /* something the photo shows changed: it is due once the settle time passes */
 static void changed(App *a)
 {
@@ -130,6 +156,7 @@ int app_light_set_folder(App *a, const char *dir)
     ui->error[0] = '\0';
     snprintf(a->status, sizeof a->status, "Track light: %s", a->light_dir);
     app_light_set_node(a, ui->node);
+    app_light_pools(a);
     changed(a);
     return 1;
 }
@@ -162,6 +189,7 @@ void app_light_take(App *a, App *next)
     *a = *next;   /* the new state's session belongs to `a` now */
     free(next);
     light_compare_init(&a->light.compare);   /* after the move: its jobs start only now */
+    app_light_pools(a);
     snprintf(a->status, sizeof a->status, "Track light: %s", a->light_dir[0] != '\0' ? a->light_dir : "no folder set");
     changed(a);
 }
@@ -214,6 +242,7 @@ int app_light_select(App *a, int track, int time)
         return 0;
     }
     app_light_set_node(a, ui->node);   /* the new file's road may be shorter */
+    app_light_pools(a);
     changed(a);
     return 1;
 }
@@ -625,6 +654,7 @@ static void kit_open(App *a, int stage, int time, int node)
     ui->time = time;
     ui->error[0] = '\0';
     ui->node = (int)light_track_session_clamp_node(&ui->session, node);
+    app_light_pools(a);
 }
 
 int app_light_kit_stage(App *a, int stage)
