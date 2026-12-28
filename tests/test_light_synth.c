@@ -196,7 +196,7 @@ static void test_open_tunnel_car_is_the_world_look(void)
     }
 }
 
-/* the world's bytes of a file's tunnel: the road's row taken down by the walls' gain (so the walls fit in a byte), the walls at their ratio to it, and the lane reads the row itself */
+/* the world's bytes of a file's tunnel: every point's row taken down by the walls' gain (the walls' own share is given to the wall polygons as they are drawn), and the lane reads the row itself */
 static void test_open_tunnel_bytes_and_lane(void)
 {
     enum { N = 64 };
@@ -206,8 +206,7 @@ static void test_open_tunnel_bytes_and_lane(void)
     open_tunnel_fixture(&light, tunnel, data, off, tone_id, tone_mask, 26.4052, 0);
     const int road = track_node_light_at(&light, 30, 0), wall = track_node_light_at(&light, 30, 2);
     CHECK_EQ_INT(road, 255 * 100 / TRACK_NODE_LIGHT_WALL_PERCENT);   /* no 100 / 255 cap: the row at 255 */
-    CHECK_EQ_INT(wall, 255);
-    CHECK(fabsf((float)wall / (float)road - (float)TRACK_NODE_LIGHT_WALL_PERCENT / 100.0f) < 0.01f);   /* walls = road x the wall factor */
+    CHECK_EQ_INT(wall, road);   /* no walls in the bytes: which points of a row are the road's changes with the track */
     CHECK(fabsf(track_node_light_wall_gain(&light) - (float)TRACK_NODE_LIGHT_WALL_PERCENT / 100.0f) < 1e-6f);
     CHECK(track_node_light_lane(&light, 30, 3.0, 6.0, 6.0) == 1.0f);   /* a lit row: the lane is 1, not the road's byte over its mean */
     light.open_tunnel = 0;
@@ -215,7 +214,7 @@ static void test_open_tunnel_bytes_and_lane(void)
     CHECK(track_node_light_wall_gain(&light) == 1.0f);
 }
 
-/* the walls factor of a light: 100 makes the walls the road's own byte, the light's value (not the constant) is the gain */
+/* the walls factor of a light: the light's value (not the constant) is the gain, and the bytes' peak */
 static void test_wall_percent_of_a_light(void)
 {
     enum { N = 64 };
@@ -229,7 +228,7 @@ static void test_wall_percent_of_a_light(void)
     CHECK(track_node_light_wall_gain(&light) == 1.0f);
     light.wall_percent = 200;
     CHECK_EQ_INT(track_node_light_at(&light, 30, 0), 128);   /* 255 * 100 / 200 */
-    CHECK_EQ_INT(track_node_light_at(&light, 30, 2), 255);
+    CHECK_EQ_INT(track_node_light_at(&light, 30, 2), 128);
     CHECK(fabsf(track_node_light_wall_gain(&light) - 2.0f) < 1e-6f);
     light.wall_percent = 0;   /* not set: the default */
     CHECK(fabsf(track_node_light_wall_gain(&light) - (float)TRACK_NODE_LIGHT_WALL_PERCENT / 100.0f) < 1e-6f);

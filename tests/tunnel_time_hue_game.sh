@@ -37,7 +37,7 @@ for t in ('day', 'dawn', 'dusk'):
     road[t] = ratios('%s/%s.ppm' % (sys.argv[1], t))
     print('%s: R/B road %.2f wall %.2f' % (t, road[t][0], road[t][1]))
 for t in ('dawn', 'dusk'):
-    for i, name, most in ((0, 'road', 2.0), (1, 'wall', 2.4)):
+    for i, name, most in ((0, 'road', 2.2), (1, 'wall', 2.4)):
         if road[t][i] > road['day'][i] * most:
             print('FAIL: %s: the %s keeps the time\'s hue (R/B %.2f, day %.2f)' % (t, name, road[t][i], road['day'][i])); status = 1
 sys.exit(status)

@@ -244,256 +244,35 @@ static void test_pool_ignores_brightness(void)
     CHECK_EQ_INT(track_node_light_at_xz(&no_retouch, 1, 1, in_beam), want);
 }
 
-/* port (tunnel_pool): at night (with the pool) a tunnel whose lamps are at 0 % (lamps_off) is lit by the car's beam as the open ground is and is drawn as it (class 0); a lit tunnel keeps its own
- * way, and by day (no pool) nothing changes */
-static void test_unlit_tunnel_has_the_pool(void)
-{
-    uint8_t rows[3 * TRACK_NODE_LIGHT_POINTS];
-    memset(rows, 0, sizeof rows);
-    for (int n = 0; n < 3; n++) rows[n * TRACK_NODE_LIGHT_POINTS + 0] = rows[n * TRACK_NODE_LIGHT_POINTS + 1] = rows[n * TRACK_NODE_LIGHT_POINTS + 6] = 255;   /* the road */
-    HeadlightPool pool;
-    memset(&pool, 0, sizeof pool);
-    pool.cone = 1, pool.count = 1;
-    pool.cone_x[0] = 0.0, pool.cone_z[0] = 0.0, pool.cone_hx[0] = 0.0, pool.cone_hz[0] = 1.0;
-    uint8_t tunnel[3] = { 1, 1, 1 }, unlit_marks[3] = { 1, 1, 1 };
-    const TrackNodeLight open = { .data = rows, .nodes = 3, .pool = &pool };
-    const TrackNodeLight lit_tunnel = { .data = rows, .nodes = 3, .pool = &pool, .tunnel = tunnel };
-    const TrackNodeLight unlit = { .data = rows, .nodes = 3, .pool = &pool, .tunnel = tunnel, .lamps_off = unlit_marks };
-    TrackNodeLight by_day = unlit;
-    by_day.pool = NULL;
-    const double in_beam[2] = { 0.0, 8.0 };
-    const int want = track_node_light_at_xz(&open, 1, 1, in_beam);
-    CHECK(want > 150);   /* the open road's pool */
-    CHECK_EQ_INT(track_node_light_at_xz(&unlit, 1, 1, in_beam), want);   /* an unlit tunnel's: the same */
-    CHECK_EQ_INT(track_node_light_vertex_class(&unlit, 1, 1), TRACK_NODE_LIGHT_CLASS_UNLIT);   /* its own tables: the look's colour, the beam in the light */
-    CHECK_EQ_INT(track_node_light_vertex_class(&lit_tunnel, 1, 1), 1);    /* a lit tunnel is still a tunnel */
-    CHECK(track_node_light_at_xz(&lit_tunnel, 1, 1, in_beam) != want);   /* and keeps its own light */
-    CHECK_EQ_INT(track_node_light_vertex_class(&by_day, 1, 1), 1);        /* by day (no pool) the tunnel is as it was */
-    CHECK_EQ_INT(track_node_light_at_xz(&by_day, 1, 1, in_beam), TRACK_NODE_LIGHT_TUNNEL_ROAD);
-}
-
-/* At night an unlit tunnel's dark is the tunnel's own look (Light %), not the open night's fixed one: Light 10 darker than Light 90, the beam at its full the same, and lamps at 1 % next to 0 % */
-static void test_unlit_tunnel_at_night_takes_its_light_percent(void)
+/* port (tunnel beam): a file's tunnel has one way of being lit: whatever its lamps, its bytes are its surfaces' light (the beam and the lamps are laid on the polygons as they are drawn) */
+static void test_a_file_tunnel_keeps_its_bytes_whatever_the_lamps(void)
 {
     uint8_t rows[3 * TRACK_NODE_LIGHT_POINTS];
     memset(rows, 200, sizeof rows);
     HeadlightPool pool;
     memset(&pool, 0, sizeof pool);
-    pool.cone = 1, pool.count = 1;
-    pool.cone_x[0] = 0.0, pool.cone_z[0] = 0.0, pool.cone_hx[0] = 0.0, pool.cone_hz[0] = 1.0;
-    uint8_t tunnel[3] = { 1, 1, 1 }, off[3] = { 1, 1, 1 }, lit[3] = { 255, 255, 255 };
-    TrackNodeLight dim = { .data = rows, .nodes = 3, .pool = &pool, .tunnel = tunnel, .lamps_off = off, .look_set = 1, .look_light = 10.0 };
-    TrackNodeLight bright = dim;
-    bright.look_light = 90.0;
-    const double in_beam[2] = { 0.0, 8.0 }, outside[2] = { 0.0, 150.0 };
-    CHECK(track_node_light_at_xz(&dim, 1, 1, outside) < track_node_light_at_xz(&bright, 1, 1, outside) / 2);
-    CHECK_EQ_INT(track_node_light_at_xz(&dim, 1, 1, in_beam), track_node_light_at_xz(&bright, 1, 1, in_beam));   /* the headlights light it the same */
-    TrackNodeLight open = dim;
-    open.tunnel = NULL, open.lamps_off = NULL;
-    CHECK_EQ_INT(track_node_light_at_xz(&open, 1, 1, outside), 200 * HEADLIGHT_FLOOR / 256);   /* the open night is not a tunnel's look */
-    TrackNodeLight city = dim, city_bright = bright;   /* the City's lifted night: the look is not washed out by the lift */
-    city.night_lift = city_bright.night_lift = 128;
-    CHECK(track_node_light_at_xz(&city, 1, 1, outside) < track_node_light_at_xz(&city_bright, 1, 1, outside) / 2);
-    TrackNodeLight no_look = dim;
-    no_look.look_set = 0;
-    CHECK_EQ_INT(track_node_light_at_xz(&no_look, 1, 1, outside), 200 * HEADLIGHT_FLOOR / 256);
-    TrackNodeLight one = dim;
-    one.lamps_off = NULL, one.lamp_pct = lit;
-    memset(lit, 1, sizeof lit);
-    CHECK(abs(track_node_light_at_xz(&one, 1, 1, outside) - track_node_light_at_xz(&dim, 1, 1, outside)) <= 2);   /* lamps 1 %: no jump from 0 % */
-}
-
-/* At night a mouth's gradient step of an unlit tunnel is between the open night and the tunnel's dark, by the step's blend */
-static void test_unlit_tunnel_at_night_steps_in_at_the_mouth(void)
-{
-    uint8_t rows[3 * TRACK_NODE_LIGHT_POINTS];
-    memset(rows, 200, sizeof rows);
-    HeadlightPool pool;
-    memset(&pool, 0, sizeof pool);
-    pool.cone = 1, pool.count = 1;
-    pool.cone_x[0] = 0.0, pool.cone_z[0] = 0.0, pool.cone_hx[0] = 0.0, pool.cone_hz[0] = 1.0;
-    uint8_t tunnel[3] = { 1, 1, 1 }, off[3] = { 1, 1, 1 }, ids[3] = { 1, 0, 0 };
-    TrackNodeLight light = { .data = rows, .nodes = 3, .pool = &pool, .tunnel = tunnel, .lamps_off = off, .look_set = 1, .look_light = 10.0, .open_tunnel = 1, .tone_id = ids, .tone_count = 1 };
-    light.tone[0].look = 2, light.tone[0].blend = 50, light.tone[0].light = 10;
-    const double outside[2] = { 0.0, 150.0 };
-    const int open_night = 200 * HEADLIGHT_FLOOR / 256, deep = track_node_light_at_xz(&light, 1, 1, outside), step = track_node_light_at_xz(&light, 0, 1, outside);
-    CHECK(step > deep + 10 && step < open_night - 10);
-}
-
-/* port (tunnel_pool): by day, dawn and dusk (no night pool) the player's beam lights only a tunnel whose lamps are at 0 %, from the tunnel's own look as the dark; every other node, the open road above
- * all, gets exactly its row: a pool that escaped to the open road by day would show here */
-static void test_day_tunnel_pool_stays_in_the_tunnel(void)
-{
-    enum { N = 10 };
-    uint8_t rows[N * TRACK_NODE_LIGHT_POINTS], tunnel[N] = { 0, 0, 1, 1, 1, 1, 1, 1, 0, 0 }, lamps_off[N] = { 0, 0, 1, 1, 1, 1, 1, 1, 0, 0 };   /* the beam comes in over the first two nodes: the checks are at node 4 */
-    for (int n = 0; n < N; n++)
-        for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) rows[n * TRACK_NODE_LIGHT_POINTS + p] = (uint8_t)(p == 0 || p == 1 || p == 6 ? 200 : 30 + 7 * p);
-    HeadlightPool pool;
-    memset(&pool, 0, sizeof pool);
-    pool.cone = 1, pool.count = 1;
-    pool.cone_x[0] = 0.0, pool.cone_z[0] = 0.0, pool.cone_hx[0] = 0.0, pool.cone_hz[0] = 1.0;
-    TrackNodeLight light = { .data = rows, .nodes = N, .tunnel = tunnel, .lamps_off = lamps_off, .tunnel_pool = &pool, .look_set = 1, .look_light = 40.0 };
-    const double in_beam[2] = { 0.0, 8.0 }, outside[2] = { 0.0, 150.0 };
-    for (int n = 0; n < N; n++)
-        for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++)
-            if (!tunnel[n]) CHECK_EQ_INT(track_node_light_at_xz(&light, (uint32_t)n, p, in_beam), rows[n * TRACK_NODE_LIGHT_POINTS + p]);   /* open road: the row, beam or not */
-    const int lit = track_node_light_at_xz(&light, 4, 1, in_beam), dark = track_node_light_at_xz(&light, 4, 1, outside);
-    CHECK(dark >= TRACK_NODE_LIGHT_TUNNEL_ROAD * 40 / 100 - 3 && dark <= TRACK_NODE_LIGHT_TUNNEL_ROAD * 40 / 100 + 3);   /* the tunnel's own look (40 %) of the tunnel's road level is its dark */
-    CHECK(lit > dark + 40);                                              /* and the beam lifts it */
-    pool.count = 0;   /* no lamps lit: the tunnel is as dark as its look, nothing else changes */
-    CHECK_EQ_INT(track_node_light_at_xz(&light, 4, 1, in_beam), dark);
-    TrackNodeLight no_pool = light;
-    no_pool.tunnel_pool = NULL;
-    CHECK_EQ_INT(track_node_light_at_xz(&no_pool, 4, 1, in_beam), TRACK_NODE_LIGHT_TUNNEL_ROAD);   /* with no pool at all (Stock, Restored): as ever */
-}
-
-/* our AL3 bug: by day, lowering a tunnel's lamps to 0 % must never brighten its road: the lit tunnel's road (any lamps above 0) sits at TUNNEL_ROAD, and an unlit one, away from the beam, is no brighter */
-static void test_day_unlit_road_never_brighter_than_lit(void)
-{
-    uint8_t rows[3 * TRACK_NODE_LIGHT_POINTS], tunnel[3] = { 1, 1, 1 }, off[3] = { 1, 1, 1 };
-    memset(rows, 0, sizeof rows);
-    for (int n = 0; n < 3; n++) rows[n * TRACK_NODE_LIGHT_POINTS + 0] = rows[n * TRACK_NODE_LIGHT_POINTS + 1] = rows[n * TRACK_NODE_LIGHT_POINTS + 6] = 255;
-    HeadlightPool pool;
-    memset(&pool, 0, sizeof pool);
-    pool.cone = 1, pool.count = 1;
-    pool.cone_x[0] = 0.0, pool.cone_z[0] = 0.0, pool.cone_hx[0] = 0.0, pool.cone_hz[0] = 1.0;
-    const double outside[2] = { 0.0, 150.0 };
-    const double looks[4] = { 100.0, 50.0, 1.0, 0.0 };
-    int last = 256;
-    for (int i = 0; i < 4; i++) {
-        const TrackNodeLight lit = { .data = rows, .nodes = 3, .tunnel = tunnel, .look_set = 1, .look_light = looks[i] };
-        const TrackNodeLight unlit = { .data = rows, .nodes = 3, .tunnel = tunnel, .lamps_off = off, .tunnel_pool = &pool, .look_set = 1, .look_light = looks[i] };
-        const int a = track_node_light_at_xz(&unlit, 1, 1, outside);
-        CHECK(a <= TRACK_NODE_LIGHT_TUNNEL_ROAD);
-        CHECK(a <= last);
-        last = a;
-        CHECK(track_node_light_at_xz(&unlit, 1, 1, outside) <= track_node_light_at_xz(&lit, 1, 1, outside) + 1 || looks[i] > 0.0);
-    }
-}
-
-/* our pick: by day the beam comes into a tunnel gradually, none at its first node (the road does not rise at the mouth where the beam starts), half at the second, full from the third,
- * with the lamps at 0, 1 or 50 % alike, from both mouths; nothing outside the tunnel changes */
-static void test_day_beam_eases_in_at_the_mouth(void)
-{
-    enum { N = 14 };
-    uint8_t rows[N * TRACK_NODE_LIGHT_POINTS], tunnel[N] = { 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0 }, off[N] = { 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0 }, pct[N];
-    memset(rows, 0, sizeof rows);
-    for (int n = 0; n < N; n++) rows[n * TRACK_NODE_LIGHT_POINTS + 0] = rows[n * TRACK_NODE_LIGHT_POINTS + 1] = rows[n * TRACK_NODE_LIGHT_POINTS + 6] = 255;
-    const int lamps[3] = { 0, 1, 50 };
-    for (int i = 0; i < 3; i++) {
-        int gain[N];
-        for (int node = 2; node <= 12; node++) {
-            HeadlightPool pool;
-            memset(&pool, 0, sizeof pool);
-            pool.cone = 1, pool.count = 1;
-            pool.cone_hx[0] = 0.0, pool.cone_hz[0] = 1.0;
-            const double car[2] = { 0.0, 0.0 };   /* the beam on the road under the car, wherever the node is */
-            memset(pct, lamps[i], sizeof pct);
-            TrackNodeLight l = { .data = rows, .nodes = N, .tunnel = tunnel, .tunnel_pool = &pool, .look_set = 1, .look_light = 100.0 };
-            if (lamps[i] == 0) l.lamps_off = off;
-            else l.lamp_pct = pct;
-            const int with = track_node_light_at_xz(&l, (uint32_t)node, 1, car);
-            pool.count = 0;
-            gain[node] = with - track_node_light_at_xz(&l, (uint32_t)node, 1, car);
-        }
-        CHECK_EQ_INT(gain[2], 0);                                  /* outside: nothing */
-        CHECK_EQ_INT(gain[12], 0);
-        CHECK_EQ_INT(gain[3], 0);                                  /* the first node in: no beam */
-        CHECK_EQ_INT(gain[11], 0);                                 /* and from the other mouth */
-        CHECK(gain[5] > 20);                                       /* the third on: the beam */
-        CHECK(gain[4] > 0 && gain[4] * 2 >= gain[5] - 8 && gain[4] * 2 <= gain[5] + 8);   /* the second: half */
-        CHECK(gain[10] * 2 >= gain[8] - 8 && gain[10] * 2 <= gain[8] + 8);     /* the second from the other mouth: half */
-    }
-}
-
-/* the intent for short tunnels (the real ones are 12 nodes and more): the beam comes in over the first two nodes of each mouth and a tunnel too short for that never reaches the full beam:
- * 2 nodes: none; 3: half at the middle one; 4: half at both middle ones; 5: half, full, half. A one-node gap between two tunnels has none and both tunnels ease in as ever */
-static void test_day_beam_edge_in_short_tunnels(void)
-{
-    enum { N = 16 };
-    uint8_t rows[N * TRACK_NODE_LIGHT_POINTS], off[N];
-    memset(rows, 0, sizeof rows);
-    for (int n = 0; n < N; n++) rows[n * TRACK_NODE_LIGHT_POINTS + 0] = rows[n * TRACK_NODE_LIGHT_POINTS + 1] = rows[n * TRACK_NODE_LIGHT_POINTS + 6] = 255;
-    const int len[4] = { 2, 3, 4, 5 };
-    const int want[4][5] = { { 0, 0, 0, 0, 0 }, { 0, 1, 0, 0, 0 }, { 0, 1, 1, 0, 0 }, { 0, 1, 2, 1, 0 } };   /* 0 none, 1 half, 2 full (the third node on) */
-    int full = 0;
-    for (int t = 0; t < 4; t++) {
-        uint8_t tunnel[N];
-        memset(tunnel, 0, sizeof tunnel);
-        for (int k = 0; k < len[t]; k++) tunnel[4 + k] = 1;
-        memcpy(off, tunnel, sizeof off);
-        int gain[N] = { 0 };
-        for (int node = 4; node < 4 + len[t]; node++) {
-            HeadlightPool pool;
-            memset(&pool, 0, sizeof pool);
-            pool.cone = 1, pool.count = 1;
-            pool.cone_hx[0] = 0.0, pool.cone_hz[0] = 1.0;
-            const double car[2] = { 0.0, 0.0 };
-            TrackNodeLight l = { .data = rows, .nodes = N, .tunnel = tunnel, .lamps_off = off, .tunnel_pool = &pool, .look_set = 1, .look_light = 100.0 };
-            const int with = track_node_light_at_xz(&l, (uint32_t)node, 1, car);
-            pool.count = 0;
-            gain[node] = with - track_node_light_at_xz(&l, (uint32_t)node, 1, car);
-            if (gain[node] > full) full = gain[node];
-        }
-        for (int k = 0; k < len[t]; k++) {
-            if (want[t][k] == 0) CHECK_EQ_INT(gain[4 + k], 0);
-            else CHECK(gain[4 + k] > 0);
-        }
-    }
-    CHECK(full > 20);   /* the 5-node tunnel's middle node has the full beam */
-}
-
-/* our second AL3 ask: by day the headlights' pool shows in a LIT tunnel too, fading as the lamps go up: full at 0 %, about half at 50 %, nothing at 100 %, and no jump between 1 % and 0 % */
-static void test_day_pool_fades_with_the_lamps(void)
-{
-    enum { N = 3 };
-    uint8_t rows[N * TRACK_NODE_LIGHT_POINTS], tunnel[N] = { 1, 1, 1 }, off[N] = { 1, 1, 1 }, pct[N] = { 0, 0, 0 };
-    memset(rows, 0, sizeof rows);
-    for (int n = 0; n < N; n++) rows[n * TRACK_NODE_LIGHT_POINTS + 0] = rows[n * TRACK_NODE_LIGHT_POINTS + 1] = rows[n * TRACK_NODE_LIGHT_POINTS + 6] = 255;
-    HeadlightPool pool;
-    memset(&pool, 0, sizeof pool);
-    pool.cone = 1, pool.count = 1;
-    pool.cone_x[0] = 0.0, pool.cone_z[0] = 0.0, pool.cone_hx[0] = 0.0, pool.cone_hz[0] = 1.0;
+    pool.cone = 1, pool.count = 1, pool.cone_hz[0] = 1.0;
+    uint8_t tunnel[3] = { 1, 1, 1 }, off[3] = { 1, 1, 1 };
+    TrackNodeLight light = { .data = rows, .nodes = 3, .tunnel = tunnel, .look_set = 1, .look_light = 40.0, .open_tunnel = 1 };
     const double in_beam[2] = { 0.0, 8.0 };
-    const int lamps[6] = { 0, 1, 10, 50, 99, 100 };
-    int out[6];
-    for (int i = 0; i < 6; i++) {
-        TrackNodeLight l = { .data = rows, .nodes = N, .tunnel = tunnel, .tunnel_pool = &pool, .look_set = 1, .look_light = 100.0 };
-        if (lamps[i] == 0) l.lamps_off = off;
-        else memset(pct, lamps[i], sizeof pct), l.lamp_pct = pct;
-        out[i] = track_node_light_at_xz(&l, 1, 1, in_beam);
-    }
-    for (int i = 1; i < 6; i++) CHECK(out[i] <= out[i - 1]);                       /* it only falls as the lamps go up */
-    CHECK(out[0] - out[1] <= 6);                                                    /* 1 % is almost 0 %: no jump */
-    CHECK(out[0] > TRACK_NODE_LIGHT_TUNNEL_ROAD + 40);                              /* the full pool at 0 % */
-    CHECK_EQ_INT(out[5], TRACK_NODE_LIGHT_TUNNEL_ROAD);                             /* none at 100 % */
-    const int gain = out[0] - TRACK_NODE_LIGHT_TUNNEL_ROAD, half = out[3] - TRACK_NODE_LIGHT_TUNNEL_ROAD;
-    CHECK(half * 2 >= gain - 8 && half * 2 <= gain + 8);                            /* about half at 50 % */
+    const int by_day = track_node_light_at_xz(&light, 1, 1, in_beam);
+    light.pool = &pool;
+    CHECK_EQ_INT(track_node_light_at_xz(&light, 1, 1, in_beam), by_day);
+    light.lamps_off = off;
+    CHECK_EQ_INT(track_node_light_at_xz(&light, 1, 1, in_beam), by_day);
+    CHECK_EQ_INT(track_node_light_vertex_class(&light, 1, 1), 1);
 }
 
-/* the same at night (the real pool): the lit tunnel's light (100 %) goes to the open night's with its beam (0 %) by the lamps, with no jump at 1 % */
-static void test_night_pool_fades_with_the_lamps(void)
+/* port (walls word): a tunnel's own walls over the time's; the bytes come down by the largest of them */
+static void test_walls_per_tunnel(void)
 {
-    enum { N = 3 };
-    uint8_t rows[N * TRACK_NODE_LIGHT_POINTS], tunnel[N] = { 1, 1, 1 }, off[N] = { 1, 1, 1 }, pct[N] = { 0, 0, 0 };
-    memset(rows, 0, sizeof rows);
-    for (int n = 0; n < N; n++) rows[n * TRACK_NODE_LIGHT_POINTS + 0] = rows[n * TRACK_NODE_LIGHT_POINTS + 1] = rows[n * TRACK_NODE_LIGHT_POINTS + 6] = 255;
-    HeadlightPool pool;
-    memset(&pool, 0, sizeof pool);
-    pool.cone = 1, pool.count = 1;
-    pool.cone_x[0] = 0.0, pool.cone_z[0] = 0.0, pool.cone_hx[0] = 0.0, pool.cone_hz[0] = 1.0;
-    const double in_beam[2] = { 0.0, 8.0 }, outside[2] = { 0.0, 150.0 };
-    const int lamps[6] = { 0, 1, 10, 50, 99, 100 };
-    int beam[6], dark[6];
-    for (int i = 0; i < 6; i++) {
-        TrackNodeLight l = { .data = rows, .nodes = N, .tunnel = tunnel, .pool = &pool, .look_set = 1, .look_light = 60.0 };
-        if (lamps[i] == 0) l.lamps_off = off;
-        else memset(pct, lamps[i], sizeof pct), l.lamp_pct = pct;
-        beam[i] = track_node_light_at_xz(&l, 1, 1, in_beam);
-        dark[i] = track_node_light_at_xz(&l, 1, 1, outside);
-    }
-    CHECK(abs(beam[0] - beam[1]) <= 6 && abs(dark[0] - dark[1]) <= 6);   /* 1 % is almost 0 %: no jump, in the beam or out of it */
-    for (int i = 1; i < 6; i++) CHECK(abs(beam[i] - beam[i - 1]) <= (beam[0] > beam[5] ? beam[0] - beam[5] : beam[5] - beam[0]) * 6 / 10 + 6);   /* and no step over 60 % of the whole way */
+    uint16_t own[4] = { 0, 300, 300, 0 };
+    TrackNodeLight light = { .nodes = 4, .open_tunnel = 1, .wall_percent = 150, .wall_node = own, .wall_peak = 300 };
+    CHECK_EQ_INT(track_node_light_wall_percent_at(&light, 0), 150);
+    CHECK_EQ_INT(track_node_light_wall_percent_at(&light, 1), 300);
+    CHECK(fabsf(track_node_light_wall_gain(&light) - 3.0f) < 1e-6f);
+    light.open_tunnel = 0;
+    CHECK(track_node_light_wall_gain(&light) == 1.0f);
 }
 
 /* port (`lamp`): which lamps reach a polygon (by node, the ring's seam included), the light of the lamps at a ground point (strength, falloff, colour) and the car's light by its distance to the lamp */
@@ -768,16 +547,9 @@ int main(void)
     test_reversed();
     test_shoulder_light();
     test_pool_ignores_brightness();
-    test_unlit_tunnel_has_the_pool();
+    test_a_file_tunnel_keeps_its_bytes_whatever_the_lamps();
+    test_walls_per_tunnel();
     test_tunnel_takes_back_the_time_hue();
-    test_unlit_tunnel_at_night_takes_its_light_percent();
-    test_unlit_tunnel_at_night_steps_in_at_the_mouth();
-    test_day_tunnel_pool_stays_in_the_tunnel();
-    test_day_unlit_road_never_brighter_than_lit();
-    test_day_pool_fades_with_the_lamps();
-    test_day_beam_eases_in_at_the_mouth();
-    test_day_beam_edge_in_short_tunnels();
-    test_night_pool_fades_with_the_lamps();
     test_radial_lamps();
     test_lamp_shaped_along_the_road();
     test_object_lamp();

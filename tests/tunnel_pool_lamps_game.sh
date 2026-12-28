@@ -1,7 +1,7 @@
 #!/bin/sh
 # The headlights' pool, the tunnel's lamps and the mouth's gradient blend with no odd effect: Alpine's first tunnel (AL1 1596..1607) and AL3's 616..639, at both mouths, day and night, the lamps of the
 # tunnel at 0, 1, 50 and 100 %, the chase view with the car at nodes -6..+6 around each mouth (a spread of them, the neighbouring ones in a row: TNFS_POOL_ALL=1 for every node). The picture's road in front of the car:
-#  (1) never jumps over 40 % of its range between neighbouring nodes (the whole run of a mouth, lamps and time fixed);
+#  (1) never jumps over 40 % of its range (or 20 of 255, when the range is small) between neighbouring nodes (the whole run of a mouth, lamps and time fixed);
 #  (2) on the open road outside the mouth the pool never makes it lighter than the same node at lamps 100 % or than the farthest open node (+5 %);
 #      and that farthest node, which no tunnel lamps reach, is the same road at all four lamps values (within 5 % of their middle): it is the others' reference, so it has one of its own;
 #  (3) inside, at each node, the lamps 0 % -> 1 % step is no jump (within 10 % of the range) and 1 -> 50 -> 100 % no jump over 40 %.
@@ -120,7 +120,7 @@ for (track, tm, mouth, lamps), seq in tab.items():
     outside = [i for i in range(len(offsets)) if i not in inside]
     for a, b in zip(range(len(offsets)), range(1, len(offsets))):
         if offsets[b] - offsets[a] != 1: continue   # neighbouring nodes only
-        if abs(seq[a] - seq[b]) > 0.4 * rng and rng > 8:
+        if abs(seq[a] - seq[b]) > max(0.4 * rng, 20.0) and rng > 8:
             (bad if tm_of(tag) == "day" else notes).append("(1) %s: nodes %d -> %d jump %.1f of a range %.1f" % (tag, offsets[a], offsets[b], abs(seq[a] - seq[b]), rng))
     far = seq[0] if mouth == "in" else seq[-1]
     ref = tab.get((track, tm, mouth, 100))

@@ -188,9 +188,8 @@ static uint8_t (*tone_get_unlit(int id))[256]
     const float gain = tone_mean > 0.05f ? 1.0f / tone_mean : 1.0f;   /* the full light, as the default's unlit_tables: the wall gain, and an open tunnel's step, are in the polygons' light */
     const float grey[3] = { gain, gain, gain };
     const uint64_t t0 = frame_stats_tables_now_ns();
-    float cast[3];
-    memcpy(cast, light_effects->tone[id].cast, sizeof cast);
-    track_node_light_hue_back(1.0f, cast);
+    float unused[3], cast[3];
+    zone_look(&light_effects->tone[id], unused, cast);   /* a mouth's step: its colour is part of the way, as its own tables' */
     modern_tunnel_tables(tone_palette, grey, cast, 0.0f, t);
     frame_stats_tables_note(TABLES_TONE, t0);
     tone_made[id][2] = 1;
@@ -394,20 +393,35 @@ static void tunnel_walls(float dark[4])
     }
 }
 
+/* the open road by a mouth takes no light from the glow behind a car: the road behind it would turn light just as it goes in */
+static int ahead_of_a_car(const HeadlightPool *pool, double x, double z)
+{
+    for (int i = 0; pool->cone && i < pool->count && i < HEADLIGHT_MAX; i++)
+        if ((x - pool->cone_x[i]) * pool->cone_hx[i] + (z - pool->cone_z[i]) * pool->cone_hz[i] > 0.0) return 1;
+    return !pool->cone;
+}
+
 void tunnel_beam(const uint8_t (**tables)[256], float dark[4])
 {
     beam_full = 0;
-    if (light_effects == NULL || !light_effects->open_tunnel || !light_effects->look_set || (track_light_tunnel & 7) != 1 || !tables_made) return;
-    if (wall_polygon) tunnel_walls(dark);
+    if (light_effects == NULL || !light_effects->open_tunnel || !light_effects->look_set || !tables_made) return;
+    const int step = track_light_tunnel >> 3;   /* the polygon's tone, plus one: a tunnel's own look, or a mouth's gradient step */
+    const int tone = step > 0 && step <= light_effects->tone_count && light_effects->tone[step - 1].look ? step : 0;
+    const int base = track_light_tunnel & 7;
+    /* a tunnel's polygon; and by day the open road's darkened steps at a mouth, so it is not darker just outside than inside (at night the open road's bytes hold the beam already) */
+    const int mouth_step = base == 0 && light_effects->pool == NULL && tone > 0 && light_effects->tone[tone - 1].look >= 2;
+    if (base != 1 && !mouth_step) return;
+    if (base == 1 && wall_polygon) tunnel_walls(dark);
     if (!track_light_xz_ok) return;
     const HeadlightPool *const pool = light_effects->pool != NULL ? light_effects->pool : light_effects->tunnel_pool;
     if (pool == NULL || pool->count <= 0) return;
-    const int tone = own_look_tone(track_light_tunnel >> 3);
     float share;
     const uint8_t (*full)[256];
-    if (*tables == (const uint8_t (*)[256])tunnel_tables) {
+    if (mouth_step && light_effects->tone[tone - 1].look == 3) {
+        share = 1.0f, full = *tables;   /* the road's own tables: a dim row or the mouth's darkening is all in the corners' bytes */
+    } else if (*tables == (const uint8_t (*)[256])tunnel_tables) {
         share = tone_tunnel_tint[0] / full_gain(), full = (const uint8_t (*)[256])unlit_tables;
-    } else if (tone > 0 && *tables == (const uint8_t (*)[256])tone_get(tone - 1, 1)) {
+    } else if (tone > 0 && *tables == (const uint8_t (*)[256])tone_get(tone - 1, base == 1)) {
         float grey[3], cast[3];
         zone_look(&light_effects->tone[tone - 1], grey, cast);
         share = grey[0] / full_gain(), full = (const uint8_t (*)[256])tone_get_unlit(tone - 1);
@@ -420,12 +434,13 @@ void tunnel_beam(const uint8_t (**tables)[256], float dark[4])
     float beam[4], most = 0.0f;
     for (int k = 0; k < 4; k++) {
         const int lift = pool->cone ? headlight_pool_lift_xz(pool, track_light_xz[k][0], track_light_xz[k][1]) : headlight_pool_beam(pool, track_light_node[k]);
-        beam[k] = (float)lift / 256.0f;
+        beam[k] = mouth_step && !ahead_of_a_car(pool, track_light_xz[k][0], track_light_xz[k][1]) ? 0.0f : (float)lift / 256.0f;
         most = beam[k] > most ? beam[k] : most;
     }
     if (most <= 0.0f) return;
     for (int k = 0; k < 4; k++) {
-        const float surface = share * (1.0f - dark[k] / (MODERN_FOG_LEVELS - 1)), out = surface < 1.0f ? surface + (1.0f - surface) * beam[k] : surface;
+        const float surface = share * (1.0f - dark[k] / (MODERN_FOG_LEVELS - 1));
+        float out = surface < 1.0f ? surface + (1.0f - surface) * beam[k] : surface;
         dark[k] = (1.0f - out / unit) * (MODERN_FOG_LEVELS - 1);
     }
     if (share < 1.0f) *tables = full, beam_full = 1;
