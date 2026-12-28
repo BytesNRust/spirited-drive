@@ -97,6 +97,23 @@ static void frames(App *a, double *now)
 }
 
 /* one writer of art-generated at a time: what else writes there waits for the conversion in hand first */
+/* the mask view stays open while the textures are made again (a PSD saved in another program, or found newer than the banks when the kit opens) */
+static void mask_view_stays(App *a, const char *psd, double *now)
+{
+    int has = -1;
+    for (int i = 0; i < a->mask.tex_count && has < 0; ++i)
+        if (a->mask.has_mask[i]) has = i;
+    CHECK(app_mask_open(a, has));
+    const int shown = a->mask.sel;
+    const time_t later = time(NULL) + 5;
+    const struct utimbuf times = { later, later };
+    CHECK(utime(psd, &times) == 0);
+    frames(a, now);
+    CHECK(strcmp(a->status, "A PSD changed: the car's textures were made again") == 0);
+    CHECK(shown >= 0 && a->mask.sel == shown);
+    app_mask_close(a);
+}
+
 static void writers_wait(App *a, const char *psd, double *now)
 {
     static const char *const WHAT[] = { "Undo import", "Wide dash picture", "Wide dash Remove", "Convert PSD" };
@@ -172,6 +189,7 @@ int main(void)
 
     CHECK(save(psd, good, good_len, 15));
     frames(a, &now);
+    mask_view_stays(a, psd, &now);
     writers_wait(a, psd, &now);
 
     app_kit_textures_stop(a);
