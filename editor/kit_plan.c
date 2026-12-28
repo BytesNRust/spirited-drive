@@ -97,9 +97,7 @@ static int spliced_road(const uint8_t *data, size_t size, const RoadReshapeList 
         free(spliced);
         return 0;
     }
-    out->splices = list->splice_count;
     out->scenery_left = road_reshape_scenery_left(data, size, list);
-    memcpy(out->splice, list->splice, sizeof out->splice);
     out->built_nodes = (int)tri.node_count;
     for (int i = 0; i < out->built_nodes; ++i) {
         TriNode n;
@@ -107,6 +105,26 @@ static int spliced_road(const uint8_t *data, size_t size, const RoadReshapeList 
         out->built[i] = point(n.position.x, n.position.z);
     }
     free(spliced);
+    return 1;
+}
+
+/* the road the game builds: the stretches drawn anew, then the cuts and repeats; the list's numbers stay the tables' */
+static int built_road(const char *kit, int stage, const uint8_t *data, size_t size, const RoadReshapeList *list, KitPlan *out, char *why, size_t cap)
+{
+    uint8_t *road = malloc(size);
+    if (road == NULL) return snprintf(why, cap, "out of memory"), 0;
+    memcpy(road, data, size);
+    size_t made = size;
+    RoadReshapeList splices = *list;
+    KitNumbering numbering;
+    int ok = kit_redraw_apply(kit, stage, &road, &made, &splices, &numbering, why, cap);
+    if (ok && (numbering.redraws > 0 || splices.splice_count > 0)) ok = spliced_road(road, made, &splices, out, why, cap);
+    free(road);
+    if (!ok) return 0;
+    out->redraws = numbering.redraws;
+    memcpy(out->redraw, numbering.redraw, sizeof out->redraw);
+    out->splices = list->splice_count;
+    memcpy(out->splice, list->splice, sizeof out->splice);
     return 1;
 }
 
@@ -126,7 +144,7 @@ static int reshape(const char *kit, int stage, uint8_t *data, size_t size, KitPl
     RoadReshapeList list;
     if (!kit_reshape_apply(kit, stage, data, size, &list, &out->reshaped, why, cap)) return 0;
     out->built_nodes = count;
-    if (list.splice_count > 0 && !spliced_road(data, size, &list, out, why, cap)) return 0;
+    if (!built_road(kit, stage, data, size, &list, out, why, cap)) return 0;
     for (int i = 0; i < count; ++i) out->turn[i] = (double)(((heading_of(data, i) - was[i] + 0x6000) & 0x3fff) - 0x2000) / 0x4000 * 2 * 3.14159265358979323846;
     return 1;
 }
@@ -182,7 +200,7 @@ int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t ca
         snprintf(why, cap, "%s", err.message);
         return 0;
     }
-    out->reshaped = out->splices = out->built_nodes = out->scenery_left = 0;
+    out->reshaped = out->splices = out->redraws = out->built_nodes = out->scenery_left = 0;
     if (!reshape(kit, stage, data, size, out, why, cap)) {
         free(data);
         return 0;

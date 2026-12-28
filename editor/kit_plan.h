@@ -3,7 +3,7 @@
 #ifndef TNFS_EDITOR_KIT_PLAN_H
 #define TNFS_EDITOR_KIT_PLAN_H
 
-#include "formats/road_reshape.h"
+#include "kit_reshape.h"
 #include "formats/tri.h"
 #include "kit_road.h"
 #include "view.h"
@@ -35,9 +35,11 @@ typedef struct {
     double turn[TRI_NODE_CAPACITY];                                  /* and how far the list turns it, radians */
     int splices;                                                     /* the list's cuts and repeats (in base nodes, as everything above is) */
     RoadSplice splice[ROAD_SPLICE_MAX];
+    int redraws;                                                     /* the stretches drawn anew (stage<n>/redraw.tsv) */
+    KitRedrawn redraw[ROAD_REDRAWS_MAX];
     int built_nodes;                                                 /* the node count they make */
     int scenery_left;                                                /* objects of the repeated stretches that did not fit the road's table */
-    KitPlanPoint built[TRI_NODE_CAPACITY];                           /* splices: the road they make */
+    KitPlanPoint built[TRI_NODE_CAPACITY];                           /* splices or redraws: the road they make */
     uint8_t light[TRI_NODE_CAPACITY];                                /* KIT_PLAN_TUNNEL, KIT_PLAN_LAMP: what light.txt and places.txt put on the node; KIT_PLAN_ROOF: the road property's own roof */
 } KitPlan;
 

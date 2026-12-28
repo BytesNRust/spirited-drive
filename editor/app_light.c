@@ -324,13 +324,13 @@ static unsigned game_node(const LightUi *ui, unsigned *built)
     return ui->stages > 1 ? kit_reshape_built_node(&ui->road, node, ui->session.file.nodes, built) : node;
 }
 
-/* the cuts and repeats that number the road the game runs, NULL for a track that is not a whole one */
-static const RoadReshapeList *built_road(const LightUi *ui) { return ui->stages > 1 ? &ui->road : NULL; }
+/* the numbering of the road the game runs, NULL for a track that is not a whole one */
+static const KitNumbering *built_road(const LightUi *ui) { return ui->stages > 1 ? &ui->road : NULL; }
 
 /* read when a drive or a photo starts, so that a cut made since the stage was opened counts */
 static void road_reread(App *a)
 {
-    if (a->kind == APP_KIND_KIT && a->light.stages > 1) kit_reshape_list(a->dir, a->light.stage + 1, &a->light.road);
+    if (a->kind == APP_KIND_KIT && a->light.stages > 1) kit_numbering(a->dir, a->light.stage + 1, &a->light.road);
 }
 
 char *app_light_game_text(App *a, size_t *size)
@@ -422,7 +422,7 @@ int app_light_drive(App *a)
     else
         snprintf(a->status, sizeof a->status, "drive: %s, %s, node %u: the game's window follows every edit (F10 holds the car, F11 copies a brightness line)", ui->session.track,
                  light_ui_time_name(ui->time), drive_node(a));
-    if (built_road(ui) != NULL && ui->road.splice_count > 0) {   /* the game cannot know the tables' numbers */
+    if (built_road(ui) != NULL && (ui->road.list.splice_count > 0 || ui->road.redraws > 0)) {   /* the game cannot know the tables' numbers */
         const size_t len = strlen(a->status);
         snprintf(a->status + len, sizeof a->status - len, "; on a cut or lengthened road the copied line has the built road's nodes");
     }

@@ -270,9 +270,9 @@ int app_kit_drive_here(App *a)
 {
     const KitPlan *const plan = a->kit_plan;
     if (a->kind != APP_KIND_KIT || plan == NULL || plan->nodes == 0) return snprintf(a->status, sizeof a->status, "drive: pick a stretch of the road first"), 0;
-    RoadReshapeList *const list = calloc(1, sizeof *list);
+    KitNumbering *const list = calloc(1, sizeof *list);
     if (list == NULL) return snprintf(a->status, sizeof a->status, "drive: out of memory"), 0;
-    kit_reshape_list(a->dir, plan->stage, list);   /* the built road numbers its nodes anew after a cut or a repeat */
+    kit_numbering(a->dir, plan->stage, list);   /* the built road numbers its nodes anew after a cut or a repeat */
     unsigned built = 0;
     const unsigned node = kit_reshape_built_node(list, (unsigned)(a->kit_from < 0 ? 0 : a->kit_from), (unsigned)plan->nodes, &built);
     free(list);

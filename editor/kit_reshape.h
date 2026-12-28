@@ -4,6 +4,7 @@
 #define TNFS_EDITOR_KIT_RESHAPE_H
 
 #include "kit_road.h"
+#include "formats/road_redraw.h"
 #include "formats/road_reshape.h"
 
 #include <stddef.h>
@@ -12,6 +13,18 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* a stretch drawn anew (stage<n>/redraw.tsv), in the tables' nodes, and the nodes it adds (negative: takes) */
+typedef struct {
+    int first, last, added;
+} KitRedrawn;
+
+/* what numbers the road the game builds otherwise than the tables': the cuts and repeats, and the stretches drawn anew */
+typedef struct {
+    RoadReshapeList list;
+    int redraws;
+    KitRedrawn redraw[ROAD_REDRAWS_MAX];
+} KitNumbering;
 
 /* The stretch first..last of stage `stage` with its node `at` moved by (dx, dz) metres; an edit of the same nodes takes the move too. 1 done, 0 with
  * `why` and the file as it was: the road would be too tight or uneven, or the list is full. */
@@ -26,21 +39,26 @@ int kit_reshape_unsplice(const char *kit, int stage, int first, int last, KitRoa
 /* 1 when the splice's nodes (a cut's, or those a repeat copies) touch first..last */
 int kit_reshape_touches(const RoadSplice *splice, int first, int last);
 
-/* The stage's list, empty when there is none or it does not read (the build says why). */
-void kit_reshape_list(const char *kit, int stage, RoadReshapeList *list);
-/* Node `node` of the tables' road (`nodes` of them) on the road the game builds, `*built` nodes long: moved by the list's cuts and repeats, a cut one at the join. */
-unsigned kit_reshape_built_node(const RoadReshapeList *list, unsigned node, unsigned nodes, unsigned *built);
+/* The stage's numbering: nothing changed when the stage has neither list or one does not read (the build says why). */
+void kit_numbering(const char *kit, int stage, KitNumbering *numbering);
+/* Node `node` of the tables' road (`nodes` of them) on the road the game builds, `*built` nodes long: moved by the cuts, repeats and redrawn stretches, a cut
+ * one at the join. */
+unsigned kit_reshape_built_node(const KitNumbering *numbering, unsigned node, unsigned nodes, unsigned *built);
 
 /* The stage's list laid over `tri` (the road as its tables build it); the nodes keep their numbers: cut and inserted segments are not applied.
  * 1 done (`*reshaped` 1 when a node moved), 0 with `why`. */
 int kit_reshape_apply(const char *kit, int stage, uint8_t *tri, size_t size, RoadReshapeList *list, int *reshaped, char *why, size_t cap);
 
+/* The stage's redraw.tsv drawn over `*tri` (the road with the reshape list's moves), which it replaces; `splices`' cuts and repeats move to the
+ * redrawn road's numbers and `numbering` takes the stretches. 1 done (also with no list), 0 with `why`. */
+int kit_redraw_apply(const char *kit, int stage, uint8_t **tri, size_t *size, RoadReshapeList *splices, KitNumbering *numbering, char *why, size_t cap);
+
 #ifdef __cplusplus
 }
 #endif
 
-/* A light file's text numbered as the built road: the panel holds the tables' node numbers, the game reads the road's (road_reshape_remap). Takes `text` (malloc'd) and gives the one to send, `*size` with it;
- * a NULL list or one with no cut or repeat gives `text` back, NULL out of memory. */
-char *kit_reshape_built_text(const RoadReshapeList *list, char *text, size_t *size);
+/* A light file's text numbered as the built road: the panel holds the tables' node numbers, the game reads the road's (road_reshape_remap, road_reshape_renumber). Takes `text` (malloc'd) and gives the one to send, `*size` with it;
+ * a NULL numbering or one with nothing to number gives `text` back, NULL out of memory. */
+char *kit_reshape_built_text(const KitNumbering *numbering, char *text, size_t *size);
 
 #endif

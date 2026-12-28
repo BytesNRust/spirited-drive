@@ -297,7 +297,7 @@ void splice_buttons(App *a, const KitPlan &p)
         ui_probe("kit_road_unsplice");
     }
     if (p.circuit != 0) ImGui::TextDisabled("A circuit's road cannot be cut or lengthened.");
-    if (p.splices > 0) ImGui::Text("Built road  %d nodes (%d before cuts and repeats)", p.built_nodes, p.nodes);
+    if (p.splices > 0 || p.redraws > 0) ImGui::Text("Built road  %d nodes (%d before cuts and repeats)", p.built_nodes, p.nodes);
 }
 
 // the edges of the road (walls, shoulders, their kinds, the ground past them, fences): the Edges and scenery step's; the rest of the stretch is the Card's
@@ -356,7 +356,7 @@ void stretch_rows(App *a, const KitPlan &p)
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("The game's photo of this track and of the CD's at this node: Space flips between them.");
         ImGui::EndDisabled();
     }
-    if (p.splices > 0) ImGui::Text("Built road  %d nodes (%d before cuts and repeats)", p.built_nodes, p.nodes);
+    if (p.splices > 0 || p.redraws > 0) ImGui::Text("Built road  %d nodes (%d before cuts and repeats)", p.built_nodes, p.nodes);
     field_rows(a, p, false, width);
     texture_rows(a, p, width);
     terrain_rows(a, p);
@@ -365,9 +365,11 @@ void stretch_rows(App *a, const KitPlan &p)
 // Drive from here and the live view start at the picked node
 void follow_pick(App *a, const KitPlan &p)
 {
-    static RoadReshapeList cuts;
-    cuts.splice_count = std::min(p.splices, (int)ROAD_SPLICE_MAX);
-    std::copy(p.splice, p.splice + cuts.splice_count, cuts.splice);
+    static KitNumbering cuts;
+    cuts.list.splice_count = std::min(p.splices, (int)ROAD_SPLICE_MAX);
+    std::copy(p.splice, p.splice + cuts.list.splice_count, cuts.list.splice);
+    cuts.redraws = p.redraws;
+    std::copy(p.redraw, p.redraw + p.redraws, cuts.redraw);
     unsigned built;
     a->live_along = (int)kit_reshape_built_node(&cuts, (unsigned)a->kit_from, (unsigned)p.nodes, &built);
 }
@@ -608,7 +610,7 @@ void plan_view(App *a)
         view_to_screen(&v, p->centre[i].x, p->centre[i].z, &x, &y);
         list->AddCircleFilled(ImVec2(origin.x + (float)x, origin.y + (float)y), half + 1, PLAN_LAMP);
     }
-    if (p->splices > 0) plan_line(list, v, origin, p->built, p->built_nodes, false, PLAN_BUILT, 1);
+    if (p->splices > 0 || p->redraws > 0) plan_line(list, v, origin, p->built, p->built_nodes, false, PLAN_BUILT, 1);
     for (int s = 0; s < p->splices; ++s) {   // a cut's nodes, or those a repeat copies
         const RoadSplice &c = p->splice[s];
         const int from = c.nodes < 0 ? c.at : c.at - c.nodes, count = std::abs(c.nodes);
