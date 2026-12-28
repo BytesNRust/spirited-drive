@@ -64,6 +64,7 @@ enum {
     ROW_CARD_BADGES,                               /* port (2026-12-06): Miscellaneous' Card badges: the track card's words and the car card's badges in Restomod's Control Central (port_extras.h's card_badges) */
     ROW_PAD_KEYBOARD,                              /* port: Miscellaneous' On-screen keyboard: the pad's keyboard under the name box, the chat and the address boxes (port_extras.h's pad_keyboard) */
     ROW_REPLAY_VHS,                                /* port: Miscellaneous' VHS replay, Off / Soft / Full (port_extras.h's replay_vhs); Restomod only */
+    ROW_REPLAY_VHS_DISPLAY,                        /* port: Miscellaneous' VHS display, Always / Fades (port_extras.h's replay_vhs_display); Restomod only */
     ROW_LOG_FOLDER,                                /* port: Miscellaneous', Open the log folder: an action row (ExtrasMenuOps.open_log_folder), for bug reports */
     ROW_STAR,                                      /* port: Star us on GitHub: an action row (ExtrasMenuOps.open_repo), the project's page in the browser */
     ROW_RESET,                                     /* port (modes): Miscellaneous' last, Restore profile defaults: an action row (ExtrasMenuOps.reset_profile) */

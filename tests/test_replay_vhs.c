@@ -334,7 +334,37 @@ static int deck(void)
     return 0;
 }
 
+/* the deck's display (label and time): Always keeps it, Fades takes it off after five seconds of playing and brings it back while the deck does anything else */
+static int display(void)
+{
+    VhsDisplay always = { 0 };
+    CHECK(vhs_display(&always, 0, 1, 10, VHS_PLAYING) && vhs_display(&always, 0, 1, 900, VHS_PLAYING));
+    VhsDisplay d = { 0 };
+    CHECK(vhs_display(&d, 1, 1, 10, VHS_PLAYING) && vhs_display(&d, 1, 1, 159, VHS_PLAYING));
+    CHECK(!vhs_display(&d, 1, 1, 160, VHS_PLAYING) && !vhs_display(&d, 1, 1, 900, VHS_PLAYING));
+    /* the run up to where the replay was asked to go is labelled PLAY and is playing: it neither brings the display back nor starts the count again */
+    CHECK(!vhs_display(&d, 1, 1, 900, VHS_CATCHING));
+    VhsDisplay c = { 0 };
+    CHECK(vhs_display(&c, 1, 1, 2, VHS_CATCHING) && vhs_display(&c, 1, 1, 151, VHS_PLAYING) && !vhs_display(&c, 1, 1, 152, VHS_PLAYING));
+    CHECK(vhs_display(&d, 1, 1, 901, VHS_PAUSED) && vhs_display(&d, 1, 1, 1400, VHS_PAUSED));
+    CHECK(vhs_display(&d, 1, 1, 1401, VHS_PLAYING) && vhs_display(&d, 1, 1, 1549, VHS_PLAYING));
+    CHECK(!vhs_display(&d, 1, 1, 1700, VHS_PLAYING));
+    CHECK(vhs_display(&d, 1, 1, 40, VHS_PLAYING));    /* the recording started again */
+    CHECK(!vhs_display(&d, 1, 1, 400, VHS_PLAYING));
+    CHECK(!vhs_display(&d, 1, 0, 401, VHS_PLAYING));  /* no tape: nothing to show */
+    CHECK(vhs_display(&d, 1, 1, 500, VHS_PLAYING));   /* another replay after the race was back */
+    /* the picture without the letters is the tape all the same */
+    VhsPicture v = { .no_letters = 1 };
+    fill(a, 0xff202020u);
+    run(vhs_picture(&v, VHS_LIGHT, 5, W, H, H, VHS_PLAYING, NULL), a);
+    int white = 0;
+    for (int y = 0; y < H / 4; y++)
+        for (int x = 0; x < W / 3; x++) white += a[y * W + x] == 0xfff0f0f0u;
+    CHECK(white < 20);
+    return 0;
+}
+
 int main(void)
 {
-    return picture() || model() || noise() || sound() || shown() || deck() || strip() || scales();
+    return picture() || model() || noise() || sound() || shown() || deck() || display() || strip() || scales();
 }
