@@ -36,6 +36,12 @@ static int32_t pitch_rows(int32_t pitch, int32_t high)
     return high != 0 ? rows * PITCH_HIGH_MUL / PITCH_HIGH_DIV : rows;
 }
 
+/* port (render scale): a length over the zoomed picture */
+static int32_t zoomed(int32_t length, int32_t zoom)
+{
+    return zoom > 0 ? fx_mul_round(length, zoom) : length;
+}
+
 static void tiles(const MirrorSkyOps *ops, const MirrorSkyInputs *in, const uint8_t *horz, int32_t x, int32_t tile,
                   int32_t top, int32_t bottom)
 {
@@ -64,17 +70,18 @@ void mirror_sky(const MirrorSkyOps *ops, const MirrorSkyInputs *in)
         return;
     }
     int32_t x = yaw_column(in->yaw);
-    int32_t top = x_add(pitch_rows(in->pitch, in->high), x_add(in->view_h / 2, in->view_top));
+    int32_t top = x_add(zoomed(pitch_rows(in->pitch, in->high), in->zoom), x_add(in->view_h / 2, in->view_top));
     const uint8_t *horz = shape_bank_find(in->bank, (const uint8_t *)"horz");
     if (horz == NULL) return;  /* port guard: the original aborts */
     const int32_t w = s16(horz + SHAPE_WIDTH), h = s16(horz + SHAPE_HEIGHT);
     if (w == 0) return;  /* port guard: the original's divide faults */
     int32_t scale = SCALE_ONE / w;
     if (in->high == 0) scale /= 2, x /= 2;
+    scale = zoomed(scale, in->zoom), x = zoomed(x, in->zoom);
     const int32_t tile = fx_mul_round(scale, w);
     const int32_t rows = fx_mul_round(scale, h - 1);
     top = x_sub(top, fx_mul_round(scale, s16(horz + SHAPE_HORIZON)));
-    if (track_traits_of(in->track, 0).mirror_low_sky) top = LOW_STRIP_TOP;
+    if (track_traits_of(in->track, 0).mirror_low_sky) top = zoomed(LOW_STRIP_TOP, in->zoom);
     ops->rect(ops->ctx, 0, 0, in->width, top, horz[SHAPE_PIXELS]);
     const int32_t bottom = x_add(rows, top);
     tiles(ops, in, horz, x, tile, top, bottom);
