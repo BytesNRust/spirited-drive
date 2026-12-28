@@ -1,6 +1,6 @@
 /* The scenery of a whole track's stage (a track kit, formats/track_kit_paths.h): the objects beside its road, as records of the road's own table
  * (stage<n>/road/scenery.tsv), so the build, Drive and the zip take them with no step of their own. The records are kept in node order (the game
- * searches them by node); only the ones touched change. The table has no more room than the CD's road: 999 records, fewer if the road says so.
+ * searches them by node); only the ones touched change. A road as the CD's (999 records) widens to 4095 when it fills; a road that declares fewer keeps its own.
  * The kinds are the road's 64 descriptors; a model of the author's own takes one no object uses. Pure C. */
 #ifndef TNFS_EDITOR_KIT_SCENERY_H
 #define TNFS_EDITOR_KIT_SCENERY_H
