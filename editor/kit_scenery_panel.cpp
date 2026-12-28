@@ -88,7 +88,7 @@ void add_model(App *a)
 void kit_scenery_panel(App *a)
 {
     if (ImGui::Begin(PANEL_SCENERY, nullptr, ImGuiWindowFlags_NoFocusOnAppearing)) {
-        ImGui::TextWrapped("Walls, shoulders and fences are edited on the Card step.");
+        ImGui::TextWrapped("Walls, shoulders and fences: open Edges of the picked stretch over the plan.");
         const KitScenery *s = app_kit_scenery(a);
         if (s == nullptr) {
             ImGui::TextWrapped("The objects of this stage cannot be shown: the status bar says why.");

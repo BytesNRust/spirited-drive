@@ -57,7 +57,7 @@ grep -q "^  brightness $((whole - 200)) $((whole - 150)) 150$" "$work/light.seen
 # of 200 nodes is the built road's node 200
 : > "$work/game.log"
 perl -e 'alarm 250; exec @ARGV' "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$orig" --port-data "$data" --game "$work/standin" --frames 6 \
-    --steps "ui-click:step_Card,patience:10,ui-click:kit_plan_stage2,patience:10,ui-at:kit_road_from,0.2,ui-text:400,key:Return,patience:5,ui-click:kit_road_left_wall,ui-text:9.5,key:Return,ui-click:kit_road_property,ui-text:4,key:Return,patience:5,ui-click:kit_road_drive,drive-wait:30000" >"$work/log" 2>&1 \
+    --steps "ui-click:step_Card,patience:10,ui-click:kit_plan_stage2,patience:10,ui-at:kit_road_from,0.2,ui-text:400,key:Return,patience:5,ui-click:step_Edges and scenery,patience:5,ui-click:kit_road_edges,patience:5,ui-click:kit_road_left_wall,ui-text:9.5,key:Return,patience:5,ui-click:step_Card,patience:5,ui-click:kit_road_property,ui-text:4,key:Return,patience:5,ui-click:kit_road_drive,drive-wait:30000" >"$work/log" 2>&1 \
     || fail "Drive from here: $(tail -15 "$work/log")"
 grep -q 'TNFS_START_NODE: the player car at node 200$' "$work/game.log" || fail "the car does not start at the stretch: $(grep -i 'START_NODE\|fatal\|track piece' "$work/game.log" "$work/game.out")"
 grep -qi 'myroad2' "$work/game.log" || fail "the drive is not stage 2's: $(grep -i 'track piece\|stage' "$work/game.log" | head -5)"
