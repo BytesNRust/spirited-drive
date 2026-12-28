@@ -26,6 +26,7 @@ typedef struct {
     int car;            /* the game's --car; 0 its first */
     LiveConditions conditions;
     const char *rows;   /* NULL for none, else where the game writes the rows it makes, at each load of the light (TNFS_LIGHT_ROWS_BEFORE) */
+    const char *masks;  /* NULL for none, else a folder of <TRACK>/<name>.png in front of the game's own track masks (TNFS_TRACK_MASKS) */
 } LiveClientSetup;
 
 typedef struct {

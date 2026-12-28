@@ -109,13 +109,14 @@ static const char *root_of(const App *a)
     return art_source(a, &src) ? src.root : "";
 }
 
-/* the light window's photos are taken again with the masks as they are now */
+/* what shows the masks is made again with them as they are now: the comparison's photos, and a Retouch's Live view */
 static void photos_again(App *a)
 {
     if (a->kind != APP_KIND_LIGHT) return;
     ++a->light.edit_serial;
     a->light.edit_at = a->light.now;
     memset(a->light.compare.shown, 0, sizeof a->light.compare.shown);
+    if (app_live_retouch(a) && a->live.state != LIVE_VIEW_OFF) (void)app_live_start(a);   /* the game reads the masks as it loads the track */
 }
 
 /* the PNGs of the track against the game repo's data/track_masks (read once per scan, never per frame): the list the panel shows. Nothing when the repo's data/ is not set. */
@@ -174,7 +175,7 @@ static void make_work(void *arg)
 static void saved_again(App *a)
 {
     photos_again(a);
-    snprintf(a->status, sizeof a->status, a->kind == APP_KIND_LIGHT ? "masks: a PSD was saved again: the PNGs and the photo are made again" : "masks: a PSD was saved again: the PNGs are made again");
+    snprintf(a->status, sizeof a->status, "masks: a PSD was saved again: the PNGs are made again");
 }
 
 /* the thread has ended: the folder is scanned again and the window says what was made */

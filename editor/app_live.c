@@ -53,7 +53,7 @@ static void take_rows(App *a)
 void app_live_auto(App *a)
 {
     if (!app_live_retouch(a)) a->live_auto = 0;
-    else if (!a->live_auto && app_game_found(a) && a->export_src.cd[0] != '\0' && a->light.session.has_file) a->live_auto = 1, (void)app_live_start(a);
+    else if (!a->live_auto && !a->tmasks_making && app_game_found(a) && a->export_src.cd[0] != '\0' && a->light.session.has_file) a->live_auto = 1, (void)app_live_start(a);
 }
 
 int app_live_retouch(const App *a) { return a->kind == APP_KIND_LIGHT && a->original_dir[0] != '\0' && a->light.open; }
@@ -83,6 +83,7 @@ int app_live_start(App *a)
         snprintf(a->status, sizeof a->status, "live view: %s", why);
         return 0;
     }
+    if (retouch) snprintf(a->live.masks_from, sizeof a->live.masks_from, "%s/art-generated/track_masks", a->original_dir);
     if (strcmp(a->live_dir, live_project(a)) != 0) a->live_along = 0;   /* another track: from its start */
     snprintf(a->live_dir, sizeof a->live_dir, "%s", live_project(a));
     if (retouch) a->live_light_time = 0, a->live_light_serial = a->light.edit_serial - 1, a->live_rows_key = 0;   /* the window's time and light go to the new game */

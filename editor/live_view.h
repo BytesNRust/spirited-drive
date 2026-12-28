@@ -22,6 +22,7 @@ typedef struct {
     /* the rest is the session's */
     char *const *base;
     char game[1024], data[1024], temp[1024], user[1024], id[64];
+    char masks_from[1040];   /* set by the caller after live_view_start: a flat folder of this track's mask PNGs the view shows instead of the game's own; "" for none */
     char rows[1040];   /* a track of the game's: where it writes the light rows it makes */
     int stage;              /* LiveClientSetup's */
     int car;                /* LiveClientSetup's: set after the start, before the game runs, as the next */
