@@ -31,5 +31,11 @@ grep -q '^TNFS_WEATHER=rain$' "$work/record" || fail "rain: $(cat "$work/record"
 [ "$(grep '^body_shine=' "$work/record" | tail -1)" = body_shine=0 ] || fail "reflections off: $(cat "$work/record")"
 grep -q '^ui-click: no such widget' "$work/log" && fail "a widget is missing"
 
+# a player at render scale 3 keeps it on an untouched drive
+mkdir -p "$work/u"
+printf 'render_scale=3\n' >"$work/u/restomod.cfg"
+run "$open,ui-click:drive_panel_go,patience:30" || fail "Drive of a player at scale 3: $(tail -5 "$work/log")"
+[ "$(grep '^render_scale=' "$work/record" | tail -1)" = render_scale=3 ] || fail "the player's render scale 3 is not the drive's: $(grep '^render_scale=' "$work/record")"
+
 [ "$failures" = 0 ] && echo "editor_retouch_drive: ok"
 exit "$failures"

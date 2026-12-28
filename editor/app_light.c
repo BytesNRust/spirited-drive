@@ -373,7 +373,7 @@ static void set_drive_picks(App *a, LightDriveJob *d)
     d->car = car != NULL ? car_race_menu_pick(car->model) + 1 : 0;
     d->race = a->drive_race;
     const RaceLook *look = app_retouch_look(a);
-    snprintf(d->forced, sizeof d->forced, "render_scale=%d\n%s%s%s%s", look->scale == 1 ? 1 : 2, look->reflections ? "" : "body_shine=0\n", look->car_colours ? "" : "car_colours=0\n",
+    snprintf(d->forced, sizeof d->forced, "render_scale=%d\n%s%s%s%s", look->scale, look->reflections ? "" : "body_shine=0\n", look->car_colours ? "" : "car_colours=0\n",
              look->soft_shadow ? "" : "car_soft_shadow=0\n", look->texture_filter ? "" : "texture_filter=0\n");
 }
 
