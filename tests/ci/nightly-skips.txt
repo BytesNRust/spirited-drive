@@ -32,6 +32,7 @@ linux-checks editor_live_conditions
 linux-checks editor_live_view
 linux-checks editor_live_view_kit
 linux-checks editor_live_view_panel
+linux-checks editor_live_view_retouch
 linux-checks editor_light_photo_day
 linux-checks editor_model_import_window
 linux-checks editor_model_textures_window
@@ -67,6 +68,7 @@ macos-checks editor_live_conditions
 macos-checks editor_live_view
 macos-checks editor_live_view_kit
 macos-checks editor_live_view_panel
+macos-checks editor_live_view_retouch
 macos-checks editor_light_photo_day
 macos-checks editor_model_import_window
 macos-checks editor_model_textures_window
