@@ -10,7 +10,8 @@ data=$4
 [ -r "$orig/SIMDATA/CARFAMS/WAGON.CFM" ] && [ -d "$data/car_masks/Wagon" ] || { echo "skip: no game files in $orig"; exit 77; }
 runs=0
 mkdir -p "$work/ws/tracks" || exit 1
-studio() { runs=$((runs + 1)); "$editor" "$@" --user "$work/player$runs" --workspace "$work/ws" >"$work/log" 2>&1; }
+# each run named with its time first: a test that ctest stops for taking too long shows which one hung
+studio() { runs=$((runs + 1)); echo "run $runs $(date +%T): $*"; "$editor" "$@" --user "$work/player$runs" --workspace "$work/ws" >"$work/log" 2>&1; }
 track="$work/ws/tracks/loop"
 
 studio "$track" --frames 2 --save || fail "New track: $(cat "$work/log")"
