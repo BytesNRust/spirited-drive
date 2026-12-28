@@ -38,6 +38,28 @@ static void test_turned_shapes_are_one_kind(void)
     nfs2_pick_free(&p);
 }
 
+/* a stretch of a wall or a roof (its anchor a node) meets the next one: a model half a metre off would open a slit to the sky between them,
+ * where a thing standing alone may share one */
+static void test_stretches_share_a_model_only_when_they_match(void)
+{
+    static float panel[4][3] = { { 0, 6, 0 }, { 6, 6, 0 }, { 6, 6, 8 }, { 0, 6, 8 } };
+    static float bent[4][3] = { { 0, 6, 0 }, { 6, 6, 0 }, { 6, 6, 8 }, { -0.5f, 6, 8 } };
+    static float again[4][3] = { { 0, 6, 0 }, { 6, 6, 0 }, { 6, 6, 8 }, { 0, 6, 8 } };
+    Nfs2Shape roof[3] = { { panel, one, 4, 1 }, { bent, one, 4, 1 }, { again, one, 4, 1 } };
+    Nfs2Placement cut[] = { { { 5, 0, 0 }, 0, 1, 0 }, { { 5, 0, 10 }, 1, 2, 0 }, { { 5, 0, 20 }, 2, 3, 0 } };
+    Nfs2Placement alone[] = { { { 5, 0, 0 }, 0, 0, 0 }, { { 5, 0, 10 }, 1, 0, 0 } };
+    const Nfs2Objects stretches = { roof, cut, 3, 3 }, things = { roof, alone, 3, 2 };
+    Nfs2Pick p;
+    ExchangeError err = {{0}};
+    CHECK(nfs2_pick(&stretches, road, 3, 30, 30, &p, &err));
+    CHECK_EQ_INT(p.kind_count, 2);   /* the two that match, and the bent one */
+    CHECK_EQ_INT(p.chosen_count, 3);
+    nfs2_pick_free(&p);
+    CHECK(nfs2_pick(&things, road, 3, 30, 30, &p, &err));
+    CHECK_EQ_INT(p.kind_count, 1);
+    nfs2_pick_free(&p);
+}
+
 /* a thing goes with the stretch of road it stands on, the node at or behind it: with the nearest, one just short of a node is painted before the ground
  * around it, which then hides its lower half */
 static void test_a_thing_goes_with_the_stretch_it_stands_on(void)
@@ -459,6 +481,7 @@ int main(void)
     test_a_star_of_half_planes_is_a_tree();
     test_a_landmark_beats_repeated_small_things();
     test_turned_shapes_are_one_kind();
+    test_stretches_share_a_model_only_when_they_match();
     test_a_thing_goes_with_the_stretch_it_stands_on();
     test_billboards_and_limits();
     test_a_picture_past_the_limit_is_a_model();
