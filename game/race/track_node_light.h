@@ -126,6 +126,10 @@ float track_node_light_wall_gain(const TrackNodeLight *light);
 /* the time's mean tint (drive_light_tint's), which an open tunnel's gradient steps start from in the polygons' light; 1 until set */
 void track_node_light_set_time_mean(float mean);
 float track_node_light_time_mean(void);
+/* port (tunnel hue): the time's tint as shown (the palette is tinted whole): sets the mean above and, unless `night` (its hue stays), the factors that take the hue back inside a file's tunnel */
+void track_node_light_set_time_tint(const float shown[3], int night);
+/* `cast` times those factors, `weight` of the way (a mouth's step, a car half in): 0 none, 1 all */
+void track_node_light_hue_back(float weight, float cast[3]);
 
 /* A file tunnel's mouths (open_tunnel): the open road's outer gradient steps darken toward the tunnel's road texture, which is darker data than the open road's. `ratio(user, tunnel_node, outside_node)` is the tunnel's
  * road texture's brightness over the open road's at one mouth (the nodes are the light's own); clamped to (0, 1]. The open node e out from the mouth, of N outer steps, has its row scaled by 1 - (1 - ratio) * (N + 1 - e) / (N + 1),

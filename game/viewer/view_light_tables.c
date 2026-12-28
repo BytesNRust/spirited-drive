@@ -113,7 +113,7 @@ void light_tables_prepare(const TrackArt *art)
 {
     float shown[3];
     drive_light_tint(shown);
-    track_node_light_set_time_mean((shown[0] + shown[1] + shown[2]) / 3.0f);
+    track_node_light_set_time_tint(shown, drive_light_night());   /* port (tunnel hue): before the tables and the car ask */
     TrackNodeTunnelLook look;
     track_node_light_tunnel_look(light_effects, shown, lit_tint, view_lamps_count(), &look);   /* the tunnel's tables: the file's look, else the made light's (track_node_light.h) */
     const int has_pool = light_effects->pool_class != NULL;

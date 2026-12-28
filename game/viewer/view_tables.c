@@ -110,7 +110,11 @@ static void zone_look(const TrackNodeLightTone *slot, float grey[3], float cast[
         const float fc = light_effects->open_tunnel ? f + 0.36f * (1.0f - f) : (f + 0.22f > 1.0f ? 1.0f : f + 0.22f);   /* the colour leads the light: the first steps in are not a pale slab against the amber behind them (a file's tunnel: by 36 % of what is left, 2N + 1 even steps of light, the colour over them evenly) */
         if (!slot->own)   /* the time's colour fades with the light; a tunnel's own colour stays whole on every step */
             for (int k = 0; k < 3; k++) cast[k] = 1.0f + (cast[k] - 1.0f) * fc;
-    }        else gain *= wall;
+        track_node_light_hue_back(fc, cast);   /* port (tunnel hue): the time's hue goes as the tunnel's comes in */
+    } else {
+        gain *= wall;
+        track_node_light_hue_back(1.0f, cast);
+    }
     grey[0] = grey[1] = grey[2] = gain;
 }
 
@@ -130,8 +134,10 @@ static uint8_t (*tone_get(int id, int in_tunnel))[256]
         uint8_t (*o)[256] = tone_tables[id][0];
         if (tone_made[id][0]) return o;
         const float f = (float)slot->blend / 100.0f;
-        float lit[3];
-        for (int k = 0; k < 3; k++) lit[k] = tone_lit_tint[k] * (1.0f + (slot->cast[k] - 1.0f) * f);
+        float lit[3], cast[3];
+        memcpy(cast, slot->cast, sizeof cast);
+        track_node_light_hue_back(1.0f, cast);
+        for (int k = 0; k < 3; k++) lit[k] = tone_lit_tint[k] * (1.0f + (cast[k] - 1.0f) * f);
         const float y = lit[0] + lit[1] + lit[2], y0 = tone_lit_tint[0] + tone_lit_tint[1] + tone_lit_tint[2];   /* the mean of the channels, as a picture's mean brightness reads it */
         if (y > 0.01f) for (int k = 0; k < 3; k++) lit[k] *= y0 / y;   /* the hue comes in, not a darkening: the road's light is the step's own (and the pool's) */
         if (light_effects->open_tunnel) {   /* a file's tunnel: its gradient interpolates the look only, the open road's row and no cap, so the step darkens by the look's own part of the way (a step of the mouth's own node has the walls' gain, as the tunnel's) */
@@ -181,7 +187,10 @@ static uint8_t (*tone_get_unlit(int id))[256]
     const float gain = tone_mean > 0.05f ? 1.0f / tone_mean : 1.0f;   /* the full light, as the default's unlit_tables: the wall gain, and an open tunnel's step, are in the polygons' light */
     const float grey[3] = { gain, gain, gain };
     const uint64_t t0 = frame_stats_tables_now_ns();
-    modern_tunnel_tables(tone_palette, grey, light_effects->tone[id].cast, 0.0f, t);
+    float cast[3];
+    memcpy(cast, light_effects->tone[id].cast, sizeof cast);
+    track_node_light_hue_back(1.0f, cast);
+    modern_tunnel_tables(tone_palette, grey, cast, 0.0f, t);
     frame_stats_tables_note(TABLES_TONE, t0);
     tone_made[id][2] = 1;
     return t;
@@ -220,6 +229,9 @@ static void lamp_step_make(LampSlot *slot, int s, int tunnel)
     float add[3];
     for (int k = 0; k < 3; k++) add[k] = 255.0f * LAMP_ADD * LAMP_BUCKET[bucket] * (float)slot->key[k] / LAMP_KEY_STEPS * (float)s / LAMP_STEPS;
     const int hue = tunnel && lamp_hue_on();   /* i193: the tunnel lamps' pools keep the light's hue */
+    if (tunnel && light_effects != NULL && (slot->key[4] != 0 || light_effects->look_set)) {   /* port (tunnel hue): in a file's tunnel the lamp's own colour is what shows, not the time's over it */
+        track_node_light_hue_back(1.0f, add);
+    }
     if (tunnel && slot->key[4] != 0) {   /* a tunnel of its own look: the lamp's light over that look, not the time's */
         float grey[3], cast[3];
         zone_look(&light_effects->tone[slot->key[4] - 1], grey, cast);
