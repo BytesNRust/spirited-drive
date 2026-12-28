@@ -19,6 +19,22 @@ for row in dviper al1; do
     grep -q "^tweak $row-tweak:" "$work/log" || fail "the $row Retouch did not open: $(tail -3 "$work/log")"
 done
 
+# in one run: after a project has been open and File > Main menu, a track Retouch still opens, from the Retouch list and from My projects (only the data folder's
+# path was carried over to the new window's state, not that it is there: every track row was "not available" until Studio was started again)
+ws="$work/again"
+mkdir -p "$ws"
+list() { printf 'ui-click:door_tweak,patience:10,ui-click:tweak_tab_%s,ui-click:tweak_row_%s,ui-click:tweak_open,patience:60,tweak-status' "$1" "$2"; }
+card() { printf 'ui-click:library_row_%s-tweak,patience:10,ui-click:library_open,patience:60,tweak-status' "$1"; }
+back="main-menu,ui-click:tweak_main,patience:10"   # the main menu comes back on the Retouch list the last one was opened from: its button leads to My projects
+run "$(list track CY1),$back,$(list track AL2),$back,$(card cy1),main-menu,$(list car 'Dodge Viper RT/10'),$back,$(card al2)" || fail "a second Retouch: $(tail -5 "$work/log")"
+opened=$(sed -n 's/^tweak \([a-z0-9]*-tweak\):.*/\1/p' "$work/log" | tr '\n' ' ')
+[ "$opened" = "cy1-tweak al2-tweak cy1-tweak dviper-tweak al2-tweak " ] || fail "a Retouch after another did not open: $opened"
+
+# an Open that is refused says why in a message, not only in the status line
+nodata() { HOME="$work/home" "$editor" --workspace "$ws" --game "$work/no-game" --user "$work/u" --cd "$repo/original" --port-data "$work/nodata" --art-dir "$work/art" --frames 6 --steps "$1" >"$work/log" 2>&1; }
+nodata "ui-click:library_row_al2-tweak,patience:10,ui-click:library_open,ui-hover:open_error_ok,0.5,print-messages" || fail "a refused Open shows no message: $(tail -5 "$work/log")"
+grep -q "Could not open al2-tweak: the game's data/ is not found" "$work/log" || fail "the message does not say why: $(tail -5 "$work/log")"
+
 # the first opening copies the original from the CD, on a slow disk (4 s more here): the window goes on drawing and says so, then the Retouch is open
 for pick in "car:Dodge Viper RT/10:dviper" "track:AL1:al1"; do
     kind=${pick%%:*}; rest=${pick#*:}; name=${rest%%:*}; id=${rest#*:}

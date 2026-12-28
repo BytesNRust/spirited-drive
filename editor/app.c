@@ -501,6 +501,7 @@ void app_carry_window(App *to, const App *from)
     to->handling_noticed = from->handling_noticed;   /* said once a session */
     memcpy(to->light_dir, from->original_dir[0] != '\0' ? from->data_dir : from->light_dir, sizeof to->light_dir);   /* an original track's own light folder stays with it */
     memcpy(to->data_dir, from->data_dir, sizeof to->data_dir);
+    to->data_dir_ok = from->data_dir_ok;
     memcpy(to->repo_arg, from->repo_arg, sizeof to->repo_arg);
     memcpy(to->repo_cfg, from->repo_cfg, sizeof to->repo_cfg);
     memcpy(to->art_dir, from->art_dir, sizeof to->art_dir);

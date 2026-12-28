@@ -194,7 +194,9 @@ void open_error_popup(App *a)
     ImGui::TextUnformatted(a->open_error);
     ImGui::PopTextWrapPos();
     ImGui::Spacing();
-    if (ImGui::Button("OK") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+    const bool ok = ImGui::Button("OK");
+    ui_probe("open_error_ok");
+    if (ok || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
         a->open_error[0] = '\0';
         ImGui::CloseCurrentPopup();
     }
