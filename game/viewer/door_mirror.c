@@ -110,7 +110,7 @@ void door_mirror_load(DashWide *art, const char *folder, const char *stem)
 
 void door_mirror_render(const DriveMirrorWorld *mirror, int32_t mirror_count)
 {
-    if (glass == NULL || own.picture == NULL) return;
+    if (glass == NULL || own.picture == NULL || !drive_wide_dash_on()) return;
     own.enclosed_colour = drive_hud.mirror.enclosed_colour;
     own.property8_colour = drive_hud.mirror.property8_colour;
     own.state = 1;
@@ -141,7 +141,7 @@ void door_mirror_render(const DriveMirrorWorld *mirror, int32_t mirror_count)
 
 void door_mirror_draw(uint8_t *canvas, int width, int drop)
 {
-    if (glass == NULL || !have_view || own.picture == NULL) { drive_light_world_shape(NULL, 0, 0); return; }
+    if (glass == NULL || !have_view || own.picture == NULL || !drive_wide_dash_on()) { drive_light_world_shape(NULL, 0, 0); return; }
     const uint8_t *const from = own.picture + DRIVE_MIRROR_SHAPE_HEADER;
     const int pw = own.width, ph = own.height;
     const int *const column = screen_dash_rest_columns(width);

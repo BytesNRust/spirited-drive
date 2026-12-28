@@ -2988,6 +2988,11 @@ foreach(name replay_vhs car_horn hud_place wheel_forces spikes police_radio give
     target_link_libraries(test_dash_wide PRIVATE tnfs_game)
     target_compile_options(test_dash_wide PRIVATE ${TNFS_WARNINGS})
     add_test(NAME dash_wide COMMAND test_dash_wide)
+    add_executable(test_door_mirror tests/test_door_mirror.c game/viewer/door_mirror.c)
+    target_include_directories(test_door_mirror PRIVATE game .)
+    target_link_libraries(test_door_mirror PRIVATE tnfs_game)
+    target_compile_options(test_door_mirror PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME door_mirror_off_4_3 COMMAND test_door_mirror)
 
     add_executable(test_central_opponent tests/test_central_opponent.c)
     target_include_directories(test_central_opponent PRIVATE game .)

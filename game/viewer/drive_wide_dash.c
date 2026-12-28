@@ -188,6 +188,8 @@ static void over_classes(const void *user, uint8_t *classes, int top, int bottom
         dash_wide_blade_rows(&blades[0], classes, drive_wide.width, DASH_DROP, &blade_pose, -1, LIGHT_CLASS_DASH, top, bottom);
 }
 
+int drive_wide_dash_on(void) { return art_on && drive_wide.width > SCREEN_W; }
+
 void drive_wide_dash_update(int in_car)
 {
     art_on = 0;

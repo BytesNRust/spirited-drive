@@ -21,6 +21,7 @@ int drive_wide_lit_pixel(uint8_t v);   /* drive_wide.c: a colour bright enough t
 /* a 1344 x 576 RGBA picture of the art's folder into `d`; 0 with none */
 int drive_wide_dash_read_art(DashWide *d, const char *path);
 void drive_wide_dash_update(int in_car);
+int drive_wide_dash_on(void);   /* the wide art is on the screen now: not at 4:3, whatever the last wide race loaded */
 void drive_wide_dash_grab(uint8_t *out, int x, int y, int w, int h);   /* the art over a box of the frame (the map's back) */
 int32_t drive_wide_dash_mirror_scale(int picture_w, int32_t scale);   /* `scale`, or the one that draws the picture at the .txt's width */
 void drive_wide_dash_mirror(int mirror_w, ScreenPoint *at);           /* the mirror's place from the car's .txt, or `at` as it was */
