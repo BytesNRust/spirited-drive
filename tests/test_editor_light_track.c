@@ -442,6 +442,16 @@ static void over_made(void)
     light_track_free(&f);
 }
 
+// a row can say a reach alone (the lamps then are the default row's, or the game's)
+static void look_of_a_reach_alone(void)
+{
+    LightTrack f;
+    LightTrackLook look;
+    CHECK(parse("track CY1\ntunnel 10 20\ntime B\n  tunnel_look 10 20 reach 2\n", NODES, &f) && light_track_first_bad(&f) == 0);
+    CHECK(light_track_get_look(&f, LT_TIME_B, 0, &look) && look.has_reach && look.reach == 2 && !look.has_lamps && !look.has_light);
+    light_track_free(&f);
+}
+
 // D3: `sun AZ EL SHADOW REACH`
 static void sun_reach(void)
 {
@@ -666,6 +676,7 @@ int main(int argc, char **argv)
     shared_tones();
     over_made();
     sun_reach();
+    look_of_a_reach_alone();
     scanf_numbers();
     odd_files();
     long_comment();
