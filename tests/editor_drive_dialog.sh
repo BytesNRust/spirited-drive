@@ -12,18 +12,19 @@ runs=0
 mkdir -p "$work/ws/tracks" || exit 1
 # each run named with its time first, and stopped on its own well before ctest's limit: a hung run then fails with its log (ctest's stop loses it)
 limit=${DRIVE_DIALOG_RUN_LIMIT:-150}
-studio() {
+run() {   # every Studio run of the test goes through it
     runs=$((runs + 1)); echo "run $runs $(date +%T): $*"
     rm -f "$work/late"; : >"$work/log"
-    "$editor" "$@" --user "$work/player$runs" --workspace "$work/ws" >>"$work/log" 2>&1 &
+    "$editor" "$@" >>"$work/log" 2>&1 &
     run_pid=$!
     ( sleep "$limit"; : >"$work/late"; echo "run $runs: stopped, not ended after $limit s" >>"$work/log"; kill "$run_pid"; sleep 10; kill -9 "$run_pid" ) >/dev/null 2>&1 &
     watch_pid=$!
     wait "$run_pid"; rc=$?
     kill "$watch_pid" 2>/dev/null; wait "$watch_pid" 2>/dev/null
-    [ ! -e "$work/late" ] || rc=1
+    [ ! -e "$work/late" ] || { cat "$work/log" >&2; rc=1; }
     return "$rc"
 }
+studio() { run "$@" --user "$work/player$((runs + 1))" --workspace "$work/ws"; }
 track="$work/ws/tracks/loop"
 
 studio "$track" --frames 2 --save || fail "New track: $(cat "$work/log")"
@@ -74,20 +75,19 @@ inst="$work/installed"
 mkdir -p "$inst/mods/spare" || exit 1
 printf 'id=spare\nname=Spare car\nversion=1\ntype=car\nstem=SPARE\n' >"$inst/mods/spare/mod.ini"
 cp -R "$inst/mods" "$work/installed.before"
-"$editor" "$track" --workspace "$work/ws" --user "$inst" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-pick:1,0,2,0,drive-start,drive-print,race-stop >"$work/log" 2>&1 || fail "Drive with an installed car: $(cat "$work/log")"
+run "$track" --workspace "$work/ws" --user "$inst" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-pick:1,0,2,0,drive-start,drive-print,race-stop || fail "Drive with an installed car: $(cat "$work/log")"
 grep '^drive: ' "$work/log" | grep -q -- "--car spare" || fail "the game is not given the installed car: $(grep '^drive' "$work/log")"
 grep -q '^drive choice: track=loop own=1 car=spare own=2 ' "$work/log" || fail "the installed car is not the choice: $(grep '^drive choice' "$work/log")"
 diff -r "$work/installed.before" "$inst/mods" >/dev/null || fail "the player's mods folder was written"
 # the kept choice names it: once uninstalled, Drive says so instead of starting
 rm -rf "${inst:?}/mods/spare"
-"$editor" "$track" --workspace "$work/ws" --user "$inst" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-start >"$work/log" 2>&1
+run "$track" --workspace "$work/ws" --user "$inst" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-start
 grep -q '^drive: drive: spare is not installed any more' "$work/log" || fail "an uninstalled car is not said: $(grep '^drive' "$work/log")"
 
 # a whole track (a kit): the wizard makes it, and Test drive builds it and gives the game the piece
-runs=$((runs + 1))
 mkdir -p "$work/ws2" || exit 1
-"$editor" --workspace "$work/ws2" --user "$work/player$runs" --cd "$orig" --port-data "$data" --game "$tnfs" --frames 6 \
-    --steps "ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,ui-click:wizard_whole_track,patience:5,ui-click:wizard_name,patience:5,ui-text:Alps,patience:5,ui-click:wizard_create,patience:30,drive-open,drive-pick:1,0,0,0,drive-start,drive-print,race-log,race-stop" >"$work/log" 2>&1 || fail "Drive of a whole track: $(tail -8 "$work/log")"
+run --workspace "$work/ws2" --user "$work/player$((runs + 1))" --cd "$orig" --port-data "$data" --game "$tnfs" --frames 6 \
+    --steps "ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,ui-click:wizard_whole_track,patience:5,ui-click:wizard_name,patience:5,ui-text:Alps,patience:5,ui-click:wizard_create,patience:30,drive-open,drive-pick:1,0,0,0,drive-start,drive-print,race-log,race-stop" || fail "Drive of a whole track: $(tail -8 "$work/log")"
 grep '^drive: ' "$work/log" | grep -q -- "--drive alps" || fail "the command line takes the whole track: $(grep '^drive' "$work/log")"
 grep -q '^race end: .*The game took alps as track' "$work/log" || fail "the game did not take the whole track: $(grep '^race' "$work/log")"
 [ -f "$work/ws2/tracks/alps/build/alps.zip" ] || fail "Drive did not build the kit"
