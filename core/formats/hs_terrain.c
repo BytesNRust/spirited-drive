@@ -116,8 +116,8 @@ static void add_lines(const uint8_t *polygons, int count, const uint8_t *vertice
     }
 }
 
-/* the picture's corner (0 the top left, then clockwise) an upright polygon's first vertex takes: its two highest neighbours are the top edge. The disc's
- * polygons do not say it: their vertices come in any order */
+/* the picture's corner (0 the top left, then clockwise) an upright polygon's first vertex takes when its two highest neighbours are its top edge: the solid
+ * objects' polygons, and the blocks' own with a flag, whose meaning is not read */
 static unsigned turn_of(const uint8_t *polygon, const uint8_t *vertices)
 {
     float c[4][3];
@@ -180,7 +180,8 @@ static int add_scenery(const uint8_t *polygons, int count, const uint8_t *vertic
             if (is_line(p) || root_of(parent, u16(p)) != group) continue;
             Nfs3Polygon *q = &o->polygons[n++];
             for (int k = 0; k < 4; ++k) q->vertex[k] = (uint16_t)to[u16(p + 2 * k)];
-            q->texture = (uint16_t)(4 * (u16(p + 8) % (UINT16_MAX / 4)) + turn_of(p, vertices));
+            /* a flag says the picture is turned on the polygon; with none, the vertices' order is the whole answer */
+            q->texture = (uint16_t)(4 * (u16(p + 8) % (UINT16_MAX / 4)) + (p[10] == 0 ? 0 : turn_of(p, vertices)));
         }
     }
     free(parent), free(to), free(used);

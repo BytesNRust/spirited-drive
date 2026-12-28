@@ -41,6 +41,7 @@ static uint8_t land[LAND_SIZE];
 /* what the disc has in 8 of its ~2800 blocks: a flag of the second byte, and a later chunk that is not polygons where its count says */
 static int odd_flag, odd_chunk;
 
+static uint8_t wall_flag;   /* the scenery wall's first flag byte */
 static size_t land_u16(size_t at, uint16_t v) { land[at] = (uint8_t)v, land[at + 1] = (uint8_t)(v >> 8); return at + 2; }
 
 static size_t land_polygon(size_t at, int first, uint16_t texture)
@@ -81,7 +82,8 @@ static size_t land_block(size_t at, int block)
     }
     static const uint16_t WALL[4] = { 0, 1, 5, 4 };                                 /* an upright polygon of the scenery's chunk */
     for (int i = 0; i < 4; ++i) at = land_u16(at, WALL[i]);
-    at = land_u16(at, 3) + 3;
+    at = land_u16(at, 3);
+    land[at] = wall_flag, at += 3;
     land[head + 36] = 1;
     if (block == 1) at = land_polygon(at, 0, 2050), land[head + 36] = 2;            /* and a lane line laid among the scenery */
     if (block == 0) memset(land + at, 0xee, 39), at += 39;
@@ -176,8 +178,9 @@ static void check_lines(void)
     nfs3_frd_free(&frd);
 }
 
-/* a block's scenery polygons are objects of their own, one for each group sharing corners; a texture number says the picture and which corner is its
- * top left one: here the third, the upper of the two that follow it along the top */
+/* a block's scenery polygons are objects of their own, one for each group sharing corners; a texture number says the picture and how it is turned on the
+ * polygon. With no flag the disc's vertex order says it (signs' pictures are stored turned to match); with one, the upper edge is taken for its top: here
+ * the third corner, the upper of the two that follow it along the top */
 static void check_scenery(void)
 {
     const size_t size = make_land();
@@ -188,11 +191,18 @@ static void check_scenery(void)
     if (frd.object_count == 3) {
         const Nfs3Object *o = &frd.objects[1];
         CHECK(o->polygon_count == 1 && o->vertex_count == 4);
-        CHECK_EQ_INT(o->polygons[0].texture, 3 * 4 + 2);
+        CHECK_EQ_INT(o->polygons[0].texture, 3 * 4);
         CHECK(o->position[0] == 8 && o->position[1] == 1 && o->position[2] == 0);
         CHECK(o->vertices[o->polygons[0].vertex[0]][0] == -5 && o->vertices[o->polygons[0].vertex[2]][0] == 50);
         CHECK(o->vertices[o->polygons[0].vertex[2]][1] == 8);
     }
+    nfs3_frd_free(&frd);
+    wall_flag = 12;
+    const size_t flagged = make_land();
+    wall_flag = 0;
+    CHECK(hs_terrain_read(land, flagged, &frd, &err));
+    CHECK_EQ_INT(frd.object_count, 3);
+    if (frd.object_count == 3) CHECK_EQ_INT(frd.objects[1].polygons[0].texture, 3 * 4 + 2);
     nfs3_frd_free(&frd);
 }
 
