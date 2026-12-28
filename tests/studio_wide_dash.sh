@@ -44,7 +44,19 @@ wide "$kit" apply "$work/picture.png" || fail "not replaced again"
 [ ! -e "$kit/art-generated/dash_wide/NTEST_mask.png" ] || fail "the earlier mask stayed"
 [ ! -e "$kit/art-generated/dash_wide/NTEST_body.png" ] || fail "the earlier body picture stayed"
 
+# the wiper's two drawings, small pictures of their own, come along too
+cp "$work/picture.png" "$work/arm.png"
+cp "$work/small.png" "$work/arm_wiper_side.png"
+cp "$work/small.png" "$work/arm_wiper_top.png"
+echo "wiper=1 1 2 2 3 3" > "$work/arm.txt"
+wide "$kit" apply "$work/arm.png" || fail "a picture with wiper drawings was not applied"
+[ -s "$kit/art-generated/dash_wide/NTEST_wiper_side.png" ] && [ -s "$kit/art-generated/dash_wide/NTEST_wiper_top.png" ] || fail "the wiper drawings were not taken"
+cp "$work/picture.png" "$work/arm_wiper_side.png"
+if wide "$kit" apply "$work/arm.png"; then fail "a 1344 x 576 wiper drawing was taken"; fi
+grep -q "at most 1024 x 256" "$work/out" || fail "it does not say the drawing's size"
+
 wide "$kit" remove || fail "not removed"
+[ ! -e "$kit/art-generated/dash_wide/NTEST_wiper_side.png" ] || fail "the wiper drawing is still there"
 [ ! -e "$kit/art-generated/dash_wide/NTEST.png" ] || fail "the picture is still there"
 [ ! -e "$kit/art-generated/dash_wide/NTEST.txt" ] || fail "the .txt is still there"
 [ -s "$kit/art-source/dash_wide/NTEST_template.png" ] || fail "remove took the template"
