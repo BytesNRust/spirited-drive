@@ -3,9 +3,12 @@
 #include "project_art.h"
 
 #include "light_track.h"
+#include "studio/track_kit_object.h"
 
 #include "formats/exchange.h"
 #include "formats/mod_ini.h"
+#include "formats/chunk.h"
+#include "formats/fam_build.h"
 #include "formats/track_gen.h"
 #include "formats/track_piece.h"
 #include "formats/track_template.h"
@@ -229,7 +232,15 @@ int build_scenery_pictures(const Project *p, const char *dir, TrackSceneryPictur
         snprintf(why, why_cap, "%s: cannot read the art (%s)", art, what);
         return -1;
     }
-    const int count = track_scenery_pictures(fam, art_len, out, cap);
+    int count = track_scenery_pictures(fam, art_len, out, cap);
+    const int own = track_kit_object_count(dir, 1);
+    Chunk root, objects;
+    if (own > 0 && chunk_open(&root, fam, art_len) == CHUNK_OK && chunk_child(&root, FAM_CHILD_OBJECTS, &objects) == CHUNK_OK) {
+        /* the project's models, the art's last objects, at the pictures from TRACK_SCENERY_BITMAPS_MAX up */
+        for (; count < TRACK_SCENERY_BITMAPS_MAX && count < cap; ++count) out[count] = (TrackSceneryPicture){ 0, 0, 0 };
+        const int base = (int)objects.count - own;
+        for (int k = 0; k < own && count < cap; ++k, ++count) out[count] = (TrackSceneryPicture){ 0, 0, base + k + 1 };
+    }
     free(fam);
     return count;
 }
@@ -348,10 +359,10 @@ static int piece_light(const Project *p, const char *dir, unsigned nodes, FileSe
 
 int build_project(const char *dir, const Project *p, const Trace *t, char *zip, size_t zip_cap, char *why, size_t why_cap)
 {
-    TrackSceneryPicture pictures[TRACK_SCENERY_BITMAPS_MAX];
+    TrackSceneryPicture pictures[TRACK_SCENERY_OWN_MAX];
     int picture_count = 0;
     if (t->scenery_count > 0) {
-        picture_count = build_scenery_pictures(p, dir, pictures, TRACK_SCENERY_BITMAPS_MAX, why, why_cap);
+        picture_count = build_scenery_pictures(p, dir, pictures, TRACK_SCENERY_OWN_MAX, why, why_cap);
         if (picture_count < 0) return 0;
     }
     uint8_t *tri = NULL;

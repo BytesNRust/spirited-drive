@@ -1,5 +1,9 @@
 /* The objects beside an own track's road (M9): trace.json's "scenery" list, version 7. */
 #include "build.h"
+#include "formats/chunk.h"
+#include "formats/fam_build.h"
+#include "formats/png.h"
+#include "project_art.h"
 #include "formats/track_frame.h"
 #include "formats/tri.h"
 #include "formats/zip.h"
@@ -114,6 +118,88 @@ static void test_build(const char *generic)
     CHECK(!build_project("scenery_build", &p, &t, zip, sizeof zip, why, sizeof why) && strstr(why, "node") != NULL);
     t.scenery[0].node = 20, t.scenery[0].picture = 40;
     CHECK(!build_project("scenery_build", &p, &t, zip, sizeof zip, why, sizeof why) && strstr(why, "picture") != NULL);
+    release(&t);
+}
+
+/* a model of the author's own on a from-scratch track: kept in the project the way a track kit keeps one, in the art Build packs, placed like a picture */
+static void test_model(const char *generic)
+{
+    char why[512] = "", zip[1024] = "";
+    for (int k = 0; k < TRACK_SCENERY_MODELS_MAX; ++k) {   /* the models a run before this one left */
+        char old[64];
+        snprintf(old, sizeof old, "scenery_model/stage1/objects/%02d.pair", k);
+        (void)remove(old);
+    }
+    CHECK(project_create("scenery_model", "scenery-model", generic, why, sizeof why));
+    Project p;
+    Trace t;
+    CHECK(project_open("scenery_model", &p, &t, why, sizeof why));
+    uint8_t red[16 * 16 * 4], *png = NULL;
+    for (int i = 0; i < 16 * 16; ++i) red[4 * i] = 200, red[4 * i + 1] = 40, red[4 * i + 2] = 40, red[4 * i + 3] = 255;
+    size_t png_len = 0;
+    CHECK(png_write_rgba(red, 16, 16, &png, &png_len) == PNG_OK);
+    FILE *picture = fopen("scenery_model/wall.png", "wb");
+    CHECK(picture != NULL && fwrite(png, 1, png_len, picture) == png_len);
+    if (picture != NULL) fclose(picture);
+    free(png);
+    put("scenery_model/wall.mtl", "newmtl wall\nmap_Kd wall.png\n");
+    put("scenery_model/wall.obj", "mtllib wall.mtl\nv -1 0 0\nv 1 0 0\nv 1 2 0\nv -1 2 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl wall\nf 1/1 2/2 3/3 4/4\n");
+    TrackSceneryPicture pictures[TRACK_SCENERY_PICTURES_MAX];
+    CHECK_EQ_INT(project_art_add_model("scenery_model", generic, "scenery_model/none.obj", why, sizeof why), -1);
+    CHECK(why[0] != '\0');
+    const int plain = build_scenery_pictures(&p, "scenery_model", pictures, TRACK_SCENERY_PICTURES_MAX, why, sizeof why);
+    CHECK(plain > 5 && plain <= TRACK_SCENERY_BITMAPS_MAX);
+    CHECK_EQ_INT(project_art_add_model("scenery_model", generic, "scenery_model/wall.obj", why, sizeof why), TRACK_SCENERY_BITMAPS_MAX);
+    CHECK_EQ_INT(project_art_add_model("scenery_model", generic, "scenery_model/wall.obj", why, sizeof why), TRACK_SCENERY_BITMAPS_MAX + 1);
+    const int count = build_scenery_pictures(&p, "scenery_model", pictures, TRACK_SCENERY_PICTURES_MAX, why, sizeof why);
+    CHECK_EQ_INT(count, TRACK_SCENERY_BITMAPS_MAX + 2);
+    CHECK(pictures[TRACK_SCENERY_BITMAPS_MAX + 1].model > pictures[TRACK_SCENERY_BITMAPS_MAX].model && pictures[TRACK_SCENERY_BITMAPS_MAX].model > 0);
+    free(t.scenery);
+    t.scenery = calloc(1, sizeof *t.scenery);
+    t.scenery[0] = (TrackSceneryItem){ .node = 20, .side_m = 9, .picture = TRACK_SCENERY_BITMAPS_MAX + 1 };
+    t.scenery_count = 1;
+    CHECK(project_save_trace("scenery_model", &t, why, sizeof why));
+    release(&t);
+    CHECK(project_open("scenery_model", &p, &t, why, sizeof why));
+    CHECK_EQ_INT(t.scenery[0].picture, TRACK_SCENERY_BITMAPS_MAX + 1);
+    if (!build_project("scenery_model", &p, &t, zip, sizeof zip, why, sizeof why)) {
+        fprintf(stderr, "%s\n", why);
+        CHECK(0);
+    } else {
+        FILE *f = fopen(zip, "rb");
+        static uint8_t bytes[8 << 20];
+        const size_t size = f != NULL ? fread(bytes, 1, sizeof bytes, f) : 0;
+        if (f != NULL) fclose(f);
+        ZipArchive z;
+        CHECK_EQ_INT(zip_open(bytes, size, &z), ZIP_OK);
+        int roads = 0, arts = 0;
+        for (size_t i = 0; i < z.count; ++i) {
+            const size_t n = strlen(z.entries[i].name);
+            if (n < 4) continue;
+            uint8_t *data = NULL;
+            size_t len = 0;
+            if (strcmp(z.entries[i].name + n - 4, ".TRI") == 0) {
+                ++roads;
+                CHECK_EQ_INT(zip_extract(&z, i, &data, &len), ZIP_OK);
+                Tri view;
+                CHECK_EQ_INT(tri_open(&view, data, len), TRI_OK);
+                TriScenery s;
+                TriDescriptor d;
+                CHECK(tri_scenery(&view, 0, &s) == TRI_OK && s.descriptor == TRACK_SCENERY_BITMAPS_MAX + 1);
+                CHECK(tri_descriptor(&view, TRACK_SCENERY_BITMAPS_MAX + 1, &d) == TRI_OK && d.model == pictures[TRACK_SCENERY_BITMAPS_MAX + 1].model - 1);
+            } else if (strcmp(z.entries[i].name + n - 4, ".FAM") == 0) {
+                ++arts;
+                CHECK_EQ_INT(zip_extract(&z, i, &data, &len), ZIP_OK);
+                Chunk root, objects;
+                CHECK(chunk_open(&root, data, len) == CHUNK_OK && chunk_child(&root, FAM_CHILD_OBJECTS, &objects) == CHUNK_OK);
+                CHECK_EQ_INT((int)objects.count, pictures[TRACK_SCENERY_BITMAPS_MAX + 1].model);
+            }
+            free(data);
+        }
+        CHECK_EQ_INT(roads, 1);
+        CHECK(arts >= 1);
+        zip_close(&z);
+    }
     release(&t);
 }
 
@@ -308,10 +394,10 @@ int main(int argc, char **argv)
     open_fails("{\"side_m\": 4, \"picture\": 0}", "node");
     open_fails("{\"node\": 2.5, \"picture\": 0}", "node");
     open_fails("{\"node\": 2}", "picture");
-    open_fails("{\"node\": 2, \"picture\": 64}", "picture");
+    open_fails("{\"node\": 2, \"picture\": 128}", "picture");
     open_fails("{\"node\": 2, \"picture\": 0, \"side_m\": 101}", "side_m");
     test_ops();
-    if (argc > 1) test_build(argv[1]), test_app(argv[1]);
+    if (argc > 1) test_build(argv[1]), test_model(argv[1]), test_app(argv[1]);
     else CHECK(0);
     return TEST_REPORT();
 }

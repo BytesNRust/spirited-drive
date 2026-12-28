@@ -23,7 +23,7 @@ struct Thumb {
     int w, h;   // the picture's pixels
     bool tried;
 };
-Thumb g_thumb[TRACK_SCENERY_BITMAPS_MAX];
+Thumb g_thumb[TRACK_SCENERY_OWN_MAX];
 char g_thumbs_of[APP_PATH];   // the art they are of
 int g_thumbs_serial;
 

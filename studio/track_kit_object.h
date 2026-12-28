@@ -14,5 +14,10 @@
 int track_kit_add_object(const char *kit, int stage, const char *obj_path, ExchangeError *err);
 /* The stage's objects appended to the FAM `*fam` in place (freed and replaced); 0 with why. */
 int track_kit_objects_into(const char *kit, int stage, uint8_t **fam, size_t *len, ExchangeError *err);
+/* The stage's objects in `dir`, stage<n>/objects/NN.pair. */
+int track_kit_object_count(const char *dir, int stage);
+/* The object of `obj_path` kept as the next stage<n>/objects/NN.pair of `dir`, when the FAM `fam` (which has the ones kept before) takes it and there
+ * are fewer than `most`: its number NN, or -1 with why and nothing written. For a folder with no road of its own to name it (a from-scratch track). */
+int track_kit_object_keep(const char *dir, int stage, const char *obj_path, const uint8_t *fam, size_t fam_len, int most, ExchangeError *err);
 
 #endif

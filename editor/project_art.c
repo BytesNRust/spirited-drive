@@ -3,7 +3,9 @@
 
 #include "formats/resource_exchange.h"
 #include "formats/track_kit_paths.h"
+#include "formats/track_scenery.h"
 #include "studio/fsio.h"
+#include "studio/track_kit_object.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -116,11 +118,24 @@ uint8_t *project_art_fam(const char *dir, const char *art, size_t *len, char *wh
         made = fsio_read_file(art, len, &err);
         ok = made != NULL;
     }
+    ok = ok && track_kit_objects_into(dir, 1, &made, len, &err);   /* the project's own models, after the art's objects */
     if (ok) return made;
     free(made);
     *len = 0;
     snprintf(why, why_cap, "%s", err.message);
     return NULL;
+}
+
+int project_art_add_model(const char *dir, const char *art, const char *obj_path, char *why, size_t why_cap)
+{
+    size_t len = 0;
+    uint8_t *const fam = project_art_fam(dir, art, &len, why, why_cap);
+    if (fam == NULL) return -1;
+    ExchangeError err = { { 0 } };
+    const int k = track_kit_object_keep(dir, 1, obj_path, fam, len, TRACK_SCENERY_MODELS_MAX, &err);
+    free(fam);
+    if (k < 0) snprintf(why, why_cap, "%s", err.message);
+    return k < 0 ? -1 : TRACK_SCENERY_BITMAPS_MAX + k;
 }
 
 enum { SKY_LINES = 29, SKY_TOP_LINE = 8, SKY_BOTTOM_LINE = 9, SKY_MIDDAY_LINE = 18, SKY_TEXT_MAX = 512 };
