@@ -11,11 +11,11 @@ static int by_area(const void *a, const void *b)
     return ((const LampBlob *)b)->area - ((const LampBlob *)a)->area;
 }
 
-/* the scan both entry points share: `seen` is w*h stamps, a pixel is seen when its stamp is `stamp` (so the caller need not clear it between scans), `found` has room for `cap` blobs; returns how many were found, unsorted */
+/* the scan both entry points share: `seen` is w*h stamps, a pixel is seen when its stamp is `stamp` (so the caller need not clear it between scans), `found` has room for `cap` blobs, the largest kept; returns how many are in it, unsorted */
 static int scan_blobs(const uint8_t *pixels, int pitch, int x0, int y0, int w, int h, const uint8_t member[256], uint16_t *seen, uint16_t stamp,
                       int *stack, LampBlob *found, int cap)
 {
-    int count = 0, lo = 255, hi = 0;   /* the members' range: most pixels are out of it, a compare without a table load */
+    int count = 0, smallest = -1, lo = 255, hi = 0;   /* the members' range: most pixels are out of it, a compare without a table load */
     for (int e = 0; e < 256; e++)
         if (member[e]) lo = e < lo ? e : lo, hi = e > hi ? e : hi;
     if (lo > hi) return 0;
@@ -50,10 +50,15 @@ static int scan_blobs(const uint8_t *pixels, int pitch, int x0, int y0, int w, i
                     if (top < STACK) stack[top++] = q;
                 }
             }
-            if (count < cap) {
-                found[count].cx = x0 + (int)(sx / area), found[count].cy = y0 + (int)(sy / area), found[count].area = area, found[count].value = seed;
-                count++;
-            }
+            int at_found = count;
+            if (count == cap) {   /* full: the smallest makes room, so the specks found first never keep a lamp out */
+                if (smallest < 0)   /* looked for only after a change: a frame full of specks costs one compare each */
+                    for (int i = smallest = 0; i < count; i++)
+                        if (found[i].area < found[smallest].area) smallest = i;
+                if (area <= found[smallest].area) continue;
+                at_found = smallest, smallest = -1;
+            } else count++;
+            found[at_found].cx = x0 + (int)(sx / area), found[at_found].cy = y0 + (int)(sy / area), found[at_found].area = area, found[at_found].value = seed;
         }
     }
     return count;

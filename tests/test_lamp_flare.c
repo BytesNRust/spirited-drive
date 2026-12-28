@@ -44,6 +44,23 @@ static void test_blobs(void)
     CHECK_EQ_INT(b[0].value, LAMP);
 }
 
+/* a near car's dithered paint leaves single texels of a lamp's entry above the lamp: however many are found first, the lamp is among the blobs given */
+static void test_blobs_specks_first(void)
+{
+    uint8_t member[256] = { 0 };
+    member[LAMP] = 1;
+    uint8_t px[W * H];
+    memset(px, 3, sizeof px);
+    for (int y = 0; y < 8; y += 2)   /* 80 specks, more than the scan's 32 */
+        for (int x = 0; x < W; x += 2) px[y * W + x] = LAMP;
+    disc(px, 20, 16, 3, LAMP);   /* 29 pixels, below them all */
+    LampBlob b[LAMP_FLARE_BLOBS];
+    CHECK_EQ_INT(lamp_blobs(px, W, 0, 0, W - 1, H - 1, member, b, LAMP_FLARE_BLOBS), LAMP_FLARE_BLOBS);
+    CHECK_EQ_INT(b[0].area, 29);
+    CHECK_EQ_INT(b[0].cx, 20);
+    CHECK_EQ_INT(b[0].cy, 16);
+}
+
 /* the whole frame's blobs (the street lamps': many, small, far): a frame bigger than the car rectangle's cap, the nearest (largest) kept when there are more than asked for */
 static void test_frame_blobs(void)
 {
@@ -268,6 +285,7 @@ int main(void)
     test_traffic_tail_halo_by_night();
     test_far_fade();
     test_blobs();
+    test_blobs_specks_first();
     test_frame_blobs();
     test_blob_in_rects();
     test_rects_overflow();
