@@ -300,6 +300,51 @@ void splice_buttons(App *a, const KitPlan &p)
     if (p.splices > 0 || p.redraws > 0) ImGui::Text("Built road  %d nodes (%d before cuts and repeats)", p.built_nodes, p.nodes);
 }
 
+// the Layout step's: the picked stretch drawn anew through points clicked on the plan, asked first
+void redraw_buttons(App *a, const KitPlan &p)
+{
+    if (a->kit_drawing && a->kit_draw_stage != p.stage) a->kit_drawing = 0;
+    if (!a->kit_drawing) {
+        const int first = a->kit_from / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT, last = (a->kit_to + TRI_NODES_PER_SEGMENT - 1) / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT;
+        ImGui::BeginDisabled(p.circuit != 0 || last - first < ROAD_REDRAW_MIN_SEGMENTS * TRI_NODES_PER_SEGMENT || last >= p.nodes);
+        if (ImGui::Button("Draw stretch anew")) a->kit_drawing = 1, a->kit_draw_count = 0, a->kit_draw_first = first, a->kit_draw_last = last, a->kit_draw_stage = p.stage;
+        ui_probe("kit_redraw");
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        help_marker("Pick a stretch of 32 nodes or more. Its two ends stay; the road between them is laid anew through the points you click on the plan.");
+        bool drawn = false;
+        for (int i = 0; i < p.redraws; ++i) drawn = drawn || (a->kit_from < p.redraw[i].last && a->kit_to > p.redraw[i].first);
+        if (drawn) {
+            if (ImGui::Button("Take new drawing away")) app_kit_redraw(a, 1);
+            ui_probe("kit_redraw_remove");
+        }
+        return;
+    }
+    ImGui::TextWrapped("Nodes %d to %d: click the plan where the road should pass (%d of %d).", a->kit_draw_first, a->kit_draw_last, a->kit_draw_count, ROAD_REDRAW_POINTS_MAX);
+    if (ImGui::Button("Apply")) ImGui::OpenPopup("Draw stretch anew?");
+    ui_probe("kit_redraw_apply");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(a->kit_draw_count == 0);
+    if (ImGui::Button("Remove last point")) --a->kit_draw_count;
+    ui_probe("kit_redraw_back");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) a->kit_drawing = 0;
+    ui_probe("kit_redraw_cancel");
+    if (ImGui::BeginPopupModal("Draw stretch anew?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::Text("The road between nodes %d and %d is laid anew and changes length.", a->kit_draw_first, a->kit_draw_last);
+        ImGui::TextUnformatted("The scenery and lamps inside the stretch are not kept. Undo takes it back.");
+        if (ImGui::Button("Draw it")) {
+            app_kit_redraw(a, 0);
+            ImGui::CloseCurrentPopup();
+        }
+        ui_probe("kit_redraw_ok");
+        ImGui::SameLine();
+        if (ImGui::Button("Keep the road")) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+}
+
 // the edges of the road (walls, shoulders, their kinds, the ground past them, fences): the Edges and scenery step's; the rest of the stretch is the Card's
 bool edge_field(int f)
 {
@@ -591,7 +636,15 @@ void plan_view(App *a)
     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // over the plan the wheel zooms; the window under it does not scroll
     if (ImGui::IsItemHovered() && io.MouseWheel != 0)   // about the middle of the view
         a->kit_view_moved = 1, v.scale = std::min(std::max(v.scale * std::pow(VIEW_ZOOM_STEP, (double)io.MouseWheel), (double)KIT_PLAN_SCALE_MIN), (double)VIEW_SCALE_MAX);
-    if (!objects && !reshaping && !pointing && ImGui::IsItemDeactivated() && io.MouseDragMaxDistanceSqr[0] < 16) pick_node(a, *p, v, origin, io.MousePos, io.KeyShift);
+    const bool drawing = layout && a->kit_drawing && a->kit_draw_stage == p->stage;
+    if (!objects && !reshaping && !pointing && ImGui::IsItemDeactivated() && io.MouseDragMaxDistanceSqr[0] < 16) {
+        if (!drawing) pick_node(a, *p, v, origin, io.MousePos, io.KeyShift);
+        else if (a->kit_draw_count < ROAD_REDRAW_POINTS_MAX) {
+            double *const at = a->kit_draw[a->kit_draw_count++];
+            view_to_world(&v, io.MousePos.x - origin.x, io.MousePos.y - origin.y, &at[0], &at[1]);
+            std::snprintf(a->status, sizeof a->status, "point %d of %d at x %.0f, z %.0f", a->kit_draw_count, ROAD_REDRAW_POINTS_MAX, at[0], at[1]);
+        }
+    }
     const float half = std::min(std::max((float)v.scale * 1.5f, 1.0f), 3.0f);   // a mark is small when the whole stage is in view: the road stays readable
     for (int i = 0; i < p->marks; ++i) {
         double x, y;
@@ -640,8 +693,22 @@ void plan_view(App *a)
             const int limit = kit_road_limit(p->centre[i - 1].x, p->centre[i - 1].z, p->centre[i].x, p->centre[i].z, p->centre[i + 1].x, p->centre[i + 1].z);
             if (limit != KIT_ROAD_EASY) plan_line(list, v, origin, p->centre + i - 1, 3, false, limit == KIT_ROAD_LIMIT ? PLAN_CUT : PLAN_TIGHT, 2);
         }
-        pointing = point_handles(a, *p, v, origin, list);
-        if (!pointing) reshaping = reshape_handle(a, *p, v, origin, list) || (reshaping && ImGui::IsItemDeactivated());
+        pointing = !drawing && point_handles(a, *p, v, origin, list);
+        if (!drawing && !pointing) reshaping = reshape_handle(a, *p, v, origin, list) || (reshaping && ImGui::IsItemDeactivated());
+    }
+    if (drawing) {   // the points clicked, joined from the stretch's first node to its last
+        const auto on_screen = [&](double x, double z) {
+            double sx, sy;
+            view_to_screen(&v, x, z, &sx, &sy);
+            return ImVec2(origin.x + (float)sx, origin.y + (float)sy);
+        };
+        ImVec2 from = on_screen(p->centre[a->kit_draw_first].x, p->centre[a->kit_draw_first].z);
+        for (int i = 0; i <= a->kit_draw_count; ++i) {
+            const ImVec2 to = i < a->kit_draw_count ? on_screen(a->kit_draw[i][0], a->kit_draw[i][1]) : on_screen(p->centre[a->kit_draw_last].x, p->centre[a->kit_draw_last].z);
+            list->AddLine(from, to, PLAN_BUILT, 1);
+            if (i < a->kit_draw_count) list->AddCircleFilled(to, 4, PLAN_PICKED);
+            from = to;
+        }
     }
     char text[128];
     std::snprintf(text, sizeof text, "%d nodes, %d scenery objects. Drag to move, wheel to zoom.%s", p->nodes, p->marks, v.turned ? " North is to the right." : "");
@@ -883,6 +950,7 @@ void kit_layout_panels(App *a, bool view, bool list, bool point)
                 ImGui::SeparatorText("Stretch");
                 stretch_ends(a, *a->kit_plan, ImGui::GetFontSize() * 4);
                 splice_buttons(a, *a->kit_plan);
+                redraw_buttons(a, *a->kit_plan);
                 drive_button(a);
             }
             point_keys(a);

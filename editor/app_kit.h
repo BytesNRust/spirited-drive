@@ -13,6 +13,8 @@ int app_kit_plan_show(App *a, int stage);
 int app_kit_reshape_drag(App *a, int first, int at, int last, double dx, double dz);
 /* The whole segments the picked stretch touches repeated (repeat > 0) or cut (< 0), or those cuts and repeats taken away (0): kit_reshape.h. */
 int app_kit_reshape_splice(App *a, int repeat);
+/* The stretch being drawn anew (kit_drawing) written, or (`remove`) the drawn ones the picked stretch touches taken away. 1 done. */
+int app_kit_redraw(App *a, int remove);
 int app_kit_road_set(App *a, KitRoadField field, int value);
 /* The same for the picked terrain point: raised (negative: lowered) by `metres` over the stretch. */
 int app_kit_road_raise(App *a, double metres);
