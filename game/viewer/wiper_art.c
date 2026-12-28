@@ -13,6 +13,8 @@
 /* the camera the drawings are projected with: its focal length and the horizon's row, frame pixels */
 #define FOCAL 320.0f
 #define HORIZON 200.0f
+#define PI 3.14159265f
+enum { FRAME_W = 640, ART_LEFT = 352, ART_UP = 96 };   /* the 4:3 frame the drawings are projected on, and where it lies in the wide art */
 enum { SEEN = 128, LIFT = 8 };   /* the alpha a texel shows from; the top drawing's height over the glass, in texels */
 
 typedef struct { float x, y, z; } V3;
@@ -47,6 +49,8 @@ static Glass glass_of(const WiperPoints *p, float width)
     }
     on_glass(p->rx, p->ry, width, g.pivot, rake, &a0, &b0), on_glass(p->tx, p->ty, width, g.pivot, rake, &a1, &b1);
     g.length = hypotf(a0, b0), g.from = atan2f(b0, a0), g.to = atan2f(b1, a1);
+    if (g.to - g.from > PI) g.from += 2.0f * PI;   /* the short way round: parked left and a hair under the pivot, atan2 puts rest and top a full turn apart */
+    else if (g.from - g.to > PI) g.from -= 2.0f * PI;
     g.v = (V3){ 0, -cosf(rake), sinf(rake) }, g.out = (V3){ 0, sinf(rake), cosf(rake) };
     return g;
 }
@@ -88,28 +92,28 @@ void wiper_art_free(WiperArt *a)
     memset(a, 0, sizeof *a);
 }
 
+/* the drawing belongs to the art, not the screen: it is projected as on the 4:3 frame (art - (352, 96), a 640 frame), and a wide frame moves it with the art, so it is the same pixels at any width */
 void wiper_art_place(WiperArt *a, const WiperPoints *points, int count, int width, int drop)
 {
-    const float left = (float)(1344 - width) * 0.5f, up = 96.0f - (float)drop;
     a->count = count < WIPER_BLADES ? count : WIPER_BLADES;
-    a->width = (float)width;
+    a->ox = (float)(width - FRAME_W) * 0.5f, a->oy = (float)drop;
     for (int i = 0; i < a->count; i++) {
         const WiperPoints *const p = &points[i];
-        a->at[i] = (WiperPoints){ p->px - left, p->py - up, p->rx - left, p->ry - up, p->tx - left, p->ty - up };
+        a->at[i] = (WiperPoints){ p->px - ART_LEFT, p->py - ART_UP, p->rx - ART_LEFT, p->ry - ART_UP, p->tx - ART_LEFT, p->ty - ART_UP };
     }
 }
 
 void wiper_art_blade(const WiperArt *a, int i, WiperBlade *out)
 {
     const WiperPoints *const p = &a->at[i];
-    const Glass g = glass_of(p, a->width);
-    *out = (WiperBlade){ .x = p->px, .y = p->py, .len = hypotf(p->rx - p->px, p->ry - p->py), .park = g.from, .top = g.to, .unseen = 1 };
+    const Glass g = glass_of(p, FRAME_W);
+    *out = (WiperBlade){ .x = p->px + a->ox, .y = p->py + a->oy, .len = hypotf(p->rx - p->px, p->ry - p->py), .park = g.from, .top = g.to, .unseen = 1 };
     /* the glass's two axes on the screen (y up), a unit of each as long as `len`: the drops are wiped on the ellipse the drawing turns on */
     float along[2], up[2];
     for (int k = 0; k < 2; k++) {
         const V3 tip = add(g.pivot, k == 0 ? g.u : g.v, g.length);
         float *const to = k == 0 ? along : up;
-        to[0] = (a->width * 0.5f + FOCAL * tip.x / tip.z - p->px) / out->len, to[1] = (p->py - (HORIZON + FOCAL * tip.y / tip.z)) / out->len;
+        to[0] = ((float)FRAME_W * 0.5f + FOCAL * tip.x / tip.z - p->px) / out->len, to[1] = (p->py - (HORIZON + FOCAL * tip.y / tip.z)) / out->len;
     }
     out->ux = along[0], out->uy = along[1], out->vx = up[0], out->vy = up[1];
 }
@@ -146,7 +150,7 @@ static void colours(WiperPicture *p, const uint8_t palette[768], const uint8_t u
 
 static void blade_draw(const WiperArt *a, const WiperPoints *p, uint8_t *pixels, int32_t pitch, const int32_t box[4], const WiperPass *w, float fraction)
 {
-    const Glass g = glass_of(p, a->width);
+    const Glass g = glass_of(p, FRAME_W);
     const float angle = g.from + (g.to - g.from) * fraction;
     const V3 e = add(add((V3){ 0, 0, 0 }, g.u, cosf(angle)), g.v, sinf(angle));          /* along the arm */
     const V3 across = add(add((V3){ 0, 0, 0 }, g.u, -sinf(angle)), g.v, cosf(angle));    /* across it, in the glass */
@@ -157,20 +161,22 @@ static void blade_draw(const WiperArt *a, const WiperPoints *p, uint8_t *pixels,
     const float top_texel = a->top.rgba != NULL ? g.length / (float)a->top.w : 1.0f;
     const float scale = w->glass_scale;
     const int gw = w->glass_w > 0 ? w->glass_w : 640, bw = box[2] - box[0], bh = box[3] - box[1], samples = fraction > 0.0f ? 4 : 1;
+    const int side = gw > FRAME_W ? (gw - FRAME_W) / 2 : 0;
     for (int y = 0; y < bh; y++) {
         uint8_t *const row = pixels + (size_t)(box[1] + y) * (size_t)pitch + (size_t)box[0];
         for (int x = 0; x < bw; x++) {
             const int lx = (int)floorf(((float)x - w->glass_x) / scale), ly = (int)floorf(((float)y - w->glass_y) / scale);
             if (lx < 0 || lx >= gw || ly < 0 || ly >= 480) continue;
-            if (w->glass[ly * gw + lx] == 0 && (w->nose == NULL || w->nose[ly * gw + lx] == LAYER_KEY)) continue;
+            /* on the glass or the nose under it; beyond the 4:3 middle of a wide frame the glass is stretched, not the wide art's, whose pictures cover what is not glass */
+            if (lx >= side && lx < gw - side && w->glass[ly * gw + lx] == 0 && (w->nose == NULL || w->nose[ly * gw + lx] == LAYER_KEY)) continue;
             int covered = 0, ink = 0;
             for (int s = 0; s < samples; s++) {
                 const float ox = samples == 1 ? 0.5f : 0.25f + 0.5f * (float)(s & 1), oy = samples == 1 ? 0.5f : 0.25f + 0.5f * (float)(s >> 1);
-                const V3 d = ray_of(((float)x + ox - w->glass_x) / scale, ((float)y + oy - w->glass_y) / scale, a->width);
+                const V3 d = ray_of(((float)x + ox - w->glass_x) / scale - a->ox, ((float)y + oy - w->glass_y) / scale - a->oy, FRAME_W);
                 float z0 = 1e9f, z1 = 1e9f;
                 const int flat = sample(&a->top, d, lying, e, across, top_texel, (float)a->top.h * 0.5f, &z0);
-                const int side = sample(&a->side, d, g.pivot, e, out, texel, (float)a->side.h, &z1);
-                const int got = flat >= 0 && side >= 0 ? (z0 < z1 ? flat : side) : flat >= 0 ? flat : side;
+                const int standing = sample(&a->side, d, g.pivot, e, out, texel, (float)a->side.h, &z1);
+                const int got = flat >= 0 && standing >= 0 ? (z0 < z1 ? flat : standing) : flat >= 0 ? flat : standing;
                 if (got >= 0) covered++, ink = got;
             }
             if (covered * 2 >= samples) row[x] = (uint8_t)ink;

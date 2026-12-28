@@ -24,7 +24,7 @@ typedef struct WiperArt {
     WiperPicture side, top;
     WiperPoints at[WIPER_BLADES];   /* in the frame's pixels (wiper_art_place) */
     int count;
-    float width;                    /* the frame's */
+    float ox, oy;   /* the frame's offset from the 4:3 one: (width - 640) / 2 and the drop */
     uint8_t palette[768];
     int made;                       /* 1: the pictures' `index` is of `palette` */
 } WiperArt;
