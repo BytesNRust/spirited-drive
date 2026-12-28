@@ -139,6 +139,14 @@ int main(void)
     char psd[1300], png[1300];
     CHECK(find("art-source/textures/near", "_frnt.psd", psd, sizeof psd));
     CHECK(find("art-generated/model/near/bank", "_frnt.png", png, sizeof png));
+    /* the Masks window's state of a texture painted in its PSD: not "PNG only" */
+    int listed = 0;
+    for (int i = 0; i < a->mask.tex_count; ++i) {
+        if (strcmp(a->mask.tex[i].file, "frnt_mask.png") != 0 || !a->mask.has_mask[i]) continue;
+        listed = 1;
+        CHECK(strcmp(app_mask_state(a, i), "in sync") == 0);
+    }
+    CHECK(listed);
     double now = 0;
     frames(a, &now);
     const unsigned long long was = hash(png);

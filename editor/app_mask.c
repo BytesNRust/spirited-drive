@@ -5,6 +5,8 @@
 /* The masks window's state for the open car (app.h's app_mask_*): the textures of its CFM, the mask shown over its texture, the files watched. */
 #include "app.h"
 #include "texture_file.h"
+#include "formats/car_kit_paths.h"
+#include <dirent.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,6 +66,22 @@ void app_mask_close(App *a)
     a->mask.tex_file[0] = '\0';
 }
 
+/* 1 when the kit has the PSD of the texture, NNNN_<name>.psd in its level's folder: asked once a scan, never per frame */
+static int has_texture_psd(const App *a, const MaskTexInfo *t)
+{
+    char dir[APP_PATH], tail[MASK_TEX_NAME + 6];
+    if (snprintf(dir, sizeof dir, "%s/%s/%s", a->car.root, car_kit_path(CAR_KIT_SRC_TEXTURES), t->level == 0 ? "near" : "far") >= (int)sizeof dir) return 0;
+    snprintf(tail, sizeof tail, "_%s.psd", t->name);
+    DIR *d = opendir(dir);
+    int found = 0;
+    for (const struct dirent *e; !found && d != NULL && (e = readdir(d)) != NULL;) {
+        const size_t n = strlen(e->d_name), s = strlen(tail);
+        found = n > s && strcasecmp(e->d_name + n - s, tail) == 0;
+    }
+    if (d != NULL) closedir(d);
+    return found;
+}
+
 void app_mask_scan(App *a)
 {
     MaskUi *m = &a->mask;
@@ -78,6 +96,7 @@ void app_mask_scan(App *a)
         char p[ME_PATH];
         masks_path(a, m->tex[i].file, p, sizeof p);
         m->has_mask[i] = access(p, R_OK) == 0;
+        m->from_psd[i] = (char)(app_car_is_kit(a) && has_texture_psd(a, &m->tex[i]));
         m->disk[i] = stamp_of(p);
     }
 }
@@ -306,7 +325,8 @@ const char *app_mask_state(const App *a, int index)
             if (it->dash || strcasecmp(it->png, t->file) != 0) continue;
             return it->state == STALE_OK ? "in sync" : it->state == STALE_NEWER ? "PSD newer" : "PSD found, no mask yet";
         }
-    return a->mask.has_mask[index] ? "PNG only" : "no mask";
+    if (!a->mask.has_mask[index]) return "no mask";
+    return a->mask.from_psd[index] ? "in sync" : "PNG only";
 }
 
 int app_reveal_masks(App *a)

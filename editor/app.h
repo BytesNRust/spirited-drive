@@ -179,6 +179,7 @@ typedef struct {
     MaskTexInfo tex[MASK_TEX_LIST];   /* the textures of the car file, both banks */
     int tex_count;
     char has_mask[MASK_TEX_LIST];     /* the car's masks folder holds the texture's mask */
+    char from_psd[MASK_TEX_LIST];     /* a car kit's texture has its PSD in art-source/textures, which its mask is made from */
     int sel;                          /* the texture whose mask is shown (index into tex), -1 for none */
     MaskEdit me;                      /* its mask as the file has it (read only), when sel >= 0 */
     char note[256];                   /* the size note of the open mask, "" when it matches its texture */
@@ -668,7 +669,7 @@ int app_redo(App *a);
 int app_can_undo(const App *a);
 int app_can_redo(const App *a);
 /* How texture `index`'s mask stands, for the Masks window's list: "in sync", "PSD newer" or "PSD found, no mask yet" when the car has PSDs to compare with
- * (a->stale, a->stale_ok), else "PNG only" (the PNG is the source) or "no mask". Never NULL. */
+ * (a->stale, a->stale_ok), else "in sync" for a car kit's texture with its PSD, "PNG only" (the PNG is the source) or "no mask". Never NULL. */
 const char *app_mask_state(const App *a, int index);
 /* the state of the dash's mask against its dash.psd, as app_mask_state words it; NULL when the car has no dash.psd to show (the Masks window's read-only row) */
 /* The dash's mask of any car (dash_psd.h): missing is 1 while this car kit has no art-source/masks/dash.psd; create writes it from the car's cockpit (its own or its
