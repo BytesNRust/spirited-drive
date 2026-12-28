@@ -67,7 +67,7 @@ int app_tweak_apply_confirmed(App *a);            /* that list's Apply: with the
 int app_tweak_apply_answer(App *a, int replace);  /* the answer to that question: Replace (1) or Skip (0) */
 /* The Masks panel of an original track (app_track_masks.c, editor only). app_track_masks_load scans the folder and makes the PNGs of the PSDs that need them (NEW and STALE), once
  * per open; app_track_masks_refresh scans again. app_track_mask_select puts row `i`'s picture in tmask_rgba; app_track_mask_regenerate makes the selected one's PNG from its PSD
- * again (after the warning: it replaces a PNG edited by hand). 1, or 0 with the reason in tmask_note. */
+ * again (one painted in the PNG is carried into the PSD instead). 1, or 0 with the reason in tmask_note. */
 /* The migration check: for every original track of the workspace the PNGs are made from the PSDs (what a track does when it opens), then each is compared, as marks, with data/track_masks.
  * `out` gets one line: "originals: 16 tracks, 107 masks: 107 equal, 0 differ, 0 new in the workspace; acceptance: 0 differences outside art-source/masks" (each track made by hand through the same code path and compared: only the mask folders may differ). 1 when none differs. */
 int app_original_check_all(App *a, char *out, size_t cap);
@@ -83,12 +83,11 @@ int app_track_masks_reads(void);
 int app_track_masks_fam_opens(void);
 int app_track_masks_refresh(App *a);
 /* The Masks window's buttons. reveal: asks the window to show the PSD folder (art-source/masks, psd 1) or the PNG folder (art-generated/track_masks) in the Finder; 1, or 0 with the reason in tmask_note
- * when the folder is not there. update: makes the PNGs of the PSDs newer than them (the ones the poll would make), and, with replace_edited, those edited by hand too; 1, or 0 with the reason in tmask_note.
- * edited_names: the names of the PNGs edited by hand ("a, b"), how many. rescan: scans the folder again (also the light photos) after an editor wrote a file. changes_text: the changes against the game repo
+ * when the folder is not there. update: makes the PNGs of the PSDs newer than them (the ones the poll would make), and carries the painted ones into theirs; 1, or 0 with the reason in tmask_note.
+ * rescan: scans the folder again (also the light photos) after an editor wrote a file. changes_text: the changes against the game repo
  * as the dialog's lines; 0 when the repo's data/ is not set. */
 int app_track_masks_reveal(App *a, int psd);
-int app_track_masks_update(App *a, int replace_edited);
-int app_track_masks_edited_names(const App *a, char *out, size_t cap);
+int app_track_masks_update(App *a);
 int app_track_masks_rescan(App *a);
 void app_track_masks_stage(App *a, int stage);   /* a whole track's: shows stage `stage` (0 for stage 1), scanned at the next frame */
 int app_track_masks_changes_text(const App *a, char *out, size_t cap);

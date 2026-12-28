@@ -4,7 +4,7 @@
 # usage: editor_original_track.sh EDITOR REPO MAKE_TEST_PSD MAKE_FAKE_TRI [a|b|c|d|e]
 set -u
 editor=$1 repo=$2 make_psd=$3 make_tri=$4
-part=${5:-all}   # a: hub, old workspace, light flow, copy; b: test drive, 854 px layout; c: masks, publish, photos and the open window's poll; d: PNGs edited by hand, the masks buttons, repo folder, main menu, the real CD's textures; all: the four (four ctest tests run them side by side)
+part=${5:-all}   # a: hub, old workspace, light flow, copy; b: test drive, 854 px layout; c: masks, publish, photos and the open window's poll; d: PNGs painted by hand, the masks buttons, repo folder, main menu, the real CD's textures; all: the four (four ctest tests run them side by side)
 case $part in all | a | b | c | d | e) ;; *) echo "FAIL: part $part is not a, b, c, d, e or all" >&2; exit 1 ;; esac
 want() { [ "$part" = all ] || [ "$part" = "$1" ]; }
 stamp() { echo "editor_original_track[$part]: $* at ${SECONDS}s" >&2; }
@@ -144,7 +144,7 @@ if want c; then
 [ "$part" = all ] || run --window 854x560 --reset-layout --frames 30 --steps open-original:0,layout-settled:4000 >/dev/null 2>&1 || fail "part c: the 854 px layout"   # the dock the layout check of part b leaves, which the clicks below rely on
 stamp "part c starts"
 out=$(run --frames 4 --steps open-original:0,masks-print 2>&1) || fail "masks-print: $out"
-echo "$out" | grep -q '^masks: 3 to_make 0 edited 0$' || fail "three masks, all made: $out"
+echo "$out" | grep -q '^masks: 3 to_make 0$' || fail "three masks, all made: $out"
 echo "$out" | grep -q '^mask scenery_00: ok, 4x1, 2 reflective, 0 lamps$' || fail "scenery_00 ok: $out"
 echo "$out" | grep -q '^mask slot_00: ok, 4x1, 1 reflective, 1 lamps$' || fail "slot_00 has its lamp: $out"
 echo "$out" | grep -q '^mask slot_01: no mask painted in the PSD, 4x1, 0 reflective, 0 lamps$' || fail "an empty mask layer is not a source: $out"
@@ -239,61 +239,45 @@ fi
 if want d; then
 stamp "part d starts"
 
-# a PNG changed by hand is kept and says so; Regenerate from PSD puts the PSD's mask back
-python3 - "$work/ws/tracks/AL1/art-generated/track_masks/scenery_00.png" <<'PY'
-import struct, sys, zlib
-def chunk(kind, data): return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
-row = b"\x00" + bytes([255, 255, 255, 255])
-open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 1, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(row)) + chunk(b"IEND", b""))
-PY
-out=$(run --frames 4 --steps open-original:0,masks-print 2>&1) || fail "edited: $out"
-echo "$out" | grep -q '^masks: 3 to_make 0 edited 1$' || fail "one PNG is edited by hand: $out"
-echo "$out" | grep -q '^mask scenery_00: edited by hand, 4x1, 4 reflective' || fail "it is kept as it is: $out"
-out=$(run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask_only,masks-print,status" 2>&1) || fail "the status of an edited mask: $out"
-echo "$out" | grep -qF 'masks: 1 PNG edited by hand, kept as they are (Update this mask from its PSD makes it again)' || fail "the words about a PNG edited by hand name the button as it is: $out"
-# Update masks from PSD on the edited one asks first (Replace / Keep / Cancel, as a car's does): Cancel and Keep leave the PNG byte for byte as it is, Replace puts the PSD's mask back
-cp "$edited_png" "$work/edited_scenery.png"
-for answer in tmask_cancel tmask_keep; do
-    out=$(run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask2_row,ui-click:tmask_regen,ui-click:$answer,masks-print" 2>&1) || fail "$answer: $out"
-    cmp -s "$edited_png" "$work/edited_scenery.png" || fail "$answer in the question changed the PNG edited by hand: $out"
-    echo "$out" | grep -q '^masks: 3 to_make 0 edited 1$' || fail "$answer: the PNG is still edited by hand: $out"
-done
-out=$(run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask2_row,ui-click:tmask_regen,ui-click:tmask_replace,masks-print" 2>&1) || fail "regenerate (the row, Update masks from PSD and Replace clicked): $out"
-cmp -s "$edited_png" "$work/edited_scenery.png" && fail "Replace did not replace the PNG: $out"
-echo "$out" | grep -q '^masks: 3 to_make 0 edited 0$' || fail "Replace makes it again from the PSD: $out"
-echo "$out" | grep -q '^mask scenery_00: ok, 4x1, 2 reflective' || fail "the PSD's mask is back: $out"
-# a mask that was not edited is made again at once, with no question
-out=$(run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask2_row,ui-click:tmask_regen,masks-print" 2>&1) || fail "regenerate an unedited mask: $out"
-echo "$out" | grep -q '^masks: 3 to_make 0 edited 0$' || fail "an unedited mask is made again with no question: $out"
-fi
-
-if want e; then
-stamp "part e starts"
-# the window's own buttons (as a car's Masks tab has them): the two folders shown in the Finder, Update masks from PSD for all of them (asking first about the PNGs edited by hand), Re-scan,
-# and the list of changes against the game repo (--port-data); the PNG edited by hand is scenery_00 again
+# what Studio makes is read-only; a PNG painted all the same is carried into its PSD when the track opens, the PSD as it was kept beside it
+[ ! -w "$edited_png" ] || fail "the generated PNG is not read-only"
+[ -f "$work/ws/tracks/AL1/art-generated/README.txt" ] || fail "art-generated has no note"
+chmod u+w "$edited_png"   # as a person would have to: what Studio makes is read-only
 python3 - "$edited_png" <<'PY'
 import struct, sys, zlib
 def chunk(kind, data): return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
 row = b"\x00" + bytes([255, 255, 255, 255])
 open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 1, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(row)) + chunk(b"IEND", b""))
 PY
-cp "$edited_png" "$work/edited_scenery.png"
+out=$(run --frames 4 --steps open-original:0,masks-print 2>&1) || fail "painted: $out"
+echo "$out" | grep -q '^masks: 3 to_make 0$' || fail "nothing is left to make: $out"
+echo "$out" | grep -q '^mask scenery_00: ok, 4x1, 4 reflective' || fail "what was painted is in the PSD: $out"
+[ -f "$work/ws/tracks/AL1/art-source/masks/scenery_00.before-masks.psd" ] || fail "the PSD as it was is not kept: $out"
+[ ! -w "$edited_png" ] || fail "the PNG is read-only again: $out"
+# the row's button makes it again from the PSD, with no question
+out=$(run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask2_row,ui-click:tmask_regen,masks-print" 2>&1) || fail "regenerate a mask: $out"
+echo "$out" | grep -q '^mask scenery_00: ok, 4x1, 4 reflective' || fail "made again from the PSD: $out"
+fi
+
+if want e; then
+stamp "part e starts"
+# the window's own buttons (as a car's Masks tab has them): the two folders shown in the Finder, Re-scan, and the list of changes against the game repo (--port-data)
+chmod u+w "$edited_png"   # as a person would have to: what Studio makes is read-only
+python3 - "$edited_png" <<'PY'
+import struct, sys, zlib
+def chunk(kind, data): return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+row = b"\x00" + bytes([255, 0, 0, 0])
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 1, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(row)) + chunk(b"IEND", b""))
+PY
+out=$(run --frames 4 --steps open-original:0,masks-print 2>&1) || fail "painted again: $out"
+echo "$out" | grep -q '^mask scenery_00: ok, 4x1, 1 reflective' || fail "what was painted is in the PSD: $out"
 out=$(run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask_show_psd,ui-click:tmask_show_png" 2>&1) || fail "show folders: $out"
 echo "$out" | grep -qxF "reveal: $work/ws/tracks/AL1/art-source/masks" || fail "Show PSD folder asks for the track's art-source/masks: $out"
 echo "$out" | grep -qxF "reveal: $work/ws/tracks/AL1/art-generated/track_masks" || fail "Show masks folder asks for the track's art-generated/track_masks: $out"
-for answer in tmask_all_cancel tmask_all_keep; do
-    out=$(run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask_update,ui-click:$answer,masks-print" 2>&1) || fail "update, $answer: $out"
-    cmp -s "$edited_png" "$work/edited_scenery.png" || fail "update, $answer: the PNG edited by hand was replaced: $out"
-    echo "$out" | grep -q '^masks: 3 to_make 0 edited 1$' || fail "update, $answer: the PNG is still edited by hand: $out"
-done
 out=$(run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask_rescan,status" 2>&1) || fail "re-scan: $out"
 echo "$out" | grep -q '^status: masks: scanned again (3 textures)$' || fail "Re-scan says it scanned the folder again: $out"
 out=$(run --frames 4 --steps "open-original:0,masks-changes" 2>&1) || fail "changes: $out"
 echo "$out" | grep -q '^changes: ' && echo "$out" | grep -q 'track_masks/AL1/scenery_00.png' || fail "the list of changes against the game repo names the mask: $out"
-out=$(run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask_update,ui-click:tmask_all_replace,masks-print" 2>&1) || fail "update, replace: $out"
-cmp -s "$edited_png" "$work/edited_scenery.png" && fail "update, Replace did not replace the PNG edited by hand: $out"
-echo "$out" | grep -q '^masks: 3 to_make 0 edited 0$' || fail "update, Replace makes every PNG from its PSD: $out"
-echo "$out" | grep -q '^mask scenery_00: ok, 4x1, 2 reflective' || fail "update, Replace: the PSD's mask is back: $out"
 
 # without the game repo's data/ (--port-data) print-repo says none; the room's File menu has no copy item either way: Apply is in the Tweak panel
 out=$("$editor" --game "$work/fake_game" --cd "$work/cd" --user "$work/u" --workspace "$work/ws" --window 1280x800 --frames 4 --steps open-original:3,print-menu,print-repo 2>&1) || fail "no repo: $out"
@@ -326,7 +310,7 @@ if [ -r "$repo/original/SIMDATA/ETRACKFM/AL1_001.FAM" ]; then
     out=$(real --frames 20 --steps open-original:0,masks-print,masks-only:1 --shot "$work/real/masks.png" 2>&1) || fail "real masks-print: $out"
     n=$(echo "$out" | sed -n 's/^masks: \([0-9]*\) .*/\1/p')
     [ "${n:-0}" -gt 20 ] || fail "AL1's textures are not all listed: $out"
-    echo "$out" | grep -q '^mask scenery_00: PNG is the source, 53x127, [1-9][0-9]* reflective' || fail "the texture with a mask says so: $out"
+    echo "$out" | grep -q '^mask scenery_00: ok, 53x127, [1-9][0-9]* reflective' || fail "the texture with a mask says so: $out"
     echo "$out" | grep -q '^mask slot_00: no mask, 128x256, 0 reflective, 0 lamps$' || fail "a texture with no mask is a row: $out"
     [ -s "$work/real/masks.png" ] || fail "no picture of the Masks panel with With mask only"
 fi

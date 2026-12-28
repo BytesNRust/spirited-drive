@@ -328,7 +328,7 @@ int steps_at_once(App *a, const char *name, const double *arg)
     if (strcmp(name, "masks-reads") == 0) return fprintf(stdout, "masks reads: fam opens %d, files %d\n", app_track_masks_fam_opens(), app_track_masks_reads() - app_track_masks_fam_opens()), 1;   /* how many times the masks code read the game's track file and the PNGs a click shows (a click reads none of the file) */
     if (strcmp(name, "masks-print") == 0) {   /* the original track's masks (scanned and made from the PSDs as the panel does): the totals, then a line a mask */
         if (!app_track_masks_load_now(a)) return fprintf(stdout, "masks: none (%s)\n", a->tmask_note), 0;
-        fprintf(stdout, "masks: %d to_make %d edited %d\n", a->tmasks.count, a->tmasks.to_make, a->tmasks.edited);
+        fprintf(stdout, "masks: %d to_make %d\n", a->tmasks.count, a->tmasks.to_make);
         for (int i = 0; i < a->tmasks.count; ++i) {
             const TrackMaskRow *r = &a->tmasks.row[i];
             fprintf(stdout, "mask %s: %s, %dx%d, %d reflective, %d lamps%s%s\n", r->name, track_mask_state_text(r->state), r->width, r->height, r->reflective, r->lamps, r->note[0] != '\0' ? ", " : "", r->note);
