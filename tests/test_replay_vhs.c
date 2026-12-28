@@ -260,8 +260,8 @@ static int sound(void)
 static int shown(void)
 {
     CHECK(vhs_replay_shown(1, 1));
-    CHECK(vhs_replay_shown(0, 2) && vhs_replay_shown(0, 4));
-    CHECK(!vhs_replay_shown(0, 0) && !vhs_replay_shown(0, 1) && !vhs_replay_shown(0, 3));
+    CHECK(vhs_replay_shown(0, 2) && vhs_replay_shown(0, 3) && vhs_replay_shown(0, 4));   /* playing, winding, stopped */
+    CHECK(!vhs_replay_shown(0, 0) && !vhs_replay_shown(0, 1));
     return 0;
 }
 
