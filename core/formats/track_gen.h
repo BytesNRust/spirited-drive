@@ -45,6 +45,7 @@
 
 enum {
     TRACK_GEN_MIN_SEGMENTS = 8,
+    TRACK_GEN_MODEL_SEGMENT = 10,  /* the terrain's cross-section is this segment's of the template (or its last); its node's verges are node 1's */
     TRACK_GEN_MAX_SEGMENTS = 599,   /* the closing node must still fit the 2400-node array */
     TRACK_GEN_NODE_LENGTH = 395000  /* distance between consecutive nodes, as on the CD tracks */
 };

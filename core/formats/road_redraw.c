@@ -11,8 +11,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-enum { PER = TRI_NODES_PER_SEGMENT, ANGLE_TURN = 0x4000, AT_POSITION = 8, AT_SLOPE = 0x14, AT_BANK = 0x16, AT_HEADING = 0x18, AT_SEGMENT_LOOK = 0x0c,
-       SEGMENT_LOOK = 0x0c };
+enum { PER = TRI_NODES_PER_SEGMENT, ANGLE_TURN = 0x4000, AT_POSITION = 8, AT_SLOPE = 0x14, AT_BANK = 0x16, AT_HEADING = 0x18 };
 
 static int32_t get_i32(const uint8_t *p) { return (int32_t)(p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24); }
 static void put_i32(uint8_t *p, int32_t v) { for (int i = 0; i < 4; ++i) p[i] = (uint8_t)((uint32_t)v >> (8 * i)); }
@@ -43,6 +42,20 @@ static int check(const Tri *t, const RoadRedraw *by, ExchangeError *err)
     return 1;
 }
 
+/* a copy of the road to make the stretch from: the generator takes its cross-section from segment TRACK_GEN_MODEL_SEGMENT and node 1, so those are
+ * the stretch's own first ones (malloc'd; NULL out of memory) */
+static uint8_t *template_cut(const uint8_t *tri, size_t size, const Tri *t, int first)
+{
+    uint8_t *cut = malloc(size);
+    if (cut == NULL) return NULL;
+    memcpy(cut, tri, size);
+    const int model = t->segment_count > TRACK_GEN_MODEL_SEGMENT ? TRACK_GEN_MODEL_SEGMENT : (int)t->segment_count - 1;
+    memcpy(cut + t->terrain_offset + (size_t)model * TRI_SEGMENT_SIZE, tri + t->terrain_offset + (size_t)(first / PER) * TRI_SEGMENT_SIZE, TRI_SEGMENT_SIZE);
+    memcpy(cut + TRI_NODES_OFFSET + (size_t)(model * PER) * TRI_NODE_SIZE, node_at(tri, first), (size_t)PER * TRI_NODE_SIZE);
+    memcpy(cut + TRI_NODES_OFFSET + TRI_NODE_SIZE, node_at(tri, first), TRI_NODE_SIZE);
+    return cut;
+}
+
 /* the new stretch's nodes into `out` (TRI_NODE_CAPACITY), the first where node `first` is and the last where node `last` is; their count, 0 with err */
 static int stretch_nodes(const uint8_t *tri, const RoadRedraw *by, TrackGenNode *out, ExchangeError *err)
 {
@@ -68,7 +81,7 @@ static int stretch_nodes(const uint8_t *tri, const RoadRedraw *by, TrackGenNode 
                                  .grade = whole > 0 ? 100 * slope / whole : 0,
                                  .bank = between(angle_at(a, AT_BANK), angle_at(b, AT_BANK), t) * 360.0 / ANGLE_TURN,
                                  .width = between(a[0], b[0], t),
-                                 .width_r = between(a[1], b[1], t),
+                                 .width_r = between(a[1], b[1], t) - (a[1] - a[0]),   /* the strip is the first node's: only what the half changes by */
                                  .position = { (int32_t)lround(line[i].x * 65536), (int32_t)lround(y * 65536), (int32_t)lround(line[i].z * 65536) } };
     }
     free(line);
@@ -118,7 +131,6 @@ static void join(const Join *j, const Tri *t, const RoadRedraw *by, uint8_t *hea
         uint8_t *segment = terrain + (size_t)s * TRI_SEGMENT_SIZE;
         if (s >= s0 && s < s0 + j->added) {
             memcpy(segment, j->made_terrain + (size_t)(s - s0) * TRI_SEGMENT_SIZE, TRI_SEGMENT_SIZE);
-            memcpy(segment + AT_SEGMENT_LOOK, j->terrain + (size_t)s0 * TRI_SEGMENT_SIZE + AT_SEGMENT_LOOK, SEGMENT_LOOK);   /* its fence and pictures */
         } else {
             memcpy(segment, j->terrain + (size_t)was * TRI_SEGMENT_SIZE, TRI_SEGMENT_SIZE);
         }
@@ -135,7 +147,7 @@ int road_redraw(const uint8_t *tri, size_t size, const RoadRedraw *by, uint8_t *
     if (!check(&t, by, err)) return 0;
 
     TrackGenNode *shapes = malloc(TRI_NODE_CAPACITY * sizeof *shapes);
-    uint8_t *made = NULL, *header = malloc(TRI_HEADER_SIZE), *scenery = malloc((size_t)t.scenery_area * TRI_SCENERY_SIZE);
+    uint8_t *cut = NULL, *made = NULL, *header = malloc(TRI_HEADER_SIZE), *scenery = malloc((size_t)t.scenery_area * TRI_SCENERY_SIZE);
     uint8_t *terrain = malloc((size_t)TRI_SEGMENT_CAPACITY * TRI_SEGMENT_SIZE);
     size_t made_size = 0;
     int ok = 0;
@@ -150,7 +162,11 @@ int road_redraw(const uint8_t *tri, size_t size, const RoadRedraw *by, uint8_t *
         exchange_fail(err, "the road would have %d segments, more than %d", total, TRACK_GEN_MAX_SEGMENTS);
         goto done;
     }
-    if (!track_generate_nodes_turned(shapes, n, tri, size, &made, &made_size, err)) goto done;
+    if ((cut = template_cut(tri, size, &t, by->first)) == NULL) {
+        exchange_fail(err, "out of memory");
+        goto done;
+    }
+    if (!track_generate_nodes_turned(shapes, n, cut, size, &made, &made_size, err)) goto done;
     if (tri_open(&made_tri, made, made_size) != TRI_OK || tri_parts(&made_tri, &made_parts) != TRI_OK) {
         exchange_fail(err, "cannot make the stretch");
         goto done;
@@ -175,6 +191,6 @@ int road_redraw(const uint8_t *tri, size_t size, const RoadRedraw *by, uint8_t *
         exchange_fail(err, "cannot write the road");
     }
 done:
-    free(shapes), free(made), free(header), free(scenery), free(terrain);
+    free(shapes), free(cut), free(made), free(header), free(scenery), free(terrain);
     return ok;
 }
