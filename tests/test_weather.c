@@ -470,8 +470,26 @@ static void test_weather_fog_variants(void)
     CHECK(!weather_fog_snow_mood(1, 1) && weather_fog_snow_mood(1, 0) && weather_fog_snow_mood(0, 1));   /* on: no dark mood over snow */
 }
 
+/* the exhaust vapour is shaded with the scene's light in Restomod: dim at night and under a roof, the day's picture as it was */
+static void test_vapour_level_follows_the_light(void)
+{
+    for (int fog = 0; fog <= 255; fog += 15) {
+        const int day = (fog * 20 + 255 * 80) / 100, night = fog * 4 / 10 + 100;
+        CHECK_EQ_INT(weather_vapour_level(fog, 0, 16, 1), day);      /* open day: unchanged */
+        CHECK_EQ_INT(weather_vapour_level(fog, 0, 16, 0), day);
+        CHECK_EQ_INT(weather_vapour_level(fog, 1, 16, 0), night);    /* not shaded (Stock, Restored): as it was */
+        CHECK_EQ_INT(weather_vapour_level(fog, 0, 0, 0), day);
+        CHECK(weather_vapour_level(fog, 1, 16, 1) < night - 40);
+        CHECK_EQ_INT(weather_vapour_level(fog, 0, 0, 1), weather_vapour_level(fog, 1, 16, 1));   /* a tunnel by day is as dark as the night */
+        CHECK_EQ_INT(weather_vapour_level(fog, 1, 0, 1), weather_vapour_level(fog, 1, 16, 1));
+        const int mouth = weather_vapour_level(fog, 0, 8, 1);
+        CHECK(mouth > weather_vapour_level(fog, 0, 0, 1) && mouth < day);   /* between, over the mouth */
+    }
+}
+
 int main(void)
 {
+    test_vapour_level_follows_the_light();
     test_weather_fog_variants();
     test_weather_zones();
     test_reflection_weight();

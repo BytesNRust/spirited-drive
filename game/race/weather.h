@@ -143,6 +143,10 @@ int32_t weather_wet_grip(int32_t dry, int32_t wet, int open);   /* the lightning
 /* The brightness level (0..WEATHER_RAIN_LEVELS - 1) a spray puff is drawn at: by day white, at night a mid level (it lies behind the car, outside the headlights' cone). */
 int weather_rain_spray_level(int night);
 
+/* A channel of the exhaust vapour's colour, from the fog's: by day nearly white. `shaded` (Restomod) dims it with the scene's light: dim at night and under a roof (`open` 0..16, weather_open_for_distance),
+ * between over a tunnel's mouth; an open day is the same either way. Not shaded, night is only a grey and a tunnel is the day's. */
+int weather_vapour_level(int fog, int night, int open, int shaded);
+
 /* The fog level (of the 16) of each brightness level's table, from dark to white. */
 int weather_rain_level_fog(int level);
 
