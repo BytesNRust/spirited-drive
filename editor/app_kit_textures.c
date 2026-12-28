@@ -91,6 +91,8 @@ void app_kit_textures_stop(App *a)
     T.joined = 1;
 }
 
+int app_kit_textures_writing(void) { return T.running && !T.joined; }
+
 /* a finished conversion told: the car read again, or why nothing changed. A PSD that did not read is not tried again until one is saved (`seen` stays) */
 static void finish(App *a)
 {

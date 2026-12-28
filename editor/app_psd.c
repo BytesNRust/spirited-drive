@@ -1,5 +1,6 @@
 /* Convert PSD in the app (app.h's app_psd_*): the glue between a car project and psd_job.h. */
 #include "app.h"
+#include "app_kit_textures.h"
 
 #include "formats/car_kit_paths.h"
 #include "studio/car_kit.h"
@@ -147,6 +148,7 @@ static int start(App *a)
     app_psd_forget_dir();   /* a person asked: look at the folder now */
     if (a->kind != APP_KIND_CAR) return snprintf(a->status, sizeof a->status, "open a car first"), 0;
     if (psd_job_busy(&a->psd)) return snprintf(a->status, sizeof a->status, "Convert PSD is already running"), 0;
+    app_kit_textures_stop(a);   /* one writer of art-generated at a time */
     if (!app_psd_psd_dir(a, dir, sizeof dir))
         return snprintf(a->status, sizeof a->status, "no PSD folder named %s in %s", a->car.folder, a->psd_root[0] != '\0' ? a->psd_root : "(no PSD folder set: --psd-root)"), 0;
     app_psd_dirs(a, masks, dash, sizeof masks);
