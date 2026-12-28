@@ -1,4 +1,5 @@
 #include "viewer/gen_sky.h"
+#include "game/race/weather.h"
 
 #include <math.h>
 #include <stddef.h>
@@ -82,7 +83,69 @@ static uint32_t xrgb(const float c[3], float dither)
     return word;
 }
 
-/* rain and snow: the weather's colour at the horizon, darker overhead, covered all over in drifting clouds lighter and darker than it; no sun, no stars */
+static float deck_at(const uint8_t *deck, float u, float v)
+{
+    const int iu = (int)floorf(u), iv = (int)floorf(v), side = GEN_SKY_CLOUD_SIDE - 1;
+    const float tu = u - (float)iu, tv = v - (float)iv;
+    const uint8_t *const up = deck + (size_t)(iv & side) * GEN_SKY_CLOUD_SIDE, *const down = deck + (size_t)((iv + 1) & side) * GEN_SKY_CLOUD_SIDE;
+    const float a = (float)up[iu & side] + (float)(up[(iu + 1) & side] - up[iu & side]) * tu;
+    const float b = (float)down[iu & side] + (float)(down[(iu + 1) & side] - down[iu & side]) * tu;
+    return (a + (b - a) * tv) / 255.0f;
+}
+
+static float smooth_step(float lo, float hi, float x)
+{
+    const float k = x <= lo ? 0 : x >= hi ? 1 : (x - lo) / (hi - lo);
+    return k * k * (3 - 2 * k);
+}
+
+/* broad soft banks: the layer's brightness at a point of its plane, about 0..1, its darker undersides and the lit tops; (du, dv) points higher on screen */
+static float layer(const uint8_t *deck, float u, float v, float du, float dv)
+{
+    const float wu = (deck_at(deck, u * 0.5f + 171, v * 0.5f + 63) - 0.5f) * 90, wv = (deck_at(deck, u * 0.5f + 11, v * 0.5f + 301) - 0.5f) * 90;
+    u += wu, v += wv;
+    const float d = deck_at(deck, u, v), higher = deck_at(deck, u + du, v + dv);
+    const float body = smooth_step(0.30f, 0.72f, d);
+    return 0.78f - 0.62f * body - 1.3f * (higher > d ? higher - d : 0) + 0.45f * (d > higher ? d - higher : 0);
+}
+
+enum { DECK_OCTAVES = 5, DECK_COARSE = 4, DECK_FINE = DECK_COARSE << (DECK_OCTAVES - 1), DECK_LOOK = 14 };
+
+void gen_sky_deck(GenSkyDeck *deck, const uint8_t *cover)
+{
+    static float grid[DECK_OCTAVES][DECK_FINE * DECK_FINE], sum[GEN_SKY_CLOUD_SIDE * GEN_SKY_CLOUD_SIDE];
+    uint32_t n = 88675123u;
+    for (int o = 0; o < DECK_OCTAVES; o++)
+        for (int i = 0; i < DECK_FINE * DECK_FINE; i++) n ^= n << 13, n ^= n >> 17, n ^= n << 5, grid[o][i] = (float)(n & 0xFFFF) / 65535.0f;
+    float lo = 9, hi = -9;
+    for (int y = 0; y < GEN_SKY_CLOUD_SIDE; y++)
+        for (int x = 0; x < GEN_SKY_CLOUD_SIDE; x++) {
+            float all = 0, amp = 0.5f;
+            for (int o = 0; o < DECK_OCTAVES; o++, amp *= 0.5f) {
+                const int cells = DECK_COARSE << o;
+                const float fx = (float)x * (float)cells / GEN_SKY_CLOUD_SIDE, fy = (float)y * (float)cells / GEN_SKY_CLOUD_SIDE;
+                const int ix = (int)fx, iy = (int)fy;
+                float tx = fx - (float)ix, ty = fy - (float)iy;
+                tx = tx * tx * (3 - 2 * tx), ty = ty * ty * (3 - 2 * ty);
+                const float *const g = grid[o], *const up = g + (size_t)(iy % cells) * DECK_FINE, *const down = g + (size_t)((iy + 1) % cells) * DECK_FINE;
+                const float a = up[ix % cells], b = up[(ix + 1) % cells], c = down[ix % cells], d = down[(ix + 1) % cells];
+                all += amp * ((a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty);
+            }
+            sum[y * GEN_SKY_CLOUD_SIDE + x] = all;
+            lo = all < lo ? all : lo, hi = all > hi ? all : hi;
+        }
+    for (int i = 0; i < GEN_SKY_CLOUD_SIDE * GEN_SKY_CLOUD_SIDE; i++) deck->v[i] = (uint8_t)(255.0f * (sum[i] - lo) / (hi - lo) + 0.5f);
+    double tone = 0, level = 0;
+    int count = 0;
+    for (int v = 0; v < GEN_SKY_CLOUD_SIDE; v += 3)
+        for (int u = 0; u < GEN_SKY_CLOUD_SIDE; u += 3, count++) {
+            tone += layer(deck->v, (float)u, (float)v, 0, -DECK_LOOK);
+            level += cover[(size_t)v * GEN_SKY_CLOUD_SIDE + u];
+        }
+    deck->mean = (float)(tone / count), deck->level = (float)(level / count / 255.0);
+}
+
+/* rain, snow, storm and fog: the weather's colour at the horizon, no sun, no stars; drifting clouds over it, the storm's heavier, the fog's sky almost plain */
 static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
 {
     const int w = s->width, up = s->line - y;
@@ -91,14 +154,19 @@ static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
     const float heading = (float)turn * 6.2831853f / 16777216.0f;
     float t = (float)up / (float)(s->height * 9 / 16);
     t = t > 1.0f ? 1.0f : t;
-    const float distance = focal / ((float)up + 0.035f * focal) * 64.0f;
+    const float distance = focal / ((float)up + 0.17f * focal) * 80.0f;
     const float near_horizon = up >= s->height / 10 ? 1.0f : (float)up / (float)(s->height / 10);
+    const float darkening = near_horizon * (s->deck->level * 0.44f - 0.14f - 0.20f * t);
+    const float contrast = s->weather == WEATHER_STORM ? 1.35f : 1.0f;
     for (int x = 0; x < w; x += step) {
         const float angle = atanf(((float)x - (float)w / 2) / focal) + heading;
-        const int u = ((int)(cosf(angle) * distance) + s->drift) & (GEN_SKY_CLOUD_SIDE - 1), v = (int)(sinf(angle) * distance) & (GEN_SKY_CLOUD_SIDE - 1);
-        const int u2 = (u * 3 + 137) & (GEN_SKY_CLOUD_SIDE - 1), v2 = (v * 3 + 59) & (GEN_SKY_CLOUD_SIDE - 1);   /* the same clouds, smaller: no bare patch */
-        const float cloud = (float)(s->cover[(size_t)v * GEN_SKY_CLOUD_SIDE + u] + s->cover[(size_t)v2 * GEN_SKY_CLOUD_SIDE + u2]) / 510.0f;
-        const float light = 1.0f + near_horizon * (cloud * 0.44f - 0.14f - 0.20f * t);
+        const float ca = cosf(angle), sa = sinf(angle);
+        const float tone = layer(s->deck->v, ca * distance + (float)s->drift, sa * distance, -ca * DECK_LOOK, -sa * DECK_LOOK) - s->deck->mean;
+        float light;
+        if (s->weather == WEATHER_FOG)
+            light = 1.0f + tone * 0.09f * smooth_step(0.35f, 0.85f, t) + (GEN_SKY_FOG_LIGHT ? 0.0f : darkening);
+        else
+            light = 1.0f + near_horizon * ((s->deck->level + tone * 1.35f * contrast) * 0.44f - 0.14f - 0.20f * t);
         float c[3];
         for (int i = 0; i < 3; i++) c[i] = (float)s->overcast[i] * light;
         const float dither = (float)(((x / step * 5 + y / step * 3) & 7) - 4) / 8.0f;

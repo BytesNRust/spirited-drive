@@ -99,8 +99,9 @@ fi
 if [ "$part" = tracks ]; then
 
 # in the rain and the snow the generated sky is a covered one, grey all over: the CD's picture keeps blue above, and it is not the clear sky
-for w in rain snow; do
+for w in rain snow fog; do
     cfg=weather=rain
+    if [ $w = fog ]; then track=; cfg=weather=fog; fi
     if [ $w = snow ]; then track=AL3; cfg=$(printf 'weather=rain\nsnow_weather=1'); fi   # snow is the rain of a snowy track
     frame $w restomod 0
     frame ${w}_plain restomod 1
@@ -116,6 +117,19 @@ if len(changed) < width * 400 // 20:
 ours = [sum(a[i + c] for i in changed) / len(changed) for c in range(3)]
 if max(ours) - min(ours) > 30 or not 30 <= sum(ours) / 3 <= 210:
     sys.exit('restomod: the covered sky of the %s is no grey one (%d %d %d)' % (sys.argv[3], *ours))
+# the fog's is almost plain: blocks of sky alone (every pixel the sky's) differ little from their neighbour
+if sys.argv[3] == 'fog':
+    mask = set(changed)
+    steps = []
+    for y in range(0, 384, 16):
+        row = []
+        for x in range(0, width - 15, 16):
+            at = [3 * ((y + j) * width + x + i) for j in range(16) for i in range(16)]
+            row.append(sum(a[i + 1] for i in at) / 256 if all(i in mask for i in at) else None)
+        steps += [abs(p - q) for p, q in zip(row, row[1:]) if p is not None and q is not None]
+    print('fog sky: %d pairs, mean step %.2f' % (len(steps), sum(steps) / max(1, len(steps))))
+    if len(steps) < 100 or sum(steps) / len(steps) > 0.35:   # the other weathers clouds give about 0.7
+        sys.exit('restomod: the fog\'s sky is not an almost plain one')
 # and the rear-view mirror shows that sky too (CY1's mirror on the 1708x960 frame, its upper rows)
 if sys.argv[3] == 'rain':
     box = [3 * (y * width + x) for y in range(204, 224) for x in range(1290, 1550)]
