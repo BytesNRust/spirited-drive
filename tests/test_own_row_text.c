@@ -58,8 +58,8 @@ int main(void)
     memset(canvas, BACK, sizeof canvas);
     own_row_text_draw(pal, TEXT_CREAM, "HORN", X, Y, 1, 1);
     int deep = 0;
-    for (int y = Y + INK_BOTTOM + 4; y < H; y++) deep += touched(y);
-    CHECK(deep > 10);   /* the soft shadow reaches past the hard edge's two pixels */
+    for (int y = Y + INK_BOTTOM + 3; y < H; y++) deep += touched(y);
+    CHECK(deep > 10);   /* the soft shadow reaches past the hard edge's two pixels, rows +1 and +2 */
     static uint8_t alone[W * H];
     memcpy(alone, canvas, sizeof canvas);
 
