@@ -18,8 +18,8 @@ int vhs_replay_shown(int replay, int phase);
  * where it was asked to go, labelled PLAY. */
 enum { VHS_PLAYING, VHS_CATCHING, VHS_PAUSED, VHS_REWINDING, VHS_FORWARDING };
 
-/* from the race's `phase` and the replay control held down (REPLAY_*, 0 none) */
-int vhs_deck(int phase, int button);
+/* from the race's `phase`, the replay control held down (REPLAY_*, 0 none) and whether the tick count is held (the pause button) */
+int vhs_deck(int phase, int button, int held);
 
 /* the top row of the tracking band in a picture `height` rows high, or -1: now and then, and always while `searching` */
 int vhs_band(uint32_t step, int searching, int height);

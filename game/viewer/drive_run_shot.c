@@ -206,6 +206,7 @@ int drive_screenshot(const Track *t, uint8_t *pixels, uint32_t ticks, const char
     uint32_t on_from = 0;   /* the steps done when the followed car last came out on the road; 0 while it is parked */
     uint32_t end = ticks;   /* the frame's step: `ticks`, later when the wait asks (the input scripts keep counting from `ticks`, the frames' window from `end`) */
     for (uint32_t i = 0; i < end; i++) {
+        env_buttons((int32_t)i);
         drive_replay_key(&drive_replay, env_press((int32_t)i));
         if (view_at >= 0 && (int32_t)i == view_at) race_chase_follow(&drive_sim.race, &drive_sim.race.chase, followed, view_to % CHASE_KINDS);
         if (look_from >= 0) {

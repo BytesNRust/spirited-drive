@@ -20,6 +20,7 @@ void police_keep(RaceState *race);
 void start_at_node(RaceState *race);
 int f3_env_press(int32_t frame);
 int env_press(int32_t frame);
+void env_buttons(int32_t frame);
 /* the race loop's sound, music and force calls (drive_run_sound.c; RaceRunOps) */
 int32_t run_music_rand(void *ctx, int32_t n);
 void run_music_play(void *ctx, int32_t track);

@@ -375,7 +375,7 @@ int env_press(int32_t frame)
 }
 
 /* Test harness: TNFS_REPLAY_BUTTONS="frame:which,..." presses a replay control on each frame named (drive_replay_press) */
-static void env_buttons(int32_t frame)
+void env_buttons(int32_t frame)
 {
     const char *v = getenv("TNFS_REPLAY_BUTTONS");
     while (v != NULL && *v != 0) {
@@ -498,7 +498,7 @@ static const PlatformOverlay *frame_overlay(const uint8_t *shown, int width, int
     static VhsPicture vhs;
     drive_vhs_sound();
     const int clear_from = vhs_clear_from(height, drive_sim.race.replay != 0 && drive_replay_bare());   /* as drive_hud hides them */
-    return vhs_picture(&vhs, vhs_level(), (uint32_t)drive_sim.race.tick, width, height, clear_from, vhs_deck(drive_sim.race.phase, drive_replay.dir.button), gen_sky_race_overlay(shown, width, height, map_backdrop()));
+    return vhs_picture(&vhs, vhs_level(), (uint32_t)drive_sim.race.tick, width, height, clear_from, vhs_deck(drive_sim.race.phase, drive_replay.dir.button, drive_sim.race.unknown_4c5398 == 0), gen_sky_race_overlay(shown, width, height, map_backdrop()));
 }
 
 void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette, ViewerImage *out)

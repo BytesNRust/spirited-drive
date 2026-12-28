@@ -263,8 +263,9 @@ int vhs_replay_shown(int replay, int phase)
     return replay != 0 || phase == 2 || phase == 3 || phase == 4;
 }
 
-int vhs_deck(int phase, int button)
+int vhs_deck(int phase, int button, int held)
 {
+    if (phase == 2 && held) return VHS_PAUSED;   /* the pause button */
     if (phase == 3) return VHS_CATCHING;
     if (phase != 4) return VHS_PLAYING;
     if (button == REPLAY_TO_START || button == REPLAY_BACK) return VHS_REWINDING;
