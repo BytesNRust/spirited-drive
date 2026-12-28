@@ -7,7 +7,8 @@
 #include <string.h>
 
 #define PI 3.14159265358979323846
-#define SAME_WITHIN_M 1.0     /* two shapes are one kind when every vertex is this near after turning */
+#define SAME_WITHIN_M 1.0     /* two shapes are one kind when every vertex is this near after turning, */
+#define MEETING_WITHIN_M 0.05 /* ... this near for a stretch of wall or roof: off by more, the sky shows between it and the next */
 #define UPRIGHT 0.3           /* a normal's height under this share of its length stands up */
 #define PLANES_MOST 3         /* a tree's */
 #define CROSS_WITHIN 0.2      /* of a plane's width: how far its middle may stand from the trunk */
@@ -34,8 +35,8 @@ static int same_pictures(const Nfs2Shape *a, const Nfs2Shape *b)
     return 1;
 }
 
-/* 1 and the turn about y, in radians, that lays `a` on `b` */
-static int turned(const Nfs2Shape *a, const Nfs2Shape *b, double *angle)
+/* 1 and the turn about y, in radians, that lays `a` on `b`, every vertex `within` metres */
+static int turned(const Nfs2Shape *a, const Nfs2Shape *b, double within, double *angle)
 {
     if (!same_pictures(a, b)) return 0;
     int far = -1;
@@ -49,7 +50,7 @@ static int turned(const Nfs2Shape *a, const Nfs2Shape *b, double *angle)
     for (int v = 0; v < a->vertex_count; ++v) {
         const double x = a->vertices[v][0], y = a->vertices[v][1], z = a->vertices[v][2];
         const double dx = x * c + z * s - b->vertices[v][0], dy = y - b->vertices[v][1], dz = z * c - x * s - b->vertices[v][2];
-        if (dx * dx + dy * dy + dz * dz > SAME_WITHIN_M * SAME_WITHIN_M) return 0;
+        if (dx * dx + dy * dy + dz * dz > within * within) return 0;
     }
     return 1;
 }
@@ -273,7 +274,7 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
         double angle = 0;
         const int billboard = at->anchor == 0 && nfs2_is_billboard(shape);   /* a stretch of a wall does not turn to the road */
         while (k < kinds && (met[k].kind.billboard != billboard
-                             || (!turned(&objects->shapes[met[k].kind.shape], shape, &angle) && !same_tree(&objects->shapes[met[k].kind.shape], shape))))
+                             || (!turned(&objects->shapes[met[k].kind.shape], shape, at->anchor > 0 ? MEETING_WITHIN_M : SAME_WITHIN_M, &angle) && !same_tree(&objects->shapes[met[k].kind.shape], shape))))
             ++k;
         if (k == kinds) {
             met[kinds] = (Met){ { at->shape, billboard, 0 }, kinds };
@@ -334,7 +335,7 @@ static int pieces_of(const Nfs2Objects *o, Piece *out)
         if (o->placements[i].apart || o->placements[i].anchor > 0 || s->polygon_count == 0 || nfs2_is_billboard(s) || is_fence(s) || area < THIN_M * size_of(s)) continue;
         int again = 0;
         double angle;
-        for (int k = 0; !again && k < o->placement_count; ++k) again = k != i && turned(&o->shapes[o->placements[k].shape], s, &angle);
+        for (int k = 0; !again && k < o->placement_count; ++k) again = k != i && turned(&o->shapes[o->placements[k].shape], s, SAME_WITHIN_M, &angle);
         if (again) continue;
         double low[3] = { 0, 0, 0 }, high[3] = { 0, 0, 0 };
         for (int v = 0; v < s->vertex_count; ++v)
