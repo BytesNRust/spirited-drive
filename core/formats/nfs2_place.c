@@ -140,6 +140,15 @@ int nfs2_object_pair(const Nfs2Shape *shape, Nfs2Texture texture, void *context,
     return ok;
 }
 
+void nfs2_shape_turn(Nfs2Shape *shape, double degrees)
+{
+    const double a = degrees * 3.14159265358979323846 / 180, c = cos(a), s = sin(a);
+    for (int v = 0; v < shape->vertex_count; ++v) {
+        const double x = shape->vertices[v][0], z = shape->vertices[v][2];
+        shape->vertices[v][0] = (float)(x * c + z * s), shape->vertices[v][2] = (float)(z * c - x * s);
+    }
+}
+
 typedef struct { double side, height; } Seen;
 
 /* a point beside the road: how far right of the nearest node's middle, and over it */

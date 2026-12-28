@@ -26,6 +26,11 @@ static void put_u32(uint8_t *p, uint32_t v)
     put_u16(p, v & 0xffff), put_u16(p + 2, v >> 16);
 }
 
+double track_scenery_turn_lost(double turn_deg)
+{
+    return remainder(turn_deg - lround(turn_deg * 256.0 / 360.0) * 360.0 / 256.0, 360.0);
+}
+
 /* `item`'s place from its node in the road file's axes, 1/256 m; 0 when the node does not read */
 static int item_world(const Tri *t, const TrackSceneryItem *item, int32_t world[3])
 {

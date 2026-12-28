@@ -3,8 +3,10 @@
 #include "formats/mesh_build.h"
 #include "formats/nfs2_place.h"
 #include "formats/shpi_build.h"
+#include "formats/track_scenery.h"
 #include "test.h"
 
+#include <math.h>
 #include <stdlib.h>
 
 enum { SIDE = 128 };
@@ -277,6 +279,21 @@ static void test_a_kerb_is_known_by_its_stripes(void)
     CHECK(nfs2_is_kerb(askew, 64, 64));
 }
 
+/* a record holds a turn in 256ths: a long shape turned by what is lost stands, after the record's turn, where the whole turn would put it */
+static void test_a_turn_the_record_cannot_hold_is_in_the_shape(void)
+{
+    const double turn = 10.7, lost = track_scenery_turn_lost(turn), held = turn - lost;
+    CHECK(fabs(lost) > 0.1 && fabs(lost) <= 180.0 / 256 + 1e-9);
+    CHECK(fabs(held * 256 / 360 - lround(held * 256 / 360)) < 1e-9);
+    float at[2][3] = { { 0, 0, 0 }, { 30, 5, 40 } };
+    Nfs2Shape shape = { .vertices = at, .vertex_count = 2 };
+    nfs2_shape_turn(&shape, lost);
+    const double a = held * 3.14159265358979323846 / 180, b = turn * 3.14159265358979323846 / 180;
+    CHECK(fabs((at[1][0] * cos(a) + at[1][2] * sin(a)) - (30 * cos(b) + 40 * sin(b))) < 0.001);
+    CHECK(fabs((at[1][2] * cos(a) - at[1][0] * sin(a)) - (40 * cos(b) - 30 * sin(b))) < 0.001);
+    CHECK(at[1][1] == 5 && at[0][0] == 0 && at[0][2] == 0);
+}
+
 int main(void)
 {
     for (size_t i = 0; i < SIDE * SIDE; ++i) pixels[4 * i] = 200, pixels[4 * i + 3] = 255;
@@ -289,5 +306,6 @@ int main(void)
     test_faces_back_to_back_have_one_side();
     test_a_thing_on_the_median();
     test_a_kerb_is_known_by_its_stripes();
+    test_a_turn_the_record_cannot_hold_is_in_the_shape();
     return TEST_REPORT();
 }
