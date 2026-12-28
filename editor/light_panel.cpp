@@ -229,7 +229,7 @@ void light_panel(App *a)
         } else {
             node_row(a);
             file_buttons(a);
-            if (!own || a->kind == APP_KIND_KIT) drive_row(a);   // a project's own track is driven from the project bar; a whole track from here, on the stage shown
+            if ((!own && !app_live_retouch(a)) || a->kind == APP_KIND_KIT) drive_row(a);   // a project's own track is driven from the project bar, a Retouch from the Drive window; a whole track from here, on the stage shown
             if (ui.error[0] != '\0') bad_text(ui.error);
             light_track_rows(a);   // the time's sun, the tunnels, the lamps and the retouches (light_track_panel.cpp)
         }

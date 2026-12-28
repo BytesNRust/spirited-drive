@@ -133,7 +133,7 @@ static char *long_word(void)
 static void test_long_inherited_word(void)
 {
     char *const base[] = { "PATH=/usr/bin", long_word(), "KEEP_ME=yes", NULL };
-    LightDriveSetup s = { "/g/tnfs", "/cd", "/u", "/m", { 0 }, 'N', 1596, 2, NULL, NULL, 0, NULL, 0 };
+    LightDriveSetup s = { "/g/tnfs", "/cd", "/u", "/m", { 0 }, 'N', 1596, 2, NULL, NULL, 0, NULL, 0, 0, 0 };
     snprintf(s.track, sizeof s.track, "CY1");
     RaceCommand c;
     char why[LIGHT_DRIVE_WHY] = "";
@@ -180,7 +180,7 @@ static void test_photo_and_drive_same_light(void)
         for (int l = 0; l < 4; ++l) {
             const unsigned node = 300u + (unsigned)t;
             LightPhotoSetup p = { "/g/tnfs", "/cd", pdir, "/m", { 0 }, LETTERS[l], node, 3, 0, 4, "/shot.ppm", "/masks" };
-            LightDriveSetup d = { "/g/tnfs", "/cd", ddir, "/m", { 0 }, LETTERS[l], node, 0, "/masks", NULL, 3, NULL, 0 };
+            LightDriveSetup d = { "/g/tnfs", "/cd", ddir, "/m", { 0 }, LETTERS[l], node, 0, "/masks", NULL, 3, NULL, 0, 0, 0 };
             snprintf(p.track, sizeof p.track, "%s", TRACKS[t]), snprintf(d.track, sizeof d.track, "%s", TRACKS[t]);
             RaceCommand pc, dc;
             char why[LIGHT_DRIVE_WHY] = "";
@@ -212,7 +212,7 @@ static void test_photo_and_drive_same_light(void)
 static void test_command(void)
 {
     char *const base[] = { "PATH=/usr/bin", "TNFS_PERSON=1", "SDL_VIDEO_DRIVER=dummy", "KEEP_ME=yes", NULL };
-    LightDriveSetup s = { "/g/tnfs", "/cd", "/u", "/m", { 0 }, 'N', 1596, 2, NULL, NULL, 0, NULL, 0 };
+    LightDriveSetup s = { "/g/tnfs", "/cd", "/u", "/m", { 0 }, 'N', 1596, 2, NULL, NULL, 0, NULL, 0, 0, 0 };
     snprintf(s.track, sizeof s.track, "CY1");
     RaceCommand c;
     char why[LIGHT_DRIVE_WHY] = "";
@@ -227,6 +227,12 @@ static void test_command(void)
     CHECK(has(c.envp, "TNFS_VIEW=1"));   /* the preview's camera (the bumper by default): the drive starts from it */
     CHECK(!has(c.envp, "TNFS_PERSON=1") && !has(c.envp, "SDL_VIDEO_DRIVER=dummy"));   /* the person's own game variables do not change the drive */
     for (char *const *e = c.envp; *e != NULL; ++e) CHECK(strncmp(*e, "SDL_", 4) != 0 && strncmp(*e, "TNFS_FRAMES", 11) != 0 && strncmp(*e, "TNFS_AUTOPILOT", 14) != 0);
+    car_race_command_free(&c);
+    s.car = 3 + 1, s.race = 2;   /* the car of the menu and the race type the Retouch's Drive window picks */
+    CHECK(light_drive_command(&s, NULL, &c, why, sizeof why) && has(c.argv, "--car") && has(c.argv, "3") && has(c.argv, "2"));
+    car_race_command_free(&c);
+    s.car = 0, s.race = 0;
+    CHECK(light_drive_command(&s, NULL, &c, why, sizeof why) && !has(c.argv, "--car"));   /* none picked: the game's own */
     car_race_command_free(&c);
     s.view = 4;   /* Chase far */
     CHECK(light_drive_command(&s, NULL, &c, why, sizeof why) && has(c.envp, "TNFS_VIEW=4"));
@@ -253,7 +259,7 @@ static void test_command(void)
 /* a whole track's stage (the Light step of a kit): the game drives the installed piece by its id, on that stage; the track is the stage's root, the light file's name */
 static void test_command_own_stage(void)
 {
-    LightDriveSetup s = { "/g/tnfs", "/cd", "/u", "/m", "MYROAD2", 'B', 40, 0, NULL, NULL, 0, "my-road", 2 };
+    LightDriveSetup s = { "/g/tnfs", "/cd", "/u", "/m", "MYROAD2", 'B', 40, 0, NULL, NULL, 0, "my-road", 2, 0, 0 };
     RaceCommand c;
     char why[LIGHT_DRIVE_WHY] = "";
     CHECK(light_drive_command(&s, NULL, &c, why, sizeof why));

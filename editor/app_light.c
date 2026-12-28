@@ -353,6 +353,35 @@ static unsigned drive_node(const App *a)
 
 static void light_drive_again(App *a) { (void)app_light_drive(a); }
 
+RaceLook *app_retouch_look(App *a)
+{
+    if (!a->retouch_look_made) {
+        a->retouch_look = car_race_look_default();
+        a->retouch_look.scale = car_race_player_render_scale();
+        a->retouch_look_made = 1;
+    }
+    return &a->retouch_look;
+}
+
+/* the car, race and look of the Retouch's Drive window; none of them for a whole track's drive or the plain light window's */
+static void set_drive_picks(App *a, LightDriveJob *d)
+{
+    d->car = d->race = 0;
+    d->forced[0] = '\0';
+    if (!app_live_retouch(a)) return;
+    const ExportCar *car = car_race_menu_car(a->drive_pick);
+    d->car = car != NULL ? car_race_menu_pick(car->model) + 1 : 0;
+    d->race = a->drive_race;
+    const RaceLook *look = app_retouch_look(a);
+    snprintf(d->forced, sizeof d->forced, "render_scale=%d\n%s%s%s%s", look->scale == 1 ? 1 : 2, look->reflections ? "" : "body_shine=0\n", look->car_colours ? "" : "car_colours=0\n",
+             look->soft_shadow ? "" : "car_soft_shadow=0\n", look->texture_filter ? "" : "texture_filter=0\n");
+}
+
+void app_light_drive_again(App *a)
+{
+    if (app_light_drive_running(a)) light_drive_again(a);
+}
+
 int app_light_drive(App *a)
 {
     LightUi *ui = &a->light;
@@ -373,6 +402,7 @@ int app_light_drive(App *a)
     snprintf(ui->drive.piece_id, sizeof ui->drive.piece_id, "%s", kit ? a->kit_info.id : "");
     ui->drive.stage = kit ? ui->stage + 1 : 0;
     char why[LIGHT_DRIVE_WHY];
+    set_drive_picks(a, &ui->drive);
     set_masks(a);
     snprintf(ui->drive.masks, sizeof ui->drive.masks, "%s", ui->photo.masks);
     snprintf(ui->drive.window, sizeof ui->drive.window, "%s", a->drive_window);
