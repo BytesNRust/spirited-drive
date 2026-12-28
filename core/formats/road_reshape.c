@@ -362,11 +362,11 @@ static void turn_rows(uint8_t *rows, const Node *n, int count)
     }
 }
 
-/* The speed the CD's tracks give a curve of `radius` metres, m/s: between the medians of their segments' first byte by radius. */
-static double curve_pace(double radius)
+double road_curve_pace(double radius)
 {
     static const double at[][2] = { { RADIUS_MIN, 30 }, { 50, 36 }, { 100, 42 }, { 150, 45 }, { 250, 48 }, { TIGHTER_RADIUS, 57 } };
     enum { POINTS = sizeof at / sizeof at[0] };
+    if (radius >= TIGHTER_RADIUS) return INFINITY;
     if (radius <= at[0][0]) return at[0][1];
     for (int i = 1; i < POINTS; ++i)
         if (radius < at[i][0]) return at[i - 1][1] + (at[i][1] - at[i - 1][1]) * (radius - at[i - 1][0]) / (at[i][0] - at[i - 1][0]);
@@ -394,7 +394,7 @@ static void slow_curves(uint8_t *speeds, const Node *n, int count, const uint8_t
             if (node < 0) node = i;
         }
         if (node < 0) continue;
-        const int pace = (int)lround(curve_pace(radius)), old = speeds[3 * segment];
+        const int pace = (int)lround(road_curve_pace(radius)), old = speeds[3 * segment];
         if (pace >= old) continue;
         if (base_speeds != NULL && base_speeds[3 * segment] != old) {
             if (report->kept_node < 0) report->kept_node = node;

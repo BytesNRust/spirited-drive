@@ -80,6 +80,10 @@ int road_reshape_scenery_left(const uint8_t *tri, size_t size, const RoadReshape
  * as more lines where it cannot be one; no range is copied where the game's 64 lines of a kind would not hold them); every other byte stays. The text is malloc'd, *out_len bytes; NULL out of memory. */
 char *road_reshape_remap(const RoadReshapeList *list, const char *text, size_t len, size_t *out_len);
 
+/* The speed the CD's tracks give a curve of `radius` metres, m/s: between the medians of their segments' first byte by radius; INFINITY on one so gentle
+ * (500 m or more) that it is taken flat out. */
+double road_curve_pace(double radius);
+
 /* The same for a stretch drawn anew (formats/road_redraw.h): nodes [first, last) are gone and those from `last` on are `delta` further. A lamp or a paint
  * line of a gone node goes; a range keeps what it has outside, and one that reaches across the stretch covers the new nodes too. */
 char *road_reshape_renumber(const char *text, size_t len, int first, int last, int delta, size_t *out_len);
