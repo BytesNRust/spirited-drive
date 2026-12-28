@@ -343,6 +343,7 @@ typedef struct App {
     unsigned live_chased;        /* frames told when the camera was last sent (to a node, or the orbit moved): the picture of it is a later one */
     int live_along;              /* of a whole or imported track: the node of its road the camera follows */
     char live_dir[APP_PATH];     /* the project it was started on */
+    unsigned live_light_serial;  /* of a track Retouch: the light edit_serial last told */
     unsigned long long live_road;   /* the trace it was last told, hashed */
     int live_node;               /* the node its camera follows, -1 none told yet */
     int live_at_asked;           /* of a whole or imported track: the node the game was last asked where it is */
@@ -613,6 +614,7 @@ int app_drive_start(App *a);
 /* The Live view (live_view.h) of the open track: the project built and the session started (0 with the status saying why); polled every frame with the trace as it is (1 while
  * something is on its way, so the window goes on drawing); ended when stopped or the project is closed. No file is written while it runs. */
 int app_live_start(App *a);
+int app_live_retouch(const App *a);   /* a track Retouch: the Live view draws the original track, lit with the light being edited */
 int app_live_poll(App *a, double now);
 void app_live_stop(App *a);
 /* a click at the game's pixel (x, y): the node drawn there is selected when the game answers */

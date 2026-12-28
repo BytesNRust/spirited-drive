@@ -102,7 +102,8 @@ void steps_of(const App *a, Steps *out)
         out->add("Card", 1, 0, { PANEL_TWEAK });
         out->add_off("Layout", "A tweak keeps the original track's road.");
         out->add("Look", 1, 0, { PANEL_TRACK_MASKS });
-        out->add("Light", 1, 1, { PANEL_LIGHT_PHOTO, PANEL_LIGHT, PANEL_LIGHT_COMPARE });
+        out->add("Light", 2, 1, { PANEL_LIVE, PANEL_LIGHT_PHOTO, PANEL_LIGHT, PANEL_LIGHT_COMPARE });
+        out->step[out->count - 1].front = PANEL_LIVE;
     }
 }
 

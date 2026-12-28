@@ -375,8 +375,8 @@ int mode_panels(const App *a, const char *out[], int cap)
         return n < cap ? n : cap;
     }
     if (a->kind == APP_KIND_LIGHT) {
-        const char *const light[] = { PANEL_LIGHT, PANEL_LIGHT_PHOTO, PANEL_LIGHT_COMPARE, PANEL_TRACK_MASKS, PANEL_TWEAK, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
-        const int n = a->original_dir[0] != '\0' ? 8 : 3;   // the masks and the tweak are an original track's
+        const char *const light[] = { PANEL_LIGHT, PANEL_LIGHT_PHOTO, PANEL_LIGHT_COMPARE, PANEL_LIVE, PANEL_TRACK_MASKS, PANEL_TWEAK, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
+        const int n = a->original_dir[0] != '\0' ? 9 : 3;   // the live view, the masks and the tweak are an original track's
         for (int i = 0; i < n && i < cap; ++i) out[i] = light[i];
         return cap < n ? cap : n;
     }
@@ -409,7 +409,7 @@ int off_panels(const App *a, const char *out[], const char **why)
         out[n++] = PANEL_TWEAK;
         *why = "Only a retouch of an original car has it";
     } else if (a->kind == APP_KIND_LIGHT && a->original_dir[0] == '\0') {
-        for (const char *name : { PANEL_TRACK_MASKS, PANEL_TWEAK, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG }) out[n++] = name;
+        for (const char *name : { PANEL_LIVE, PANEL_TRACK_MASKS, PANEL_TWEAK, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG }) out[n++] = name;
         *why = "Only the light of an original track has it";
     }
     return n;
@@ -737,6 +737,12 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_LIGHT)) light_panel(a);
         if (tweak && panel_open(PANEL_TWEAK)) tweak_panel(a);
         if (panel_open(PANEL_LIGHT_PHOTO)) light_photo_panel(a, light_texture(ren, a));
+        if (a->original_dir[0] != '\0') {
+            static const char *const NEAR_LIVE[] = { PANEL_LIGHT_PHOTO };
+            dock_beside(dock, PANEL_LIVE, NEAR_LIVE, 1);   // a layout saved before the Retouch had the view
+            if (panel_open(PANEL_LIVE)) live_view_panel(a, ren);
+            else app_live_stop(a);
+        }
         ImTextureID compare[LIGHT_COMPARE_SLOTS];
         light_compare_textures(ren, a, compare);
         if (panel_open(PANEL_LIGHT_COMPARE)) light_compare_panel(a, compare);

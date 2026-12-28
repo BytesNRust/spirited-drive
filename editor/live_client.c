@@ -104,7 +104,7 @@ static void reply(LiveClient *c, const char *line)
         ++c->cars;
     } else if (sscanf(line, "live:nodes %d", &node) == 1) {
         c->nodes = node;
-    } else if (strcmp(line, "live:error tri") == 0) {
+    } else if (strcmp(line, "live:error tri") == 0 || strcmp(line, "live:error light") == 0) {
         ++c->refused;
     }
 }
@@ -175,6 +175,8 @@ int live_client_cam(LiveClient *c, int32_t x, int32_t y, int32_t z, int32_t yaw,
 }
 
 int live_client_tri(LiveClient *c, const void *tri, size_t size) { return send_data(c, LIVE_TRI, tri, size); }
+
+int live_client_light(LiveClient *c, const void *text, size_t size) { return send_data(c, LIVE_LIGHT, text, size); }
 
 int live_client_settle(LiveClient *c) { return send_data(c, LIVE_SETTLE, NULL, 0); }
 

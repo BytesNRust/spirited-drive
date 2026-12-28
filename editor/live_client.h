@@ -37,7 +37,7 @@ typedef struct {
     unsigned frames;       /* frames told so far */
     unsigned picks;        /* picks answered so far; the last one's: */
     int pick_kind, pick_node, pick_column, pick_object;   /* game/race/view_pick_id.h: ViewPickId's fields */
-    unsigned refused;      /* tracks the game could not read */
+    unsigned refused;      /* tracks and lights the game could not read */
     int nodes;             /* the road's nodes, told once the track is loaded; 0 until then */
     int car_model;         /* the car the game has on the road, -1 not told yet; then where it stands (x, z, 16.16 metres) and its heading (24-bit angle) */
     int32_t car_at[2];
@@ -63,6 +63,7 @@ int live_client_car(LiveClient *c, int32_t node, int32_t lane, int32_t turn);
 int live_client_look(LiveClient *c, int view, int car_shown);
 int live_client_cam(LiveClient *c, int32_t x, int32_t y, int32_t z, int32_t yaw, int32_t pitch);
 int live_client_tri(LiveClient *c, const void *tri, size_t size);   /* the whole TRI */
+int live_client_light(LiveClient *c, const void *text, size_t size);   /* a track_light text to light the track with; refused counts one it could not read */
 int live_client_settle(LiveClient *c);                              /* make the light again */
 int live_client_tod(LiveClient *c, int time);                       /* the light's time of day (the game's LIGHT_TIME_*) */
 int live_client_pick(LiveClient *c, int x, int y);                  /* what is under the frame's pixel */

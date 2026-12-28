@@ -2042,7 +2042,9 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_live_view_panel COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_live_view_panel.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR})   # the Live view window: start, an edit shown, stop
         set_tests_properties(editor_live_view_panel PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
         add_test(NAME editor_live_view_kit COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_live_view_kit.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> $<TARGET_FILE:test_editor_aw6_import> ${CMAKE_SOURCE_DIR})   # the Live view of a copy of a CD track and of an imported one
+        add_test(NAME editor_live_view_retouch COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_live_view_retouch.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR})   # the Live view of a track Retouch: a light edit shown without Save
         set_tests_properties(editor_live_view_kit PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+        set_tests_properties(editor_live_view_retouch PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     endif()
     add_test(NAME editor_drive_default COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_drive_default.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # the Drive window of a project with no kept choice has it picked
     add_test(NAME editor_gameplay_step COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_gameplay_step.sh $<TARGET_FILE:tnfs-track-editor>)   # the Gameplay step: its keys reach project.ini and the piece

@@ -1,6 +1,7 @@
 /* The Live view of the open track (app.h): the session (live_view.h) fed with what the person edits. */
 #include "live/live_wire.h"
 #include "app.h"
+#include "app_light.h"
 #include "build.h"
 #include "car_race.h"
 #include "game/race/view_pick_id.h"
@@ -33,29 +34,36 @@ static unsigned long long trace_hash(const Trace *t)
 
 static void live_again(App *a) { (void)app_live_start(a); }
 
+int app_live_retouch(const App *a) { return a->kind == APP_KIND_LIGHT && a->original_dir[0] != '\0' && a->light.open; }
+
+/* the project the view belongs to: a Retouch has its own folder */
+static const char *live_project(const App *a) { return app_live_retouch(a) ? a->original_dir : a->dir; }
+
 int app_live_start(App *a)
 {
     char why[APP_MSG];
     app_live_stop(a);
     const int own = a->kind == APP_KIND_TRACK;   /* a track drawn here: its road is made as it is edited; a whole or an imported one is shown as built */
-    if (!own && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) return 0;
-    const char *const id = own ? a->project.id : a->kit_info.id;
+    const int retouch = app_live_retouch(a);
+    if (!own && !retouch && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) return 0;
+    const char *const id = own ? a->project.id : retouch ? a->light.session.track : a->kit_info.id;
     if (!app_check_game(a)) return a->settings_dialog = 1, 0;
     if (!car_race_piece_id_ok(id)) return snprintf(a->status, sizeof a->status, "live view: the id %s has more than letters, digits, - and _", id), 0;
     if (a->export_src.cd[0] == '\0') return snprintf(a->status, sizeof a->status, "live view: the game's files were not found (start the editor with --cd DIR)"), 0;
-    const int b = app_build_async(a, live_again);
+    const int b = retouch ? APP_BUILT : app_build_async(a, live_again);
     if (b != APP_BUILT) return b == APP_BUILD_STARTED;
     if (own) {
         a->live_art_count = build_scenery_pictures(&a->project, a->dir, a->live_art, TRACK_SCENERY_BITMAPS_MAX, why, sizeof why);
         if (a->live_art_count < 0) a->live_art_count = 0;
     }
     const int stage = a->kind == APP_KIND_KIT && a->kit_plan != NULL ? a->kit_plan->stage : 0;
-    if (!live_view_start(&a->live, a->game, a->export_src.cd, a->zip, id, stage, environ, why, sizeof why)) {
+    if (!live_view_start(&a->live, a->game, a->export_src.cd, retouch ? NULL : a->zip, id, stage, environ, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "live view: %s", why);
         return 0;
     }
-    if (strcmp(a->live_dir, a->dir) != 0) a->live_along = 0;   /* another track: from its start */
-    snprintf(a->live_dir, sizeof a->live_dir, "%s", a->dir);
+    if (strcmp(a->live_dir, live_project(a)) != 0) a->live_along = 0;   /* another track: from its start */
+    snprintf(a->live_dir, sizeof a->live_dir, "%s", live_project(a));
+    if (retouch) a->live_light_time = 0, a->live_light_serial = a->light.edit_serial - 1;   /* the window's time and light go to the new game */
     a->live_road = own ? trace_hash(&a->trace) : 0;
     a->live_node = -1;
     a->live_at_asked = -1;
@@ -163,7 +171,8 @@ int app_live_poll(App *a, double now)
 {
     if (a->live.state == LIVE_VIEW_OFF) return 0;
     const int own = a->kind == APP_KIND_TRACK;
-    if ((!own && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) || strcmp(a->live_dir, a->dir) != 0) return app_live_stop(a), 0;
+    const int retouch = app_live_retouch(a);
+    if ((!own && !retouch && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) || strcmp(a->live_dir, live_project(a)) != 0) return app_live_stop(a), 0;
     const unsigned long long road = own ? trace_hash(&a->trace) : a->live_road;
     if (road != a->live_road && a->road_made) {   /* a trace that makes no road keeps the last one shown */
         uint8_t *tri = NULL;
@@ -179,6 +188,12 @@ int app_live_poll(App *a, double now)
         a->live_conditions.time = GAME_TIME[a->light.time];
     }
     live_view_time(&a->live, a->live_conditions.time);
+    if (retouch && a->light.session.has_file && a->light.edit_serial != a->live_light_serial) {
+        size_t size = 0;
+        char *const text = app_light_game_text(a, &size);
+        if (text != NULL) live_view_light(&a->live, text, size), a->live_light_serial = a->light.edit_serial;
+    }
+    if (retouch) a->live_along = a->light.node;   /* the band, the photo and the view look at one node */
     const unsigned frames = a->live.client.frames;
     live_view_poll(&a->live, now);
     if (a->live.state == LIVE_VIEW_RUNNING) {
@@ -186,6 +201,7 @@ int app_live_poll(App *a, double now)
             a->live_picked = a->live.client.picks;
             if (a->live.client.pick_kind != VIEW_PICK_ID_NONE) {
                 if (own) app_select_node(a, a->live.client.pick_node);
+                else if (retouch) app_light_set_node(a, a->live.client.pick_node), a->live_along = a->light.node;
                 else a->live_along = a->live.client.pick_node;
             }
         }
@@ -222,5 +238,5 @@ int app_live_poll(App *a, double now)
     }
     const int fresh = a->live.client.frames != frames || a->live.client.frames != a->live_frames;
     a->live_frames = a->live.client.frames;
-    return a->live.state == LIVE_VIEW_INSTALLING || a->live.waiting || a->live.stale || a->live_asked != a->live_picked || fresh;
+    return a->live.state == LIVE_VIEW_INSTALLING || a->live.waiting || live_view_light_pending(&a->live) || a->live.stale || a->live_asked != a->live_picked || fresh;
 }
