@@ -4,16 +4,16 @@ track TR2
 tunnel 88 102
 
 time A
-  tunnel_look 26.4052 1/0.8/0.15
+  tunnel_look 33.7987 1/0.8/0.15 walls 100
 
 time B
-  tunnel_look 39.2157 1/0.8/0.15
+  tunnel_look 50.1961 1/0.8/0.15 walls 100
 
 time C
-  tunnel_look 24.7059 1/0.8/0.15
+  tunnel_look 31.6236 1/0.8/0.15 walls 100
 
 time N
-  tunnel_look 23.5294 1/0.8/0.15
+  tunnel_look 30.1176 1/0.8/0.15 walls 100
   lamp 0 100
   lamp 5 100
   lamp 9 100

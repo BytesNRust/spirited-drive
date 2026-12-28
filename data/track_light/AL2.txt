@@ -4,16 +4,19 @@ track AL2
 tunnel 724 812 gradient 1
 
 time B
-  tunnel_look 724 812 100 ffffff
-  tunnel_look walls 150
+  tunnel_look 724 812 128 ffffff
+  tunnel_look walls 117
 
 time A
-  tunnel_look 724 812 100 ffffff lamps 60
+  tunnel_look walls 100
+  tunnel_look 724 812 128 ffffff lamps 60
 
 time C
-  tunnel_look 724 812 100 ffffff lamps 60
+  tunnel_look walls 100
+  tunnel_look 724 812 128 ffffff lamps 60
   brightness 720 724 55
   brightness 750 814 150
 
 time N
-  tunnel_look 724 812 50 ffffff lamps 30
+  tunnel_look walls 100
+  tunnel_look 724 812 64 ffffff lamps 30

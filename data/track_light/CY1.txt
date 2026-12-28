@@ -8,22 +8,22 @@ tunnel 1460 1463 gradient 1
 tunnel 1468 1471 gradient 1
 
 time A
-  tunnel_look 77.43333 1/0.68/0.28
+  tunnel_look 99.1147 1/0.68/0.28 walls 100
 
 time B
-  tunnel_look 90 ffffff lamps 66.67 reach 1
-  tunnel_look 500 503 70 lamps 0
-  tunnel_look 508 511 70 lamps 0
-  tunnel_look 1460 1463 70 lamps 0
-  tunnel_look 1468 1471 70 lamps 0
+  tunnel_look 115.2 ffffff lamps 66.67 reach 1 walls 100
+  tunnel_look 500 503 89.6 lamps 0
+  tunnel_look 508 511 89.6 lamps 0
+  tunnel_look 1460 1463 89.6 lamps 0
+  tunnel_look 1468 1471 89.6 lamps 0
   rows 705 705 180 180 180 212 173 162 180 180 233 219 166
   rows 704 704 255 255 180 206 166 162 255 180 232 215 166
 
 time C
-  tunnel_look 72.450005 1/0.68/0.28
+  tunnel_look 92.736 1/0.68/0.28 walls 100
 
 time N
-  tunnel_look 104.4 1/0.35/0.05
+  tunnel_look 133.632 1/0.35/0.05 walls 100
   lamp 19 100
   lamp 29 100
   lamp 39 100

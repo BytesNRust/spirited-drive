@@ -4,21 +4,21 @@ track TR6
 tunnel 199 546
 
 time A
-  tunnel_look 26.4052 ffffff
+  tunnel_look 33.7987 ffffff walls 100
   brightness 547 585 70 road
   brightness 322 546 27 road
 
 time B
-  tunnel_look 39.2157 ffffff
+  tunnel_look 50.1961 ffffff walls 100
   brightness 547 585 70 road
   brightness 322 546 23 road
 
 time C
-  tunnel_look 24.7059 ffffff
+  tunnel_look 31.6236 ffffff walls 100
   brightness 547 585 70 road
   brightness 322 546 27 road
 
 time N
-  tunnel_look 23.5294 ffffff
+  tunnel_look 30.1176 ffffff walls 100
   brightness 547 585 70 road
   brightness 322 546 23 road

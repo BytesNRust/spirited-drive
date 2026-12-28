@@ -15,7 +15,7 @@ tunnel 1548 1551 gradient 1
 tunnel 1572 1575 gradient 1
 
 time A
-  tunnel_look 50 1/0.68/0.28 reach 1
+  tunnel_look 64 1/0.68/0.28 reach 1 walls 100
   rows 0 0 255 255 175 100 227 173 255 175 200 255 143
   rows 1 1 255 255 177 100 227 173 255 177 200 255 143
   rows 2 2 255 255 176 100 227 173 255 177 200 255 143
@@ -1267,11 +1267,11 @@ time A
   tunnel_look 1572 1575 lamps 0
 
 time B
-  tunnel_look 70 ffffff lamps 66.67 reach 1
-  tunnel_look 336 347 70 lamps 0
+  tunnel_look 89.6 ffffff lamps 66.67 reach 1 walls 100
+  tunnel_look 336 347 89.6 lamps 0
   brightness 0 336 300 right
-  tunnel_look 364 371 70 lamps 0
-  tunnel_look 592 767 100 ffe033
+  tunnel_look 364 371 89.6 lamps 0
+  tunnel_look 592 767 128 ffe033
   rows 0 48 255 255 245 100 232 162 255 245 200 255 166
   rows 49 49 255 255 245 100 232 162 255 245 201 255 166
   rows 50 50 255 255 245 100 232 162 255 245 200 255 166
@@ -2500,18 +2500,18 @@ time B
   rows 1751 1753 255 255 245 100 100 162 255 245 200 228 166
   rows 1754 1754 255 255 245 100 100 162 255 245 201 228 166
   rows 1755 1759 255 255 245 100 100 162 255 245 200 228 166
-  tunnel_look 988 995 70 lamps 0
-  tunnel_look 1012 1023 70 lamps 0
-  tunnel_look 1244 1247 70 lamps 0
-  tunnel_look 1340 1343 70 lamps 0
-  tunnel_look 1364 1367 70 lamps 0
-  tunnel_look 1476 1479 70 lamps 0
-  tunnel_look 1540 1543 70 lamps 0
-  tunnel_look 1548 1551 70 lamps 0
-  tunnel_look 1572 1575 70 lamps 0
+  tunnel_look 988 995 89.6 lamps 0
+  tunnel_look 1012 1023 89.6 lamps 0
+  tunnel_look 1244 1247 89.6 lamps 0
+  tunnel_look 1340 1343 89.6 lamps 0
+  tunnel_look 1364 1367 89.6 lamps 0
+  tunnel_look 1476 1479 89.6 lamps 0
+  tunnel_look 1540 1543 89.6 lamps 0
+  tunnel_look 1548 1551 89.6 lamps 0
+  tunnel_look 1572 1575 89.6 lamps 0
 
 time C
-  tunnel_look 50 1/0.68/0.28 reach 1
+  tunnel_look 64 1/0.68/0.28 reach 1 walls 100
   rows 0 0 255 255 204 100 161 142 255 204 255 255 175
   rows 1 1 255 255 123 100 161 142 255 123 255 255 175
   rows 2 2 255 255 125 100 161 142 255 124 255 255 175
@@ -3651,7 +3651,7 @@ time C
   tunnel_look 1572 1575 lamps 0
 
 time N
-  tunnel_look 40 1/0.68/0.28 reach 1
+  tunnel_look 51.2 1/0.68/0.28 reach 1 walls 100
   lamp 17 100
   lamp 27 100
   lamp 37 100

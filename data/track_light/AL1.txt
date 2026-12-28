@@ -5,11 +5,11 @@ tunnel 1596 1607 gradient 1
 tunnel 1836 1847 gradient 1
 
 time A
-  tunnel_look 15 lamps 0
+  tunnel_look 19.2 lamps 0 walls 100
   brightness 600 771 74 road
 
 time B
-  tunnel_look 30 lamps 0
+  tunnel_look 38.4 lamps 0 walls 100
   brightness 595 599 84 left
   brightness 600 803 78 left
   brightness 804 842 84 left
@@ -33,9 +33,9 @@ time B
   rows 1595 1595 225 200 110 90 85 78 200 140 150 100 96
 
 time C
-  tunnel_look 20 lamps 0
+  tunnel_look 25.6 lamps 0 walls 100
   brightness 600 771 74 road
 
 time N
-  tunnel_look 15 lamps 0
+  tunnel_look 19.2 lamps 0 walls 100
   brightness 600 771 74 road
