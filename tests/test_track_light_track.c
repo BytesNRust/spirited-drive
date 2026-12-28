@@ -321,6 +321,28 @@ static void test_a_look_in_its_forms(void)
     track_light_file_free(&f);
 }
 
+/* a reach is kept without `lamps` on its line: the strength then comes from the default look, else from the code's (no STRENGTH bit) */
+static void test_a_reach_without_lamps(void)
+{
+    static const char TEXT[] = "track CY1\ntunnel 10 20\ntunnel 30 40\ntunnel 50 60 lit\ntime N\n  tunnel_look lamps 100 reach 2\n  tunnel_look 10 20 90 reach 1\n  tunnel_look 30 40 reach 3\n  tunnel_look 50 60 reach 4\n"
+                               "time A\n  tunnel_look 50 reach 3\n  tunnel_look 10 20 40\n";
+    TrackLightFile f;
+    int bad = 0;
+    double strength = -1.0, reach = -1.0;
+    float cast[3];
+    CHECK(parse(TEXT, 'N', &f, &bad));
+    CHECK_EQ_INT(bad, 0);
+    const int both = TRACK_LIGHT_TUNNEL_LAMP_STRENGTH | TRACK_LIGHT_TUNNEL_LAMP_REACH;
+    CHECK(track_light_tunnel_lamp_at(&f.tweaks, 15, &strength, cast, &reach) == both && strength == 100.0 && reach == 1.0);
+    CHECK(track_light_tunnel_lamp_at(&f.tweaks, 35, &strength, cast, &reach) == both && strength == 100.0 && reach == 3.0);
+    CHECK(track_light_tunnel_lamp_at(&f.tweaks, 55, &strength, cast, &reach) == both && strength == 100.0 && reach == 4.0);
+    track_light_file_free(&f);
+    CHECK(parse(TEXT, 'A', &f, &bad));
+    strength = -1.0, reach = -1.0;
+    CHECK(track_light_tunnel_lamp_at(&f.tweaks, 15, &strength, cast, &reach) == TRACK_LIGHT_TUNNEL_LAMP_REACH && strength == -1.0 && reach == 3.0);
+    track_light_file_free(&f);
+}
+
 /* the walls word: the time's default look takes `walls P` (percent of the road's light, 50..400), alone or after the look; not on a tunnel's own look, not twice with another value */
 static void test_the_walls_word(void)
 {
@@ -701,6 +723,7 @@ int main(void)
     test_a_repeated_stretch_is_lit_too();
     test_a_track_id_is_not_a_path();
     test_a_look_in_its_forms();
+    test_a_reach_without_lamps();
     test_the_walls_word();
     return TEST_REPORT();
 }

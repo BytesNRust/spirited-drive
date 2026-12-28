@@ -281,7 +281,7 @@ static int parse_uint(const char *token, unsigned *out)
     return 1;
 }
 
-/* `tunnel_lamp [FROM TO] <strength> [colour] [reach]` (the second word is a colour or a number: a colour is 6 hex digits or r/g/b, so two whole numbers first are the nodes) */
+/* `tunnel_lamp [FROM TO] <strength> [colour] [reach]` (the second word is a colour or a number: a colour is 6 hex digits or r/g/b, so two whole numbers first are the nodes); a strength `-` says none (a reach alone) */
 static int parse_tunnel_lamp(const char *rest, uint32_t nodes, TrackLightTweaks *tweaks)
 {
     char token[6][48], extra[48];
@@ -298,8 +298,10 @@ static int parse_tunnel_lamp(const char *rest, uint32_t nodes, TrackLightTweaks 
         line.from = a, line.to = b, line.general = 0, at = 2;
     }
     char *end = NULL;
-    line.strength = strtod(token[at], &end);
-    if (end == token[at] || *end != '\0' || line.strength < 0.0 || line.strength > 1000.0) return 0;
+    if (strcmp(token[at], "-") != 0) {
+        line.strength = strtod(token[at], &end), line.has_strength = 1;
+        if (end == token[at] || *end != '\0' || line.strength < 0.0 || line.strength > 1000.0) return 0;
+    }
     for (++at; at < count; ++at) {
         if (parse_colour(token[at], colour) && !line.has_colour && !line.has_reach) {
             line.has_colour = 1, memcpy(line.cast, colour, sizeof line.cast);
@@ -325,7 +327,7 @@ int track_light_tunnel_lamp_at(const TrackLightTweaks *tweaks, uint32_t node, do
     for (int k = 0; k < 2; k++) {
         if (lines[k] < 0) continue;
         const TrackLightTunnelLamp *l = &tweaks->tunnel_lamps[lines[k]];
-        *strength = l->strength, set |= TRACK_LIGHT_TUNNEL_LAMP_STRENGTH;
+        if (l->has_strength) *strength = l->strength, set |= TRACK_LIGHT_TUNNEL_LAMP_STRENGTH;
         if (l->has_colour) memcpy(cast, l->cast, sizeof l->cast), set |= TRACK_LIGHT_TUNNEL_LAMP_COLOUR;
         if (l->has_reach) *reach = l->reach, set |= TRACK_LIGHT_TUNNEL_LAMP_REACH;
     }

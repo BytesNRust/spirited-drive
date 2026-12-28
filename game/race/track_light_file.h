@@ -17,7 +17,7 @@ enum { TRACK_LIGHT_MAX_TUNNEL_LAMPS = 64 };
 #define TRACK_LIGHT_WALLS_MAX 400
 #define TRACK_LIGHT_DEFAULT_LOOK (10.0 * 100.0 / 255.0)
 
-typedef struct { uint32_t from, to; int general; double strength; int has_colour, has_reach; float cast[3]; double reach; } TrackLightTunnelLamp;
+typedef struct { uint32_t from, to; int general; double strength; int has_strength, has_colour, has_reach; float cast[3]; double reach; } TrackLightTunnelLamp;
 enum { TRACK_LIGHT_TUNNEL_LAMP_STRENGTH = 1, TRACK_LIGHT_TUNNEL_LAMP_COLOUR = 2, TRACK_LIGHT_TUNNEL_LAMP_REACH = 4 };
 enum { TRACK_LIGHT_MAX_BRIGHT = 64, TRACK_LIGHT_MAX_LAMPS = 2048, TRACK_LIGHT_MAX_LAMP_RADIUS = 64, TRACK_LIGHT_MAX_LAMP_PERCENT = 1000 };
 /* a `brightness FROM TO PERCENT [left|right] [shade]` line: which side of the road's rows it acts on (the middle point counts for both: the right is points 1..5, the left 6..10) and, with `shade` (Only shadows),

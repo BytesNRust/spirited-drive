@@ -122,7 +122,7 @@ static int tunnel_look(const char *rest, const State *st, TrackLightTweaks *tw)
             return 0;
         }
     }
-    if (light[0] == '\0' && colour[0] == '\0' && strength[0] == '\0' && walls == 0) return 0;   /* a look that says nothing (a reach alone goes with lamps) */
+    if (light[0] == '\0' && colour[0] == '\0' && strength[0] == '\0' && reach[0] == '\0' && walls == 0) return 0;   /* a look that says nothing */
     if (colour[0] != '\0' && light[0] == '\0' && !ranged) return 0;   /* the default look's colour comes with its light, as `tunnel_tone` has it */
     if (light[0] != '\0' || colour[0] != '\0') {
         if (ranged) snprintf(line, sizeof line, "tunnel %u %u %s %s", a, b, light, colour);
@@ -134,7 +134,8 @@ static int tunnel_look(const char *rest, const State *st, TrackLightTweaks *tw)
         if (tw->wall_percent != 0 && tw->wall_percent != walls) return 0;   /* one a time, as the look */
         tw->wall_percent = walls;
     }
-    if (strength[0] != '\0') {
+    if (strength[0] != '\0' || reach[0] != '\0') {
+        if (strength[0] == '\0') strength = "-";   /* a reach alone: the strength is the default look's, else the code's */
         if (ranged) snprintf(line, sizeof line, "tunnel_lamp %u %u %s %s %s", a, b, strength, lamp_colour, reach);
         else snprintf(line, sizeof line, "tunnel_lamp %s %s %s", strength, lamp_colour, reach);
         if (!track_light_tweak_line(line, st->nodes, tw)) return 0;

@@ -264,7 +264,7 @@ static const char *p_look(const Words *w, unsigned nodes, const unsigned char *f
             return "tunnel_look [FROM TO] [LIGHT] [COLOUR] [lamps S [COLOUR]] [reach R] [walls P]";
         }
     }
-    if (!v.has_light && !v.has_colour && !v.has_lamps && !v.has_walls) return "a tunnel_look says a light, a colour, lamps or walls";
+    if (!v.has_light && !v.has_colour && !v.has_lamps && !v.has_reach && !v.has_walls) return "a tunnel_look says a light, a colour, lamps, a reach or walls";
     if (v.has_colour && !v.has_light && !v.has_nodes) return "the default look's colour comes with its light";
     if (out != NULL) *out = v;
     return NULL;
