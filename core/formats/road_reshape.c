@@ -840,37 +840,65 @@ static int range_spans(const RoadReshapeList *list, int a, int b, int copies, Sp
     return joined;
 }
 
-static size_t remap_line(const RoadReshapeList *list, const char *line, const char *end, int copies, char *out, size_t cap)
+/* a light or places line's node numbers: LINE_ONE (a lamp or a paint line: a), LINE_RANGE (a to b) or LINE_OTHER; where each number is written */
+enum { LINE_OTHER, LINE_ONE, LINE_RANGE };
+typedef struct {
+    const char *first, *first_end, *second, *second_end;
+    int a, b;
+} NodeLine;
+
+static int node_line(const char *line, const char *end, NodeLine *l)
 {
     static const char *const ranged[] = { "tunnel", "canyon", "car_dim", "brightness", "tone", "rows", "tunnel_look" };
     const char *at = line, *stop, *key = word_at(&at, end, &stop), *key_end = stop;
-    const char *first = word_at(&at, end, &stop), *first_end = stop;
-    const char *second = word_at(&at, end, &stop), *second_end = stop;
-    int a = 0, b = 0, range = 0;
+    l->first = word_at(&at, end, &stop), l->first_end = stop;
+    l->second = word_at(&at, end, &stop), l->second_end = stop;
     for (size_t i = 0; i < sizeof ranged / sizeof ranged[0]; ++i)
-        if (is_word(key, key_end, ranged[i])) range = node_word(first, first_end, &a) && node_word(second, second_end, &b) && a <= b;
-    if ((is_word(key, key_end, "lamp") || is_word(key, key_end, "paint")) && node_word(first, first_end, &a)) {   /* a line of one node: it goes with it */
+        if (is_word(key, key_end, ranged[i]))
+            return node_word(l->first, l->first_end, &l->a) && node_word(l->second, l->second_end, &l->b) && l->a <= l->b ? LINE_RANGE : LINE_OTHER;
+    return (is_word(key, key_end, "lamp") || is_word(key, key_end, "paint")) && node_word(l->first, l->first_end, &l->a) ? LINE_ONE : LINE_OTHER;
+}
+
+static size_t write_one(const char *line, const char *end, const NodeLine *l, int node, char *out, size_t cap)
+{
+    return (size_t)snprintf(out, cap, "%.*s%d%.*s", (int)(l->first - line), line, node, (int)(end - l->first_end), l->first_end);
+}
+
+static size_t write_range(const char *line, const char *end, const NodeLine *l, int from, int to, char *out, size_t cap)
+{
+    return (size_t)snprintf(out, cap, "%.*s%d%.*s%d%.*s", (int)(l->first - line), line, from, (int)(l->second - l->first_end), l->first_end, to, (int)(end - l->second_end),
+                            l->second_end);
+}
+
+static size_t remap_line(const RoadReshapeList *list, const char *line, const char *end, int copies, char *out, size_t cap)
+{
+    NodeLine l;
+    const int kind = node_line(line, end, &l);
+    const int a = l.a;
+    if (kind == LINE_ONE) {   /* a line of one node: it goes with it */
         const int node = road_reshape_built_index(list, a);
         if (node < 0) return 0;
-        size_t wrote = (size_t)snprintf(out, cap, "%.*s%d%.*s", (int)(first - line), line, node, (int)(end - first_end), first_end);
+        size_t wrote = write_one(line, end, &l, node, out, cap);
         int copy = 0;
         for (int e = repeating(list, a, 0); e >= 0; e = repeating(list, a, e + 1)) {   /* the copies start after the repeated stretch's last node */
             const RoadSplice *c = &list->splice[e];
             const int copied = road_reshape_built_index(list, c->at - 1) + 1 + c->nodes * copy++ + a - (c->at - c->nodes);
-            wrote += (size_t)snprintf(out + wrote, cap - wrote, "\n%.*s%d%.*s", (int)(first - line), line, copied, (int)(end - first_end), first_end);
+            out[wrote++] = '\n';
+            wrote += write_one(line, end, &l, copied, out + wrote, cap - wrote);
         }
         return wrote;
     }
-    if (!range) {
+    if (kind == LINE_OTHER) {
         memcpy(out, line, (size_t)(end - line));
         return (size_t)(end - line);
     }
     Span span[2 * ROAD_SPLICE_MAX + 1];
-    const int spans = range_spans(list, a, b, copies, span);
+    const int spans = range_spans(list, a, l.b, copies, span);
     size_t wrote = 0;
-    for (int i = 0; i < spans; ++i)
-        wrote += (size_t)snprintf(out + wrote, cap - wrote, "%s%.*s%d%.*s%d%.*s", i > 0 ? "\n" : "", (int)(first - line), line, span[i].from, (int)(second - first_end), first_end,
-                                  span[i].to, (int)(end - second_end), second_end);
+    for (int i = 0; i < spans; ++i) {
+        if (i > 0) out[wrote++] = '\n';
+        wrote += write_range(line, end, &l, span[i].from, span[i].to, out + wrote, cap - wrote);
+    }
     return wrote;
 }
 
@@ -914,6 +942,37 @@ char *road_reshape_remap(const RoadReshapeList *list, const char *text, size_t l
     if (out == NULL) return NULL;
     size_t used = remap_text(list, text, len, 1, out, cap);
     if (!ranges_fit(out, used)) used = remap_text(list, text, len, 0, out, cap);   /* better a copy unlit than a file the game refuses */
+    *out_len = used;
+    return out;
+}
+
+char *road_reshape_renumber(const char *text, size_t len, int first, int last, int delta, size_t *out_len)
+{
+    *out_len = 0;
+    const size_t cap = 2 * len + 64;   /* a number grows by a few digits at most */
+    char *out = malloc(cap);
+    if (out == NULL) return NULL;
+    size_t used = 0;
+    for (size_t at = 0; at < len;) {
+        size_t end = at;
+        while (end < len && text[end] != '\n') ++end;
+        const char *line = text + at, *line_end = text + end;
+        NodeLine l;
+        const int kind = node_line(line, line_end, &l);
+        size_t wrote = 0;
+        if (kind == LINE_ONE) {
+            if (l.a < first || l.a >= last) wrote = write_one(line, line_end, &l, l.a < first ? l.a : l.a + delta, out + used, cap - used);
+        } else if (kind == LINE_RANGE) {
+            const int a = l.a >= first && l.a < last ? last : l.a, b = l.b >= first && l.b < last ? first - 1 : l.b;
+            if (a <= b) wrote = write_range(line, line_end, &l, a < first ? a : a + delta, b < first ? b : b + delta, out + used, cap - used);
+        } else {
+            memcpy(out + used, line, (size_t)(line_end - line));
+            wrote = (size_t)(line_end - line);
+        }
+        used += wrote;
+        if (end < len && (wrote > 0 || end == at)) out[used++] = '\n';
+        at = end + 1;
+    }
     *out_len = used;
     return out;
 }
