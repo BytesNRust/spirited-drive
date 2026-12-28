@@ -49,6 +49,12 @@ unsigned kit_reshape_built_node(const KitNumbering *numbering, unsigned node, un
  * 1 done (`*reshaped` 1 when a node moved), 0 with `why`. */
 int kit_reshape_apply(const char *kit, int stage, uint8_t *tri, size_t size, RoadReshapeList *list, int *reshaped, char *why, size_t cap);
 
+/* The whole segments first..last touches drawn anew through `count` points (x z, metres, on the plan), in place of a redraw of the same stretch. One step
+ * of the road's history. 1 done, 0 with `why` and the file as it was: the road would not build, or the stretch overlaps another. */
+int kit_redraw_set(const char *kit, int stage, int first, int last, const double (*through)[2], int count, KitRoadHistory *history, char *why, size_t cap);
+/* The redrawn stretches that touch nodes first..last taken off the list. 1 done, 0 with `why` when there is none. */
+int kit_redraw_remove(const char *kit, int stage, int first, int last, KitRoadHistory *history, char *why, size_t cap);
+
 /* The stage's redraw.tsv drawn over `*tri` (the road with the reshape list's moves), which it replaces; `splices`' cuts and repeats move to the
  * redrawn road's numbers and `numbering` takes the stretches. 1 done (also with no list), 0 with `why`. */
 int kit_redraw_apply(const char *kit, int stage, uint8_t **tri, size_t *size, RoadReshapeList *splices, KitNumbering *numbering, char *why, size_t cap);
