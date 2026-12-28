@@ -4,6 +4,7 @@
 #include "formats/tri.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -193,4 +194,113 @@ int road_redraw(const uint8_t *tri, size_t size, const RoadRedraw *by, uint8_t *
 done:
     free(shapes), free(cut), free(made), free(header), free(scenery), free(terrain);
     return ok;
+}
+
+/* "redraw FIRST LAST [X Z ...]"; 0 when it is not one */
+static int parse_line(const char *line, RoadRedraw *r)
+{
+    int used = 0;
+    if (sscanf(line, "redraw %d %d%n", &r->first, &r->last, &used) != 2 || r->first < 0 || r->last <= r->first) return 0;
+    const char *at = line + used;
+    for (r->count = 0;; ++r->count) {
+        while (*at == ' ' || *at == '\t') ++at;
+        if (*at == '\0') return 1;
+        char *x_end, *z_end;
+        const double x = strtod(at, &x_end), z = strtod(x_end, &z_end);
+        if (x_end == at || z_end == x_end || r->count == ROAD_REDRAW_POINTS_MAX) return 0;
+        r->through[r->count] = (RoadPathPoint){ x, z };
+        at = z_end;
+    }
+}
+
+int road_redraw_parse(const char *text, size_t len, RoadRedrawList *list, ExchangeError *err)
+{
+    list->count = 0;
+    int line = 0;
+    for (size_t at = 0; at < len;) {
+        ++line;
+        size_t end = at;
+        while (end < len && text[end] != '\n') ++end;
+        size_t n = end - at;
+        if (n > 0 && text[at + n - 1] == '\r') --n;
+        char one[1024];
+        const size_t start = at;
+        at = end + 1;
+        if (n == 0 || text[start] == '#') continue;
+        if (n >= sizeof one || list->count == ROAD_REDRAWS_MAX) return exchange_fail(err, "line %d: too long, or more than %d stretches", line, ROAD_REDRAWS_MAX), 0;
+        memcpy(one, text + start, n);
+        one[n] = '\0';
+        RoadRedraw *r = &list->redraw[list->count];
+        if (!parse_line(one, r)) return exchange_fail(err, "line %d: redraw, the first and last node, and points as x z (metres), %d at most", line, ROAD_REDRAW_POINTS_MAX), 0;
+        for (int i = 0; i < list->count; ++i)
+            if (r->first < list->redraw[i].last && r->last > list->redraw[i].first) return exchange_fail(err, "line %d: this stretch overlaps another", line), 0;
+        ++list->count;
+    }
+    return 1;
+}
+
+size_t road_redraw_format(const RoadRedrawList *list, char *out, size_t cap)
+{
+    size_t used = 0;
+    for (int i = 0; i < list->count; ++i) {
+        const RoadRedraw *r = &list->redraw[i];
+        int n = snprintf(out + used, cap - used, "redraw %d %d", r->first, r->last);
+        for (int k = 0; n >= 0 && (size_t)n < cap - used; ++k) {
+            used += (size_t)n;
+            n = k < r->count ? snprintf(out + used, cap - used, " %.2f %.2f", r->through[k].x, r->through[k].z) : snprintf(out + used, cap - used, "\n");
+            if (k >= r->count) break;
+        }
+        if (n < 0 || (size_t)n >= cap - used) return 0;
+        used += (size_t)n;
+    }
+    return used;
+}
+
+/* a cut's or a repeat's nodes [from, to) */
+static void splice_nodes(const RoadSplice *c, int *from, int *to)
+{
+    *from = c->nodes < 0 ? c->at : c->at - c->nodes;
+    *to = *from + abs(c->nodes);
+}
+
+int road_redraw_apply(uint8_t **tri, size_t *size, const RoadRedrawList *list, RoadReshapeList *splices, int *added, ExchangeError *err)
+{
+    for (int e = 0; splices != NULL && e < splices->splice_count; ++e) {
+        int from, to;
+        splice_nodes(&splices->splice[e], &from, &to);
+        for (int i = 0; i < list->count; ++i)
+            if (from < list->redraw[i].last && to > list->redraw[i].first)
+                return exchange_fail(err, "a stretch drawn anew cannot be cut or repeated"), 0;
+    }
+    uint8_t *now = NULL;
+    size_t now_size = *size;
+    int done[ROAD_REDRAWS_MAX] = { 0 };
+    for (int step = 0; step < list->count; ++step) {
+        int next = -1;
+        for (int i = 0; i < list->count; ++i)
+            if (!done[i] && (next < 0 || list->redraw[i].first > list->redraw[next].first)) next = i;
+        done[next] = 1;
+        uint8_t *made = NULL;
+        size_t made_size = 0;
+        Tri was, is;
+        if (!road_redraw(now != NULL ? now : *tri, now_size, &list->redraw[next], &made, &made_size, err) || tri_open(&is, made, made_size) != TRI_OK ||
+            tri_open(&was, now != NULL ? now : *tri, now_size) != TRI_OK) {
+            free(made), free(now);
+            return 0;
+        }
+        added[next] = (int)is.node_count - (int)was.node_count;
+        free(now);
+        now = made, now_size = made_size;
+    }
+    if (now == NULL) return 1;
+    for (int e = 0; splices != NULL && e < splices->splice_count; ++e) {
+        int from, to, shift = 0;
+        splice_nodes(&splices->splice[e], &from, &to);
+        for (int i = 0; i < list->count; ++i)
+            if (list->redraw[i].last <= from) shift += added[i];
+        splices->splice[e].at += shift;
+    }
+    free(*tri);
+    *tri = now, *size = now_size;
+    return 1;
 }
