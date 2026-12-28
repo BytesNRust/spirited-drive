@@ -76,6 +76,8 @@ void race_panel(App *a, ImTextureID photo, ImTextureID sheet);   // Test in race
 void showcase_photo_window(App *a, const PhotoThumb &photo);   // the showcase photo a->photo_shown, large (photo_view.cpp)
 void dash_own_section(App *a);   // the car page's own dashboard (dash_own_ui.cpp)
 void dash_own_window(App *a);    // its points window
+void wide_wipers_window(App *a);   // the wide picture's wiper points (wide_wipers_ui.cpp)
+void wide_wipers_textures(struct SDL_Renderer *ren, App *a);   // every frame: the picture, read again when it changes
 void dash_own_textures(struct SDL_Renderer *ren, App *a);   // every frame: its pictures, read again when they change
 void photo_view_panel(App *a, ImTextureID photo);   // the photo in a large window of its own (a->photo_view_open)
 void model_panel(App *a, SDL_Renderer *ren);   // the open car in 3D: drag to turn, wheel to zoom, F S R T Home

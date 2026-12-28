@@ -25,6 +25,7 @@
 #include "car_export.h"
 #include "car_project.h"
 #include "car_race.h"
+#include "formats/wiper_points.h"
 #include "formats/dash_spec.h"
 #include "drive_state.h"
 #include "app_ab.h"
@@ -297,6 +298,12 @@ typedef struct App {
     int wide_dialog;             /* the car page's wide dashboard Choose picture... asks main.c for a PNG file dialog; main.c takes it back to 0 */
     int wide_own, wide_has, wide_ticks;   /* app_wide_dash_refresh: a dashboard of its own, a wide picture over it */
     char wide_dir[APP_PATH];
+    struct {                     /* the wide picture's wiper points (app_wide_dash.h) */
+        int open, count, clicks, drawing;   /* the window; whole blades; points of the next one clicked so far; the side drawing is beside the picture */
+        WiperPoints p[WIPER_LINES];
+        float next[4];           /* the pivot and the tip at rest of the blade being clicked */
+        unsigned changes;        /* names the picture: a new value, read it again */
+    } wipers;
     struct {                     /* the car's own dashboard (app_dash_own.h) */
         int open, ask, dialog, ticks, has[2];   /* the points window; Make waits for Replace; 1 + DASH_OWN_* asks main.c for a PNG file dialog */
         unsigned changes;        /* its pictures were written, or another car's: the window reads them again */

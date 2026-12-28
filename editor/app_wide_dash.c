@@ -3,6 +3,7 @@
 #include "app_kit_textures.h"
 
 #include "studio/dash_psd.h"
+#include "studio/fsio.h"
 #include "studio/dash_piece.h"
 #include "studio/wide_dash_kit.h"
 
@@ -70,4 +71,45 @@ void app_wide_dash_mask_psd(App *a)
     free(bank);
     if (bank != NULL) snprintf(err.message, sizeof err.message, "%s", why);
     told(a, ok, "Wide dashboard: the PSD is in art-source/dash_wide: paint its mask layer", &err);
+}
+
+void app_wide_wipers_open(App *a)
+{
+    static unsigned serial;   /* never reset, though opening a project replaces the App */
+    char stem[16], path[APP_PATH + 64];
+    ExchangeError err = { { 0 } };
+    a->wipers.open = 1;
+    a->wipers.clicks = 0;
+    a->wipers.changes = ++serial;
+    a->wipers.count = wide_dash_kit_wipers(a->dir, a->wipers.p);
+    a->wipers.drawing = 0;
+    if (wide_dash_kit_picture(a->dir, path, sizeof path) && wide_dash_kit_stem(a->dir, stem, sizeof stem, &err)) {
+        snprintf(path + strlen(path) - strlen(".png"), sizeof path - strlen(path), "_wiper_side.png");
+        a->wipers.drawing = fsio_exists(path);
+    }
+}
+
+void app_wide_wipers_click(App *a, float x, float y)
+{
+    if (a->wipers.count >= WIPER_LINES) return;
+    if (a->wipers.clicks < 2) {
+        a->wipers.next[2 * a->wipers.clicks] = x, a->wipers.next[2 * a->wipers.clicks + 1] = y;
+        a->wipers.clicks++;
+        return;
+    }
+    const float *const n = a->wipers.next;
+    a->wipers.p[a->wipers.count] = (WiperPoints){ n[0], n[1], n[2], n[3], x, y };
+    a->wipers.clicks = 0;
+    ExchangeError err = { { 0 } };
+    const int ok = wide_dash_kit_wipers_set(a->dir, a->wipers.p, a->wipers.count + 1, &err);
+    if (ok) a->wipers.count++;
+    snprintf(a->status, sizeof a->status, "%s", ok ? "Wipers: saved" : err.message);
+}
+
+void app_wide_wipers_clear(App *a)
+{
+    ExchangeError err = { { 0 } };
+    const int ok = wide_dash_kit_wipers_set(a->dir, NULL, 0, &err);
+    if (ok) a->wipers.count = 0, a->wipers.clicks = 0;
+    snprintf(a->status, sizeof a->status, "%s", ok ? "Wipers: cleared" : err.message);
 }

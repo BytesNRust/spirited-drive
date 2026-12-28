@@ -547,6 +547,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
 {
     photo_thumbs_collect(ren);
     dash_own_textures(ren, a);
+    wide_wipers_textures(ren, a);
     static bool track_laid_out = false, car_laid_out[4] = { false, false, false, false }, light_laid_out[2] = { false, false };   // by the dock: [masks * 2 + tweak]
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
@@ -673,6 +674,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_RACE)) race_panel(a, photo, sheet_texture(ren, a));
         photo_view_panel(a, photo);
         dash_own_window(a);
+        wide_wipers_window(a);
         perf = perf_begin();
         if (panel_open(PANEL_PREVIEW)) preview_panel(a, ren);
         perf_end(PERF_PREVIEW, perf);
