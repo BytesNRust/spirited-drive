@@ -14,7 +14,7 @@ int time_of(const App *a);
 unsigned last_node(const App *a);
 unsigned non_negative(int v);
 bool swatch(const char *id, char *hex, size_t cap);
-bool optional_number(const char *id, int *has, double *value, const char *format, float width);
+bool optional_number(const char *id, int *has, double *value, const char *format, float width, const char *hint = "");
 bool node_box(const char *id, unsigned *node, float width);
 
 // light_lines_panel.cpp

@@ -594,7 +594,7 @@ static void sorts(void)
     light_track_free(&f);
 }
 
-/* the default look's walls word: read, written back as it was, set from the table, refused on a tunnel's own look and out of 50..400 */
+/* the default look's walls word: read, written back as it was, set from the table, on a tunnel's own look too, refused out of 50..400 */
 static void walls_word(void)
 {
     LightTrack f;
@@ -609,7 +609,10 @@ static void walls_word(void)
     CHECK(light_track_set_look(&f, LT_TIME_B, 0, &look, why, sizeof why));   /* walls alone is a look of the default row */
     CHECK(light_track_get_look(&f, LT_TIME_B, 0, &look) && !look.has_light && look.walls == 100);
     look = (LightTrackLook){ .has_nodes = 1, .from = 10, .to = 20, .has_light = 1, .light = 50, .has_walls = 1, .walls = 120 };
-    CHECK(!light_track_set_look(&f, LT_TIME_B, -1, &look, why, sizeof why));   /* a tunnel's own look has no walls */
+    CHECK(light_track_set_look(&f, LT_TIME_B, -1, &look, why, sizeof why));   /* a tunnel's own walls */
+    text = text_of(&f);
+    CHECK(strstr(text, "tunnel_look 10 20 50 walls 120") != NULL);
+    free(text);
     look = (LightTrackLook){ .has_walls = 1, .walls = 49 };
     CHECK(!light_track_set_look(&f, LT_TIME_B, 0, &look, why, sizeof why));
     look.walls = 401;
@@ -622,7 +625,7 @@ static void walls_word(void)
         light_track_free(&f);
     }
     if (parse("track CY1\ntunnel 10 20\ntime B\n  tunnel_look 10 20 40 walls 150\n", NODES, &f)) {
-        CHECK(light_track_first_bad(&f) != 0);
+        CHECK(light_track_first_bad(&f) == 0);
         light_track_free(&f);
     }
 }
