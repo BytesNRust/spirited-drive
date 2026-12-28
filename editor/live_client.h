@@ -25,6 +25,7 @@ typedef struct {
     int stage;          /* of a track of its own with several roads, from 1; 0 for the first */
     int car;            /* the game's --car; 0 its first */
     LiveConditions conditions;
+    const char *rows;   /* NULL for none, else where the game writes the rows it makes, at each load of the light (TNFS_LIGHT_ROWS_BEFORE) */
 } LiveClientSetup;
 
 typedef struct {

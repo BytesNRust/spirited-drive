@@ -118,19 +118,26 @@ static int time_index(char letter)
 /* the rows the game made, from the scratch folder, kept for the run's time of day; a dump that is not whole keeps the last one */
 static void keep_made_rows(LightPhotoJob *job)
 {
-    const int t = time_index(job->letter);
     char path[EXPORT_PATH + 16];
-    if (t < 0 || job->nodes == 0 || job->temp[0] == '\0') return;
+    if (job->temp[0] == '\0') return;
     snprintf(path, sizeof path, "%s/rows.txt", job->temp);
-    unsigned char *const rows = malloc((size_t)job->nodes * LT_POINTS);
-    if (rows == NULL || !light_rows_read_dump(path, job->nodes, rows)) {
+    (void)light_photo_keep_rows(job, job->track, job->letter, job->nodes, path);
+}
+
+int light_photo_keep_rows(LightPhotoJob *job, const char *track, char letter, unsigned nodes, const char *path)
+{
+    const int t = time_index(letter);
+    if (t < 0 || nodes == 0) return 0;
+    unsigned char *const rows = malloc((size_t)nodes * LT_POINTS);
+    if (rows == NULL || !light_rows_read_dump(path, nodes, rows)) {
         free(rows);
-        return;
+        return 0;
     }
     free(job->made[t]);
     job->made[t] = rows;
-    job->made_nodes[t] = job->nodes;
-    snprintf(job->made_track[t], sizeof job->made_track[t], "%s", job->track);
+    job->made_nodes[t] = nodes;
+    snprintf(job->made_track[t], sizeof job->made_track[t], "%s", track);
+    return 1;
 }
 
 /* what ends a run: the process's words, its command and its scratch folder */

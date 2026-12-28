@@ -32,7 +32,29 @@ static unsigned long long trace_hash(const Trace *t)
     return mix(h, t->scenery, (size_t)t->scenery_count * sizeof *t->scenery);
 }
 
+static const int GAME_TIME[LIGHT_UI_TIMES] = { LIGHT_TIME_DAWN, LIGHT_TIME_DAY, LIGHT_TIME_DUSK, LIGHT_TIME_NIGHT };
+
 static void live_again(App *a) { (void)app_live_start(a); }
+
+/* the rows the game made for the light it has drawn: the band's and the Rows tab's values; read once for each light and time */
+static void take_rows(App *a)
+{
+    const LiveView *v = &a->live;
+    if (v->state != LIVE_VIEW_RUNNING || v->client.frames == 0 || live_view_light_pending(v) || live_client_busy(&v->client) || v->time != v->sent_time) return;
+    const unsigned key = v->lights * 8u + (unsigned)v->sent_time + 1u;
+    if (key == a->live_rows_key) return;
+    for (int t = 0; t < LIGHT_UI_TIMES; ++t)
+        if (GAME_TIME[t] == v->sent_time && light_photo_keep_rows(&a->light.photo, a->light.session.track, light_ui_time_letter(t), a->light.session.file.nodes, v->rows)) {
+            a->live_rows_key = key;
+            ++a->light.photo.serial;   /* what is drawn from the rows is made again */
+        }
+}
+
+void app_live_auto(App *a)
+{
+    if (!app_live_retouch(a)) a->live_auto = 0;
+    else if (!a->live_auto && app_game_found(a) && a->export_src.cd[0] != '\0' && a->light.session.has_file) a->live_auto = 1, (void)app_live_start(a);
+}
 
 int app_live_retouch(const App *a) { return a->kind == APP_KIND_LIGHT && a->original_dir[0] != '\0' && a->light.open; }
 
@@ -63,7 +85,7 @@ int app_live_start(App *a)
     }
     if (strcmp(a->live_dir, live_project(a)) != 0) a->live_along = 0;   /* another track: from its start */
     snprintf(a->live_dir, sizeof a->live_dir, "%s", live_project(a));
-    if (retouch) a->live_light_time = 0, a->live_light_serial = a->light.edit_serial - 1;   /* the window's time and light go to the new game */
+    if (retouch) a->live_light_time = 0, a->live_light_serial = a->light.edit_serial - 1, a->live_rows_key = 0;   /* the window's time and light go to the new game */
     a->live_road = own ? trace_hash(&a->trace) : 0;
     a->live_node = -1;
     a->live_at_asked = -1;
@@ -182,7 +204,6 @@ int app_live_poll(App *a, double now)
         if (build_road_tri(&a->trace, a->live_art, a->live_art_count, &tri, &len, why, sizeof why)) live_view_road(&a->live, tri, len, now);
     }
     /* the window's own time; another chosen in the Track light window (the Light step of this track) is taken here too */
-    static const int GAME_TIME[LIGHT_UI_TIMES] = { LIGHT_TIME_DAWN, LIGHT_TIME_DAY, LIGHT_TIME_DUSK, LIGHT_TIME_NIGHT };
     if (a->light.open && a->light.time >= 0 && a->light.time < LIGHT_UI_TIMES && a->light.time + 1 != a->live_light_time) {
         a->live_light_time = a->light.time + 1;
         a->live_conditions.time = GAME_TIME[a->light.time];
@@ -193,9 +214,10 @@ int app_live_poll(App *a, double now)
         char *const text = app_light_game_text(a, &size);
         if (text != NULL) live_view_light(&a->live, text, size), a->live_light_serial = a->light.edit_serial;
     }
-    if (retouch) a->live_along = a->light.node;   /* the band, the photo and the view look at one node */
+    if (retouch) a->live_along = a->light.node;   /* the band and the view look at one node */
     const unsigned frames = a->live.client.frames;
     live_view_poll(&a->live, now);
+    if (retouch) take_rows(a);
     if (a->live.state == LIVE_VIEW_RUNNING) {
         if (a->live.client.picks != a->live_picked) {   /* the answer to a click: the road, a fence or an object, all on a node; sky and ground past them select nothing */
             a->live_picked = a->live.client.picks;
