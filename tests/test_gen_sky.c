@@ -203,6 +203,39 @@ static void test_a_hue_keeps_the_brightness(void)
     CHECK(out[0] == 132 && out[1] == 124 && out[2] == 66);
 }
 
+/* rain at dawn and dusk: the CD sky's hue at a third of its saturation, given to the sky as the colour the hour's light then shows as that warm grey */
+static void test_the_rain_at_dawn_and_dusk_is_a_warm_grey(void)
+{
+    static const uint8_t DAWN_FOG[3] = { 132, 124, 66 }, DAWN_CD[3] = { 187, 104, 23 }, DUSK_FOG[3] = { 121, 94, 92 }, DUSK_CD[3] = { 171, 80, 30 };
+    uint8_t out[3];
+    gen_sky_warm_grey(GEN_SKY_DAWN, DAWN_FOG, DAWN_CD, out);
+    CHECK(near_rgb((uint32_t)out[0] << 16 | (uint32_t)out[1] << 8 | out[2], (const uint8_t[3]){ 140, 88, 140 }, 3));
+    gen_sky_warm_grey(GEN_SKY_DUSK, DUSK_FOG, DUSK_CD, out);
+    CHECK(near_rgb((uint32_t)out[0] << 16 | (uint32_t)out[1] << 8 | out[2], (const uint8_t[3]){ 100, 96, 88 }, 3));
+}
+
+/* and towards the horizon it is a touch lighter and warmer than overhead */
+static void test_the_rain_at_dawn_and_dusk_warms_to_the_horizon(void)
+{
+    static uint8_t cover[N];
+    static uint32_t plain[H][W], warm[H][W];
+    static const uint8_t GREY[3] = { 100, 100, 100 };
+    gen_sky_clouds(GEN_SKY_DAY, cover);
+    static GenSkyDeck deck;
+    gen_sky_deck(&deck, cover);
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, GREY, 0, WEATHER_RAIN, &deck };
+    gen_sky_paint(&shot, &plain[0][0], 0, H);
+    for (int h = 0; h < 2; h++) {
+        shot.hour = h ? GEN_SKY_DUSK : GEN_SKY_DAWN;
+        gen_sky_paint(&shot, &warm[0][0], 0, H);
+        int sum[2][3] = { { 0 } };
+        for (int x = 0; x < W; x++)
+            for (int c = 0; c < 3; c++) sum[0][c] += (int)(plain[LINE - 1][x] >> (16 - 8 * c) & 255), sum[1][c] += (int)(warm[LINE - 1][x] >> (16 - 8 * c) & 255);
+        CHECK(sum[1][0] > sum[0][0] + 10 * W && sum[1][2] < sum[0][2] + 4 * W && sum[1][0] - sum[1][2] > 10 * W);
+        CHECK(plain[0][W / 2] == warm[0][W / 2]);
+    }
+}
+
 static void test_the_clouds_turn_with_the_view(void)
 {
     static uint8_t cover[N];
@@ -318,6 +351,8 @@ int main(void)
     test_the_storms_clouds_are_heavier_than_the_rains();
     test_fog_is_an_almost_plain_sky();
     test_a_hue_keeps_the_brightness();
+    test_the_rain_at_dawn_and_dusk_is_a_warm_grey();
+    test_the_rain_at_dawn_and_dusk_warms_to_the_horizon();
     test_the_sun_and_the_stars();
     test_the_art_is_cut_to_its_land();
     test_a_second_marker_stays_below_the_ceiling();

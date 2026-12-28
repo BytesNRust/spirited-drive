@@ -205,7 +205,7 @@ static const uint8_t *covered_colour(const uint8_t fog[3], const uint8_t rain[25
     const int at = palette_nearest(sky.palette, palette_usable(), fog[0], fog[1], fog[2]);
     drive_light_palette(sky.palette, sky.shown);
     memcpy(colour, sky.shown + 3 * at, 3);
-    /* dawn and dusk: the light's tint leaves the fog's colour, compensated past white, with a hue of its own (olive); the CD's rain sky has the hour's */
+    /* dawn and dusk: the light's tint leaves the fog's colour, compensated past white, with a hue of its own (olive); the sky takes the hue of the CD's rain sky, greyed */
     if (port_weather() != WEATHER_FOG && (sky.hour == GEN_SKY_DAWN || sky.hour == GEN_SKY_DUSK)) {
         uint64_t sum[3] = { 0 }, n = 0;
         for (int i = 0; i < 256; i++) {
@@ -215,7 +215,7 @@ static const uint8_t *covered_colour(const uint8_t fog[3], const uint8_t rain[25
         if (n > 0) {
             const uint8_t cd[3] = { (uint8_t)(sum[0] / n), (uint8_t)(sum[1] / n), (uint8_t)(sum[2] / n) };
             const uint8_t today[3] = { colour[0], colour[1], colour[2] };
-            gen_sky_hue(today, cd, colour);
+            gen_sky_warm_grey(sky.hour, today, cd, colour);
         }
     }
     return colour;

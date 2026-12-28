@@ -82,6 +82,19 @@ void gen_sky_hue(const uint8_t today[3], const uint8_t ref[3], uint8_t out[3])
     }
 }
 
+void gen_sky_warm_grey(GenSkyHour hour, const uint8_t today[3], const uint8_t ref[3], uint8_t out[3])
+{
+    /* what the race's light does to each channel at these hours, undone: measured on the screen */
+    static const float DAWN[3] = { 0.985f, 0.77f, 1.60f }, DUSK[3] = { 0.80f, 1.02f, 1.13f };
+    uint8_t hued[3];
+    gen_sky_hue(today, ref, hued);
+    const float grey = (float)(77 * hued[0] + 150 * hued[1] + 29 * hued[2]) / 256.0f;
+    for (int k = 0; k < 3; k++) {
+        const float v = (grey + ((float)hued[k] - grey) / 3.0f) * (hour == GEN_SKY_DUSK ? DUSK : DAWN)[k];
+        out[k] = (uint8_t)(v > 255.0f ? 255.0f : v + 0.5f);
+    }
+}
+
 static uint32_t xrgb(const float c[3], float dither)
 {
     uint32_t word = 0;
@@ -178,6 +191,12 @@ static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
             light = 1.0f + near_horizon * ((s->deck->level + tone * 1.35f * contrast) * 0.44f - 0.14f - 0.20f * t);
         float c[3];
         for (int i = 0; i < 3; i++) c[i] = (float)s->overcast[i] * light;
+        if (s->weather != WEATHER_FOG && (s->hour == GEN_SKY_DAWN || s->hour == GEN_SKY_DUSK)) {   /* a touch lighter and warmer towards the horizon */
+            const float low = 1.0f - t;
+            c[0] *= (1.0f + 0.10f * low) * (1.0f + 0.09f * low);
+            c[1] *= 1.0f + 0.10f * low;
+            c[2] *= (1.0f + 0.10f * low) * (1.0f - 0.09f * low);
+        }
         const float dither = (float)(((x / step * 5 + y / step * 3) & 7) - 4) / 8.0f;
         const uint32_t word = xrgb(c, dither);
         for (int k = 0; k < step && x + k < w; k++) row[x + k] = word;
