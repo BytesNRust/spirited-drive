@@ -10,8 +10,20 @@ data=$4
 [ -r "$orig/SIMDATA/CARFAMS/WAGON.CFM" ] && [ -d "$data/car_masks/Wagon" ] || { echo "skip: no game files in $orig"; exit 77; }
 runs=0
 mkdir -p "$work/ws/tracks" || exit 1
-# each run named with its time first: a test that ctest stops for taking too long shows which one hung
-studio() { runs=$((runs + 1)); echo "run $runs $(date +%T): $*"; "$editor" "$@" --user "$work/player$runs" --workspace "$work/ws" >"$work/log" 2>&1; }
+# each run named with its time first, and stopped on its own well before ctest's limit: a hung run then fails with its log (ctest's stop loses it)
+limit=${DRIVE_DIALOG_RUN_LIMIT:-150}
+studio() {
+    runs=$((runs + 1)); echo "run $runs $(date +%T): $*"
+    rm -f "$work/late"; : >"$work/log"
+    "$editor" "$@" --user "$work/player$runs" --workspace "$work/ws" >>"$work/log" 2>&1 &
+    run_pid=$!
+    ( sleep "$limit"; : >"$work/late"; echo "run $runs: stopped, not ended after $limit s" >>"$work/log"; kill "$run_pid"; sleep 10; kill -9 "$run_pid" ) >/dev/null 2>&1 &
+    watch_pid=$!
+    wait "$run_pid"; rc=$?
+    kill "$watch_pid" 2>/dev/null; wait "$watch_pid" 2>/dev/null
+    [ ! -e "$work/late" ] || rc=1
+    return "$rc"
+}
 track="$work/ws/tracks/loop"
 
 studio "$track" --frames 2 --save || fail "New track: $(cat "$work/log")"
