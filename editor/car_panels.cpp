@@ -369,6 +369,8 @@ void wide_dash_section(App *a)
         ImGui::SameLine();
         if (ImGui::SmallButton("Remove")) app_wide_dash_remove(a);
         ui_probe("wide_remove");
+        if (ImGui::SmallButton("Place wipers...")) app_wide_wipers_open(a);
+        ui_probe("wide_wipers");
     }
     ImGui::EndDisabled();
     ImGui::PopID();

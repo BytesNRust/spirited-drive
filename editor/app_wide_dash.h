@@ -18,6 +18,12 @@ void app_wide_dash_remove(App *a);
 /* art-source/dash_wide/<STEM>.psd, to paint what is lit at night on the wide sides (dash_psd.h); its mask is made again when it is saved */
 void app_wide_dash_mask_psd(App *a);
 
+/* the wipers' window: the lines the picture has, read again on opening */
+void app_wide_wipers_open(App *a);
+/* a click on the picture at (x, y) of the art: pivot, tip at rest, tip at the top; the third writes the blade. Two blades at most */
+void app_wide_wipers_click(App *a, float x, float y);
+void app_wide_wipers_clear(App *a);
+
 #ifdef __cplusplus
 }
 #endif

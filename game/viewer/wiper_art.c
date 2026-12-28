@@ -14,7 +14,7 @@
 #define FOCAL 320.0f
 #define HORIZON 200.0f
 #define PI 3.14159265f
-_Static_assert((int)WIPER_BLADES == (int)WIPER_LINES, "a wiper line per blade");
+enum { A_LINE_PER_BLADE = 1 / ((int)WIPER_BLADES == (int)WIPER_LINES) };
 enum { FRAME_W = 640, ART_LEFT = 352, ART_UP = 96 };   /* the 4:3 frame the drawings are projected on, and where it lies in the wide art */
 enum { SEEN = 128, LIFT = 8 };   /* the alpha a texel shows from; the top drawing's height over the glass, in texels */
 

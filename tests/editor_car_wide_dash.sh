@@ -35,6 +35,15 @@ out=$(run "$kit" --steps ui-click:wide_psd) || fail "Create mask PSD: $out"
 [ -s "$kit/art-source/dash_wide/$stem.psd" ] || fail "no mask PSD: $out"
 [ -s "$kit/art-generated/dash_wide/${stem}_mask.png" ] || fail "the PSD's mask was not made: $out"
 
+# the wipers: three clicks on the picture make a blade's line (pivot, tip at rest, tip at the top), Clear takes it out
+txt="$kit/art-generated/dash_wide/$stem.txt"
+out=$(run "$kit" --steps ui-click:wide_wipers,ui-at:wipers_canvas,0.5,ui-at:wipers_canvas,0.25,ui-at:wipers_canvas,0.75) || fail "Place wipers: $out"
+grep -Eq '^wiper=6[67][0-9] 28[0-9] 3[34][0-9] 28[0-9] 10[01][0-9] 28[0-9]$' "$txt" || fail "no wiper line from three clicks: $(cat "$txt" 2>/dev/null) $out"
+out=$(run "$kit" --steps ui-click:wide_wipers,ui-at:wipers_canvas,0.5) || fail "a click on a placed blade: $out"
+[ "$(grep -c '^wiper=' "$txt")" = 1 ] || fail "one click made or lost a line"
+out=$(run "$kit" --steps ui-click:wide_wipers,ui-click:wipers_clear) || fail "Clear: $out"
+if grep -q '^wiper=' "$txt" 2>/dev/null; then fail "Clear left the line"; fi
+
 out=$(run "$kit" --steps ui-click:wide_remove) || fail "Remove: $out"
 [ ! -e "$kit/art-generated/dash_wide/$stem.png" ] || fail "Remove left the picture: $out"
 [ ! -e "$kit/art-generated/dash_wide/${stem}_mask.png" ] || fail "Remove left the mask: $out"
