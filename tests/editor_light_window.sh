@@ -14,7 +14,7 @@ failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
 mkdir -p "$work/light/track_light" "$work/cd/SIMDATA/MISC" "$work/bare" "$work/tmp"
-"$make_tri" "$work/cd/SIMDATA/MISC/AL1.TRI" 30 || { echo "FAIL: no fake TRI" >&2; exit 1; }   # the Studio reads the track's node count from the TRI: 30 segments are 120 nodes
+"$make_tri" "$work/cd/SIMDATA/MISC/AL1.TRI" 30 15:38 || { echo "FAIL: no fake TRI" >&2; exit 1; }   # the Studio reads the track's node count from the TRI: 30 segments are 120 nodes; segment 15 (nodes 60..63) wears slot 38, a lamp texture once a mask says so
 export TMPDIR="$work/tmp/"
 # AL1's light file in the new format: two tunnels (the second with a look of its own at day), a day sun
 cat > "$work/light/track_light/AL1.txt" <<'TXT'
@@ -418,6 +418,7 @@ fi
 if runs e; then
 fixture fx_e
 # the Tunnels table, clicked (its Show choice picks the value the four moment columns hold): the nodes typed into From, the default row's and a tunnel's Light %, Lamps % and Reach (a reach out of 0.5..4 is refused with its reason), the Kind combo; Save writes them
+mkdir -p "$work/light/track_masks/AL1" && cp "$repo/data/track_masks/TR3/slot_19.png" "$work/light/track_masks/AL1/slot_38.png"   # Reach takes a value only where a lamp texture hangs (editor_light_pools)
 sed -i.bak '/^  lamp /d' "$work/light/track_light/AL1.txt" && rm -f "$work/light/track_light/AL1.txt.bak"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
     --steps ui-click:time_B,ui-click:tab_tunnels,ui-click:tunnel0_from,ui-text:12,key:Return,ui-click:show_reach,ui-click:tunnel1_day,ui-text:20,key:Return,ui-click:tunnel1_day,ui-text:3,key:Return,ui-click:show_lamps,ui-click:tunnel0_day,ui-text:120,key:Return,ui-click:show_light,ui-click:tunnel1_day,ui-text:65,key:Return,ui-click:tunneldefault_day,ui-text:85,key:Return,ui-click:save,light-print > "$work/tcells" 2>&1 ||
