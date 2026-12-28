@@ -14,6 +14,7 @@
 #include "game/viewer/view_sparks.h"
 #include "game/race/vapour_car.h"
 #include "game/sys/car_pipes_of.h"
+#include "game/sys/port_profile.h"
 #include "game/race/weather_snow.h"
 #include <math.h>
 #include <stdlib.h>
@@ -98,6 +99,8 @@ static void spray_v4_frame(const TrackArt *art)
     modern_look_fog_colour(art, fog);
     const int night = drive_light_night();
     const Car *const car = shadow_race != NULL ? followed_car() : NULL;
+    const int shaded = port_settings_profile() == PROFILE_RESTOMOD;   /* port: the vapour's light; one colour a frame, so the followed car's place stands for the racers near it */
+    const int open = car != NULL ? rain_open_at(car->node) : 16;
     if (car != NULL && shadow_race->port_rally_gravel != RALLY_GRAVEL_OFF) {
         const int32_t at[3] = { car->x, car->y, car->z };
         uint8_t sampled[3];
@@ -112,7 +115,7 @@ static void spray_v4_frame(const TrackArt *art)
         rgb[SPRAY_V4_GRAVEL][k] = (uint8_t)((night ? fog[k] * 6 / 10 : fog[k]) * 30 / 100);
         rgb[SPRAY_V4_EARTH][k] = (uint8_t)(earth > 255 ? 255 : earth);
         rgb[SPRAY_V4_SNOW][k] = rgb[SPRAY_V4_CLUMP][k] = (uint8_t)snow;
-        rgb[SPRAY_V4_VAPOUR][k] = (uint8_t)(night ? fog[k] * 4 / 10 + 100 : (fog[k] * 20 + 255 * 80) / 100);
+        rgb[SPRAY_V4_VAPOUR][k] = (uint8_t)weather_vapour_level(fog[k], night, open, shaded);
     }
     memcpy(frame_rgb, rgb, sizeof frame_rgb), frame_rgb_made = 1;
     const SprayV4Host host = { object_pixels.target, object_pixels.palette, &model_view, shadow_race, world_screen, rain_open_at, 0 };

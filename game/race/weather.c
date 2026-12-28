@@ -327,6 +327,14 @@ int weather_rain_spray_level(int night)
     return night ? 1 : WEATHER_RAIN_LEVELS - 1;
 }
 
+int weather_vapour_level(int fog, int night, int open, int shaded)
+{
+    const int lit = (fog * 20 + 255 * 80) / 100;
+    if (!shaded) return night ? fog * 4 / 10 + 100 : lit;
+    const int dark = fog * 4 / 10 + 45;
+    return night ? dark : dark + (lit - dark) * open / 16;
+}
+
 /* the lightning's brightness a tick after its strike: full at once, then decaying (of WEATHER_FLASH_PEAK) */
 static const uint8_t FLASH_DECAY[WEATHER_FLASH_TICKS] = { 15, 15, 14, 14, 11, 11, 8, 8, 6, 6, 4, 4, 3, 3, 2, 2, 1, 1, 1, 1 };
 
