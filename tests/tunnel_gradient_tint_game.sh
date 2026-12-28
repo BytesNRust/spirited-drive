@@ -2,6 +2,7 @@
 # The tunnel's colour comes in over the gradient's outside step as well (CY3's first tunnel, nodes 1596..1843, by day, the car's own view with no car): the camera node by node from the open road to the tunnel, the road's
 # left strip (rows 80..95 %, columns 15..35 %) goes from the open road's grey to the tunnel's amber with no step over 45 % of the whole rise of its chroma up to the first node in, (R - B) / (R + G + B), and never back (a jump of hue at the first tunnel node
 # was a pale shoulder untinted by the half-open piece), and the first node in already carries a quarter of it (not a pale slab before the amber).
+# With no headlights (TNFS_HEADLIGHTS_OFF): their white light, on in a tunnel by day too, would be measured over the colour that comes in.
 # The light is tests/fixtures/track_light/CY3.txt, not data/: that file is tuned by hand, and this measures the game.
 # usage: tests/tunnel_gradient_tint_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
@@ -13,7 +14,7 @@ mkdir -p "$work/user"
 printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
 grep -q '^tunnel 1596 1843' tests/fixtures/track_light/CY3.txt || { echo "FAIL: CY3's tunnel is not 1596 1843 in tests/fixtures"; exit 1; }
 for n in 1593 1594 1595 1596 1597 1598 1599 1601; do
-  TNFS_LIGHT_TIME=1 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=1 TNFS_NO_HUD=1 TNFS_START_NODE=$n SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" TNFS_MIDDAY=1 \
+  TNFS_HEADLIGHTS_OFF=1 TNFS_LIGHT_TIME=1 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=1 TNFS_NO_HUD=1 TNFS_START_NODE=$n SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" TNFS_MIDDAY=1 \
     timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --mods tests/fixtures --drive CY3 --car 3 --type 0 --node 3 --screenshot "$work/g$n.ppm" > /dev/null 2>&1
 done
 python3 -I - "$work" << 'PY'

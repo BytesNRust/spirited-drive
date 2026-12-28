@@ -67,7 +67,7 @@ static void test_the_walls_on_a_step_stay_between_outside_and_the_tunnel(void)
         }
 }
 
-/* the road grades as before, and the tunnel's own nodes keep the whole walls word */
+/* the road grades as before, and a tunnel's own nodes show the look's light (the walls word is given to the wall polygons as they are drawn, not to the bytes) */
 static void test_the_road_and_the_tunnels_own_nodes_are_untouched(void)
 {
     for (int steps = 1; steps <= 8; steps++) {
@@ -79,7 +79,7 @@ static void test_the_road_and_the_tunnels_own_nodes_are_untouched(void)
             CHECK(road > 1.0f - 0.5f * f - ROUNDING && road < 1.0f - 0.5f * f + ROUNDING);
         }
         const float inside = shown(&light, N - 2, WALL_POINT, 1.0f);
-        CHECK(inside > 1.28f - ROUNDING && inside < 1.28f + ROUNDING);
+        CHECK(inside > 1.0f - ROUNDING && inside < 1.0f + ROUNDING);
     }
 }
 

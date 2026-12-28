@@ -358,8 +358,10 @@ static void test_the_walls_word(void)
     track_light_file_free(&f);
     CHECK(parse("track CY1\ntunnel 10 20\ntime N\n  tunnel_look 40\n", 'N', &f, &bad) && f.tweaks.wall_percent == 0);   /* not given: 0, the default 128 */
     track_light_file_free(&f);
+    CHECK(parse("track CY1\ntunnel 10 20\ntime N\n  tunnel_look 10 20 40 walls 150\n", 'N', &f, &bad));   /* a tunnel's own look takes walls too */
+    CHECK_EQ_INT(bad, 0);
+    track_light_file_free(&f);
     static const char *const BAD[] = {
-        "track CY1\ntunnel 10 20\ntime N\n  tunnel_look 10 20 40 walls 100\n",    /* a tunnel's own look has no walls */
         "track CY1\ntunnel 10 20\ntime N\n  tunnel_look walls 49\n",
         "track CY1\ntunnel 10 20\ntime N\n  tunnel_look walls 401\n",
         "track CY1\ntunnel 10 20\ntime N\n  tunnel_look walls\n",
