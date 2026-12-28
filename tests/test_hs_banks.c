@@ -246,6 +246,26 @@ static void test_rails(void)
     nfs3_frd_free(&frd);
 }
 
+/* a quad the disc marks as turned half round (both bits, 0x30: its vertices start at the picture's foot) keeps its picture turned; one bit alone does not */
+static void test_turned_rails(void)
+{
+    static const uint16_t FLAGS[3] = { 0x30, 0x10, 0x20 };
+    static const int TURN[3] = { 2, 0, 0 };
+    for (int f = 0; f < 3; ++f) {
+        Nfs3Quad in[] = { wall(12, 12, -0.1f, 1.0f, 9), wall(12, 18, -0.1f, 1.0f, 9) };
+        for (int i = 0; i < 2; ++i) in[i].texture_flags = FLAGS[f];
+        const uint8_t shown[2] = { 0 };
+        Nfs3Frd frd = make(in, 2), out;
+        memset(&out, 0, sizeof out);
+        CHECK(hs_rails(&out, &frd, shown, (const double (*)[3])road, ROAD));
+        CHECK(out.object_count == 1 && out.objects[0].polygon_count == 2);
+        for (int i = 0; out.object_count == 1 && i < out.objects[0].polygon_count; ++i)
+            CHECK_EQ_INT(out.objects[0].polygons[i].texture, 4 * 9 + TURN[f]);
+        nfs3_frd_free(&out);
+        nfs3_frd_free(&frd);
+    }
+}
+
 /* a barrier on a banked road goes down with the road's low side, under the middle: the panels that carry it on stay with it */
 static void test_rails_on_a_bank(void)
 {
@@ -324,6 +344,7 @@ int main(void)
     test_rails();
     test_rails_on_a_bank();
     test_leaning_boards();
+    test_turned_rails();
     test_long_cliff();
     test_shape();
     test_bank_order();
