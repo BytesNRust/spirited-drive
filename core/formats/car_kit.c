@@ -69,6 +69,8 @@ const char *car_kit_readme(void)
            "  art-source/mesh/        near.obj and far.obj: open them in your 3D editor and export back over them. Each has its .mtl, whose textures are\n"
            "                          ../../art-generated/model/near/bank (far: ../../art-generated/model/far/bank); that path is not tested in every\n"
            "                          3D editor, so if a texture does not show, point the editor at art-generated/model/near/bank by hand\n"
+           "                          The export must keep every vertex, in order: if your editor has a legacy OBJ exporter, use that one,\n"
+           "                          with \"Keep Vertex Order\" on; other exports are refused at the build\n"
            "  art-generated/          what Studio writes: do not edit it\n"
            "  art-generated/model/near/bank/, art-generated/model/far/bank/   the textures the game gets, made from the PSDs\n"
            "  art-generated/model/near/mesh/, art-generated/model/far/mesh/   the mesh tables the OBJ does not carry\n"
