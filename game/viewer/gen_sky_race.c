@@ -42,7 +42,7 @@ static struct {
 
 static GenSkyDeck deck;   /* the covered sky's clouds, of the race's hour */
 
-/* 0 when this race takes no generated sky: rain and snow keep the CD's overcast (TNFS_CD_SKY=1: a developer's switch back to the CD's) */
+/* 0 when this race takes no generated sky: the game's own horizon stays (TNFS_CD_SKY=1: a developer's switch back to the CD's) */
 static int wanted(void)
 {
     const char *const off = getenv("TNFS_CD_SKY");
@@ -102,6 +102,7 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
     const int mirror_marker = behind != NULL ? gen_sky_cut(lit, land, n, behind, marker - 1) : -1;
     free(land);
     free(lit);
+    port_log_detail("generated sky: markers %d %d\n", marker, mirror_marker);
     if (sky.cover == NULL) sky.cover = malloc((size_t)GEN_SKY_CLOUD_SIDE * GEN_SKY_CLOUD_SIDE);
     if (mirror_marker < 0 || sky.cover == NULL) {
         port_log("generated sky: %s not used: no colour left to mark the sky with\n", sky.track);

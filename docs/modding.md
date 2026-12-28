@@ -265,6 +265,10 @@ For a track the built-in table does not know (or one you changed), the lamps are
 
 The masks are made from layered PSDs, as the car's are: `tools/track_mask_draft` (built with the game) writes each texture of the CD's tracks as a PNG, `tools/track_mask_psd.py <drafts> <output>` turns them into PSDs (the texture on a locked layer, an empty **`mask`** layer over it at 50% opacity), and `tools/track_mask_from_psd.py <dir of TRACK/<name>.psd>` reads the **`mask` layer** back into the PNGs: paint what is reflective in any colour but black (white is easiest); an unpainted or black texel is not. The layer's own opacity is ignored. Needs `pip install psd-tools Pillow`. A mod puts its masks in `<mod>/track_masks/<TRACK>/`. To try a folder of masks without installing them: `TNFS_TRACK_MASKS=<dir of <TRACK>/<name>.png>`; the log's `track mask:` lines say which file each texture used.
 
+### The sky's mask
+
+`<TRACK>/sky.png` says what is sky in the track's horizon picture, for Restomod's generated sky: **white is land, black is sky**, drawn over the noon picture (the only one it is used with). A track whose mirrored picture is another one takes `sky_mirror.png` when mirrored. A mod's `track_masks/` folder takes precedence, as for the other masks; a track with no mask keeps its own sky.
+
 ## Exhaust pipes
 
 Where a car's cold exhaust vapour leaves it, as data: one to four pipes, each `x,y,z`, separated by `;`.
