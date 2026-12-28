@@ -233,6 +233,14 @@ static int outer_car_level(const TrackNodeLight *light, uint32_t at, int match, 
     return 0;
 }
 
+/* port (tunnel hue): how much of the time's hue is taken back at node `n`: all inside a tunnel, a mouth's step by its blend */
+static float hue_weight(const TrackNodeLight *light, uint32_t n)
+{
+    const int id = light->tone_id != NULL ? light->tone_id[n] : 0;
+    if (id > 0 && id <= light->tone_count && (light->tone[id - 1].look == 2 || light->tone[id - 1].look == 3)) return (float)light->tone[id - 1].blend / 100.0f;
+    return light->tunnel[n] != 0 ? 1.0f : 0.0f;
+}
+
 static void car_open_tunnel(const TrackNodeLight *light, uint32_t at, uint32_t node, int match, float mean, float out[3])
 {
     const uint32_t n = at % light->nodes;
@@ -243,6 +251,7 @@ static void car_open_tunnel(const TrackNodeLight *light, uint32_t at, uint32_t n
     double percent;
     float cast[3];
     if (!track_node_light_zone_look_blend(light, n, mean, &percent, cast)) return;
+    track_node_light_hue_back(hue_weight(light, n), cast);
     float gap = 1.0f;
     if (in_tunnel) {
         const float lamp_gap = (float)LIGHT_SYNTH_LAMP_GAP_PERCENT / 100.0f, smooth = (float)LIGHT_SYNTH_LAMP_GAP_SMOOTH_PERCENT / 100.0f;
@@ -260,6 +269,7 @@ static void car_open_tunnel(const TrackNodeLight *light, uint32_t at, uint32_t n
         double look_percent;
         float look_cast[3];
         if (outer_car_level(light, n, match, mean, outer) && track_node_light_zone_look_at(light, n, &look_percent, look_cast)) {
+            track_node_light_hue_back(hue_weight(light, n), look_cast);
             const float level = (outer[0] + outer[1] + outer[2]) / 3.0f, f = (float)light->tone[id - 1].blend / 100.0f;
             const float open = (mean > 0.0f ? mean * 100.0f : 100.0f) * (level < 1.0f ? level : 1.0f);   /* the blend's start: the outer step's level, not the open road's */
             const float shown = open + ((float)look_percent - open) * f;
@@ -286,6 +296,7 @@ static void car_tunnel_look(const TrackNodeLight *light, uint32_t node, int matc
         double percent;
         float cast[3];
         track_node_light_zone_look_blend(light, zone, mean, &percent, cast);   /* a gradient step's light, as the world's tables take it */
+        track_node_light_hue_back(hue_weight(light, zone), cast);
         const float lamp_gap = (float)LIGHT_SYNTH_LAMP_GAP_PERCENT / 100.0f;
         const float dark = 1.0f - (float)d / (float)LIGHT_SYNTH_LOOK_RAMP;
         const int unlit = light->lamps_off != NULL && light->lamps_off[zone];   /* the zone's lamps are at 0 %: the car does not alternate */
