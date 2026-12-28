@@ -19,6 +19,8 @@ int vhs_searching(int phase);
 /* the top row of the tracking band in a picture `height` rows high, or -1: now and then, and always while `searching` */
 int vhs_band(uint32_t step, int searching, int height);
 
+enum { VHS_NOISE_SHIFTS = 256, VHS_NOISE_SCALE = 8 };   /* where a line starts in the grain's strip, and the largest render scale's taps */
+
 typedef struct {
     int level, width, height, clear_from;
     uint32_t step;                  /* the race's step: the noise and the time come from it */
@@ -27,6 +29,7 @@ typedef struct {
     int searching, band;            /* the tracking band's top row, -1 none */
     const PlatformOverlay *under;   /* applied first; NULL none */
     PlatformOverlay overlay;
+    int16_t noise[PLATFORM_OVERLAY_ROW + VHS_NOISE_SHIFTS * VHS_NOISE_SCALE];   /* this step's grain */
 } VhsPicture;
 
 /* the first row of the replay's controls strip in a picture `height` rows high; `height` when the controls are hidden (a double click) */
