@@ -59,7 +59,7 @@ cmp -s "$data/SIMDATA/MISC/CL2.TRI" "$b/SIMDATA/MISC/MYROAD2.TRI" && fail "the r
 cmp -s "$data/SIMDATA/MISC/CL1.TRI" "$b/SIMDATA/MISC/MYROAD1.TRI" || fail "stage 1 changed with stage 2's list"
 cmp -s "$work/nodes.was" "$k/stage2/road/nodes.tsv" || fail "the build changed the kit's table"
 printf 'first\tat\tlast\tdx\tdz\n10\t12\t14\t50\t0\n' > "$k/stage2/reshape.tsv"
-"$studio" track build "$k" >"$work/log" 2>&1 && fail "a stretch past the limits was built"
+"$studio" track build "$k" >"$work/log" 2>&1 && fail "a stretch that does not start a segment was built"
 grep -q 'stage2/reshape.tsv.*node ' "$work/log" || fail "the refusal does not name the file and the node: $(cat "$work/log")"
 printf 'nonsense\n' > "$k/stage2/reshape.tsv"
 "$studio" track build "$k" >"$work/log" 2>&1 && fail "a list that does not read was built"
@@ -67,6 +67,24 @@ grep -q 'reshape.tsv line 1' "$work/log" || fail "the refusal does not name the 
 rm "$k/stage2/reshape.tsv"
 "$studio" track build "$k" >"$work/log" 2>&1 || fail "build with the list gone: $(cat "$work/log")"
 cmp -s "$work/first.zip" "$k/build/my-road.zip" || fail "with the list gone the build is not the first one"
+
+# 2c. a stretch drawn anew (stage<n>/redraw.tsv, formats/road_redraw.h): nodes 4..36 through a point to the side; the road gets longer, the light lines
+# past it move with their nodes; the tables stay; a list that does not fit refuses the build
+cp "$k/stage1/light.txt" "$work/light.was"
+printf 'lamp 100\n' >> "$k/stage1/light.txt"
+printf 'redraw 4 36 40 120\n' > "$k/stage1/redraw.tsv"
+"$studio" track build "$k" >"$work/log" 2>&1 || fail "build with a stretch drawn anew: $(cat "$work/log")"
+cmp -s "$data/SIMDATA/MISC/CL1.TRI" "$b/SIMDATA/MISC/MYROAD1.TRI" && fail "the stretch drawn anew did not reach the TRI"
+lamp=$(sed -n 's/^lamp //p' "$b/track_light/MYROAD1.txt")
+[ "${lamp:-0}" -gt 100 ] || fail "the lamp past the stretch did not move with its node: $lamp"
+grep -q '^tunnel 2 3$' "$b/track_light/MYROAD1.txt" || fail "the tunnel before the stretch moved"
+printf 'redraw 5 36 40 120\n' > "$k/stage1/redraw.tsv"
+"$studio" track build "$k" >"$work/log" 2>&1 && fail "a stretch that does not start a segment was built"
+grep -q 'stage1/redraw.tsv' "$work/log" || fail "the refusal does not name the file: $(cat "$work/log")"
+rm "$k/stage1/redraw.tsv"
+cp "$work/light.was" "$k/stage1/light.txt"
+"$studio" track build "$k" >"$work/log" 2>&1 || fail "build with the stretch gone: $(cat "$work/log")"
+cmp -s "$work/first.zip" "$k/build/my-road.zip" || fail "with the stretch gone the build is not the first one"
 
 # 2c. a curve the stretch closes slows the computer drivers there (the speed byte at 0x15b0c of each segment); a speed set by hand stays
 fast="$work/fast"
