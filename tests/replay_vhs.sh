@@ -62,7 +62,7 @@ shot stock_off stock 0 100
 shot stock_on stock 2 100
 cmp -s "$work/stock_off.ppm" "$work/stock_on.ppm" || { echo "FAIL: the Stock replay changed" >&2; exit 1; }
 echo ok
-# VHS display set to Fades: the label is there as the replay starts and gone a few seconds in; the tape stays
+# VHS replay display set to Fades: the label is there as the replay starts and gone a few seconds in; the tape stays
 fade() {   # NAME FADES REPLAY_AT (the picture is taken at tick 600, so 600 - REPLAY_AT ticks into the replay)
     mkdir -p "$work/$1"
     echo "profile=restomod" > "$work/$1/port.cfg"

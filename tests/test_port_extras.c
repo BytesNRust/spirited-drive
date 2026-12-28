@@ -362,7 +362,7 @@ static void test_police_car_key(void)
 /* The CD's files are not read by this test (the tables start as the built-in defaults). */
 uint8_t *platform_read_file(const char *path, size_t *size) { (void)path; (void)size; return NULL; }
 
-/* VHS display (replay_vhs_display): Always by default, 1 fades, any other word ignored, written back */
+/* VHS replay display (replay_vhs_display): Always by default, 1 fades, any other word ignored, written back */
 static void test_replay_vhs_display(void)
 {
     CHECK_EQ_INT(port_extras_defaults().replay_vhs_display, 0);

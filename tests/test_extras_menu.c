@@ -159,7 +159,7 @@ static void test_every_screen_shows_its_rows(void)
         "Explode mode", "Nitro mode", "Turbo mode", "No flip on crash", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
         "Unlock Level", "Car Colours", "Body shine", "Particle effects", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
         "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter gauge", "Pedal and steering gauges", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car", "Traffic",
-        "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "VHS display", "Open the log folder", "Star us on GitHub",
+        "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "VHS replay display", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
     int seen[EXTRAS_ROWS] = { 0 };
     for (int screen = 0; screen < EXTRAS_SCREENS; screen++) {
@@ -238,7 +238,7 @@ static void test_body_shine_row_cycles_and_saves(void)
     }
 }
 
-/* port: VHS display, the row after VHS replay: Right steps Always <-> Fades, Done saves it */
+/* port: VHS replay display, the row after VHS replay: Right steps Always <-> Fades, Done saves it */
 static void test_vhs_display_row_cycles_and_saves(void)
 {
     static const struct { int rights, saved; const char *word; } CASES[] = { { 1, 1, "Fades" }, { 2, 0, "Always" } };
@@ -253,7 +253,7 @@ static void test_vhs_display_row_cycles_and_saves(void)
         r.e.replay_vhs_display = 0;
         run(&r, keys, n);
         CHECK_EQ_INT(r.fake.saved.replay_vhs_display, CASES[c].saved);
-        CHECK(shown(&r.fake, "VHS display"));
+        CHECK(shown(&r.fake, "VHS replay display"));
         CHECK(shown(&r.fake, CASES[c].word));
     }
 }

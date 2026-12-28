@@ -141,9 +141,9 @@ static void test_miscellaneous_has_the_statistics_lines(void)
     r.e.usage_data = 1;
     run(&r, keys, n);
     CHECK_EQ_INT(style_in(&r.fake, "Statistics"), STYLE_CREAM);
-    static const char *const MISC[] = { "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "VHS display", "Statistics" };
+    static const char *const MISC[] = { "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "VHS replay display", "Statistics" };
     for (int i = 1; i < 6; i++) CHECK_EQ_INT(y_in(&r.fake, MISC[i]) - y_in(&r.fake, MISC[i - 1]), PITCH);
-    CHECK_EQ_INT(y_in(&r.fake, "Statistics") - y_in(&r.fake, "VHS display"), 2 * PITCH);   /* a blank line: two groups */
+    CHECK_EQ_INT(y_in(&r.fake, "Statistics") - y_in(&r.fake, "VHS replay display"), 2 * PITCH);   /* a blank line: two groups */
     CHECK_EQ_INT(y_in(&r.fake, "New usage ID") - y_in(&r.fake, "Statistics"), 2 * PITCH);   /* the line under Statistics */
     CHECK(y_in(&r.fake, "New usage ID") + 2 * PITCH <= BUTTONS_TOP);
 }
