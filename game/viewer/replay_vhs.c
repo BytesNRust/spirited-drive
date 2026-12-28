@@ -1,4 +1,5 @@
 #include "game/viewer/replay_vhs.h"
+#include "game/race/race_replay_seek.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -45,6 +46,10 @@ static int spread(uint32_t h, int a) { return (int)(h % (uint32_t)(2 * a + 1)) -
 static const struct { char c; uint8_t row[7]; } glyphs[] = {
     { 'P', { 0x1e, 0x11, 0x11, 0x1e, 0x10, 0x10, 0x10 } }, { 'L', { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f } },
     { 'A', { 0x0e, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11 } }, { 'Y', { 0x11, 0x11, 0x0a, 0x04, 0x04, 0x04, 0x04 } },
+    { 'R', { 0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11 } }, { 'E', { 0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x1f } },
+    { 'W', { 0x11, 0x11, 0x11, 0x15, 0x15, 0x1b, 0x11 } }, { 'F', { 0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x10 } },
+    { 'U', { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e } }, { 'S', { 0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e } },
+    { '<', { 0x01, 0x03, 0x07, 0x0f, 0x07, 0x03, 0x01 } }, { '|', { 0x1b, 0x1b, 0x1b, 0x1b, 0x1b, 0x1b, 0x1b } },
     { '>', { 0x10, 0x18, 0x1c, 0x1e, 0x1c, 0x18, 0x10 } }, { ':', { 0x00, 0x04, 0x00, 0x00, 0x00, 0x04, 0x00 } },
     { '0', { 0x0e, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0e } }, { '1', { 0x04, 0x0c, 0x04, 0x04, 0x04, 0x04, 0x0e } },
     { '2', { 0x0e, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1f } }, { '3', { 0x1f, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0e } },
@@ -72,10 +77,14 @@ static void letters(const VhsPicture *v, uint32_t *px, int x, int y, int n)
     const char time[] = { (char)('0' + t / 3600 % 10), ':', (char)('0' + t / 600 % 6), (char)('0' + t / 60 % 10), ':',
                           (char)('0' + t / 10 % 6), (char)('0' + t % 10), '\0' };
     const int shadow = (s + 1) / 2;
-    const int end = margin + 7 * 6 * s + shadow;   /* "0:00:00", the longer line */
+    static const char *const LABELS[] = {
+        [VHS_PLAYING] = "PLAY >", [VHS_CATCHING] = "PLAY >", [VHS_PAUSED] = "PAUSE ||", [VHS_REWINDING] = "REW <<", [VHS_FORWARDING] = "FF >>",
+    };
+    const char *label = LABELS[v->deck];
+    const int end = margin + 8 * 6 * s + shadow;   /* "PAUSE ||", the longest line */
     for (int i = margin > x ? margin - x : 0; i < n && x + i < end; i++) {
-        if (written("PLAY >", margin, top, s, x + i, y) || written(time, margin, bottom, s, x + i, y)) px[i] = 0xfff0f0f0u;
-        else if (written("PLAY >", margin + shadow, top + shadow, s, x + i, y) || written(time, margin + shadow, bottom + shadow, s, x + i, y))
+        if (written(label, margin, top, s, x + i, y) || written(time, margin, bottom, s, x + i, y)) px[i] = 0xfff0f0f0u;
+        else if (written(label, margin + shadow, top + shadow, s, x + i, y) || written(time, margin + shadow, bottom + shadow, s, x + i, y))
             px[i] = 0xff000000u;
     }
 }
@@ -254,9 +263,12 @@ int vhs_replay_shown(int replay, int phase)
     return replay != 0 || phase == 2 || phase == 3 || phase == 4;
 }
 
-int vhs_searching(int phase)
+int vhs_deck(int phase, int button)
 {
-    return phase == 3 || phase == 4;
+    if (phase == 3) return VHS_CATCHING;
+    if (phase != 4) return VHS_PLAYING;
+    if (button == REPLAY_TO_START || button == REPLAY_BACK) return VHS_REWINDING;
+    return button == REPLAY_TO_END || button == REPLAY_FORWARD ? VHS_FORWARDING : VHS_PAUSED;
 }
 
 int vhs_band(uint32_t step, int searching, int height)
@@ -274,14 +286,15 @@ int vhs_clear_from(int height, int hidden)
     return height >= 400 ? height * 448 / 480 : height * 9 / 10;   /* the strip: row 448 of 480, 180 of 200 (dash_controls.c) */
 }
 
-const PlatformOverlay *vhs_picture(VhsPicture *v, int level, uint32_t step, int width, int height, int clear_from, int searching,
+const PlatformOverlay *vhs_picture(VhsPicture *v, int level, uint32_t step, int width, int height, int clear_from, int deck,
                                    const PlatformOverlay *under_it)
 {
     if (level != VHS_LIGHT && level != VHS_STRONG) return under_it;
+    const int searching = deck != VHS_PLAYING;
     v->held = searching && step == v->step_before ? v->held + 1 : 0;
     v->step_before = step, v->moved = step + v->held / 2;
     v->level = level, v->step = step, v->width = width, v->height = height, v->clear_from = clear_from, v->under = under_it;
-    v->searching = searching, v->band = vhs_band(v->moved, searching, height);
+    v->deck = deck, v->searching = searching, v->band = vhs_band(v->moved, searching, height);
     const int s = taps(height), length = (width < PLATFORM_OVERLAY_ROW ? width : PLATFORM_OVERLAY_ROW) + VHS_NOISE_SHIFTS * s;
     for (int i = 0, k = 0; i < length; k++) {
         const int16_t grain = (int16_t)spread(hash((uint32_t)k, v->moved), tapes[level].grain);
