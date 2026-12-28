@@ -5,17 +5,17 @@ tunnel 1144 1175
 tunnel 1464 1575
 
 time A
-  tunnel_look 67.333335 ffffff
+  tunnel_look 86.1867 ffffff walls 100
 
 time B
-  tunnel_look 70 ffffff
+  tunnel_look 89.6 ffffff walls 100
   brightness 1463 1465 50
   rows 1462 1462 140 164 146 0 0 0 140 80 0 0 0
   rows 1463 1463 140 177 134 0 0 0 140 120 0 0 0
   rows 1464 1464 255 255 130 0 0 0 255 120 0 0 0
 
 time C
-  tunnel_look 63.000005 ffffff
+  tunnel_look 80.64 ffffff walls 100
 
 time N
-  tunnel_look 60 ffffff
+  tunnel_look 76.8 ffffff walls 100
