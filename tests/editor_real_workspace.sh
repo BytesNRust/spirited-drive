@@ -1,7 +1,7 @@
 #!/bin/sh
 # Our real migrated workspace (a backup copy of it, never the folder itself) through the flows of the originals, on a temporary copy, with a temporary data/ as the game repo:
 #  - two original cars (ANSX, LDIABL): open the kit, an artist's PSD saved again (its mask layer painted), Studio converts it by itself, Copy to game repo lists the changes the kit
-#    already had before and exactly one more mask, Copy writes only the changed masks;
+#    already had before and exactly one more mask, the mask view shows the edit, Copy writes only the changed masks;
 #  - an original track (AL1): the workspace has the OLD light format (four files): opened as it is, the window has no light file (said); after Add originals the new file is there, the sun is
 #    touched with the mouse, saved, and Copy writes that one light file into the repo's data/.
 # A kit of the migration is not a test kit: what this finds is reported by the failing line. Skipped (exit 77) without the backup, the game files, Pillow (to paint the PSD) or a data/ folder.
@@ -22,6 +22,9 @@ before=$(cd "$backup" && find . -type f | sort | xargs cksum | cksum)   # the ba
 clicked() { "$editor" "$@" --window 1280x800; }
 names_of() { awk '/^(changed|new|missing): /{print $2}' "$1" | sort -u; }
 
+mask_view() {   # one_car's kit at its Look step, the mask of $png over its texture, into the picture $1
+    clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --mask "${png%_mask.png}" --frames 30 --steps ui-click:step_Look --shot "$1" > "$work/$low.log" 2>&1 && [ -s "$1" ]
+}
 one_car() {   # STEM (lower case folder in the workspace), STEM (upper), car_masks folder, PSD names to try (the first the kit has not edited yet is painted)
     low=$1 up=$2 folder=$3 cands=$4
     ws=$work/ws-$low repo=$work/repo-$low kit=$work/ws-$low/cars/$low
@@ -38,6 +41,7 @@ one_car() {   # STEM (lower case folder in the workspace), STEM (upper), car_mas
     names_of "$work/$low.before" > "$work/$low.n.before"
     psd=; for c in $cands; do grep -qx "${c}_mask.png" "$work/$low.n.before" || { psd=$c.psd; png=${c}_mask.png; break; }; done
     [ -n "$psd" ] || { fail "$low: every candidate mask was already in the list"; return; }
+    mask_view "$work/$low.before.png" || fail "$low: the mask view of the kit as migrated: $(tail -3 "$work/$low.log")"
     (cd "$kit/art-generated" && find . -type f | sort | xargs cksum) > "$work/$low.sums.before"
     # an artist saves the PSD again
     sleep 2   # the PSD must be newer than the mask by the clock Studio compares
@@ -52,6 +56,9 @@ one_car() {   # STEM (lower case folder in the workspace), STEM (upper), car_mas
     (cd "$kit/art-generated" && find . -type f | sort | xargs cksum) > "$work/$low.sums.after"
     changed_files=$(diff "$work/$low.sums.before" "$work/$low.sums.after" | grep '^[<>]' | awk '{print $4}' | sort -u | tr '\n' ' ')
     [ "$changed_files" = "./car_masks/$png " ] || fail "$low: the conversion wrote more than $png: $changed_files"
+    # the Look step's mask view shows the edit: its panel only (left of the Preview, above the log, whose times always differ)
+    mask_view "$work/$low.after.png" || fail "$low: the mask view after the edit: $(tail -3 "$work/$low.log")"
+    python3 -c 'import sys; from PIL import Image, ImageChops; a, b = (Image.open(f).convert("RGB").crop((0, 40, 835, 550)) for f in sys.argv[1:]); sys.exit(ImageChops.difference(a, b).getbbox() is None)' "$work/$low.before.png" "$work/$low.after.png" || fail "$low: the mask view does not show the edit"
     # Copy writes into the temporary data/ only the listed masks
     (cd "$repo/data" && find . -type f | sort | xargs cksum) > "$work/$low.repo.before"
     clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --frames 30 --steps repo-ask,repo-copy,status > "$work/$low.copy" 2>&1 || fail "$low: Copy to game repo: $(tail -3 "$work/$low.copy")"
