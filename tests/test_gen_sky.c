@@ -71,7 +71,7 @@ static void test_the_sky_shows_through_the_marker(void)
 {
     static const uint8_t frame[2][6] = { { 7, 1, 7, 7, 1, 7 }, { 1, 7, 1, 1, 7, 1 } };
     static const uint32_t sky[2][6] = { { 100, 101, 102, 103, 104, 105 }, { 200, 201, 202, 203, 204, 205 } };
-    const PlatformOverlay disc = { 3, 1, 2, 1, add_one, NULL };
+    const PlatformOverlay disc = { 3, 1, 2, 1, add_one, NULL, NULL };
     GenSkyUnder under = { &frame[0][0], &sky[0][0], 6, 2, 7, &disc, 0 };
     const PlatformOverlay o = gen_sky_under(&under);
     CHECK(o.x == 0 && o.y == 0 && o.w == 6 && o.h == 2);
