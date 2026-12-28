@@ -179,7 +179,6 @@ static int noise(void)
     for (uint32_t s = 0; s < 3000; s++) banded += vhs_band(s, 0, H) >= 0;
     CHECK(banded > 3000 * 5 / 100 && banded < 3000 * 30 / 100);
     for (uint32_t s = 0; s < 300; s++) CHECK(vhs_band(s, 1, H) >= H / 3 && vhs_band(s, 1, H) < H);
-    CHECK(vhs_searching(3) && vhs_searching(4) && !vhs_searching(1) && !vhs_searching(2) && !vhs_searching(0));
     /* the band shifts its lines */
     halves(a, 0xff202020u, 0xffd0d0d0u);
     run(vhs_picture(&v, VHS_STRONG, step, W, H, H, 1, NULL), a);
@@ -302,7 +301,38 @@ static int scales(void)
     return 0;
 }
 
+/* the pixels of the letters' own white in the top left, one mark each */
+static void label(int deck, uint8_t *marks)
+{
+    VhsPicture v = { 0 };
+    fill(a, 0xff202020u);
+    run(vhs_picture(&v, VHS_LIGHT, 5, W, H, H, deck, NULL), a);
+    for (int y = 0; y < H / 5; y++)
+        for (int x = 0; x < W / 3; x++) marks[y * (W / 3) + x] = a[y * W + x] == 0xfff0f0f0u;
+}
+
+/* the label says what the deck is doing: PLAY, REW, FF, PAUSE */
+static int deck(void)
+{
+    /* the race's phase and the replay control held: 1 and 2 are back and end, 3 back, 4 forward, 5 and up the play buttons */
+    CHECK(vhs_deck(1, 0) == VHS_PLAYING && vhs_deck(2, 0) == VHS_PLAYING && vhs_deck(3, 0) == VHS_CATCHING);
+    CHECK(vhs_deck(4, 0) == VHS_PAUSED && vhs_deck(4, 5) == VHS_PAUSED);
+    CHECK(vhs_deck(4, 1) == VHS_REWINDING && vhs_deck(4, 3) == VHS_REWINDING);
+    CHECK(vhs_deck(4, 2) == VHS_FORWARDING && vhs_deck(4, 4) == VHS_FORWARDING);
+    static uint8_t marks[5][W / 3 * (H / 5)];
+    const int states[5] = { VHS_PLAYING, VHS_CATCHING, VHS_PAUSED, VHS_REWINDING, VHS_FORWARDING };
+    for (int i = 0; i < 5; i++) label(states[i], marks[i]);
+    CHECK(memcmp(marks[0], marks[1], sizeof marks[0]) == 0);   /* catching up still says PLAY */
+    for (int i = 1; i < 5; i++)
+        for (int j = i + 1; j < 5; j++) CHECK(memcmp(marks[i], marks[j], sizeof marks[0]) != 0);
+    int pause = 0;
+    for (int y = 0; y < H / 5; y++)
+        for (int x = W / 16 + 6 * 6 * 3; x < W / 3; x++) pause += marks[2][y * (W / 3) + x];
+    CHECK(pause > 0);   /* PAUSE || is longer than PLAY >, and not cut off */
+    return 0;
+}
+
 int main(void)
 {
-    return picture() || model() || noise() || sound() || shown() || strip() || scales();
+    return picture() || model() || noise() || sound() || shown() || deck() || strip() || scales();
 }
