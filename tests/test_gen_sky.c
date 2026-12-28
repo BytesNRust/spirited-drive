@@ -1,5 +1,6 @@
 /* viewer/gen_sky.h: the generated sky's colours, clouds and sun. */
 #include "viewer/gen_sky.h"
+#include "game/race/weather.h"
 #include "test.h"
 
 #include <stdlib.h>
@@ -93,7 +94,7 @@ static void test_the_frame_is_painted_by_the_horizon(void)
 {
     static uint8_t cover[N];
     static uint32_t out[H][W];
-    GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0 };
+    GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL };
     gen_sky_paint(&shot, &out[0][0], 0, H);
     uint8_t top[3], low[3], ground[3], cloud[3];
     gen_sky_colour(GEN_SKY_DUSK, 1.0f, top), gen_sky_colour(GEN_SKY_DUSK, 0.0f, low), gen_sky_ground_colour(GEN_SKY_DUSK, ground);
@@ -113,7 +114,9 @@ static void test_the_overcast_takes_the_weathers_colour(void)
     static uint32_t out[H][W], later[H][W];
     static const uint8_t FOG[3] = { 120, 124, 130 };
     gen_sky_clouds(GEN_SKY_DAY, cover);
-    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 1, 100, 50, cover, FOG, 0 };
+    static GenSkyDeck deck;
+    gen_sky_deck(&deck, cover);
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 1, 100, 50, cover, FOG, 0, WEATHER_RAIN, &deck };
     gen_sky_paint(&shot, &out[0][0], 0, H);
     uint8_t sun[3];
     gen_sky_sun_colour(GEN_SKY_DAY, sun);
@@ -131,12 +134,69 @@ static void test_the_overcast_takes_the_weathers_colour(void)
     CHECK(memcmp(out, later, sizeof out) != 0);
 }
 
+/* a covered row's green, its darkest and lightest and its mean */
+static void greens(const uint32_t *row, int *spread, int *mean)
+{
+    int lowest = 255, highest = 0, sum = 0;
+    for (int x = 0; x < W; x++) {
+        const int g = (int)(row[x] >> 8 & 255);
+        lowest = g < lowest ? g : lowest, highest = g > highest ? g : highest, sum += g;
+    }
+    *spread = highest - lowest, *mean = sum / W;
+}
+
+static void paint_covered(int weather, uint32_t out[H][W])
+{
+    static uint8_t cover[N];
+    static GenSkyDeck deck;
+    static const uint8_t FOG[3] = { 150, 150, 150 };
+    gen_sky_clouds(GEN_SKY_DAY, cover);
+    gen_sky_deck(&deck, cover);
+    const GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, FOG, 0, weather, &deck };
+    gen_sky_paint(&shot, &out[0][0], 0, H);
+}
+
+static void test_the_storms_clouds_are_heavier_than_the_rains(void)
+{
+    static uint32_t rain[H][W], storm[H][W];
+    paint_covered(WEATHER_RAIN, rain), paint_covered(WEATHER_STORM, storm);
+    int rainy = 0, stormy = 0;
+    for (int y = 20; y < 120; y += 20) {
+        int spread, mean;
+        greens(rain[y], &spread, &mean), rainy += spread;
+        greens(storm[y], &spread, &mean), stormy += spread;
+    }
+    CHECK(stormy > rainy + rainy / 8);
+}
+
+/* fog: an almost plain sky, faint clouds high up only, none near the horizon; the tone is today's grey or the weather's own, flat */
+static void test_fog_is_an_almost_plain_sky(void)
+{
+    static uint32_t fog[H][W], rain[H][W];
+    paint_covered(WEATHER_FOG, fog), paint_covered(WEATHER_RAIN, rain);
+    int spread, mean, other;
+    greens(fog[LINE], &spread, &mean);
+    CHECK(spread <= 2 && abs(mean - 150) <= 3);
+    greens(fog[LINE - 30], &spread, &mean);
+    CHECK(spread <= 2);
+    int faint = 0, cloudy = 0, high_mean = 0;
+    for (int y = 0; y < 40; y += 8) {
+        greens(fog[y], &spread, &mean), greens(rain[y], &other, &mean);
+        faint = spread > faint ? spread : faint, cloudy = other > cloudy ? other : cloudy;
+        greens(fog[y], &spread, &mean), high_mean += mean;
+    }
+    CHECK(faint >= 2 && faint * 3 < cloudy);
+    high_mean /= 5;
+    if (GEN_SKY_FOG_LIGHT) CHECK(abs(high_mean - 150) <= 5);
+    else CHECK(high_mean < 140);
+}
+
 static void test_the_clouds_turn_with_the_view(void)
 {
     static uint8_t cover[N];
     static uint32_t ahead[H][W], turned[H][W], around[H][W], halves[H][W];
     gen_sky_clouds(GEN_SKY_DAY, cover);
-    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0 };
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL };
     gen_sky_paint(&shot, &ahead[0][0], 0, H);
     gen_sky_paint(&shot, &halves[0][0], 0, 37), gen_sky_paint(&shot, &halves[0][0], 37, H);
     CHECK(memcmp(ahead, halves, sizeof ahead) == 0);
@@ -152,7 +212,7 @@ static void test_the_sun_and_the_stars(void)
 {
     static uint8_t cover[N];
     static uint32_t out[H][W];
-    GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 1, 100, 50, cover, NULL, 0 };
+    GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 1, 100, 50, cover, NULL, 0, 0, NULL };
     gen_sky_paint(&shot, &out[0][0], 0, H);
     uint8_t sun[3];
     gen_sky_sun_colour(GEN_SKY_DUSK, sun);
@@ -243,6 +303,8 @@ int main(void)
     test_the_frame_is_painted_by_the_horizon();
     test_the_clouds_turn_with_the_view();
     test_the_overcast_takes_the_weathers_colour();
+    test_the_storms_clouds_are_heavier_than_the_rains();
+    test_fog_is_an_almost_plain_sky();
     test_the_sun_and_the_stars();
     test_the_art_is_cut_to_its_land();
     test_a_second_marker_stays_below_the_ceiling();

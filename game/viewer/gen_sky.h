@@ -20,6 +20,17 @@ void gen_sky_sun_colour(GenSkyHour hour, uint8_t rgb[3]);
 void gen_sky_ground_colour(GenSkyHour hour, uint8_t rgb[3]);
 /* the hour's cloud cover (GEN_SKY_CLOUD_SIDE squared, it tiles): 0 clear sky, 255 cloud */
 void gen_sky_clouds(GenSkyHour hour, uint8_t *cover);
+/* the covered sky's cloud layer: noise that tiles, and the figures its painting is centred on */
+typedef struct {
+    uint8_t v[GEN_SKY_CLOUD_SIDE * GEN_SKY_CLOUD_SIDE];
+    float mean;    /* the layer's own mean tone */
+    float level;   /* the mean of the hour's cover: the light the covered sky keeps */
+} GenSkyDeck;
+void gen_sky_deck(GenSkyDeck *deck, const uint8_t *cover);
+
+/* the fog's sky: 0 today's grey (darker overhead), 1 the weather's colour flat, lighter, as the original's */
+#define GEN_SKY_FOG_LIGHT 0
+
 /* how much of the pixel at (dx, dy) from its middle a disc of radius r covers: 0..255 */
 int gen_sky_disc(int dx, int dy, int r);
 
@@ -33,6 +44,8 @@ typedef struct {
     const uint8_t *cover;          /* gen_sky_clouds' */
     const uint8_t *overcast;       /* rain and snow: the covered sky of this colour (the horizon's); NULL: the hour's clear one */
     int32_t drift;                 /* how far the overcast's clouds have moved, in cover texels */
+    int weather;                   /* covered: race/weather.h's */
+    const GenSkyDeck *deck;        /* covered: gen_sky_deck's */
 } GenSkyShot;
 
 /* the light on the world under the hour's sky, into `tint` (1, 1, 1 the CD's day); 0 and nothing written at noon and at night, the track's own */
