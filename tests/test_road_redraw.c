@@ -1,5 +1,6 @@
 /* road_redraw.h: a stretch of a straight road of 6 m nodes drawn anew through a point to its side. */
 #include "formats/road_redraw.h"
+#include "formats/road_reshape.h"
 #include "formats/track_gen.h"
 #include "formats/tri.h"
 #include "fake_tri.h"
@@ -108,6 +109,41 @@ static void test_on_a_hill(uint8_t *base, size_t size)
     free(out);
 }
 
+/* nodes 20..99 made anew as 92: what is keyed by node in a light or places file */
+static void test_lines_renumbered(void)
+{
+    static const char text[] =
+        "# kept\n"
+        "lamp 10 3 warm\n"
+        "lamp 20 3\n"
+        "lamp 99\n"
+        "paint 100 white\n"
+        "tunnel 4 15 1\n"
+        "tunnel 10 30 2\n"
+        "canyon 40 60\n"
+        "brightness 90 120 0.5\n"
+        "tone 8 200 warm\n"
+        "time night\n"
+        "rows 100 100 2\n";
+    static const char want[] =
+        "# kept\n"
+        "lamp 10 3 warm\n"
+        "paint 112 white\n"
+        "tunnel 4 15 1\n"
+        "tunnel 10 19 2\n"
+        "brightness 112 132 0.5\n"
+        "tone 8 212 warm\n"
+        "time night\n"
+        "rows 112 112 2\n";
+    size_t len = 0;
+    char *out = road_reshape_renumber(text, sizeof text - 1, 20, 100, 12, &len);
+    CHECK(out != NULL);
+    if (out == NULL) return;
+    CHECK(len == sizeof want - 1 && memcmp(out, want, len) == 0);
+    if (len != sizeof want - 1 || memcmp(out, want, len) != 0) fprintf(stderr, "%.*s", (int)len, out);
+    free(out);
+}
+
 static void refused(const uint8_t *base, size_t size, RoadRedraw by)
 {
     uint8_t *out = NULL;
@@ -139,6 +175,7 @@ int main(void)
     refused(base, size, (RoadRedraw){ FIRST, LAST, 0, { { 0, 0 } } });
     base[4] = 0;
     test_on_a_hill(base, size);
+    test_lines_renumbered();
     free(base);
     return TEST_REPORT();
 }

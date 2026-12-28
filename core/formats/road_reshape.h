@@ -80,6 +80,10 @@ int road_reshape_scenery_left(const uint8_t *tri, size_t size, const RoadReshape
  * as more lines where it cannot be one; no range is copied where the game's 64 lines of a kind would not hold them); every other byte stays. The text is malloc'd, *out_len bytes; NULL out of memory. */
 char *road_reshape_remap(const RoadReshapeList *list, const char *text, size_t len, size_t *out_len);
 
+/* The same for a stretch drawn anew (formats/road_redraw.h): nodes [first, last) are gone and those from `last` on are `delta` further. A lamp or a paint
+ * line of a gone node goes; a range keeps what it has outside, and one that reaches across the stretch covers the new nodes too. */
+char *road_reshape_renumber(const char *text, size_t len, int first, int last, int delta, size_t *out_len);
+
 /* The index in the built road of the base node `node`: moved by the splices before it, -1 when it is cut (the pinned edits keep it). */
 int road_reshape_built_index(const RoadReshapeList *list, int node);
 
