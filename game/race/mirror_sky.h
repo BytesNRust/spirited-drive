@@ -27,6 +27,8 @@ typedef struct {
     int32_t flip;               /* 004fcd74: every other tile mirrored */
     int32_t width, height;      /* 00512034, 00512038: the mirror's size */
     uint8_t *bank;              /* 0051203c: holds 'horz' */
+    int32_t zoom;               /* port (render scale): 16.16, the picture that many times the exe's: the strip, its
+                                 * offset and the pitch's rows as many times; 0 once */
 } MirrorSkyInputs;
 
 /* 0044bddc: the node 3 behind the camera's: property 4 / 7 / 9 fills with

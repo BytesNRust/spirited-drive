@@ -317,10 +317,12 @@ static void sky_op(void *ctx)
     if (f->m->horz == NULL) f->m->horz = horz_bank(sky);
     if (f->m->horz == NULL) return;
     const RaceState *race = f->w->race;
-    const ViewRow *row = &race_view_rows[HIGH_MODE][MIRROR_VIEW];
-    const MirrorSkyInputs in = { race->chase.node, f->pitch, f->yaw, HIGH_MODE, row->unknown_14[3], f->layout->y,
+    /* port: the middle of the layout the road is projected on (the exe's is the row's height; the bumper view's mirror
+     * and the render scale's are higher), and the render scale's sky as much larger as its picture */
+    const MirrorSkyInputs in = { race->chase.node, f->pitch, f->yaw, HIGH_MODE, f->layout->height, f->layout->y,
                                  f->m->enclosed_colour, f->m->property8_colour,
-                                 (int16_t)race->frontend_track, 0, f->target.clip_right, f->target.clip_bottom, f->m->horz };
+                                 (int16_t)race->frontend_track, 0, f->target.clip_right, f->target.clip_bottom, f->m->horz,
+                                 f->layout == &f->m->big_layout ? f->m->zoom : 0 };
     const MirrorSkyOps ops = { f, node_property, sky_fill, sky_rect, sky_quad };
     mirror_sky(&ops, &in);
     if (!f->w->port_modern || !ported_view_mirror_weather_on()) return;   /* clear weather: the recorder runs on */

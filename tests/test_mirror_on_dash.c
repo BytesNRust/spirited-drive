@@ -1,11 +1,16 @@
-/* port: a mirror on the dash (the Warrior's, by the wheel) is not widened on a wide screen; one at the windshield's
+/* The mirror's pictures (drive_mirror.h). The sky's horizon lies on the road's in every mirror height, and the sky
+ * strip is drawn at the render scale.
+ * port: a mirror on the dash (the Warrior's, by the wheel) is not widened on a wide screen; one at the windshield's
  * top is (drive_mirror.h). */
 #include "tests/exe_tables_install.h"
 #include "viewer/drive_mirror.h"
 #include "viewer/ported_view.h"
 #include "viewer/view_spray_mirror.h"
+#include "race/horizon.h"
 #include "test.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* the weather's hooks (ported_view.c, not built here): clear */
@@ -38,9 +43,102 @@ static void start(DriveMirror *m, int32_t top)
     CHECK(drive_mirror_start(m, &c));
 }
 
+/* a sky told apart by rows: the fill above the strip, the strip above its horizon row, and from it down */
+enum { SKY_W = 640, SKY_H = 124, SKY_HORIZON = 61, ABOVE = 10, STRIP = 20, BELOW = 30 };
+
+/* the first row of the mirror's picture, down its middle column, in `colour`; -1 none */
+static int32_t first_row(const QuadTarget *t, uint8_t colour)
+{
+    for (int32_t y = 0; y < t->clip_bottom; y++)
+        if (t->pixels[y * t->pitch + t->clip_right / 2] == colour) return y;
+    return -1;
+}
+
+/* One sky pass of `m` at `zoom`, on a level road: the horizon's row against the road's, and the strip's height. */
+typedef struct {
+    int32_t road, sky, top;     /* the rows: the road's horizon, the sky's, the strip's first */
+} Horizons;
+
+static Horizons sky_pass(DriveMirror *m, int32_t zoom, int16_t track_number, int32_t pitch)
+{
+    static uint8_t pixels[SKY_W * SKY_H];
+    memset(pixels, ABOVE, SKY_W);
+    memset(pixels + SKY_W, STRIP, SKY_W * (SKY_HORIZON - 1));
+    memset(pixels + SKY_W * SKY_HORIZON, BELOW, SKY_W * (SKY_H - SKY_HORIZON));
+    static TrackArt art;
+    art.has_horizon = 1;
+    art.horizon = (FshEntry){ .type = FSH_TYPE_BITMAP, .width = SKY_W, .height = SKY_H, .misc = { 0, SKY_HORIZON }, .payload = pixels,
+                              .payload_size = sizeof pixels };
+    static const uint8_t nodes[0x20000];   /* a track of no segments: every node's property 0 */
+    static const Tri tri = { .data = nodes, .size = sizeof nodes };
+    static TrackRender track;
+    static RaceState race;
+    static int32_t rows_again;
+    race.frontend_track = track_number, race.chase.angles[0] = pitch;
+    const DriveMirrorWorld w = { .tri = &tri, .art = &art, .race = &race, .track = &track, .rows_again = &rows_again };
+    drive_mirror_zoom(m, zoom);
+    DriveMirrorFrame f;
+    CHECK(drive_mirror_begin(m, &w, &f));
+    const MirrorFrameOps ops = drive_mirror_ops(&f);
+    ops.view(ops.ctx, 1);
+    ops.sky(ops.ctx);
+    const int32_t road = horizon_line(&m->view, 11, f.yaw + 0x800000, m->matrix);
+    return (Horizons){ road, first_row(&f.target, BELOW), first_row(&f.target, STRIP) };
+}
+
+static void sky_meets_the_road(DriveMirror *m, int32_t zoom, const char *what)
+{
+    const Horizons h = sky_pass(m, zoom, 0, 0);
+    const int32_t road = h.road, sky = h.sky, top = h.top;
+    if (sky < road - 1 || sky > road + 1) printf("%s at %d: road %d, sky %d\n", what, zoom >> 16, road, sky);
+    CHECK(sky >= road - 1 && sky <= road + 1);
+    /* the strip 256 columns wide at the picture's own size, 0.4 of its rows; `zoom` times that over more pixels */
+    const int32_t times = zoom > 0 ? zoom >> 16 : 1, above = SKY_HORIZON * 256 * times / SKY_W;
+    if (top > 0) {
+        if (sky - top < above - 2 || sky - top > above + 2) printf("%s at %d: strip %d rows above, %d wanted\n", what, times, sky - top, above);
+        CHECK(sky - top >= above - 2 && sky - top <= above + 2);
+    }
+}
+
+static void sky_on_every_mirror(void)
+{
+    static DriveMirror m;
+    static const int32_t zooms[] = { 0, 2 << 16, 3 << 16 };
+    for (int z = 0; z < 3; z++) {
+        start(&m, 60);
+        sky_meets_the_road(&m, zooms[z], "cockpit");
+        drive_mirror_free(&m);
+        CHECK(drive_mirror_start_own(&m, 100));
+        sky_meets_the_road(&m, zooms[z], "own 100%");
+        drive_mirror_free(&m);
+        CHECK(drive_mirror_start_own(&m, 150));
+        sky_meets_the_road(&m, zooms[z], "bumper");
+        drive_mirror_free(&m);
+    }
+    /* what the exe moves by rows goes as many times as far over more pixels: a slope's offset, and the low strip of
+     * Burnt Sienna (track 5) */
+    static const struct { int16_t track; int32_t pitch; const char *what; } moved[] = {
+        { 0, 0xff4000, "downhill" }, { 0, 0x00c000, "uphill" }, { 5, 0, "low strip" },
+    };
+    for (size_t i = 0; i < sizeof moved / sizeof moved[0]; i++) {
+        start(&m, 60);
+        const Horizons once = sky_pass(&m, 0, moved[i].track, moved[i].pitch);
+        const Horizons twice = sky_pass(&m, 2 << 16, moved[i].track, moved[i].pitch);
+        if (abs(twice.sky - 2 * once.sky) > 2) printf("%s: sky %d once, %d twice\n", moved[i].what, once.sky, twice.sky);
+        CHECK(once.sky > 0 && abs(twice.sky - 2 * once.sky) <= 2);
+        drive_mirror_free(&m);
+    }
+    /* the exe's cockpit mirror is as high as the sky pass takes it to be, at every window size */
+    const ViewRow *row = &race_view_rows[1][4];
+    for (int size = 0; size < VIEW_SIZES; size++)
+        if (race_view_layouts[1][row->layouts[size]].height != 0)
+            CHECK_EQ_INT(race_view_layouts[1][row->layouts[size]].height, row->unknown_14[3]);
+}
+
 int main(void)
 {
     exe_tables_for_test();
+    sky_on_every_mirror();
     static DriveMirror roof, dash;
     start(&roof, 60);
     start(&dash, 250);
