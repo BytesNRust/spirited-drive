@@ -24,8 +24,10 @@ done
 cat > "$work/fake_game" <<'SH'
 #!/bin/sh
 shot=
-while [ $# -gt 0 ]; do case $1 in --screenshot) shot=$2; shift;; esac; shift; done
+live=
+while [ $# -gt 0 ]; do case $1 in --screenshot) shot=$2; shift;; --live) live=1;; esac; shift; done
 if [ -n "${FAKE_RECORD:-}" ]; then { echo "masks=${TNFS_TRACK_MASKS:-}"; for f in "${TNFS_TRACK_MASKS:-/nonexistent}"/*/*.png; do [ -f "$f" ] && echo "$(basename "$f") $(cksum < "$f")"; done; } > "$FAKE_RECORD"; fi
+if [ -n "$live" ]; then [ -n "${FAKE_RECORD:-}" ] && exec cat >/dev/null; exit 1; fi   # the Live view: up until Studio closes its input, where the masks are looked at
 cp "$FAKE_PICTURE" "$shot"
 SH
 chmod +x "$work/fake_game"
@@ -173,8 +175,8 @@ echo "$out" | grep -q '^preview: AL1: *3 unchanged' || fail "after publishing no
 out=$(run --frames 4 --steps check-originals 2>&1) || fail "check-originals: $out"
 echo "$out" | grep -q '^originals: 16 tracks, 2 masks: 2 equal, 0 differ, 0 new in the workspace; acceptance: 0 differences outside art-source/masks$' || fail "the migration check: $out"
 
-# the photo shows the workspace's masks (TNFS_TRACK_MASKS), and a PSD retouched in Photoshop shows in the next photo.
-# The photo is a game run of its own that can end after the editor's frames do (a slow machine): the record is waited for by what it must say, at most 90 s of the clock, never read at once
+# the Retouch's Live view shows the workspace's masks (TNFS_TRACK_MASKS), and a PSD retouched in Photoshop shows in it.
+# The view is a game run of its own that can write its record after the editor's first frames (a slow machine): the record is waited for by what it must say, at most 90 s of the clock, never read at once
 export FAKE_RECORD="$work/record"
 # retouch KIND: AL1's scenery_00 PSD saved again with KIND's mask. Its PNG is dated long ago first, so the PSD is the newer of the two (what makes a PNG out of date) however quick the machine is
 retouch() {
@@ -189,24 +191,24 @@ record_has() {   # record_has LINE: 0 once the fake game's record holds that lin
     done
     return 1
 }
-out=$(run --frames 20 --steps open-original:0 2>&1) || fail "photo masks: $out"
+out=$(run --frames 60 --steps open-original:0,patience:10,ui-click:step_Light,patience:30,stall:700 2>&1) || fail "view masks: $out"
 want=$(cksum < "$work/ws/tracks/AL1/art-generated/track_masks/scenery_00.png")
-record_has "scenery_00.png $want" || fail "the photo's scenery_00 mask is not the workspace's: $(cat "$work/record" 2>/dev/null)"
-grep -q '^masks=.' "$work/record" 2>/dev/null || fail "the photo was not given the workspace's masks: $(cat "$work/record" 2>/dev/null)"
+record_has "scenery_00.png $want" || fail "the view's scenery_00 mask is not the workspace's: $(cat "$work/record" 2>/dev/null)"
+grep -q '^masks=.' "$work/record" 2>/dev/null || fail "the view was not given the workspace's masks: $(cat "$work/record" 2>/dev/null)"
 before=$(grep '^scenery_00.png' "$work/record")
 retouch lamps   # retouched and saved: newer than its PNG
-# the frame the track opens in is slow (stall: longer than the photo's settle time), as on a loaded machine: the photo must still be taken after the masks are made again, not on the next frame before them
-out=$(run --frames 20 --steps open-original:0,stall:700 2>&1) || fail "photo after a retouch: $out"
+# the frame the track opens in is slow (stall: longer than the view's settle time), as on a loaded machine: the photo must still be taken after the masks are made again, not on the next frame before them
+out=$(run --frames 60 --steps open-original:0,patience:10,ui-click:step_Light,patience:30,stall:700 2>&1) || fail "view after a retouch: $out"
 want=$(cksum < "$work/ws/tracks/AL1/art-generated/track_masks/scenery_00.png")
-record_has "scenery_00.png $want" || fail "the photo's mask is not the regenerated PNG: $(grep '^scenery_00.png' "$work/record")"
+record_has "scenery_00.png $want" || fail "the view's mask is not the regenerated PNG: $(grep '^scenery_00.png' "$work/record")"
 after=$(grep '^scenery_00.png' "$work/record")
-[ -n "$after" ] && [ "$after" != "$before" ] || fail "a retouched PSD did not change the mask in the photo: $before -> $after"
+[ -n "$after" ] && [ "$after" != "$before" ] || fail "a retouched PSD did not change the mask in the view: $before -> $after"
 retouch paint   # back to the first mask for what follows
 run --frames 4 --steps open-original:0,masks-print > /dev/null 2>&1
-# the window open: a PSD saved while the editor runs (no new run) is seen by the panel's poll: its status says so, the PNG is made again and so is the photo
+# the window open: a PSD saved while the editor runs (no new run) is seen by the panel's poll: its status says so, the PNG is made again and so is the view
 png="$work/ws/tracks/AL1/art-generated/track_masks/scenery_00.png"
 before_png=$(cksum < "$png")
-run_bg --frames 7000 --steps open-original:0,poll-wait:90 > "$work/poll.out" 2>&1 &
+run_bg --frames 7000 --steps open-original:0,patience:10,ui-click:step_Light,patience:30,poll-wait:90 > "$work/poll.out" 2>&1 &
 poll_pid=$!
 for _ in $(seq 1 120); do grep -q '^poll: watching' "$work/poll.out" && break; sleep 0.5; done
 grep -q '^poll: watching' "$work/poll.out" || { kill -9 "$poll_pid" 2>/dev/null; fail "the window did not start watching: $(cat "$work/poll.out")"; }
@@ -218,7 +220,7 @@ done
 kill -9 "$poll_pid" 2>/dev/null; wait "$poll_pid" 2>/dev/null   # -9: the editor did not end on SIGTERM
 grep -q '^poll: .*a PSD was saved again' "$work/poll.out" || fail "the open window did not notice the saved PSD: $(cat "$work/poll.out")"
 [ "$(cksum < "$png")" != "$before_png" ] || fail "the open window did not make the PNG again"
-grep -q "^scenery_00.png $(cksum < "$png")\$" "$work/record" || fail "the open window's photo did not show the new PNG: $(cat "$work/record")"
+grep -q "^scenery_00.png $(cksum < "$png")\$" "$work/record" || fail "the open window's view did not show the new PNG: $(cat "$work/record")"
 retouch paint   # back to the first mask for what follows
 run --frames 4 --steps open-original:0,masks-print > /dev/null 2>&1
 unset FAKE_RECORD

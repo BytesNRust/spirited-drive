@@ -3,6 +3,7 @@
 
 #include "car_race.h"
 #include "drive_session.h"
+#include "light_photo.h"
 
 #include <dirent.h>
 #include <stdio.h>
@@ -66,9 +67,16 @@ static void installing(LiveView *v)
     v->rally_art = !v->game_track && has_rally_art(v);
     if (!v->rally_art) v->conditions.rally = 0;
     if (v->game_track) snprintf(v->rows, sizeof v->rows, "%s/rows.txt", v->user);
-    const LiveClientSetup setup = { v->game, v->data, v->user, NULL, v->id, v->stage, v->car, v->conditions, v->game_track ? v->rows : NULL };
+    char masks[1040] = "", why[sizeof v->why] = "";
+    if (v->masks_from[0] != '\0') {
+        snprintf(masks, sizeof masks, "%s/masks", v->temp);
+        if (!light_photo_copy_masks(v->masks_from, masks, v->id, why, sizeof why)) {
+            failed(v, why);
+            return;
+        }
+    }
+    const LiveClientSetup setup = { v->game, v->data, v->user, NULL, v->id, v->stage, v->car, v->conditions, v->game_track ? v->rows : NULL, masks[0] != '\0' ? masks : NULL };
     v->sent_time = v->conditions.time;
-    char why[sizeof v->why] = "";
     DriveSession session;   /* the edition that names the piece: without it the game has no track of that id */
     memset(&session, 0, sizeof session);
     if ((v->game_track || (drive_session_add_track(&session, v->id, why, sizeof why) && drive_session_write(v->user, &session, why, sizeof why))) &&
