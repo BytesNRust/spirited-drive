@@ -269,7 +269,7 @@ static void test_ground_reaches_inside_a_curve(void)
     steps = LONG_STEPS;
     uint8_t *template = template_tri(&size), *draped = NULL;
     steps = EVEN_STEPS;
-    const TrackGenGround ground = {flat, NULL};
+    const TrackGenGround ground = {flat, NULL, 0};
     CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
     Tri tri;
     const int opened = draped != NULL && tri_open(&tri, draped, len) == TRI_OK;
@@ -303,7 +303,7 @@ static void test_laid_over_ground(void)
     size_t size, plain_len = 0, len = 0, none_len = 0;
     uint8_t *template = template_tri(&size), *plain = NULL, *draped = NULL, *bare = NULL;
     int none = 1;
-    const TrackGenGround ground = {slope, NULL}, missing = {slope, &none};
+    const TrackGenGround ground = {slope, NULL, 0}, missing = {slope, &none, 0};
     CHECK(track_generate_ring_turned(nodes, count, template, size, &plain, &plain_len, &err));
     CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
     CHECK(track_generate_ring_ground(nodes, count, template, size, &missing, &bare, &none_len, &err));
@@ -411,7 +411,7 @@ static double off_the_shape(const int *spacing, TrackGenGround ground, double (*
 /* the points of a side stand where the ground's shape needs them, not where the template's did: between the road's edge and the ground's end the strip follows the bank */
 static void test_points_follow_the_grounds_shape(void)
 {
-    const double worst = off_the_shape(CD_STEPS, (TrackGenGround){cutting, NULL}, cutting_height, 2, 35);
+    const double worst = off_the_shape(CD_STEPS, (TrackGenGround){cutting, NULL, 0}, cutting_height, 2, 35);
     CHECK(worst > 0 && worst < 1.2);
 }
 
@@ -434,7 +434,7 @@ static int foot(void *context, double x, double z, double near_y, double *y)
 /* what stands at the foot of a bank (a guard rail) is seen only if the ground by the road is not lifted over it to follow the bank farther out better */
 static void test_the_ground_by_the_road_is_not_lifted(void)
 {
-    const double worst = off_the_shape(LONG_STEPS, (TrackGenGround){foot, NULL}, foot_height, 0, 9);
+    const double worst = off_the_shape(LONG_STEPS, (TrackGenGround){foot, NULL, 0}, foot_height, 0, 9);
     CHECK(worst < 0.7);
 }
 
@@ -451,7 +451,7 @@ static int uneven_foot(void *context, double x, double z, double near_y, double 
 static void test_a_far_neighbour_does_not_lift_the_ground_by_the_road(void)
 {
     measured_below = 299;
-    const double worst = off_the_shape(LONG_STEPS, (TrackGenGround){uneven_foot, NULL}, foot_height, 0, 9);
+    const double worst = off_the_shape(LONG_STEPS, (TrackGenGround){uneven_foot, NULL, 0}, foot_height, 0, 9);
     measured_below = INFINITY;
     CHECK(worst < 0.7);
 }
@@ -480,7 +480,7 @@ static void test_rows_do_not_twist_apart(void)
     uint8_t *template = template_tri(&size), *draped = NULL;
     steps = EVEN_STEPS;
     Road road = {nodes, count};
-    const TrackGenGround ground = {uneven_cutting, &road};
+    const TrackGenGround ground = {uneven_cutting, &road, 0};
     CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
     Tri tri;
     const int opened = draped != NULL && tri_open(&tri, draped, len) == TRI_OK;
@@ -530,7 +530,7 @@ static void test_a_walls_two_points_stay_together(void)
     uint8_t *template = template_tri(&size), *draped = NULL;
     steps = EVEN_STEPS;
     Road road = {nodes, count};
-    const TrackGenGround ground = {half_cutting, &road};
+    const TrackGenGround ground = {half_cutting, &road, 0};
     CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
     Tri tri;
     const int opened = draped != NULL && tri_open(&tri, draped, len) == TRI_OK;
@@ -567,7 +567,7 @@ static int ledge(void *context, double x, double z, double near_y, double *y)
 static void test_the_shoulder_moves_in_where_the_ground_ends(void)
 {
     static const int far_shoulder[4] = {640, 2560, 6656, 1280};
-    const double worst = off_the_shape(far_shoulder, (TrackGenGround){ledge, NULL}, ledge_height, 1, 17);
+    const double worst = off_the_shape(far_shoulder, (TrackGenGround){ledge, NULL, 0}, ledge_height, 1, 17);
     CHECK(worst > 0 && worst < 1.2);
 }
 
@@ -591,8 +591,47 @@ static double dropped(double d) { (void)d; return -10; }
 /* a few rows beside a hole in the ground hang as the rows around them do, not level with the road between two that drop */
 static void test_a_hole_in_the_ground_is_bridged(void)
 {
-    const double worst = off_the_shape(EVEN_STEPS, (TrackGenGround){holed_drop, NULL}, dropped, 2, 20);
+    const double worst = off_the_shape(EVEN_STEPS, (TrackGenGround){holed_drop, NULL, 0}, dropped, 2, 20);
     CHECK(worst < 0.5);
+}
+
+/* a ground that says it is all there is: no side runs on past its end, and the last point stands on it */
+static void test_ground_that_is_all_there_is_ends_the_strip(void)
+{
+    static TracePoint p[64];
+    const int n = oval(300, 200, 24, 0, p);
+    TrackGenNode *nodes = NULL;
+    int count = 0;
+    ExchangeError err;
+    CHECK(ring(p, n, NULL, 0, &nodes, &count, &err));
+    size_t size, len = 0;
+    uint8_t *template = template_tri(&size), *draped = NULL;
+    Road road = {nodes, count};
+    const TrackGenGround ground = {ledge, &road, 1};
+    CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
+    Tri tri;
+    const int opened = draped != NULL && tri_open(&tri, draped, len) == TRI_OK;
+    CHECK(opened);
+    double nearest_end = INFINITY, farthest_end = 0, worst = 0;
+    for (uint32_t s = 0; opened && s < tri.segment_count; ++s) {
+        TriSegment segment;
+        tri_segment(&tri, s, &segment);
+        for (int row = 0; row < 4; ++row)
+            for (int side = 0; side < 2; ++side) {
+                const TriPoint *points = side ? segment.rows[row].left : segment.rows[row].right;
+                const int32_t *at = nodes[4 * s + row].position;
+                double x = unit(at[0]) + segment.rows[row].middle.x / 128.0, z = unit(at[2]) + segment.rows[row].middle.z / 128.0;
+                double y = segment.rows[row].middle.y / 128.0;
+                for (int k = 0; k < 5; ++k) x += points[k].x / 128.0, y += points[k].y / 128.0, z += points[k].z / 128.0;
+                const double d = from_the_road(&road, x, z);
+                nearest_end = fmin(nearest_end, d), farthest_end = fmax(farthest_end, d);
+                worst = fmax(worst, fabs(y - ledge_height(d)));
+            }
+    }
+    CHECK(nearest_end > 17.9 && farthest_end < 19.5);   /* just past the ground: the end takes none of its baked light, so what stands beyond is lit as before */
+    CHECK(worst < 1.2);
+    if (!(nearest_end > 17.9 && farthest_end < 19.5 && worst < 1.2)) printf("ends %.1f..%.1f m, off %.2f\n", nearest_end, farthest_end, worst);
+    free(draped), free(template), free(nodes);
 }
 
 /* ground near the road at height 12, then none, then another road's hill at 40; `context`: the ring's nodes */
@@ -619,7 +658,7 @@ static void test_ground_ends_at_a_gap(void)
     size_t size, len = 0;
     uint8_t *template = template_tri(&size), *draped = NULL;
     Road road = {nodes, count};
-    const TrackGenGround ground = {far_hill, &road};
+    const TrackGenGround ground = {far_hill, &road, 0};
     CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
     Tri tri;
     const int opened = draped != NULL && tri_open(&tri, draped, len) == TRI_OK;
@@ -649,6 +688,7 @@ static void test_ground_ends_at_a_gap(void)
 int main(void)
 {
     test_ground_ends_at_a_gap();
+    test_ground_that_is_all_there_is_ends_the_strip();
     test_ground_reaches_inside_a_curve();
     test_laid_over_ground();
     test_points_follow_the_grounds_shape();

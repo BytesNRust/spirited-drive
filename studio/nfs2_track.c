@@ -117,7 +117,7 @@ int nfs2_track_import(const char *disc, int number, const char *donor, const cha
     }
     if (ok) {
         nfs3_road_speeds(road.nodes, road.count, speeds);
-        const TrackGenGround ground = {disc_land_height, &land};
+        const TrackGenGround ground = {disc_land_height, &land, 0};
         TrackNewDress art;
         if (land.surface != NULL) {
             dress = nfs2_dress_new(disc, number, &land.quads, land.surface, road.start, &no_pictures, err);

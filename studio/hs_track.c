@@ -111,7 +111,7 @@ int hs_track_import(const char *disc, const char *track, const char *donor, cons
     }
     if (ok) {
         nfs3_road_speeds(nodes, count, speeds);
-        const TrackGenGround ground = {disc_land_height, &land};
+        const TrackGenGround ground = {disc_land_height, &land, 1};   /* past the disc's land there is the sky */
         TrackNewDress art;
         if (land.surface != NULL) {
             dress = hs_dress_new(disc, TRACKS[index], &land.quads, land.surface, start, &no_pictures, err);

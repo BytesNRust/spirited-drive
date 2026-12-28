@@ -37,6 +37,8 @@ enum {
 #define GROUND_STEP 4.0     /* draping: how often the ground is looked for between two points */
 #define HOLE_ROWS 3         /* draping: so many rows in a row without ground are bridged from the rows around them */
 #define GROUND_MISSES 2     /* this many misses in a row and the ground has ended on that side */
+#define END_STEP 1.0        /* ends: how often the ground's end is looked for */
+#define END_GAP 6.0         /* ends: a hole this wide is crossed on the way there */
 #define SPACE_STEP 2.0      /* spacing: how far apart the ground's section is looked at */
 #define SPACE_SAMPLES 61    /* ... and how often at most: 120 m beyond the shoulder */
 #define SPACE_MISSES 4      /* this many misses in a row end the section */
@@ -581,6 +583,29 @@ static int space_strips(uint8_t *terrain, int segments, const TrackGenNode *shap
     return 1;
 }
 
+/* A side of a ground that is all there is (TrackGenGround.ends), past `last`, its farthest point standing on it: the next point goes on as far as the
+ * ground does and the rest stay on it, so no plane runs on past the end. `row` as drape_strip has it. */
+static void end_strip(uint8_t *row, int side, const int32_t node[3], const TrackGenGround *ground, int last)
+{
+    uint8_t *points = row + 6 * (1 + SIDE_POINTS * side);
+    double at[3];
+    for (int k = 0; k < 3; ++k) at[k] = node[k] / 65536.0 + get_i16(row + 2 * k) / POINT_UNITS;
+    for (int i = 0; i <= last; ++i)
+        for (int k = 0; k < 3; ++k) at[k] += get_i16(points + 6 * i + 2 * k) / POINT_UNITS;
+    uint8_t *next = points + 6 * (last + 1);
+    const double dx = get_i16(next) / POINT_UNITS, dz = get_i16(next + 4) / POINT_UNITS, length = hypot(dx, dz);
+    double end = 0, y = at[1];
+    for (double d = END_STEP; d <= length && d - end <= END_GAP; d += END_STEP) {
+        double here;
+        if (ground->height(ground->context, at[0] + dx * d / length, at[2] + dz * d / length, y, &here)) end = d, y = here;
+    }
+    end = fmin(end + END_STEP, length);   /* one step past: the end stands on no ground, so it takes none of its baked light and what stands beyond is lit as before */
+    put_i16(next, length > 0 ? (int)lround(dx * end / length * POINT_UNITS) : 0);
+    put_i16(next + 2, (int)lround(fmax(INT16_MIN, fmin(INT16_MAX, (y - at[1]) * POINT_UNITS))));
+    put_i16(next + 4, length > 0 ? (int)lround(dz * end / length * POINT_UNITS) : 0);
+    memset(next + 6, 0, 6 * (size_t)(SIDE_POINTS - last - 2));
+}
+
 /* a turned strip's side points beyond the road's edge, moved up or down to stand on the ground where they are; without ground they stay level */
 static void drape_strip(uint8_t *seg, const TrackGenNode *shapes, const TrackGenGround *ground, unsigned char (*on_ground)[2])
 {
@@ -592,6 +617,7 @@ static void drape_strip(uint8_t *seg, const TrackGenNode *shapes, const TrackGen
             for (int k = 0; k < 3; ++k) at[k] = node[k] / 65536.0 + get_i16(r + 2 * k) / POINT_UNITS;
             int missed = 0;
             bool stood = false;   /* a point of this side has stood on the ground */
+            int last = 0;         /* the farthest that has */
             const double edge = at[1] + get_i16(r + 6 * (1 + SIDE_POINTS * side) + 2) / POINT_UNITS;
             for (int i = 0; i < SIDE_POINTS; ++i) {
                 uint8_t *point = r + 6 * (1 + SIDE_POINTS * side + i);
@@ -602,12 +628,15 @@ static void drape_strip(uint8_t *seg, const TrackGenNode *shapes, const TrackGen
                     double y;
                     const int found = reached && ground->height(ground->context, at[0], at[2], at[1], &y);
                     stood |= found;
+                    if (found) last = i;
                     if (!found) y = !reached && stood ? fmin(at[1], edge + GAP_RISE) : at[1];
                     put_i16(point + 2, (int)lround(fmax(INT16_MIN, fmin(INT16_MAX, (y - at[1]) * POINT_UNITS))));
                 }
                 at[1] += get_i16(point + 2) / POINT_UNITS;
             }
             on_ground[row][side] = stood;
+            /* the road's edge and shoulder stay: a row with no ground at all is left for bridge_holes */
+            if (ground->ends && stood && last < SIDE_POINTS - 1) end_strip(r, side, node, ground, last > 0 ? last : 1);
         }
     }
 }
