@@ -102,6 +102,9 @@ void ported_view_set_wipers(const struct WiperBlade *blades, int count);
 void ported_view_set_wiper_glass(const uint8_t *glass, int width, float x, float y, float scale);
 /* port (wipers, dep49): the car's nose on the same map (dash_nose.h; 0xff none) and its extent there (left, top, right, bottom), painted under the blades; NULL for none. Set after the glass, each frame */
 void ported_view_set_wiper_nose(const uint8_t *nose, const int box[4]);
+struct WiperArt;   /* viewer/wiper_art.h */
+/* port (wipers, BYTES-482): the car's own drawings of its wipers, drawn in the lines' place (NULL: none). */
+void ported_view_set_wiper_art(struct WiperArt *art);
 /* port (wipers): 1 when this frame's wipers are on (blades set and rain or snow falling): the dash's drawn blades are then hidden (dash_mask.h BLADE) */
 int ported_view_wipers_active(void);
 /* port (wipers): where in the sweep this frame's blades are (0 parked .. 1 at the top); 0 when they are off */

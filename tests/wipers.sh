@@ -38,4 +38,14 @@ shot "" rain n_unset; shot 0 rain n_off; shot 1 rain n_on
 UW=$USER_SAVE
 cmp -s "$WORK/n_unset.ppm" "$WORK/n_off.ppm" || fail "640x480: the setting at 0 changes the frame"
 cmp -s "$WORK/n_off.ppm" "$WORK/n_on.ppm" && fail "640x480: the setting at 1 changes nothing in rain"
+# BYTES-482: a car with drawings in the player's dash_wide folder has them swept in the lines' place; none shows in the dry
+mkdir -p "$UW/dash_wide"
+for c in "$REPO"/data/dash_wide/*.txt; do
+    stem=$(basename "$c" .txt)
+    printf 'wiper=640 440 860 420 690 280\n' > "$UW/dash_wide/$stem.txt"
+    cp "$REPO/tests/data/wiper_side.png" "$UW/dash_wide/${stem}_wiper_side.png"
+done
+shot 1 rain rain_drawn; shot 1 clear dry_drawn
+cmp -s "$WORK/rain_on.ppm" "$WORK/rain_drawn.ppm" && fail "the car's own wiper drawings change nothing in rain"
+cmp -s "$WORK/dry_off.ppm" "$WORK/dry_drawn.ppm" || fail "the car's own wiper drawings change the frame in the dry"
 echo PASS
