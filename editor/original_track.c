@@ -416,7 +416,7 @@ static int collect_entries(const char *root, const char *rel, Entries *out)
 
 static int derived(const char *path)
 {
-    return strncmp(path, "art-source/masks/", 17) == 0 || strncmp(path, "art-generated/track_masks/", 26) == 0;
+    return strncmp(path, "art-source/masks/", 17) == 0 || strncmp(path, "art-generated/track_masks/", 26) == 0 || strcmp(path, "art-generated/README.txt") == 0;
 }
 
 static int entry_cmp(const void *x, const void *y) { return strcmp(((const Entry *)x)->path, ((const Entry *)y)->path); }

@@ -1,5 +1,5 @@
 // The Masks panel of an original track (dep103): a row for each texture that has a mask, with its state; a click shows the mask over the texture, read-only. The PSDs generate the
-// PNGs the game reads (track_masks.h); a PNG edited by hand is kept as it is and says so, with Regenerate from PSD.
+// PNGs the game reads (track_masks.h), which are read-only.
 #include "panels.h"
 #include "ui_probe.h"
 
@@ -19,7 +19,7 @@ float bounded(float v, float lo, float hi)
 
 ImVec4 state_colour(TrackMaskState s)
 {
-    if (s == TM_EDITED || s == TM_BAD) return ImVec4(1.0f, 0.75f, 0.25f, 1.0f);
+    if (s == TM_CARRY || s == TM_BAD) return ImVec4(1.0f, 0.75f, 0.25f, 1.0f);
     if (s == TM_EMPTY || s == TM_NONE) return ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
     return ImGui::GetStyleColorVec4(ImGuiCol_Text);
 }
@@ -32,7 +32,7 @@ void summary(const TrackMasks &m)
     if (n[TM_NONE] > 0) ImGui::SameLine(), ImGui::TextDisabled("%d without mask", n[TM_NONE]);
     if (n[TM_PNG_SOURCE] > 0) ImGui::SameLine(), ImGui::TextDisabled("%d PNG only", n[TM_PNG_SOURCE]);
     if (n[TM_EMPTY] > 0) ImGui::SameLine(), ImGui::TextDisabled("%d PSD not painted", n[TM_EMPTY]);
-    if (n[TM_EDITED] > 0) ImGui::SameLine(), ImGui::TextColored(state_colour(TM_EDITED), "%d edited by hand", n[TM_EDITED]);
+    if (n[TM_CARRY] > 0) ImGui::SameLine(), ImGui::TextColored(state_colour(TM_CARRY), "%d painted in the PNG", n[TM_CARRY]);
     if (n[TM_BAD] > 0) ImGui::SameLine(), ImGui::TextColored(state_colour(TM_BAD), "%d unreadable", n[TM_BAD]);
 }
 
@@ -73,11 +73,9 @@ void mask_row(App *a, int i)
         ImGui::SetTooltip("This texture has no mask. To give it one, save a PSD named %s.psd in the track's %s folder, with a layer named mask where the shiny parts are painted;\nStudio makes the PNG from it by itself.", r.name, psd_folder(a));
 }
 
-// the buttons above the table, as the car's Masks tab has them: the two folders in the Finder, the PNGs made again from the PSDs (asking before replacing what was edited by hand), and a new scan
+// the buttons above the table, as the car's Masks tab has them: the two folders in the Finder, the PNGs made again from the PSDs, and a new scan
 void actions(App *a)
 {
-    char edited[200];
-    const int n_edited = app_track_masks_edited_names(a, edited, sizeof edited);
     if (ImGui::Button("Show PSD folder")) app_track_masks_reveal(a, 1);
     ui_probe("tmask_show_psd");
     ImGui::SetItemTooltip("Shows the folder with the track's mask PSDs (%s) in the Finder. The PSDs are never written.", psd_folder(a));
@@ -86,35 +84,18 @@ void actions(App *a)
     ui_probe("tmask_show_png");
     ImGui::SetItemTooltip("Shows the folder with the PNGs the game reads (%s) in the Finder.", png_folder(a));
     ImGui::SameLine();
-    const bool pending = a->tmasks.to_make > 0 || n_edited > 0;
+    const bool pending = a->tmasks.to_make > 0;
     ImGui::BeginDisabled(!pending);
-    if (ImGui::Button("Update masks from PSD")) {
-        if (n_edited > 0) ImGui::OpenPopup("Replace edited masks?");   // asks before replacing what was edited by hand
-        else app_track_masks_update(a, 0);
-    }
+    if (ImGui::Button("Update masks from PSD")) app_track_masks_update(a);
     ui_probe("tmask_update");
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("%s", pending ? "Makes the PNGs again from the PSDs that are newer than them. The PSDs are never written.\nA PNG edited by hand is not replaced without asking first."
+        ImGui::SetTooltip("%s", pending ? "Makes the PNGs again from the PSDs that are newer than them. They are read-only: paint the PSD."
                                         : "Every PNG is up to date with its PSD.");
     ImGui::SameLine();
     if (ImGui::Button("Re-scan")) app_track_masks_rescan(a);
     ui_probe("tmask_rescan");
     ImGui::SetItemTooltip("%s", a->kind == APP_KIND_KIT ? "Reads the folders again (after your picture editor wrote a file)." : "Reads the folders again (after your picture editor wrote a file) and compares the masks with the game repo's.");
-    if (ImGui::BeginPopupModal("Replace edited masks?", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
-        if (n_edited == 0) ImGui::CloseCurrentPopup();   // nothing left to ask about
-        ImGui::TextWrapped("%s edited by hand: %s.", n_edited == 1 ? "This mask is" : "These masks are", edited);
-        ImGui::TextWrapped("Replace %s with what the PSD makes (the changes made by hand are lost), or keep %s as %s.", n_edited == 1 ? "it" : "them", n_edited == 1 ? "it" : "them", n_edited == 1 ? "it is" : "they are");
-        if (ImGui::Button("Replace")) app_track_masks_update(a, 1), ImGui::CloseCurrentPopup();
-        ui_probe("tmask_all_replace");
-        ImGui::SameLine();
-        if (ImGui::Button("Keep")) app_track_masks_update(a, 0), ImGui::CloseCurrentPopup();   // the other PSDs are converted, the edited PNGs stay
-        ui_probe("tmask_all_keep");
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();   // nothing is converted
-        ui_probe("tmask_all_cancel");
-        ImGui::EndPopup();
-    }
 }
 
 }   // namespace
@@ -136,8 +117,8 @@ void track_masks_changes_section(App *a)
         const OriginalPublishItem &it = p.item[i];
         if (it.state == OT_SAME) continue;
         if (it.state == OT_NEW) ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "new      %s", it.file);
-        else if (it.lines_added < 0) ImGui::TextColored(state_colour(TM_EDITED), "changed  %s", it.file);
-        else ImGui::TextColored(state_colour(TM_EDITED), "changed  %s  +%d -%d texels", it.file, it.lines_added, it.lines_removed);
+        else if (it.lines_added < 0) ImGui::TextColored(state_colour(TM_CARRY), "changed  %s", it.file);
+        else ImGui::TextColored(state_colour(TM_CARRY), "changed  %s  +%d -%d texels", it.file, it.lines_added, it.lines_removed);
     }
     if (p.changed + p.added == 0) ImGui::TextDisabled("Every mask is the game's own.");
 }
@@ -170,7 +151,7 @@ void track_masks_panel(App *a, ImTextureID picture)
     char help[640];
     snprintf(help, sizeof help,
              "The PSDs (%s) make the PNGs the game reads (%s), on their own when a PSD changes. A texture with a PNG and no PSD uses the PNG. "
-             "A PSD with nothing painted in its mask layer is not used. A PNG edited by hand is kept until you press Update this mask from its PSD. Click a row to see its mask over the texture.",
+             "A PSD with nothing painted in its mask layer is not used. The PNGs are read-only: paint the PSD. Click a row to see its mask over the texture.",
              psd_folder(a), png_folder(a));
     help_marker(help);
     actions(a);
@@ -227,28 +208,11 @@ void track_masks_panel(App *a, ImTextureID picture)
     if (sel >= 0 && sel < m.count) {
         const TrackMaskRow &r = m.row[sel];
         ImGui::Text("%s", r.name);
-        if (r.has_psd && r.state != TM_EMPTY && r.state != TM_BAD) {
+        if (r.has_psd && r.state != TM_EMPTY && r.state != TM_BAD && r.state != TM_CARRY) {
             ImGui::SameLine();
-            if (ImGui::SmallButton("Update this mask from its PSD")) {
-                if (r.state == TM_EDITED) ImGui::OpenPopup("Replace the edited mask?");   // asks before replacing what was edited by hand
-                else app_track_mask_regenerate(a);
-            }
+            if (ImGui::SmallButton("Update this mask from its PSD")) app_track_mask_regenerate(a);
             ui_probe("tmask_regen");
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Makes this PNG again from its PSD. A PNG edited by hand is not replaced without asking first.");
-        }
-        if (ImGui::BeginPopupModal("Replace the edited mask?", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
-            if (r.state != TM_EDITED) ImGui::CloseCurrentPopup();   // nothing left to ask about
-            ImGui::TextWrapped("The mask %s was edited by hand.", r.name);
-            ImGui::TextWrapped("Replace it with what its PSD makes (the changes made by hand are lost), or keep it as it is.");
-            if (ImGui::Button("Replace")) app_track_mask_regenerate(a), ImGui::CloseCurrentPopup();
-            ui_probe("tmask_replace");
-            ImGui::SameLine();
-            if (ImGui::Button("Keep")) ImGui::CloseCurrentPopup();   // the PNG stays as it is
-            ui_probe("tmask_keep");
-            ImGui::SameLine();
-            if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();   // nothing is done
-            ui_probe("tmask_cancel");
-            ImGui::EndPopup();
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Makes this PNG again from its PSD.");
         }
         if (picture != 0 && a->tmask_w > 0) {
             // as wide as the panel, but no taller than what is left of it: the picture shrinks to fit and never runs past the panel's bottom edge (the whole mask is seen without scrolling)

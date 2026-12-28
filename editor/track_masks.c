@@ -9,9 +9,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "formats/png.h"
 #include "formats/psd_mask.h"
+#include "formats/psd_read.h"
+#include "formats/psd_write.h"
 
 #ifdef __APPLE__
 #define MTIME(st) ((double)(st).st_mtimespec.tv_sec + (double)(st).st_mtimespec.tv_nsec * 1e-9)
@@ -40,6 +43,18 @@ static int mtime_of(const char *path, double *out)
     if (stat(path, &st) != 0) return 0;
     *out = MTIME(st);
     return 1;
+}
+
+static int writable(const char *path)
+{
+    struct stat st;
+    return stat(path, &st) == 0 && (st.st_mode & 0200) != 0;
+}
+
+static void set_writable(const char *path, int on)
+{
+    struct stat st;
+    if (stat(path, &st) == 0) (void)chmod(path, on ? (st.st_mode & 0777) | 0200 : st.st_mode & 0555);
 }
 
 static uint8_t *slurp(const char *path, size_t *len)
@@ -167,15 +182,15 @@ static void judge(const char *dir, TrackMaskRow *r)
     }
     if (r->width == 0) r->width = (int)from_psd.w, r->height = (int)from_psd.h;
     count_marks(&from_psd, &r->reflective, &r->lamps);
-    if (psd_track_marks_count(from_psd.marks, (size_t)from_psd.w * from_psd.h) == 0) r->state = TM_EMPTY;   /* not a source: a PNG next to it stays */
+    double tp = 0, tg = 0;
+    mtime_of(psd, &tp), mtime_of(png, &tg);
+    const int painted = png_ok && writable(png) && tg > tp;   /* by hand, after the PSD was saved: Studio's own are read-only */
+    if (psd_track_marks_count(from_psd.marks, (size_t)from_psd.w * from_psd.h) == 0)
+        r->state = !r->has_png ? TM_EMPTY : !writable(png) ? TM_STALE : painted ? TM_CARRY : TM_EMPTY;
     else if (!r->has_png) r->state = TM_NEW;
     else if (png_ok && same(&from_psd, &from_png)) r->state = TM_OK;
-    else {
-        double tp = 0, tg = 0;
-        mtime_of(psd, &tp), mtime_of(png, &tg);
-        r->state = tp > tg ? TM_STALE : TM_EDITED;
-        if (r->state == TM_EDITED && png_ok) count_marks(&from_png, &r->reflective, &r->lamps);   // an edited PNG is what the game uses now: its texels are the ones shown
-    }
+    else r->state = painted ? TM_CARRY : TM_STALE;
+    if (r->state == TM_CARRY) count_marks(&from_png, &r->reflective, &r->lamps);   // what was painted: what the game uses until it is carried
     free(from_psd.marks), free(from_png.marks);
 }
 
@@ -193,8 +208,7 @@ int track_masks_scan(const char *dir, const TrackTexInfo *tex, int tex_count, Tr
         for (int t = 0; tex != NULL && t < tex_count; ++t)
             if (strcmp(tex[t].name, r->name) == 0) r->width = tex[t].width, r->height = tex[t].height;
         judge(dir, r);
-        out->to_make += r->state == TM_NEW || r->state == TM_STALE;
-        out->edited += r->state == TM_EDITED;
+        out->to_make += r->state == TM_NEW || r->state == TM_STALE || r->state == TM_CARRY;
     }
     for (int t = 0; tex != NULL && t < tex_count; ++t) {   /* the textures that have no mask: a row each, so the table lists the whole track */
         int have = 0;
@@ -205,6 +219,38 @@ int track_masks_scan(const char *dir, const TrackTexInfo *tex, int tex_count, Tr
     }
     qsort(out->row, (size_t)out->count, sizeof out->row[0], by_name);
     return 1;
+}
+
+/* art-generated of an original track's folder, "" for a whole track's kit, whose masks folder is not locked */
+static void generated_root(const char *dir, char *out, size_t cap)
+{
+    char src[1100], gen[1100], own[1100];
+    track_masks_folders(dir, src, gen, sizeof src);
+    snprintf(own, sizeof own, "%s/art-generated/track_masks", dir);
+    if (strcmp(gen, own) == 0) snprintf(out, cap, "%s/art-generated", dir);
+    else out[0] = '\0';
+}
+
+static const char NOTE[] = "What is in this folder is made by TNFS Studio from the PSDs in art-source/masks and is written again from them: it is read-only.\n"
+                           "Paint the \"mask\" layer of a PSD there instead.\n";
+
+void track_masks_lock(const char *dir, const TrackMasks *rows)
+{
+    char root[1100], note[1130];
+    generated_root(dir, root, sizeof root);
+    if (root[0] == '\0') return;
+    int any = 0;
+    for (int i = 0; i < rows->count; ++i) {
+        char psd[1100], png[1100];
+        if (rows->row[i].state != TM_OK) continue;
+        paths(dir, rows->row[i].name, psd, png, sizeof psd);
+        set_writable(png, 0);
+        any = 1;
+    }
+    snprintf(note, sizeof note, "%s/README.txt", root);
+    if (!any || access(note, F_OK) == 0) return;
+    FILE *f = fopen(note, "wb");
+    if (f != NULL) fputs(NOTE, f), fclose(f);
 }
 
 /* the PNG of one PSD's marks, written beside its name and renamed whole; grey without lamps, RGBA with them */
@@ -244,8 +290,76 @@ static int write_png(const char *dir, const char *name, char *why, size_t cap)
     const int ok = f != NULL && fwrite(out, 1, len, f) == len;
     if (f != NULL) fclose(f);
     png_free(out);
+    set_writable(png, 1);   /* a read-only file cannot be renamed over on Windows */
     if (!ok || rename(part, png) != 0) return remove(part), say(why, cap, "cannot write %s", png), 0;
+    char root[1100];
+    generated_root(dir, root, sizeof root);
+    if (root[0] != '\0') set_writable(png, 0);
     return 1;
+}
+
+/* the PSD's "texture" layer over its whole canvas (w x h x 4, malloc'd); NULL when it has none */
+static uint8_t *texture_layer(const uint8_t *bytes, size_t len, int *w, int *h)
+{
+    static const char *const want[] = { "texture" };
+    PsdFile psd;
+    char why[TM_NOTE];
+    if (!psd_parse(bytes, len, want, 1, &psd, why, sizeof why)) return NULL;
+    const PsdLayer *l = psd_find_layer(&psd, want, 1);
+    uint8_t *out = l != NULL && l->rgba != NULL ? calloc((size_t)psd.width * psd.height, 4) : NULL;
+    if (out != NULL) {
+        *w = (int)psd.width, *h = (int)psd.height;
+        for (int y = l->top < 0 ? 0 : l->top; y < l->bottom && y < *h; ++y)
+            for (int x = l->left < 0 ? 0 : l->left; x < l->right && x < *w; ++x)
+                memcpy(out + ((size_t)y * (size_t)*w + (size_t)x) * 4, l->rgba + ((size_t)(y - l->top) * (size_t)(l->right - l->left) + (size_t)(x - l->left)) * 4, 4);
+    }
+    psd_free(&psd);
+    return out;
+}
+
+int track_masks_carry(const char *dir, const char *name, const uint8_t *tex_rgba, int w, int h, char *why, size_t why_cap)
+{
+    char psd[1100], png[1100], part[1130], kept[1140];
+    paths(dir, name, psd, png, sizeof psd);
+    Marks m = { NULL, 0, 0 };
+    if (!png_marks(png, &m)) return say(why, why_cap, "%s.png does not read", name), 0;
+    size_t old_len = 0;
+    uint8_t *old = slurp(psd, &old_len), *own = old != NULL ? texture_layer(old, old_len, &w, &h) : NULL;
+    const int had = old != NULL;
+    free(old);
+    const uint8_t *base = own != NULL ? own : tex_rgba;
+    uint8_t *mask = base != NULL && w > 0 && h > 0 ? calloc((size_t)w * (size_t)h, 4) : NULL;
+    size_t len = 0;
+    uint8_t *bytes = NULL;
+    if (mask != NULL) {
+        for (int y = 0; y < h; ++y)   /* a mask of another size is scaled to the texture by nearest neighbour, as the game does */
+            for (int x = 0; x < w; ++x) {
+                const unsigned char v = m.marks[((size_t)y * m.h / (size_t)h) * m.w + (size_t)x * m.w / (size_t)w];
+                const uint8_t c[4] = { 255, 255, (uint8_t)(v == TRACK_MASK_LAMP ? 0 : 255), 255 };
+                if (v != TRACK_MASK_NONE) memcpy(mask + ((size_t)y * (size_t)w + (size_t)x) * 4, c, 4);
+            }
+        bytes = psd_write_masked("texture", base, mask, w, h, &len);
+    }
+    free(mask), free(own), free(m.marks);
+    if (bytes == NULL) return say(why, why_cap, "%s: there is no texture to make its PSD from", name), 0;
+    char src[1100], gen[1100];
+    track_masks_folders(dir, src, gen, sizeof src);
+    char *cut = strrchr(src, '/');   /* art-source first, where there is one */
+    *cut = '\0';
+    mkdir(src, 0777);
+    *cut = '/';
+    mkdir(src, 0777);
+    snprintf(part, sizeof part, "%s/.%s.psd.part", src, name);
+    snprintf(kept, sizeof kept, "%s/%s.before-masks.psd", src, name);
+    for (int i = 2; access(kept, F_OK) == 0 && i < 100; ++i) snprintf(kept, sizeof kept, "%s/%s.before-masks-%d.psd", src, name, i);
+    FILE *f = fopen(part, "wb");
+    int ok = f != NULL && fwrite(bytes, 1, len, f) == len;
+    if (f != NULL) ok = fclose(f) == 0 && ok;
+    free(bytes);
+    if (ok && had) ok = access(kept, F_OK) != 0 && rename(psd, kept) == 0;
+    if (ok && rename(part, psd) != 0) ok = 0, (void)(had && rename(kept, psd));
+    if (!ok) return remove(part), say(why, why_cap, "cannot write %s", psd), 0;
+    return write_png(dir, name, why, why_cap);
 }
 
 double track_masks_newest_psd(const char *dir)
@@ -270,10 +384,30 @@ int track_masks_generate(const char *dir, const TrackMasks *rows, int *written, 
 {
     *written = 0;
     for (int i = 0; i < rows->count; ++i) {
-        if (rows->row[i].state != TM_NEW && rows->row[i].state != TM_STALE) continue;
-        if (!write_png(dir, rows->row[i].name, why, why_cap)) return 0;
+        const TrackMaskRow *r = &rows->row[i];
+        if (r->state == TM_CARRY) {
+            char why_not[TM_NOTE];
+            *written += track_masks_carry(dir, r->name, NULL, 0, 0, why_not, sizeof why_not);   /* one that cannot be carried stays as it is */
+            continue;
+        }
+        if (r->state != TM_NEW && r->state != TM_STALE) continue;
+        char psd[1100], png[1100];
+        paths(dir, r->name, psd, png, sizeof psd);
+        Marks m = { NULL, 0, 0 };
+        int lamp = 0;
+        char text[TM_NOTE];
+        const int emptied = psd_track_mask(psd, &m.marks, &lamp, &m.w, &m.h, text, sizeof text) && psd_track_marks_count(m.marks, (size_t)m.w * m.h) == 0;
+        free(m.marks);
+        if (emptied) {
+            set_writable(png, 1);
+            if (remove(png) != 0) return say(why, why_cap, "cannot remove %s", png), 0;
+        } else if (!write_png(dir, r->name, why, why_cap)) return 0;
         ++*written;
     }
+    TrackMasks *after = malloc(sizeof *after);   /* big: not on the stack */
+    char why_scan[TM_NOTE];
+    if (after != NULL && track_masks_scan(dir, NULL, 0, after, why_scan, sizeof why_scan)) track_masks_lock(dir, after);
+    free(after);
     return 1;
 }
 
@@ -378,7 +512,7 @@ const char *track_mask_state_text(TrackMaskState s)
     case TM_OK: return "ok";
     case TM_NEW: return "new";
     case TM_STALE: return "stale";
-    case TM_EDITED: return "edited by hand";
+    case TM_CARRY: return "painted in the PNG";
     case TM_PNG_SOURCE: return "PNG is the source";
     case TM_EMPTY: return "no mask painted in the PSD";
     case TM_BAD: return "unreadable PSD";

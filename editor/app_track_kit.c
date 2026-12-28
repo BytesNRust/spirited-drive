@@ -171,7 +171,7 @@ int app_import_build(App *a)
     return 1;
 }
 
-/* The PNGs of every stage's PSDs, also of the stages the panel is not showing; a PNG edited by hand stays. 0 with `why`; *written how many it wrote. */
+/* The PNGs of every stage's PSDs, also of the stages the panel is not showing; a PNG painted by hand is carried into its PSD. 0 with `why`; *written how many it wrote. */
 static int stage_masks(const char *kit, int *written_all, char *why, size_t why_cap)
 {
     static TrackMasks m;   // big: not on the stack; one build at a time
