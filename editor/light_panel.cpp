@@ -108,7 +108,8 @@ void node_row(App *a)
     const bool own = a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT;
     ImGui::TextUnformatted(own || app_live_retouch(a) ? "At node" : "Photo at node");
     ImGui::SameLine();
-    help_marker(own ? "The road node a line added here (brightness, tone, lamp) starts at." : "The road node the car is put at for the photo (the game's TNFS_START_NODE). The photo is the game run headless, a moment after each change.");
+    help_marker(own ? "The road node a line added here (brightness, tone, lamp) starts at."
+                : app_live_retouch(a) ? "The road node the Live view looks at and Drive starts at; a line added here (brightness, tone, lamp) starts there too." : "The road node the car is put at for the photo (the game's TNFS_START_NODE). The photo is the game run headless, a moment after each change.");
     int node = ui.node;
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::SliderInt("##lightnode", &node, 0, last > 0 ? last : 1)) app_light_set_node(a, node);

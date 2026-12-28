@@ -47,8 +47,8 @@ void light_compare_panel(App *a, const ImTextureID photos[LIGHT_COMPARE_SLOTS])
         }
         if (mode != c.mode) app_light_set_compare(a, mode);
         ImGui::SameLine();
-        help_marker("Before: the photo of the files as they are on disk at the photo's node, beside the photo of your changes. Four times: dawn, day, dusk and night at the same "
-                    "node; all four show your changes (the file holds every time). One game run at a time, after the photo of your changes.");
+        help_marker("Before: the photo of the files as they are on disk at the node looked at, to set against your changes. Four times: dawn, day, dusk and night at the same "
+                    "node; all four show your changes (the file holds every time). One game run at a time.");
         if (c.why[0] != '\0') {
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.35f, 0.35f, 1.0f));
             ImGui::TextWrapped("%s", c.why);
