@@ -1,6 +1,7 @@
 /* See wide_dash_kit.h. */
 #include "studio/wide_dash_kit.h"
 
+#include "formats/mod_check.h"
 #include "formats/car_kit_paths.h"
 #include "formats/png.h"
 #include "formats/wide_dash.h"
@@ -16,8 +17,9 @@
 #include <strings.h>
 
 /* what the game reads of a car's wide dash, after its stem (mod_check.c); the first is the picture */
-static const char *const PARTS[] = { ".png", ".txt", "_body.png", "_wiper.png", "_wiper1.png", "_wiper2.png", "_wiper3.png", "_wiper4.png", "_mask.png" };
-enum { PART_COUNT = sizeof PARTS / sizeof PARTS[0], PART_TXT = 1 };
+static const char *const PARTS[] = { ".png", ".txt", "_body.png", "_wiper.png", "_wiper1.png", "_wiper2.png", "_wiper3.png", "_wiper4.png", "_mask.png",
+                                     "_wiper_side.png", "_wiper_top.png" };
+enum { PART_COUNT = sizeof PARTS / sizeof PARTS[0], PART_TXT = 1, PART_DRAWINGS = PART_COUNT - 2 };   /* the last two: the wiper's drawings, small pictures */
 
 /* <kit>/SIMDATA/DASH/<STEM>DH.FSH into `path`, the stem into `stem` */
 static int bank_of(const char *kit, char *path, size_t path_cap, char *stem, size_t cap, ExchangeError *err)
@@ -108,7 +110,12 @@ static int read_parts(const char *png, uint8_t *data[PART_COUNT], size_t len[PAR
         data[i] = fsio_read_file(path, &len[i], err);
         if (data[i] == NULL) return 0;
         uint32_t w = 0, h = 0;
-        if (i != PART_TXT && (png_size(data[i], len[i], &w, &h) != PNG_OK || w != WIDE_DASH_W || h != WIDE_DASH_H)) {
+        if (i >= PART_DRAWINGS) {
+            if (png_size(data[i], len[i], &w, &h) != PNG_OK || w > MOD_WIPER_DRAWING_W || h > MOD_WIPER_DRAWING_H) {
+                exchange_fail(err, "%s is not a PNG of at most %d x %d", path, MOD_WIPER_DRAWING_W, MOD_WIPER_DRAWING_H);
+                return 0;
+            }
+        } else if (i != PART_TXT && (png_size(data[i], len[i], &w, &h) != PNG_OK || w != WIDE_DASH_W || h != WIDE_DASH_H)) {
             exchange_fail(err, "%s is not a %d x %d PNG", path, WIDE_DASH_W, WIDE_DASH_H);
             return 0;
         }
