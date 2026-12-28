@@ -28,6 +28,7 @@ preview "$work/preview-exported.png" || fail "Preview of the car as exported: $(
 
 # 2. The mask changed from outside Studio (an image editor writes the file): the mask view reads it, Studio never writes it, and --mask-rect is refused
 cp "$mask" "$work/mask-before.png"
+chmod -R u+w "$car"/art-generated   # what Studio makes there is read-only; this stands for a change from outside
 python3 -I "$(dirname "$0")/mask_poke.py" "$mask" 142 26 8 5 248 || fail "the outside change of the mask"
 cp "$mask" "$work/mask-poked.png"
 studio "$car" --mask side --frames 8 || fail "mask view of the changed mask: $(cat "$work/log")"
@@ -88,6 +89,7 @@ if [ -r "$orig/SIMDATA/CARFAMS/P911.CFM" ] && [ -d "$data/car_masks/P911" ]; the
     # a view of the car where the top mask shows: in the framed default view the small patch the edit lights is not visible
     studio "$drv" --orbit 30,20 --view night --lights head --preview-tex topv --frames 14 --shot "$work/drv-preview-exported.png" || fail "Preview of the exported 911: $(cat "$work/log")"
     studio "$drv" --game "$tnfs" --cd "$orig" --race-photo --race-png "$work/drv-photo-exported.png" --frames 4 || fail "Race photo of the exported 911: $(cat "$work/log")"
+    chmod -R u+w "$drv"/art-generated   # what Studio makes there is read-only; this stands for a change from outside
     python3 -I "$(dirname "$0")/mask_poke.py" "$dmask" 16 16 48 48 90 || fail "the outside change of the exported 911's mask"
     studio "$drv" --mask topv --frames 8 || fail "mask view on the exported 911: $(cat "$work/log")"
     cmp -s "$dmask" "$data/car_masks/P911/topv_mask.png" && fail "the exported 911's mask is still the game's file"
@@ -103,6 +105,7 @@ if [ -r "$orig/SIMDATA/CARFAMS/P911.CFM" ] && [ -d "$data/car_masks/P911" ]; the
     # Copy to game repo also takes the dash folder: another picture for the kit's dash mask is listed against the repo's data/dash_masks/P911 and written there, the mask of the top view with it
     repo2="$work/repo2"
     mkdir -p "$repo2/car_masks" "$repo2/dash_masks" && cp -R "$data/car_masks/P911" "$repo2/car_masks/P911" && cp -R "$data/dash_masks/P911" "$repo2/dash_masks/P911" || fail "a copy of the repo's 911 masks"
+    chmod -R u+w "$drv"/art-generated   # what Studio makes there is read-only; this stands for a change from outside
     cp "$data/dash_masks/CZR1/dash_mask.png" "$drv/art-generated/dash_masks/dash_mask.png" || fail "another dash for the 911's kit"
     studio "$drv" --port-data "$repo2" --frames 2 --steps repo-ask,print-publish >"$work/log" 2>&1 || fail "Copy to game repo of the 911, the list: $(cat "$work/log")"
     grep -q "^dash_masks/P911: 1 changed, 0 new, 0 missing, 0 unchanged\|^dash_masks/P911: 1 changed, 0 new, 0 missing, 1 unchanged" "$work/log" && grep -q "^changed: dash_mask.png" "$work/log" || fail "the Copy to game repo window does not list the dash: $(cat "$work/log")"
@@ -128,6 +131,7 @@ if [ -r "$orig/SIMDATA/CARFAMS/LDIABL.CFM" ] && [ -d "$data/car_masks/$ldir" ] &
     dia=$(ls -d "$work"/cars/*iab* 2>/dev/null | head -n 1)
     [ -f "$dia/mod.ini" ] || { fail "the Diablo's export is not a kit: $(ls "$work/cars")"; exit "$failures"; }
     mkdir -p "$repo3/data/car_masks" "$repo3/data/dash_masks" "$repo3/core/formats" && cp -R "$data/car_masks/$ldir" "$repo3/data/car_masks/$ldir" && cp -R "$data/dash_masks/LDIABL" "$repo3/data/dash_masks/LDIABL" && cp "$data/../core/formats/car_paint.c" "$repo3/core/formats/car_paint.c" || fail "a copy of the repo for the Diablo"
+    chmod -R u+w "$dia"/art-generated   # what Studio makes there is read-only; this stands for a change from outside
     cp "$data/dash_masks/CZR1/dash_mask.png" "$dia/art-generated/dash_masks/dash_mask.png" || fail "another dash for the Diablo's kit"
     # the card we kept lists 8 colours (the game's table holds up to 8 now): give the kit 6, and Copy writes them
     sed -i.bak "s/^paints=.*/paints=A:101010,B:202020,C:303030,D:404040,E:505050,F:606060/" "$dia/mod.ini" || fail "six colours on the Diablo's card"

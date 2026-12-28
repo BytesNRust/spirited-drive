@@ -72,7 +72,7 @@ kit=$(ls -d "$work"/ws/cars/* | head -n 1)
 [ -d "$work/ws/tweaks/wagon-tweak/car_masks/Wagon" ] || fail "Wagon: no car_masks/Wagon in its tweak"
 [ ! -f "$work/ws/tweaks/wagon-tweak/studio/paints.txt" ] || fail "a traffic car's tweak has colors"
 m=$(ls -S "$kit/art-generated/car_masks"/*_mask.png 2>/dev/null | head -n 1)
-[ -n "$m" ] && python3 -I "$here/mask_poke.py" "$m" 30 30 20 20 200
+[ -n "$m" ] && chmod u+w "$m" && python3 -I "$here/mask_poke.py" "$m" 30 30 20 20 200
 studio $opts --frames 4 --steps tweak-open-row:Wagon,tweak-status,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Wagon apply: $(tail -3 "$work/log")"
 grep -q 'changed' "$work/log" || fail "Wagon: the retouched mask is not listed as changed: $(grep -A4 '^tweak wagon' "$work/log")"
 diff -rq "$repo/data/car_masks/Wagon" "$work/r/data/car_masks/Wagon" >/dev/null 2>&1 && fail "Wagon: Apply changed nothing in the repo"
@@ -97,7 +97,7 @@ grep -q '{ 9, 9, 9 }' "$work/r/core/formats/car_paint.c" || fail "the Diablo's c
 # all or nothing: a mask that cannot be written (its folder in the repo is read-only) after the colors, and the repo is as it was, the table included
 dia=$(ls -d "$work"/ws/cars/* | grep -i diabl | head -n 1)
 m=$(ls -S "$dia/art-generated/car_masks"/*_mask.png 2>/dev/null | head -n 1)
-[ -n "$m" ] && python3 -I "$here/mask_poke.py" "$m" 40 40 20 20 200
+[ -n "$m" ] && chmod u+w "$m" && python3 -I "$here/mask_poke.py" "$m" 40 40 20 20 200
 # can this system make a folder unwritable for us? Not as root, and not through MSYS2 on Windows (NTFS ignores the mode bits): the refusal cases below are skipped there, said, not failed
 readonly_works() {
     chmod a-w "$1" || return 1

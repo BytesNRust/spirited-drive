@@ -36,6 +36,7 @@ preview "$work/preview-before.png" || fail "Open and Preview of the kit: $(cat "
 
 # 3. The kit's flat mask file changed from outside Studio, and the mask view reads it without writing it
 cp "$mask" "$work/mask-before.png"
+chmod -R u+w "$kit"/art-generated   # what Studio makes there is read-only; this stands for a change from outside
 python3 -I "$(dirname "$0")/mask_poke.py" "$mask" 40 40 8 8 90 || fail "the outside change of the mask"
 cp "$mask" "$work/mask-poked.png"
 studio "$kit" --mask frnt --frames 8 || fail "mask view: $(cat "$work/log")"
@@ -50,6 +51,7 @@ cmp -s "$work/preview-before.png" "$work/preview-after.png" && fail "the Preview
 studio "$kit" --steps check --frames 4 || fail "Check on the kit: $(cat "$work/log")"
 grep -q "^check: checked: 0 errors, 0 warnings" "$work/log" || fail "Check found something in a good kit: $(cat "$work/log")"
 grep -q "^problems=0$" "$kit/studio/check.ini" || fail "a clean Check is not recorded for the Library: $(cat "$kit/studio/check.ini" 2>&1)"
+chmod -R u+w "$kit"/art-generated   # what Studio makes there is read-only; this stands for a change from outside
 cp "$mask" "$kit/art-generated/car_masks/zzzz_mask.png"
 studio "$kit" --steps check --frames 4 || fail "Check on a kit with a mask of no texture: $(cat "$work/log")"
 grep -q "^check warning: zzzz_mask.png has no texture zzzz" "$work/log" && grep -q "^check: checked: 0 errors, 1 warning" "$work/log" || fail "Check does not list the mask of no texture: $(cat "$work/log")"
