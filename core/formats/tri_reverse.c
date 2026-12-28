@@ -51,6 +51,7 @@ static void turn_node(uint8_t *n, const uint8_t *next, int strip_property)
 {
     swap_bytes(n + 0, n + 1);   /* verges */
     swap_bytes(n + 2, n + 3);   /* barriers */
+    swap_bytes(n + 0x22, n + 0x23);   /* a solid median's sides */
     for (int i = 4; i < 7; i++) n[i] = swap_nibbles(n[i]);
     /* the slope and the heading are those of the way to the next node (the file's values are that, to a unit) */
     if (strip_property) n[PROPERTY] = next[PROPERTY];   /* the strip's tunnel, LOD and sound byte goes with the strip, as the slope does */

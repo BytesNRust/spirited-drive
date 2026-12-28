@@ -2,6 +2,7 @@
 
 #include "game/race/ai_grip.h"
 #include "game/race/ai_lanes.h"
+#include "game/race/car_walls.h"
 #include "game/race/pursuit.h"
 
 #include "game/sys/fixed_math.h"
@@ -23,6 +24,7 @@ enum {
     LANE_ACCEL_COP = 0x2aaa,
     SLIDE_FULL_RACER = 0x64,
     SLIDE_FULL_OTHER = 0xa0,
+    MEDIAN_AHEAD = 8,             /* port: nodes ahead a solid median is steered round (about 50 m) */
     PHYSICS_COP_WATCH = 2,        /* car +0x512 of the first car: the models that switch the catch-up off or on */
     PHYSICS_DRIVING = 3,
     PHYSICS_NO_CATCH_UP = 4,
@@ -302,7 +304,9 @@ void ai_drive(Car *car, RaceState *race, int32_t countdown)
     const int32_t speed = abs32(car->ai_speed);
 
     /* the lane: steer for the target distance from the centre */
-    const int32_t error = car->ai_target_lateral - car->road_lateral;
+    const TriNode ahead = race_node(race, car->node + (car->flags_175 & CAR_BACKWARDS ? -MEDIAN_AHEAD : MEDIAN_AHEAD));
+    const int32_t target = car_median_clear(&ahead, car_median_clear(&here, car->ai_target_lateral, car->body_extent_a), car->body_extent_a);   /* port */
+    const int32_t error = target - car->road_lateral;
     const int32_t slot = ai_lane_slot(race, car, &here);
     const int32_t lanes = here.flags[0] & 0xf;
     int steer_lane = slot == 3 - (here.flags[0] >> 4 & 0xf) || slot == lanes + LANE_SLOT_RIGHT;

@@ -90,6 +90,9 @@ struct Nfs2Dress {
     double kerb_m;      /* an object may stand this far inside the verges */
     double under_m;     /* what stands lower than this over the road is left out; 0: NFS2_UNDER_M */
     double median_m;    /* and this near the road's middle, on a median; 0: none does */
+    int solid_median;   /* High Stakes: the median's pillars stop the car */
+    uint16_t *median;   /* one a road node, the solid strip (nfs2_median_strip); NULL: none */
+    int median_nodes;
     uint8_t *sky;   /* the track's own horizon, SKY_WIDTH x SKY_HEIGHT RGBA; NULL: the donor's sky stays */
     int (*load)(const Nfs2Pictures *, unsigned, uint32_t *, uint32_t *, uint8_t **, ExchangeError *);   /* a table number's picture */
     Picture *pictures;   /* by the table's index, then each again as the outward side wears it (ground_picture) */
@@ -463,7 +466,8 @@ static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, Exchang
             for (int k = 0; k < 3; ++k) middle[i][k] -= d->start[k];
     }
     if (ok) {
-        int kept = 0;
+        int kept = 0, pillar_count = 0;
+        Nfs2Pillar *pillars = d->solid_median ? malloc(((size_t)d->objects.placement_count + 1) * sizeof *pillars) : NULL;
         nfs2_narrow(road, count, d->kerb_m);
         for (int i = 0; i < d->objects.placement_count; ++i) {
             Nfs2Placement p = d->objects.placements[i];
@@ -471,9 +475,16 @@ static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, Exchang
             const Nfs2Shape *const shape = &d->objects.shapes[p.shape];
             if (nfs2_stays(shape, p.anchor, p.position, road, count, d->median_m, d->under_m > 0 ? d->under_m : NFS2_UNDER_M, d->ceilings))
                 d->objects.placements[kept++] = p;
+            if (pillars != NULL && nfs2_pillar(shape, p.position, road, count, d->median_m, &pillars[pillar_count])) ++pillar_count;
         }
         d->objects.placement_count = kept;
-        ok = nfs2_join(&d->objects, err) && nfs2_split_fences(&d->objects, err)
+        if (d->solid_median) {
+            d->median = calloc((size_t)count, sizeof *d->median);
+            if (pillars == NULL || d->median == NULL) ok = 0, exchange_fail(err, "out of memory");
+            else nfs2_median_strip(pillars, pillar_count, d->median, d->median_nodes = count);
+        }
+        free(pillars);
+        ok = ok && nfs2_join(&d->objects, err) && nfs2_split_fences(&d->objects, err)
              && (!d->ceilings || nfs2_stretch(&d->objects, (const double (*)[3])middle, count, err))
              && nfs2_pick(&d->objects, (const double (*)[3])middle, count, MODELS_MOST, BILLBOARDS_MOST, &d->pick, err);
     }
@@ -562,6 +573,10 @@ static int place_objects(void *context, uint8_t **tri, size_t *size, ExchangeErr
     printf("scenery: %d objects stand, %d left out\n", count, d->pick.chosen_count + d->pick.left_out - count);
     track_scenery_farther_first(items, aside, count);
     const int ok = track_scenery_place(*tri, *size, items, count, pictures, d->billboard_count + d->models_fit, err);
+    for (int i = 0; ok && i < d->median_nodes; ++i) {
+        uint8_t *const at = *tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE + 0x22;
+        at[0] = (uint8_t)d->median[i], at[1] = (uint8_t)(d->median[i] >> 8);
+    }
     free(items), free(aside);
     return ok;
 }
@@ -785,6 +800,7 @@ void nfs2_dress_free(Nfs2Dress *d)
     free(d->pictures);
     free(d->painted);
     free(d->walled);
+    free(d->median);
     nfs3_marks_free(d->marks);
     nfs2_pictures_free(&d->line_art);
     for (int i = 0; i < d->model_count; ++i) free(d->models[i].pair);
@@ -986,7 +1002,7 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
     if (ok) {
         d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture_at;
         d->lit = surface != NULL;   /* as NFS III: the blocks' vertices carry their baked light */
-        d->kerb_m = HS_KERB_M, d->median_m = NFS2_HS_MEDIAN_M, d->ceilings = 1, d->kerbs = 1;
+        d->kerb_m = HS_KERB_M, d->median_m = NFS2_HS_MEDIAN_M, d->solid_median = 1, d->ceilings = 1, d->kerbs = 1;
         d->under_m = NFS2_HS_UNDER_M;
         d->number_count = most;
         d->numbers = malloc(((size_t)most + 1) * sizeof *d->numbers);

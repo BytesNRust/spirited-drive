@@ -243,6 +243,34 @@ static void test_a_thing_on_the_median(void)
     CHECK_EQ_INT(nfs2_on_road(&bridge, middle, road, 20, NFS2_HS_UNDER_M), 0);
 }
 
+/* a median with pillars is solid: each pillar gives the strip its sides, and the ground between two near ones is solid too; a post or a far pillar makes none */
+static void test_a_median_with_pillars_is_a_solid_strip(void)
+{
+    Nfs2Node road[100];
+    for (int i = 0; i < 100; ++i) road[i] = (Nfs2Node){ { 0, 0, 10 * i }, { 1, 0 }, 6, 6 };
+    Nfs2Polygon one[] = { { 1, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
+    static float column[4][3] = { { -3, 12, 0 }, { 0, 12, 0 }, { 0, 0, 0 }, { -3, 0, 0 } };
+    static float post[4][3] = { { -0.2f, 6, 0 }, { 0.2f, 6, 0 }, { 0.2f, 0, 0 }, { -0.2f, 0, 0 } };
+    static float barrel[4][3] = { { -2, 1.4f, 0 }, { 0, 1.4f, 0 }, { 0, 0, 0 }, { -2, 0, 0 } };
+    const Nfs2Shape pillar = { column, one, 4, 1 }, thin = { post, one, 4, 1 }, low = { barrel, one, 4, 1 };
+    const double at20[3] = { 0, 0, 200 }, at26[3] = { 3, 0, 260 }, at80[3] = { 0, 0, 800 };
+    Nfs2Pillar found[3];
+    CHECK(!nfs2_pillar(&thin, at20, road, 100, NFS2_HS_MEDIAN_M, &found[0]));
+    CHECK(!nfs2_pillar(&low, at20, road, 100, NFS2_HS_MEDIAN_M, &found[0]));
+    CHECK(nfs2_pillar(&pillar, at80, road, 100, NFS2_HS_MEDIAN_M, &found[0]));
+    CHECK(nfs2_pillar(&pillar, at26, road, 100, NFS2_HS_MEDIAN_M, &found[1]));   /* its other side of the middle */
+    CHECK(nfs2_pillar(&pillar, at20, road, 100, NFS2_HS_MEDIAN_M, &found[2]));
+    uint16_t strip[100] = { 0 };
+    nfs2_median_strip(found, 3, strip, 100);
+    CHECK_EQ_INT(strip[20], 24 | 24 << 8);   /* 3 m to each side, in eighths: the two sides of the stretch */
+    CHECK_EQ_INT(strip[23], 24 | 24 << 8);
+    CHECK_EQ_INT(strip[27], 24 | 24 << 8);   /* a node past its ends */
+    CHECK_EQ_INT(strip[19], 24 | 24 << 8);
+    CHECK_EQ_INT(strip[50], 0);              /* too far from the next to be one median */
+    CHECK_EQ_INT(strip[80], 24);             /* a lone pillar: left of the middle only */
+    CHECK_EQ_INT(strip[83], 0);
+}
+
 static void stripes(uint8_t *rgba, int across, const uint8_t a[3], const uint8_t b[3])
 {
     for (int y = 0; y < 16; ++y)
@@ -288,6 +316,7 @@ int main(void)
     test_the_road_is_narrowed();
     test_faces_back_to_back_have_one_side();
     test_a_thing_on_the_median();
+    test_a_median_with_pillars_is_a_solid_strip();
     test_a_kerb_is_known_by_its_stripes();
     return TEST_REPORT();
 }

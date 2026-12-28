@@ -52,4 +52,16 @@ int nfs2_stays(const Nfs2Shape *shape, int anchor, const double *position, const
 /* 1 when the whole shape stands on the ground within `half_m` of the road's middle: what a median carries */
 int nfs2_on_median(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count, double half_m);
 
+/* a pillar of a median: the road node it stands at and how far it reaches from the middle, metres, right positive */
+typedef struct {
+    int node;
+    double low, high;
+} Nfs2Pillar;
+/* 1 and *out when the shape is a pillar standing on a median: on it (nfs2_on_median), tall and thick enough to stop a car */
+int nfs2_pillar(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count, double half_m, Nfs2Pillar *out);
+/* Fills `strip` (`count` nodes of a road that may close on itself, zeroed) with the solid median the pillars make, a node's low byte the eighths of a metre it
+ * reaches left of the middle and its high byte right (tri_median_left): pillars near one another are one stretch, as wide as its widest on each side, and a node more at each end.
+ * `pillars` is reordered. */
+void nfs2_median_strip(Nfs2Pillar *pillars, int n, uint16_t *strip, int count);
+
 #endif
