@@ -75,6 +75,35 @@ static void test_redrawn(const char *kit)
     free(out);
 }
 
+/* the stretch drawn from the plan: written whole segments, taken back and made again by Undo, refused without a change */
+static void test_drawn_from_the_plan(const char *kit)
+{
+    static KitPlan drawn;
+    KitRoadHistory history = { 0 };
+    remove((snprintf(path, sizeof path, "%s/stage1/%s", kit, KIT_RESHAPE_FILE), path));
+    remove((snprintf(path, sizeof path, "%s/stage1/%s", kit, KIT_REDRAW_FILE), path));
+    const double through[1][2] = { { 40, 120 } };
+    CHECK(kit_redraw_set(kit, 1, 5, 33, through, 1, &history, why, sizeof why));
+    CHECK(kit_plan_load(kit, 1, &drawn, why, sizeof why) && drawn.redraws == 1 && drawn.redraw[0].first == 4 && drawn.redraw[0].last == 36);
+
+    CHECK(kit_road_step(&history, 0, why, sizeof why));
+    CHECK(kit_plan_load(kit, 1, &drawn, why, sizeof why) && drawn.redraws == 0);
+    CHECK(kit_road_step(&history, 1, why, sizeof why));
+    CHECK(kit_plan_load(kit, 1, &drawn, why, sizeof why) && drawn.redraws == 1);
+
+    CHECK(!kit_redraw_set(kit, 1, 40, 48, through, 1, &history, why, sizeof why) && why[0] != '\0');   /* too short to draw anew */
+    CHECK(kit_plan_load(kit, 1, &drawn, why, sizeof why) && drawn.redraws == 1);
+
+    const double other[1][2] = { { 60, 120 } };   /* the same stretch drawn again takes its place */
+    CHECK(kit_redraw_set(kit, 1, 4, 36, other, 1, &history, why, sizeof why));
+    CHECK(kit_plan_load(kit, 1, &drawn, why, sizeof why) && drawn.redraws == 1);
+
+    CHECK(!kit_redraw_remove(kit, 1, 100, 120, &history, why, sizeof why));
+    CHECK(kit_redraw_remove(kit, 1, 20, 20, &history, why, sizeof why));
+    CHECK(kit_plan_load(kit, 1, &drawn, why, sizeof why) && drawn.redraws == 0);
+    kit_road_history_free(&history);
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 2);
@@ -206,5 +235,6 @@ int main(int argc, char **argv)
     CHECK(kit_reshape_built_node(&list, 150, 400, &built) == 120);   /* cut: the road goes on at the join */
     CHECK(kit_reshape_built_node(&list, 399, 400, &built) == 319);
     test_redrawn(kit);
+    test_drawn_from_the_plan(kit);
     return TEST_REPORT();
 }

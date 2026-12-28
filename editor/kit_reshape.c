@@ -176,6 +176,108 @@ int kit_reshape_drag(const char *kit, int stage, int first, int at, int last, do
     return kit_reshape_edit(kit, stage, &by, history, why, cap);
 }
 
+/* the stage's redraw.tsv and its text (malloc'd; a comment alone when there is no file) */
+static char *read_redraws(const char *kit, int stage, char *path, size_t path_cap, RoadRedrawList *list, size_t *len, char *why, size_t cap)
+{
+    static const char NONE[] = "# redraw FIRST LAST X Z ...\n";
+    char rel[64], found[PATH_MAX];
+    ExchangeError err = { { 0 } };
+    snprintf(rel, sizeof rel, "stage%d/%s", stage, KIT_REDRAW_FILE);
+    char *text = NULL;
+    if (fsio_find_ci(kit, rel, found, sizeof found)) {
+        snprintf(path, path_cap, "%s", found);
+        text = (char *)fsio_read_file(path, len, &err);
+    } else {
+        snprintf(path, path_cap, "%s/%s", kit, rel);
+        if ((text = strdup(NONE)) != NULL) *len = strlen(NONE);
+    }
+    if (text != NULL && road_redraw_parse(text, *len, list, &err)) return text;
+    snprintf(why, cap, "stage%d/%s: %s", stage, KIT_REDRAW_FILE, err.message[0] != '\0' ? err.message : "out of memory");
+    free(text);
+    return NULL;
+}
+
+/* 1 when the road the build makes takes `list`: over the tables' road with the reshape list's moves, cuts and repeats */
+static int redraws_build(const char *kit, int stage, const RoadRedrawList *list, ExchangeError *err)
+{
+    uint8_t *road = NULL;
+    size_t size = 0, len = 0;
+    char path[PATH_MAX], why[256];
+    RoadReshapeList moves = { 0 };
+    RoadReshapeReport report;
+    int added[ROAD_REDRAWS_MAX];
+    char *const text = read_list(kit, stage, path, sizeof path, &moves, &len, why, sizeof why);
+    if (text == NULL) return exchange_fail(err, "%s", why), 0;
+    free(text);
+    const int ok = track_kit_road(kit, stage, &road, &size, err) && road_reshape_apply(road, size, &moves, NULL, &report, err) &&
+                   road_redraw_apply(&road, &size, list, &moves, added, err);
+    free(road);
+    return ok;
+}
+
+/* `list` written over the file, one step for Undo, if the road it makes builds; `before` is freed or kept by the history */
+static int keep_redraws(const char *kit, int stage, const char *path, const RoadRedrawList *list, char *before, size_t len, KitRoadHistory *history, char *why, size_t cap)
+{
+    enum { CAP = ROAD_REDRAWS_MAX * (32 + ROAD_REDRAW_POINTS_MAX * 32) };
+    ExchangeError err = { { 0 } };
+    char *const after = malloc(CAP), *const kept = strdup(path);
+    size_t after_len = 0;
+    if (after != NULL) after_len = list->count > 0 ? road_redraw_format(list, after, CAP) : (size_t)snprintf(after, CAP, "# redraw FIRST LAST X Z ...\n");
+    RoadRedrawList read;
+    /* the file as it will be read: two stretches that overlap are refused there */
+    const int ok = after_len > 0 && kept != NULL && road_redraw_parse(after, after_len, &read, &err) && redraws_build(kit, stage, &read, &err) &&
+                   fsio_write_file(path, (const uint8_t *)after, after_len, 1, &err);
+    if (!ok) {
+        snprintf(why, cap, "%s", err.message[0] != '\0' ? err.message : "out of memory");
+        free(before);
+        free(after);
+        free(kept);
+        return 0;
+    }
+    kit_road_remember(history, (KitRoadStep){ kept, (uint8_t *)before, (uint8_t *)after, len, after_len });
+    return 1;
+}
+
+int kit_redraw_set(const char *kit, int stage, int first, int last, const double (*through)[2], int count, KitRoadHistory *history, char *why, size_t cap)
+{
+    if (count < 0 || count > ROAD_REDRAW_POINTS_MAX) return snprintf(why, cap, "a stretch takes %d points at most", ROAD_REDRAW_POINTS_MAX), 0;
+    char path[PATH_MAX];
+    size_t len = 0;
+    RoadRedrawList list;
+    char *const before = read_redraws(kit, stage, path, sizeof path, &list, &len, why, cap);
+    if (before == NULL) return 0;
+    RoadRedraw by = { .first = first / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT, .last = (last + TRI_NODES_PER_SEGMENT - 1) / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT,
+                      .count = count };
+    for (int i = 0; i < count; ++i) by.through[i].x = through[i][0], by.through[i].z = through[i][1];
+    int at = 0;
+    while (at < list.count && (list.redraw[at].first != by.first || list.redraw[at].last != by.last)) ++at;
+    if (at == ROAD_REDRAWS_MAX) {
+        free(before);
+        return snprintf(why, cap, "a stage holds %d redrawn stretches at most", ROAD_REDRAWS_MAX), 0;
+    }
+    list.redraw[at] = by;
+    if (at == list.count) ++list.count;
+    return keep_redraws(kit, stage, path, &list, before, len, history, why, cap);
+}
+
+int kit_redraw_remove(const char *kit, int stage, int first, int last, KitRoadHistory *history, char *why, size_t cap)
+{
+    char path[PATH_MAX];
+    size_t len = 0;
+    RoadRedrawList list;
+    char *const before = read_redraws(kit, stage, path, sizeof path, &list, &len, why, cap);
+    if (before == NULL) return 0;
+    int left = 0;
+    for (int i = 0; i < list.count; ++i)
+        if (first >= list.redraw[i].last || last <= list.redraw[i].first) list.redraw[left++] = list.redraw[i];
+    if (left == list.count) {
+        free(before);
+        return snprintf(why, cap, "none of these nodes are drawn anew"), 0;
+    }
+    list.count = left;
+    return keep_redraws(kit, stage, path, &list, before, len, history, why, cap);
+}
+
 int kit_redraw_apply(const char *kit, int stage, uint8_t **tri, size_t *size, RoadReshapeList *splices, KitNumbering *numbering, char *why, size_t cap)
 {
     char rel[64], path[PATH_MAX];
