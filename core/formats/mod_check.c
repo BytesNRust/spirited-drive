@@ -173,7 +173,8 @@ static int changes_the_race(const char *rel, const Parts *p)
 /* whether `rel` is one of the wide dash's files of the car `stem`, any case: the names the game reads */
 static int wide_dash_file(const char *stem, const char *rel)
 {
-    static const char *const AFTER[] = { ".png", ".txt", "_body.png", "_wiper.png", "_wiper1.png", "_wiper2.png", "_wiper3.png", "_wiper4.png", "_mask.png" };
+    static const char *const AFTER[] = { ".png", ".txt", "_body.png", "_wiper.png", "_wiper1.png", "_wiper2.png", "_wiper3.png", "_wiper4.png", "_mask.png",
+                                         "_wiper_side.png", "_wiper_top.png" };
     const size_t dir = strlen("dash_wide/"), n = strlen(stem);
     if (strlen(rel) < dir + n || strncasecmp(rel, "dash_wide/", dir) != 0 || strncasecmp(rel + dir, stem, n) != 0) return 0;
     for (size_t i = 0; i < sizeof AFTER / sizeof AFTER[0]; i++)
@@ -392,6 +393,13 @@ static int names_ok(const ZipArchive *z, ModCheck *c, char (*rels)[ZIP_NAME_MAX 
     return 1;
 }
 
+/* a wide dash's wiper drawing, <stem>_wiper_side.png or _top.png: a small picture of the arm and blade, not a screen of the dash */
+static int wiper_drawing(const char *rel)
+{
+    const size_t n = strlen(rel);
+    return (n > 15 && strcasecmp(rel + n - 15, "_wiper_side.png") == 0) || (n > 14 && strcasecmp(rel + n - 14, "_wiper_top.png") == 0);
+}
+
 /* every picture's size read from its header before any is unpacked and read: each within its limit, all of them within the total */
 static int pictures_ok(const ZipArchive *z, const ModCheck *c, char (*rels)[ZIP_NAME_MAX + 1], const int *kinds, char *why, size_t cap)
 {
@@ -412,7 +420,10 @@ static int pictures_ok(const ZipArchive *z, const ModCheck *c, char (*rels)[ZIP_
         if (c->info.type == MOD_TYPE_TRACK && strcmp(rels[i], "card.png") == 0 && (w != MOD_TRACK_CARD_W || h != MOD_TRACK_CARD_H))
             return refuse(why, cap, "card.png is %u x %u, not %d x %d", (unsigned)w, (unsigned)h, MOD_TRACK_CARD_W, MOD_TRACK_CARD_H);
         const int wide = parts_of(rels[i]).count == 2 && is(parts_of(rels[i]).first, "dash_wide");
-        if (wide && (w != MOD_WIDE_DASH_W || h != MOD_WIDE_DASH_H))
+        if (wide && wiper_drawing(rels[i])) {
+            if (w > MOD_WIPER_DRAWING_W || h > MOD_WIPER_DRAWING_H)
+                return refuse(why, cap, "%s is larger than %d x %d", rels[i], MOD_WIPER_DRAWING_W, MOD_WIPER_DRAWING_H);
+        } else if (wide && (w != MOD_WIDE_DASH_W || h != MOD_WIDE_DASH_H))
             return refuse(why, cap, "%s is %u x %u, not %d x %d", rels[i], (unsigned)w, (unsigned)h, MOD_WIDE_DASH_W, MOD_WIDE_DASH_H);
         if (!wide && (w > MOD_PNG_MAX_SIDE || h > MOD_PNG_MAX_SIDE)) return refuse(why, cap, "%s is larger than %d x %d", rels[i], MOD_PNG_MAX_SIDE, MOD_PNG_MAX_SIDE);
         total += (uint64_t)w * h;

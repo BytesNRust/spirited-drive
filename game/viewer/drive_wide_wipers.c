@@ -19,6 +19,7 @@
 #include "viewer/wiper_art.h"
 #include "game/viewer/screen_layout.h"
 #include "game/platform/platform.h"
+#include "game/sys/data_path.h"
 #include "viewer/ported_view.h"
 #include "game/race/tach_dim.h"
 #include "game/race/wheel_front.h"
@@ -99,17 +100,17 @@ static void wiper_nose_frame(int width)
 }
 
 /* a file of the player's dash_wide folder; 0: the path does not fit or there is none */
-static uint8_t *own_file(const char *user, const char *end, size_t *size)
+static uint8_t *own_file(const char *folder, const char *end, size_t *size)
 {
     char path[1100];
-    if (snprintf(path, sizeof path, "%sdash_wide/%s%s", user, drive_hud.dash_stem, end) >= (int)sizeof path) return NULL;
+    if (snprintf(path, sizeof path, "%s%s%s", folder, drive_hud.dash_stem, end) >= (int)sizeof path) return NULL;
     return platform_read_data_file(path, size);
 }
 
-static int own_picture(WiperPicture *p, const char *user, const char *end)
+static int own_picture(WiperPicture *p, const char *folder, const char *end)
 {
     size_t size = 0;
-    uint8_t *const data = own_file(user, end, &size);
+    uint8_t *const data = own_file(folder, end, &size);
     if (data == NULL) return 0;
     const int ok = wiper_art_picture(p, data, size);
     if (!ok) fprintf(stderr, "wipers: %s%s is not a picture of at most %d x %d\n", drive_hud.dash_stem, end, WIPER_ART_MOST_W, WIPER_ART_MOST_H);
@@ -117,8 +118,40 @@ static int own_picture(WiperPicture *p, const char *user, const char *end)
     return ok;
 }
 
-/* port (wipers, BYTES-482 prototype): the drawings of the player's folder for the car on screen, read once per dash, placed on a frame `width` wide;
- * NULL with none. No game file has them, so nobody sees them unless they put them there. */
+/* the points and the drawings of one folder; 0 unless its text has a wiper line and it has the side drawing */
+static int own_folder(WiperArt *art, WiperPoints *points, const char *folder)
+{
+    size_t size = 0;
+    uint8_t *const text = own_file(folder, ".txt", &size);
+    if (text == NULL) return 0;
+    const int count = wiper_art_points_read((const char *)text, size, points);
+    platform_free_file(text);
+    if (count == 0 || !own_picture(&art->side, folder, "_wiper_side.png")) return 0;
+    (void)own_picture(&art->top, folder, "_wiper_top.png");
+    return count;
+}
+
+/* the player's dash_wide folder, else a mod's, else the game's data (with a mod's dash, not the game's: its points are for the other art), as drive_wide_dash.c picks the wide art */
+static int own_find(WiperArt *art, WiperPoints *points)
+{
+    char user[1024], folder[1100], name[96], found[DATA_PATH_CANDIDATES][DATA_PATH_MAX];
+    if (platform_user_dir(user, sizeof user) && snprintf(folder, sizeof folder, "%sdash_wide/", user) < (int)sizeof folder) {
+        const int count = own_folder(art, points, folder);
+        if (count > 0) return count;
+    }
+    snprintf(name, sizeof name, "dash_wide/%s.txt", drive_hud.dash_stem);
+    (void)data_path_candidates(name, found);
+    for (int i = 0; i < (drive_dash_from_mod() ? 1 : DATA_PATH_CANDIDATES); i++) {   /* the first is the mods' */
+        if (found[i][0] == '\0' || !data_path_exists(found[i])) continue;
+        snprintf(folder, sizeof folder, "%.*s", (int)(strlen(found[i]) - strlen(drive_hud.dash_stem) - strlen(".txt")), found[i]);
+        const int count = own_folder(art, points, folder);
+        if (count > 0) return count;
+    }
+    return 0;
+}
+
+/* port (wipers, BYTES-482 prototype): the drawings for the car on screen, read once per dash, placed on a frame `width` wide; NULL with none. No game file has them yet, so nobody sees them unless
+ * they or a mod put them there. */
 static WiperArt *own_wipers(int width, int drop)
 {
     static WiperArt art;
@@ -128,16 +161,7 @@ static WiperArt *own_wipers(int width, int drop)
     if (read_for != drive_hud.dash_serial) {
         read_for = drive_hud.dash_serial;
         wiper_art_free(&art);
-        count = 0;
-        char user[1024];
-        size_t size = 0;
-        uint8_t *const text = platform_user_dir(user, sizeof user) ? own_file(user, ".txt", &size) : NULL;
-        if (text != NULL) {
-            count = wiper_art_points_read((const char *)text, size, points);
-            platform_free_file(text);
-            if (count > 0 && !own_picture(&art.side, user, "_wiper_side.png")) count = 0;
-            if (count > 0) (void)own_picture(&art.top, user, "_wiper_top.png");
-        }
+        count = own_find(&art, points);
     }
     if (count == 0) return NULL;
     wiper_art_place(&art, points, count, width, drop);
