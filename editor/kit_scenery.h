@@ -34,6 +34,7 @@ typedef struct {
     size_t file_size;
     uint8_t *tri;      /* the stage's road as built */
     size_t size;
+    uint32_t base_objects;   /* the art's own objects: a model added to the kit is numbered from there */
     Tri view;          /* into `tri` */
     int room;          /* the most records it takes */
     int count;
@@ -61,6 +62,12 @@ int kit_scenery_commit(KitScenery *s, KitRoadHistory *history, char *why, size_t
 /* A model of the author's own (an OBJ and its pictures) as a new kind of stage `stage` (studio/track_kit_object.h), the road's table change kept as
  * a step of `history`: the kind, or -1 with `why`. */
 int kit_scenery_add_model(const char *kit, int stage, const char *obj_path, KitRoadHistory *history, char *why, size_t cap);
+
+/* 1 when kind `descriptor` shows a model added to the kit; and how many objects are of the kind */
+int kit_scenery_own_model(const KitScenery *s, int descriptor);
+int kit_scenery_uses(const KitScenery *s, int descriptor);
+/* The added model of kind `descriptor` out of the road (studio/track_kit_object.h), a step of `history`: 1, or 0 with `why`. */
+int kit_scenery_take_out(const char *kit, int stage, int descriptor, KitRoadHistory *history, char *why, size_t cap);
 
 #ifdef __cplusplus
 }

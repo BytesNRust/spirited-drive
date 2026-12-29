@@ -67,6 +67,18 @@ void picked(App *a, const KitScenery &s)
     ui_probe("kit_remove");
 }
 
+void take_out(App *a, const KitScenery &s)
+{
+    if (!kit_scenery_own_model(&s, a->kit_kind)) return;
+    const int uses = kit_scenery_uses(&s, a->kit_kind);
+    ImGui::BeginDisabled(uses > 0);
+    if (ImGui::Button("Take out the model")) app_kit_scenery_take_out(a, a->kit_kind);
+    ui_probe("kit_take_out");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    help_marker(uses > 0 ? "Objects of the track are of this kind: remove them first." : "The model you added leaves the track. Undo brings it back.");
+}
+
 void add_model(App *a)
 {
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
@@ -107,6 +119,7 @@ void kit_scenery_panel(App *a)
             if (number("New object's kind", "kit_new_kind", (float)a->kit_kind, &typed, "%.0f")) a->kit_kind = whole(typed, 0, (int)s->view.descriptor_count - 1);
             ImGui::SameLine();
             ImGui::Text("(%s)", kind_word(*s, a->kit_kind));
+            take_out(a, *s);
             add_model(a);
             ImGui::Separator();
             picked(a, *s);

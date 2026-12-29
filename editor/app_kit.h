@@ -32,6 +32,7 @@ const KitScenery *app_kit_scenery(App *a);
 void app_kit_scenery_select(App *a, int i, int centre);   /* centre: the plan goes to it */
 /* Each writes the stage's table at once, as a step of Undo. 0 with why in the status. */
 int app_kit_scenery_add(App *a, double x, double z);
+int app_kit_scenery_take_out(App *a, int kind);   /* an added model that no object is of */
 int app_kit_scenery_add_model(App *a);   /* a->kit_obj as a new kind, then the one to place */
 int app_kit_scenery_move(App *a, int i, double x, double z);
 int app_kit_scenery_copy(App *a, int i);

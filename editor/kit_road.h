@@ -41,6 +41,7 @@ typedef struct {
 typedef struct {
     KitRoadStep step[KIT_ROAD_STEPS];
     int count, at;   /* the steps kept, and how many of them are done (the rest wait for Redo) */
+    int taken_out;   /* a model was taken out (kit_scenery.h): an Undo can show its file again, so a new one does not take its place */
 } KitRoadHistory;
 
 int kit_road_max(KitRoadField field);                               /* the highest value the field holds */

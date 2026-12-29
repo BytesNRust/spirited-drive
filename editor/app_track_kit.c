@@ -544,6 +544,21 @@ int app_kit_scenery_add_model(App *a)
     return 1;
 }
 
+int app_kit_scenery_take_out(App *a, int kind)
+{
+    char why[APP_MSG] = "";
+    if (scenery(a) == NULL) return 0;
+    if (a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) return 0;
+    if (!kit_scenery_take_out(a->dir, a->kit_plan->stage, kind, a->kit_road, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "model: %s", why);
+        return 0;
+    }
+    plan_reread(a);
+    a->kit_sel = -1;
+    snprintf(a->status, sizeof a->status, "%s", why[0] != '\0' ? why : "the model was taken out of the track; Undo brings it back");
+    return 1;
+}
+
 int app_kit_scenery_move(App *a, int i, double x, double z)
 {
     if (a->kit_plan != NULL) kit_plan_to_base(a->kit_plan, &x, &z);
