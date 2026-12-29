@@ -77,4 +77,10 @@ printf 'not a psd' > "$dir/art-source/masks/$name2.psd"
 out=$(run --frames 20 "$dir" --steps "masks-print,mask-select:$j,ui-focus:Track masks,ui-rect:tmask_picture" 2>&1) || fail "an unreadable PSD's row shows no picture: $out"
 echo "$out" | grep -q "^mask $name2: .*unreadable" || fail "the junk PSD's row is not the unreadable state: $(echo "$out" | grep "^mask $name2:")"
 
+# the game keeps four colours of the lit areas: four say nothing, a fifth is said in the panel
+"$make_psd" "$dir/art-source/masks/slot_01.psd" lit4
+out=$(run --frames 20 "$dir" --steps "masks-print,ui-focus:Track masks,ui-rect:tmask_colours" 2>&1) && fail "four lit colours are said not to fit: $out"
+"$make_psd" "$dir/art-source/masks/slot_02.psd" lit1
+out=$(run --frames 20 "$dir" --steps "masks-print,ui-focus:Track masks,ui-rect:tmask_colours" --shot "$work/colours.png" 2>&1) || fail "five lit colours and the panel does not say so: $out"
+
 [ "$failures" = 0 ] || exit 1

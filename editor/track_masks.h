@@ -43,6 +43,7 @@ typedef struct {
     TrackMaskRow row[TM_MAX];
     int count;
     int to_make;                 /* NEW + STALE + CARRY: what generate writes */
+    int lit_colours;             /* the different flat colours ("color" layer) of the lit areas over all the masks; the game keeps LIT_AREA_ENTRIES (lit_areas.h) */
 } TrackMasks;
 
 /* Where the masks of `dir` live: its PSDs and the PNGs made from them. An original track's folder has art-source/masks and art-generated/track_masks; a stage of a whole track's kit
