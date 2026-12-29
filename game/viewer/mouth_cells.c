@@ -110,7 +110,12 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
         beam_open_light = open_light;
         tunnel_beam(&tables, piece.dark);
         beam_open_light = NULL;
-        modern_road_cell_lit(q, view, texture, piece.uv, pc, transparent, tables, piece.dark);
+        float heat[4];
+        const uint8_t (*top)[256] = NULL;
+        if (lamp_takes(tables) && lamp_polygon(heat, &top))   /* port (`lamp`): the street lamps' light reaches the mouth over the step's own tables */
+            modern_road_cell_lit_warm(q, view, texture, piece.uv, pc, transparent, tables, piece.dark, top, heat, LAMP_STEPS);
+        else
+            modern_road_cell_lit(q, view, texture, piece.uv, pc, transparent, tables, piece.dark);
         for (int k = 0; k < 4; k++) track_light_node[k] = saved_node[k], track_light_xz[k][0] = xz[k][0], track_light_xz[k][1] = xz[k][1];
     }
     track_light_tunnel = saved_tunnel;
