@@ -48,6 +48,20 @@ colours = {pixels[i:i + 3] for y in range(200, 265) for i in range(3 * (y * widt
 if not 2 <= len(colours) <= 16:
     sys.exit('restomod: the clear sky has %d colours' % len(colours))
 PY
+# and no line of the CD's grey sky stays between the painted sky and the sea: CL1's horizon, where sky and water are both blue
+track=CL1
+view=2
+frame sea restomod 0
+view=0
+track=
+python3 -I - "$work/sea.ppm" <<'PY'
+import sys
+_, size, _, pixels = open(sys.argv[1], 'rb').read().split(b'\n', 3)
+width = int(size.split()[0])
+grey = sum(pixels[i + 2] - pixels[i] < 45 for y in range(420, 465) for i in range(3 * (y * width + 1500), 3 * (y * width + 1640), 3))
+if grey:
+    sys.exit('restomod: %d grey pixels on the sea horizon' % grey)
+PY
 # at dusk the road takes the sky's own light too
 hour=dusk
 frame dusk restomod 0
