@@ -105,7 +105,7 @@ int project_art_unpack(const char *dir, const char *art, char *why, size_t why_c
     return ok;
 }
 
-uint8_t *project_art_fam(const char *dir, const char *art, size_t *len, char *why, size_t why_cap)
+uint8_t *project_art_fam_built(const char *dir, const char *art, uint64_t removed, size_t *len, char *why, size_t why_cap)
 {
     ExchangeError err = { { 0 } };
     Paths p;
@@ -118,12 +118,17 @@ uint8_t *project_art_fam(const char *dir, const char *art, size_t *len, char *wh
         made = fsio_read_file(art, len, &err);
         ok = made != NULL;
     }
-    ok = ok && track_kit_objects_into(dir, 1, &made, len, &err);   /* the project's own models, after the art's objects */
+    ok = ok && track_kit_objects_but(dir, 1, removed, &made, len, &err);   /* the project's own models, after the art's objects */
     if (ok) return made;
     free(made);
     *len = 0;
     snprintf(why, why_cap, "%s", err.message);
     return NULL;
+}
+
+uint8_t *project_art_fam(const char *dir, const char *art, size_t *len, char *why, size_t why_cap)
+{
+    return project_art_fam_built(dir, art, 0, len, why, why_cap);
 }
 
 int project_art_add_model(const char *dir, const char *art, const char *obj_path, char *why, size_t why_cap)

@@ -686,6 +686,7 @@ int app_scenery_pictures(App *a);                    /* the art's picture count,
 int app_scenery_models(App *a);                      /* the from-scratch track's own 3D models, the pictures from TRACK_SCENERY_BITMAPS_MAX up */
 int app_scenery_has_picture(App *a, int picture);    /* whether an object may name it */
 int app_scenery_add_model(App *a);                   /* a->kit_obj as a new model, then the picture to place; 0 with why in the status */
+int app_scenery_remove_model(App *a, int picture);    /* an own 3D model taken out (a step to undo); 0 with why in the status while an object shows it */
 int app_scenery_note(App *a, char *out, size_t cap); /* 1 with `out` when Build would refuse an object */
 int app_scenery_road_note(const App *a, char *out, size_t cap); /* 1 with `out` when an object stands on the road: a warning, Build takes it */
 int app_undo(App *a);

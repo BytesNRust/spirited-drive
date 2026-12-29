@@ -17,6 +17,9 @@ int project_art_unpack(const char *dir, const char *art, char *why, size_t why_c
 /* The FAM the project's track takes (malloc'd, `len` bytes): the folder packed when it has a change, `art` otherwise. NULL with `why`. */
 uint8_t *project_art_fam(const char *dir, const char *art, size_t *len, char *why, size_t why_cap);
 
+/* project_art_fam without the models of the bits in `removed` (project_models_removed): what Build and the 3D view take. */
+uint8_t *project_art_fam_built(const char *dir, const char *art, uint64_t removed, size_t *len, char *why, size_t why_cap);
+
 /* Adds the OBJ (its MTL and PNGs beside it) to the project's own models, kept as stage1/objects/NN.pair like a track kit's: the picture that
  * places it (from TRACK_SCENERY_BITMAPS_MAX up), or -1 with why and nothing written. project_art_fam carries the models. */
 int project_art_add_model(const char *dir, const char *art, const char *obj_path, char *why, size_t why_cap);

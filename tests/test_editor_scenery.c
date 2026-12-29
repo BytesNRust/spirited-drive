@@ -210,6 +210,16 @@ static void test_model(const char *generic)
         CHECK(arts >= 1);
         zip_close(&z);
     }
+    /* the first model taken out: not in the art Build packs, and the second is where it was */
+    const int with_both = pictures[TRACK_SCENERY_BITMAPS_MAX + 1].model;
+    project_model_set_removed(&p, 0, 1);
+    CHECK(project_model_removed(&p, 0) && !project_model_removed(&p, 1));
+    CHECK_EQ_INT(build_scenery_pictures(&p, "scenery_model", pictures, TRACK_SCENERY_PICTURES_MAX, why, sizeof why), TRACK_SCENERY_BITMAPS_MAX + 2);
+    CHECK_EQ_INT(pictures[TRACK_SCENERY_BITMAPS_MAX].model, 0);
+    CHECK_EQ_INT(pictures[TRACK_SCENERY_BITMAPS_MAX + 1].model, with_both - 1);
+    project_model_set_removed(&p, 0, 0);
+    CHECK_EQ_INT(build_scenery_pictures(&p, "scenery_model", pictures, TRACK_SCENERY_PICTURES_MAX, why, sizeof why), TRACK_SCENERY_BITMAPS_MAX + 2);
+    CHECK_EQ_INT(pictures[TRACK_SCENERY_BITMAPS_MAX + 1].model, with_both);
     release(&t);
 }
 
@@ -363,6 +373,7 @@ static void test_app_model(const char *generic)
 {
     char why[512] = "", zip[1024] = "", note[APP_MSG];
     remove("scenery-app-model/trace.json");
+    remove("scenery-app-model/project.ini");
     for (int k = 0; k < TRACK_SCENERY_MODELS_MAX; ++k) {
         char old[64];
         snprintf(old, sizeof old, "scenery-app-model/stage1/objects/%02d.pair", k);
@@ -394,6 +405,31 @@ static void test_app_model(const char *generic)
     CHECK(!app_scenery_note(a, note, sizeof note));
     CHECK(app_save(a));
     CHECK(build_project("scenery-app-model", &a->project, &a->trace, zip, sizeof zip, why, sizeof why));
+    app_track_commit(a);
+
+    /* taking a model out: not while an object shows it, and Undo brings it back */
+    CHECK(!app_scenery_remove_model(a, TRACK_SCENERY_BITMAPS_MAX));
+    CHECK(strstr(a->status, "object 1") != NULL);
+    CHECK(app_scenery_add_model(a));
+    const int second = TRACK_SCENERY_BITMAPS_MAX + 1;
+    CHECK(app_scenery_has_picture(a, second));
+    CHECK(app_scenery_remove_model(a, second));
+    app_track_commit(a);
+    CHECK(!app_scenery_has_picture(a, second) && app_scenery_has_picture(a, TRACK_SCENERY_BITMAPS_MAX));
+    CHECK(app_modified(a));
+    CHECK_EQ_INT(a->scenery_picture, 0);
+    CHECK(!app_scenery_remove_model(a, second));
+    CHECK(app_undo(a));
+    CHECK(app_scenery_has_picture(a, second));
+    CHECK(app_redo(a));
+    CHECK(!app_scenery_has_picture(a, second));
+    CHECK(app_save(a));
+    app_free(a);
+    memset(a, 0, sizeof *a);
+    CHECK(app_open(a, "scenery-app-model", "./tnfs", "", generic));
+    app_recompute(a);
+    CHECK(!app_scenery_has_picture(a, second) && app_scenery_has_picture(a, TRACK_SCENERY_BITMAPS_MAX));
+    CHECK(!app_modified(a));
     app_free(a);
     free(a);
 }

@@ -84,7 +84,7 @@ static TrackTexSet *textures(const App *a, const char *stem, int fresh)
     if (fam && a->kind == APP_KIND_TRACK) {   /* the project's own pictures, when it has changed some */
         size_t size = 0;
         char why[1];
-        uint8_t *bytes = project_art_fam(a->dir, src.fam, &size, why, sizeof why);
+        uint8_t *bytes = project_art_fam_built(a->dir, src.fam, project_models_removed(&a->project), &size, why, sizeof why);
         tex_set = bytes != NULL ? track_tex_open_bytes(bytes, size, NULL, 0) : NULL;
     } else {
         tex_set = fam ? track_tex_open_fam(src.fam, NULL, 0) : a->export_src.cd[0] != '\0' ? track_tex_open(a->export_src.cd, stem, NULL, 0) : NULL;

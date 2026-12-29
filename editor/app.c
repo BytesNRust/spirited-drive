@@ -404,7 +404,9 @@ void app_track_commit(App *a)
 int app_track_undo(App *a, int redo)
 {
     if (a->kind != APP_KIND_TRACK) return 0;
+    const uint64_t removed = project_models_removed(&a->project);
     if (!(redo ? track_undo_redo : track_undo_undo)(&a->track_undo, &a->project, &a->trace)) return 0;
+    if (removed != project_models_removed(&a->project)) app_track_pictures_changed(a);
     if (a->selected >= a->trace.count) a->selected = a->trace.count - 1;
     a->dirty = 1;
     app_recompute(a);

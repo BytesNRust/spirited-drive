@@ -99,7 +99,8 @@ static int app_save_inner(App *a)
                  { "ground", a->project.ground, a->saved_project.ground },
                  { "sound_gravel", a->project.sound_gravel, a->saved_project.sound_gravel }, { "sound_water", a->project.sound_water, a->saved_project.sound_water },
                  { "rally_dust", a->project.rally_dust, a->saved_project.rally_dust }, { "start", a->project.start, a->saved_project.start },
-                 { "run_off", a->project.run_off, a->saved_project.run_off }, { "splits", a->project.splits, a->saved_project.splits } };
+                 { "run_off", a->project.run_off, a->saved_project.run_off }, { "splits", a->project.splits, a->saved_project.splits },
+                 { "models_removed", a->project.models_removed, a->saved_project.models_removed } };
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
         if (strcmp(keys[i].now, keys[i].was) != 0 && !project_set_key(a->dir, keys[i].key, keys[i].now, why, sizeof why)) {
             set_status(a, why);

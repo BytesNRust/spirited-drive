@@ -227,7 +227,7 @@ int build_scenery_pictures(const Project *p, const char *dir, TrackSceneryPictur
     art_path(p, dir, art, sizeof art);
     size_t art_len = 0;
     char what[200] = "";
-    uint8_t *fam = project_art_fam(dir, art, &art_len, what, sizeof what);
+    uint8_t *fam = project_art_fam_built(dir, art, project_models_removed(p), &art_len, what, sizeof what);
     if (fam == NULL) {
         snprintf(why, why_cap, "%s: cannot read the art (%s)", art, what);
         return -1;
@@ -236,10 +236,12 @@ int build_scenery_pictures(const Project *p, const char *dir, TrackSceneryPictur
     const int own = track_kit_object_count(dir, 1);
     Chunk root, objects;
     if (own > 0 && chunk_open(&root, fam, art_len) == CHUNK_OK && chunk_child(&root, FAM_CHILD_OBJECTS, &objects) == CHUNK_OK) {
-        /* the project's models, the art's last objects, at the pictures from TRACK_SCENERY_BITMAPS_MAX up */
+        /* the project's models, the art's last objects, at the pictures from TRACK_SCENERY_BITMAPS_MAX up; one taken out is not in the art */
         for (; count < TRACK_SCENERY_BITMAPS_MAX && count < cap; ++count) out[count] = (TrackSceneryPicture){ 0, 0, 0 };
-        const int base = (int)objects.count - own;
-        for (int k = 0; k < own && count < cap; ++k, ++count) out[count] = (TrackSceneryPicture){ 0, 0, base + k + 1 };
+        int kept = 0;
+        for (int k = 0; k < own; ++k) kept += !project_model_removed(p, k);
+        int next = (int)objects.count - kept;
+        for (int k = 0; k < own && count < cap; ++k, ++count) out[count] = (TrackSceneryPicture){ 0, 0, project_model_removed(p, k) ? 0 : ++next };
     }
     free(fam);
     return count;
@@ -311,7 +313,7 @@ static int piece_files(const Project *p, const char *dir, const uint8_t *tri, si
     art_path(p, dir, art, sizeof art);
     size_t art_len = 0;
     char what[200] = "";
-    uint8_t *fam = project_art_fam(dir, art, &art_len, what, sizeof what);
+    uint8_t *fam = project_art_fam_built(dir, art, project_models_removed(p), &art_len, what, sizeof what);
     if (fam == NULL) {
         snprintf(why, why_cap, "%s: cannot read the art (%s)", art, what);
         return 0;
