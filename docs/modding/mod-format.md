@@ -25,6 +25,12 @@ Before writing a kit's zip, the Studio shows what it will hold, one line per fil
 
 The CD file a car's file is set against is the one of the car the kit was started from (`studio/origin.ini`; a kit without it goes by `sound_from`). A whole track's file is set against the same stage's file of the track it was made from; the port's light, places and masks go in the zip as they are. When two folders hold a changed file of the same name, the patch takes the folder into its name.
 
+## Editions and tournaments
+
+A mod of `type=edition` or `type=tournament` carries no game file: its zip is `mod.ini`, `edition.ini` (the file of `editions/<id>.ini`) or `tournament.ini` (that of `tournaments/<id>.ini`), and optionally `preview.png` and a README or LICENSE. Its card names the mods it is made of, `needs=<id>,<id>`: every car, track and tweak of the recipe that is not the game's own must be there. `made_with=<id>@<version>,...` records the versions they had; it is information only.
+
+This version of the game checks such a zip but does not install it, and the catalogue does not take it.
+
 ## Format 1
 
 A zip of the files the mod installs, with `mod.ini` at its root (or in the one folder that holds everything). What it may carry, by kind, and how it is installed are in [modding.md](../modding.md).

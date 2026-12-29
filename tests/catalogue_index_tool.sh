@@ -55,6 +55,13 @@ zip_of zips/c-bare.zip 'id=c-bare\nname=Bare\nversion=1.0\ntype=tweak\nauthor=So
 grep -q 'c-bare.zip.*licence' "$work/log" || fail "the refusal does not name the zip and the licence: $(cat "$work/log")"
 [ ! -e "$work/none.txt" ] || fail "an index was written over a refused zip"
 
+# BYTES-685: an Edition as a mod is not published yet: the games out there would refuse the whole index
+zip_of zips/c-bare.zip 'id=c-ed\nname=Ed\nversion=1.0\ntype=edition\nauthor=Someone\nlicence=CC0-1.0\n'
+"$tool" "$work/zips" "$address" --date 2027-01-05 --out "$work/none.txt" > "$work/log" 2>&1 && fail "an edition mod was taken"
+grep -q 'c-bare.zip.*edition' "$work/log" || fail "the refusal of an edition does not say so: $(cat "$work/log")"
+[ ! -e "$work/none.txt" ] || fail "an index was written over an edition mod"
+rm -f "${work:?}/zips/c-bare.zip"
+
 # the pictures
 be32() { printf "\\$(printf %03o $(($1 >> 24 & 255)))\\$(printf %03o $(($1 >> 16 & 255)))\\$(printf %03o $(($1 >> 8 & 255)))\\$(printf %03o $(($1 & 255)))"; }
 png() {   # OUT WIDTH HEIGHT [TEXT]: a PNG's signature and IHDR, and a tEXt "Source" chunk saying TEXT (checksums are not read)

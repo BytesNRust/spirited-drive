@@ -571,6 +571,51 @@ static void test_banks_the_race_would_refuse(void)
     free(cfm), free(dash);
 }
 
+/* port (BYTES-685): an Edition or a tournament as a mod: its card and its recipe (edition.ini or tournament.ini); every piece the recipe names that
+ * is not the game's own is in the card's needs */
+static void test_editions_and_tournaments_as_mods(void)
+{
+    static const char ED_CARD[] = "id=night-run\nname=Night Run\nversion=1\ntype=edition\nneeds=f40,monaco,pink\n";
+    static const char ED[] = "name=Night\ncars=rx7,f40\ntracks=city,monaco\ntweaks=pink\n";
+    static const char T_CARD[] = "id=cup\nname=Cup\nversion=1\ntype=tournament\nneeds=f40,monaco\n";
+    static const char T[] = "name=Cup\ncars=rx7,f40\nrace=city\nrace=monaco\n";
+    ModCheck c;
+    ZbEntry e[] = { zb_text("mod.ini", ED_CARD), zb_text("edition.ini", ED), zb_text("README.md", "# x\n") };
+    CHECK_EQ_INT(check(e, 3, &c), 1);
+    CHECK_EQ_INT(c.info.type, MOD_TYPE_EDITION);
+    CHECK_EQ_INT((int)c.kinds[MOD_KIND_RECIPE], 1);
+    CHECK_EQ_INT((int)c.entry_count, 3);
+    mod_check_free(&c);
+    ZbEntry t[] = { zb_text("mod.ini", T_CARD), zb_text("tournament.ini", T) };
+    CHECK_EQ_INT(check(t, 2, &c), 1);
+    CHECK_EQ_INT(c.info.type, MOD_TYPE_TOURNAMENT);
+    mod_check_free(&c);
+
+    struct {
+        const char *card, *file, *text, *says;
+    } const BAD[] = {
+        { ED_CARD, "README.md", "x", "edition.ini" },                                  /* no recipe */
+        { ED_CARD, "tournament.ini", T, "tournament.ini" },                            /* the other type's */
+        { "id=a\nname=A\nversion=1\ntype=edition\nneeds=f40,monaco\n", "edition.ini", ED, "pink" },   /* a piece missing from needs */
+        { "id=a\nname=A\nversion=1\ntype=edition\nneeds=f40,pink\n", "edition.ini", ED, "monaco" },
+        { "id=a\nname=A\nversion=1\ntype=tournament\nneeds=monaco\n", "tournament.ini", T, "f40" },
+        { "id=a\nname=A\nversion=1\ntype=tournament\nneeds=f40\n", "tournament.ini", T, "monaco" },
+        { "id=pink\nname=A\nversion=1\ntype=edition\nneeds=f40,monaco,pink\n", "edition.ini", ED, "itself" },
+        { ED_CARD, "edition.ini", "cars=rx7\n", "edition.ini" },                      /* not a good edition: no name */
+        { T_CARD, "tournament.ini", "name=Cup\n", "tournament.ini" },                  /* no race */
+        { CARD, "edition.ini", ED, "edition.ini" },                                    /* a tweak carries no recipe */
+    };
+    for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; i++) {
+        ZbEntry b[] = { zb_text("mod.ini", BAD[i].card), zb_text(BAD[i].file, BAD[i].text) };
+        CHECK_EQ_INT(check(b, 2, &c), 0);
+        CHECK(strstr(why, BAD[i].says) != NULL);
+    }
+    /* and no file of the game's: it would be laid over it */
+    ZbEntry f[] = { zb_text("mod.ini", ED_CARD), zb_text("edition.ini", ED), zb_text("track_light/CY1N.txt", "track CY1\n") };
+    CHECK_EQ_INT(check(f, 3, &c), 0);
+    CHECK(strstr(why, "CY1N.txt") != NULL);
+}
+
 int main(void)
 {
     test_banks_the_race_would_refuse();
@@ -588,5 +633,6 @@ int main(void)
     test_picture_data_past_the_rows();
     test_game_files_only_where_the_cd_has_them();
     test_a_file_and_a_folder_of_one_name();
+    test_editions_and_tournaments_as_mods();
     return TEST_REPORT();
 }

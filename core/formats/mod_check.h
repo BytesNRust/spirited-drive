@@ -12,6 +12,9 @@
  *    .DS_Store, ._*, Thumbs.db, desktop.ini) is left out, not refused, and never installed.
  *  - What its kind of piece may carry (mod_file_rule), from its card, read first: a tweak's file that changes the race, a car's file that
  *    is not its own, or a track's file that is not its own, refuse the mod; a car passes car_piece_check as well, a track track_piece_check.
+ *  - An edition or a tournament (BYTES-685) carries its card, its preview, README / LICENSE and its recipe, edition.ini (formats/edition_ini.h) or
+ *    tournament.ini (formats/tournament_ini.h); every car, track and tweak the recipe names that is not the game's own is in the card's needs=.
+ *    The game does not install one yet (game/sys/mod_store.c).
  *  - Content: a game file passes the original's limits (validate_file, as the overlay checks it at load), a PNG's size is read from its
  *    header and kept within its limits before it is unpacked and read (png_read), a WAV reads (wav_read), the text has no NUL and keeps
  *    within its size, and the card parses (mod_ini.h). */
@@ -47,6 +50,7 @@ typedef enum {
     MOD_KIND_WAV,     /* sounds/<x>.wav */
     MOD_KIND_CARD,    /* mod.ini */
     MOD_KIND_DOC,     /* README, LICENSE */
+    MOD_KIND_RECIPE,  /* edition.ini, tournament.ini: what a mod of that type is (BYTES-685) */
     MOD_KIND_COUNT,
     MOD_KIND_SKIP = -2,   /* the system's own litter: left out */
     MOD_KIND_NONE = -1    /* nothing the game reads: refuses the mod */

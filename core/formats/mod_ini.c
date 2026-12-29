@@ -31,7 +31,7 @@ int mod_ini_id_ok(const char *id)
 
 /* what a value may hold: text; printable ASCII (drawn raw in the game's big face, GRAVER18); A-Z 0-9; a-z 0-9; a type's name; paints;
  * on or off (an int field, 1 for off) */
-enum { KIND_TEXT, KIND_PLAIN, KIND_STEM, KIND_WORD, KIND_TYPE, KIND_PAINTS, KIND_SWITCH, KIND_PHOTOS, KIND_PHOTO, KIND_FORMAT };
+enum { KIND_TEXT, KIND_PLAIN, KIND_STEM, KIND_WORD, KIND_TYPE, KIND_PAINTS, KIND_SWITCH, KIND_PHOTOS, KIND_PHOTO, KIND_FORMAT, KIND_NEEDS, KIND_MADE_WITH };
 
 typedef struct {
     const char *key;
@@ -45,7 +45,9 @@ static const Field FIELDS[] = {
     { "version", offsetof(ModInfo, version), sizeof ((ModInfo *)0)->version, KIND_TEXT },
     { "author", offsetof(ModInfo, author), sizeof ((ModInfo *)0)->author, KIND_TEXT },
     { "description", offsetof(ModInfo, description), sizeof ((ModInfo *)0)->description, KIND_TEXT },
-    { "type", 0, sizeof "track", KIND_TYPE },
+    { "type", 0, sizeof "tournament", KIND_TYPE },
+    { "needs", 0, 0, KIND_NEEDS },   /* port (BYTES-685): what an edition or a tournament is made of (mod_ini_needs) */
+    { "made_with", 0, 0, KIND_MADE_WITH },
     { "licence", offsetof(ModInfo, licence), sizeof ((ModInfo *)0)->licence, KIND_PLAIN },
     { "format", offsetof(ModInfo, format), 0, KIND_FORMAT },
     { "stem", offsetof(ModInfo, stem), sizeof ((ModInfo *)0)->stem, KIND_STEM },
@@ -94,7 +96,8 @@ static const Field FIELDS[] = {
     { "showcase_tint", offsetof(ModInfo, showcase_tint), sizeof ((ModInfo *)0)->showcase_tint, KIND_TEXT },   /* port (dep59 step 5, T7d): a track page's background tone */
 };
 
-static const char *const TYPE_NAMES[] = { [MOD_TYPE_TWEAK] = "tweak", [MOD_TYPE_CAR] = "car", [MOD_TYPE_TRACK] = "track" };
+static const char *const TYPE_NAMES[] = { [MOD_TYPE_TWEAK] = "tweak", [MOD_TYPE_CAR] = "car", [MOD_TYPE_TRACK] = "track",
+                                          [MOD_TYPE_EDITION] = "edition", [MOD_TYPE_TOURNAMENT] = "tournament" };
 
 /* 1 when every one of the `n` characters of `s` is one of `kind`'s */
 static int chars_ok(const char *s, size_t n, int kind)
@@ -122,6 +125,57 @@ static void trim(const char **s, const char **e)
 {
     while (*s < *e && (**s == ' ' || **s == '\t')) (*s)++;
     while (*e > *s && ((*e)[-1] == ' ' || (*e)[-1] == '\t' || (*e)[-1] == '\r')) (*e)--;
+}
+
+/* the next item of a list between commas, from `*s` to `e`, trimmed into `*is` .. `*ie`; 0 past the last. Empty items are nothing */
+static int next_item(const char **s, const char *e, const char **is, const char **ie)
+{
+    while (*s < e) {
+        const char *comma = memchr(*s, ',', (size_t)(e - *s));
+        *is = *s, *ie = comma != NULL ? comma : e;
+        *s = comma != NULL ? comma + 1 : e;
+        trim(is, ie);
+        if (*is < *ie) return 1;
+    }
+    return 0;
+}
+
+/* 1 and `id` filled when `s` (`n` long) is a mod's id */
+static int item_id(const char *s, size_t n, char id[MOD_INI_ID_MAX + 1])
+{
+    if (n == 0 || n > MOD_INI_ID_MAX) return 0;
+    memcpy(id, s, n);
+    id[n] = '\0';
+    return mod_ini_id_ok(id);
+}
+
+/* needs=, the value `s` .. `e`, into `out`; 0 with `why` */
+static int take_needs(const char *s, const char *e, ModNeeds *out, char *why, size_t cap)
+{
+    const char *is, *ie;
+    out->count = 0;
+    while (next_item(&s, e, &is, &ie)) {
+        char id[MOD_INI_ID_MAX + 1];
+        if (!item_id(is, (size_t)(ie - is), id)) return refuse(why, cap, "mod.ini: needs holds what is not a mod's id");
+        for (int i = 0; i < out->count; i++)
+            if (strcmp(out->id[i], id) == 0) return refuse(why, cap, "mod.ini: needs names %s twice", id);
+        if (out->count == MOD_INI_NEEDS_MAX) return refuse(why, cap, "mod.ini: needs has more than %d entries", MOD_INI_NEEDS_MAX);
+        memcpy(out->id[out->count++], id, sizeof id);
+    }
+    return 1;
+}
+
+/* made_with=, id@version items: judged, not kept */
+static int made_with_ok(const char *s, const char *e, char *why, size_t cap)
+{
+    const char *is, *ie;
+    while (next_item(&s, e, &is, &ie)) {
+        const char *at = memchr(is, '@', (size_t)(ie - is));
+        char id[MOD_INI_ID_MAX + 1];
+        if (at == NULL || !item_id(is, (size_t)(at - is), id) || ie - at < 2 || ie - at - 1 > MOD_INI_VERSION_MAX)
+            return refuse(why, cap, "mod.ini: made_with holds what is not id@version");
+    }
+    return 1;
 }
 
 /* 0 when `s` is not UTF-8 (overlong forms and surrogates included), or holds what would change or hide what the player reads: a C0 or
@@ -320,12 +374,17 @@ static int take_line(const char *line, const char *end, ModInfo *out, int seen[F
             out->format = format_number(vs, ve);
             return out->format >= MOD_FORMAT_MIN ? 1 : refuse(why, cap, "mod.ini: format is not a whole number from 1");
         }
+        if (FIELDS[f].kind == KIND_NEEDS) {
+            ModNeeds needs;
+            return take_needs(vs, ve, &needs, why, cap);
+        }
+        if (FIELDS[f].kind == KIND_MADE_WITH) return made_with_ok(vs, ve, why, cap);
         if (FIELDS[f].kind == KIND_PAINTS) return take_paints(vs, ve, out, why, cap);
         if (FIELDS[f].kind == KIND_PHOTOS) return take_photos(vs, ve, out, why, cap);
         if (FIELDS[f].kind == KIND_PHOTO) return take_photo_name(FIELDS[f].key, vs, ve, (char *)out + FIELDS[f].offset, why, cap);
         if (FIELDS[f].kind == KIND_TYPE) {
             out->type = type_named(vs, vlen);
-            return out->type >= 0 ? 1 : refuse(why, cap, "mod.ini: type is not tweak, car or track");
+            return out->type >= 0 ? 1 : refuse(why, cap, "mod.ini: type is not tweak, car, track, edition or tournament");
         }
         if (FIELDS[f].kind == KIND_SWITCH) {
             const int on = vlen == 2 && memcmp(vs, "on", 2) == 0, off = vlen == 3 && memcmp(vs, "off", 3) == 0;
@@ -360,6 +419,29 @@ int mod_ini_licence_listed(const char *licence)
 const char *mod_ini_licence_label(const char *licence)
 {
     return strcmp(licence, "LicenseRef-third-party") == 0 ? "no licence from its owner" : licence;
+}
+
+int mod_ini_needs(const uint8_t *text, size_t size, ModNeeds *out)
+{
+    ModInfo info;
+    char why[160];
+    out->count = 0;
+    if (!mod_ini_parse(text, size, &info, why, sizeof why)) return 0;
+    text = text_skip_bom(text, &size);
+    const char *p = (const char *)text, *end = p + size;
+    while (p < end) {
+        const char *nl = memchr(p, '\n', (size_t)(end - p));
+        const char *s = p, *e = nl != NULL ? nl : end;
+        trim(&s, &e);
+        const char *eq = s < e && *s != '#' ? memchr(s, '=', (size_t)(e - s)) : NULL;
+        if (eq != NULL) {
+            const char *ks = s, *ke = eq, *vs = eq + 1, *ve = e;
+            trim(&ks, &ke), trim(&vs, &ve);
+            if (ke - ks == 5 && memcmp(ks, "needs", 5) == 0) take_needs(vs, ve, out, why, sizeof why);
+        }
+        p = nl != NULL ? nl + 1 : end;
+    }
+    return out->count;
 }
 
 int mod_ini_parse(const uint8_t *text, size_t size, ModInfo *out, char *why, size_t why_cap)

@@ -63,7 +63,16 @@ typedef struct {
     uint8_t rgb[3];
 } ModPaint;
 
-enum { MOD_TYPE_TWEAK = 0, MOD_TYPE_CAR = 1, MOD_TYPE_TRACK = 2 };
+/* port (BYTES-685): an Edition and a tournament are mods too (their zip: the card and the recipe, mod_check.h) */
+enum { MOD_TYPE_TWEAK = 0, MOD_TYPE_CAR = 1, MOD_TYPE_TRACK = 2, MOD_TYPE_EDITION = 3, MOD_TYPE_TOURNAMENT = 4 };
+
+/* port (BYTES-685): needs=, the mods an edition or a tournament is made of: ids only (installing takes the latest of each). made_with=, the
+ * versions they had when the file was made (id@version), is information: judged, never needed */
+enum { MOD_INI_NEEDS_MAX = 128 };
+typedef struct {
+    int count;
+    char id[MOD_INI_NEEDS_MAX][MOD_INI_ID_MAX + 1];
+} ModNeeds;
 
 typedef struct {
     char id[MOD_INI_ID_MAX + 1];
@@ -110,6 +119,9 @@ typedef struct {
 /* 1 and `out` filled when the card is good; 0 with the reason in `why` (English, for the player) otherwise. A card of a format newer than
  * MOD_FORMAT_MAX is refused whatever else it says, with `out->format` set to it (0 after any other refusal). */
 int mod_ini_parse(const uint8_t *text, size_t size, ModInfo *out, char *why, size_t why_cap);
+
+/* port (BYTES-685): the needs= of a card mod_ini_parse takes, into `out`; how many (0 when it has no line or the card is refused) */
+int mod_ini_needs(const uint8_t *text, size_t size, ModNeeds *out);
 
 /* port (dep59 showcase): 1 when `name` is a photo's file name (the rule above: photos=, photo_small=) */
 int mod_ini_photo_name_ok(const char *name);
