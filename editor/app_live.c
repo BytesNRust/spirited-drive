@@ -87,7 +87,8 @@ int app_live_start(App *a)
     if (retouch) snprintf(a->live.masks_from, sizeof a->live.masks_from, "%s/art-generated/track_masks", a->original_dir);
     if (strcmp(a->live_dir, live_project(a)) != 0) a->live_along = 0;   /* another track: from its start */
     snprintf(a->live_dir, sizeof a->live_dir, "%s", live_project(a));
-    if (retouch) a->live_light_time = 0, a->live_light_serial = a->light.edit_serial - 1, a->live_rows_key = 0;   /* the window's time and light go to the new game */
+    a->live_stage = stage > 0 ? stage - 1 : 0;   /* as light.stage counts */
+    a->live_light_time = 0, a->live_light_serial = a->light.edit_serial - 1, a->live_rows_key = 0;   /* the window's time and light go to the new game */
     a->live_road = own ? trace_hash(&a->trace) : 0;
     a->live_node = -1;
     a->live_at_asked = -1;
@@ -240,7 +241,8 @@ int app_live_poll(App *a, double now)
         a->live_conditions.time = GAME_TIME[a->light.time];
     }
     live_view_time(&a->live, a->live_conditions.time);
-    if (retouch && a->light.session.has_file && a->light.edit_serial != a->live_light_serial) {
+    /* the light being edited goes to the game without a Save; a whole track's is one stage's, so only to that stage's view */
+    if (a->light.open && a->light.session.has_file && (a->kind != APP_KIND_KIT || a->light.stage == a->live_stage) && a->light.edit_serial != a->live_light_serial) {
         size_t size = 0;
         char *const text = app_light_game_text(a, &size);
         if (text != NULL) live_view_light(&a->live, text, size), a->live_light_serial = a->light.edit_serial;
