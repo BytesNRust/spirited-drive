@@ -5,7 +5,7 @@
 <p align="center">
   <em>The Need for Speed</em> Special Edition (1996) on a new open-source engine.<br/>
   Play it as it was, on a modern screen, or restomodded.<br/>
-  Every frame in 256 colours, dithered, the way a game drew in 1996.
+  Improved all over, and every frame is still 256-colour dithered art: the patina stays.
 </p>
 
 <p align="center">
