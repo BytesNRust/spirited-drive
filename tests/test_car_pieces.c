@@ -11,6 +11,7 @@
 #include "game/sys/car_pieces.h"
 #include "game/sys/car_radar_of.h"
 #include "game/sys/mod_set.h"
+#include "game/sys/port_log.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/piece_print.h"
 #include "test.h"
@@ -579,6 +580,25 @@ static void test_its_own_cockpit_at_load(void)
     CHECK_EQ_INT(car_registry_cockpit_car(16), 16);
 }
 
+/* loading a car looks for the files it need not bring (a cockpit of its own, each in three spellings): none of that goes in the player's log */
+static void test_a_quiet_load(void)
+{
+    char d[400], log[400];
+    CHECK(piece("quiet", "quiet-car", "QUIETCAR", FROM, "", d));
+    snprintf(log, sizeof log, "%s/quiet.log", base);
+    CHECK(port_log_open_file(log));
+    car_registry_clear();
+    CHECK_EQ_INT(load1(d, 1), 1);
+    port_log_close_file();
+    static char text[65536];
+    FILE *f = fopen(log, "rb");
+    CHECK(f != NULL);
+    const size_t n = f != NULL ? fread(text, 1, sizeof text - 1, f) : 0;
+    if (f != NULL) fclose(f);
+    text[n] = '\0';
+    CHECK(strstr(text, "cannot read") == NULL);
+}
+
 int main(void)
 {
     char probe[600];
@@ -594,6 +614,7 @@ int main(void)
     make_dirs(pref);
     setenv("TNFS_PREF_DIR", pref, 1);
     test_one_piece();
+    test_a_quiet_load();
     test_police_car();
     test_refused_and_passed_over();
     test_numbers_stay_across_reloads();

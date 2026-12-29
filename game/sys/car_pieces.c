@@ -34,6 +34,7 @@ static void take_file(FileSet *set, const char *dir, const char *rel)
         name[i] = '\0';
         snprintf(path, sizeof path, "%s/%s", dir, name);
         size_t size = 0;
+        if (data_path_file_size(path, &size) == 0) continue;   /* not there: no line for the player's log */
         uint8_t *data = platform_read_file(path, &size);
         if (data == NULL) continue;
         const int ok = fileset_add(set, name, data, size);
