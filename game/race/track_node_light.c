@@ -8,6 +8,8 @@
 void track_node_light_free(TrackNodeLight *light)
 {
     free(light->data);
+    free(light->data_open);
+    light->data_open = NULL;
     free(light->data_plain);
     light->data_plain = NULL;
     free(light->hall);
@@ -490,6 +492,8 @@ uint8_t track_node_light_at_xz(const TrackNodeLight *light, uint32_t node, int p
 
 uint8_t track_node_light_at(const TrackNodeLight *light, uint32_t node, int point) { return track_node_light_at_xz(light, node, point, NULL); }
 
+uint8_t track_node_light_at_open(const TrackNodeLight *light, uint32_t node, int point) { return light_at_rows_x(light, light == NULL ? NULL : light->data_open != NULL ? light->data_open : light->data, node, point, 0, 1); }
+
 uint8_t track_node_light_node_xz(const TrackNodeLight *light, uint32_t node, const double *xz)
 {
     static const int TERRAIN[] = { 2, 3, 4, 5, 7, 8, 9, 10 };
@@ -634,6 +638,10 @@ static int outer_step_node(const TrackNodeLight *light, uint32_t node)
 int track_node_light_mouth_darken(TrackNodeLight *light, TrackNodeLightMouthRatio ratio, void *user)
 {
     if (light == NULL || ratio == NULL || !light->open_tunnel || light->data == NULL || light->tunnel == NULL || light->tone_id == NULL || light->nodes < 3) return 0;
+    if (light->data_open == NULL) {
+        light->data_open = malloc((size_t)light->nodes * TRACK_NODE_LIGHT_POINTS);
+        if (light->data_open != NULL) memcpy(light->data_open, light->data, (size_t)light->nodes * TRACK_NODE_LIGHT_POINTS);
+    }
     int changed = 0;
     for (uint32_t t = 0; t < light->nodes; t++) {
         if (light->tunnel[t] == 0) continue;

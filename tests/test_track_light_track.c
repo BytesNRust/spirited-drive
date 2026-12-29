@@ -626,6 +626,8 @@ static void test_mouth_darken(void)
         for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) CHECK_EQ_INT(data[(size_t)(100 - e) * TRACK_NODE_LIGHT_POINTS + (size_t)p], p == 0 || p == 1 || p == 6 ? (int)(200.0 * f + 0.5) : 200);   /* the road's points only; the walls keep theirs */
         CHECK_EQ_INT(data[(size_t)(140 + e) * TRACK_NODE_LIGHT_POINTS], 200);
     }
+    CHECK_EQ_INT(track_node_light_at(&file.light, 99, 0), 125);
+    CHECK_EQ_INT(track_node_light_at_open(&file.light, 99, 0), 200);   /* the open road's own light: from before the darkening, what a mouth's beam is held at */
     CHECK_EQ_INT(data[(size_t)96 * TRACK_NODE_LIGHT_POINTS], 200);   /* past the steps */
     CHECK_EQ_INT(data[(size_t)100 * TRACK_NODE_LIGHT_POINTS], 200);   /* the tunnel's own */
     file.light.open_tunnel = 0;

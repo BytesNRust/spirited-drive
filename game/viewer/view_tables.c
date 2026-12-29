@@ -127,6 +127,14 @@ static int own_look_tone(int tone)
     return slot->look && (slot->own || slot->light != (float)light_effects->look_light || memcmp(slot->cast, light_effects->look_cast, sizeof slot->cast) != 0) ? tone : 0;
 }
 
+/* a gradient step's light over the open road's own on a file's tunnel, what its tables hold (1 elsewhere): the look's own part of the way (a step of the mouth's own node has the walls' gain, as the tunnel's) */
+static float step_gain(const TrackNodeLightTone *slot)
+{
+    if (!light_effects->open_tunnel) return 1.0f;
+    const float look = (float)(tone_mean > 0.05f ? (double)slot->light / 100.0 / (double)tone_mean : (double)slot->light / 100.0);
+    return (1.0f + (look - 1.0f) * (float)slot->blend / 100.0f) * (slot->look == 2 ? track_node_light_wall_gain(light_effects) : 1.0f);
+}
+
 static uint8_t (*tone_get(int id, int in_tunnel))[256]
 {
     if (light_effects == NULL || id < 0 || id >= light_effects->tone_count) return NULL;
@@ -141,11 +149,7 @@ static uint8_t (*tone_get(int id, int in_tunnel))[256]
         for (int k = 0; k < 3; k++) lit[k] = tone_lit_tint[k] * (1.0f + (cast[k] - 1.0f) * f);
         const float y = lit[0] + lit[1] + lit[2], y0 = tone_lit_tint[0] + tone_lit_tint[1] + tone_lit_tint[2];   /* the mean of the channels, as a picture's mean brightness reads it */
         if (y > 0.01f) for (int k = 0; k < 3; k++) lit[k] *= y0 / y;   /* the hue comes in, not a darkening: the road's light is the step's own (and the pool's) */
-        if (light_effects->open_tunnel) {   /* a file's tunnel: its gradient interpolates the look only, the open road's row and no cap, so the step darkens by the look's own part of the way (a step of the mouth's own node has the walls' gain, as the tunnel's) */
-            const float look = (float)(tone_mean > 0.05f ? (double)slot->light / 100.0 / (double)tone_mean : (double)slot->light / 100.0);
-            const float g = (1.0f + (look - 1.0f) * f) * (slot->look == 2 ? track_node_light_wall_gain(light_effects) : 1.0f);
-            for (int k = 0; k < 3; k++) lit[k] *= g;
-        }
+        for (int k = 0; k < 3; k++) lit[k] *= step_gain(slot);   /* a file's tunnel: its gradient interpolates the look only, the open road's row and no cap */
         const uint64_t t0 = frame_stats_tables_now_ns();
         modern_light_tables(tone_palette, lit, o);
         frame_stats_tables_note(TABLES_TONE, t0);
@@ -370,6 +374,7 @@ static int lamp_polygon_in(int tunnel, float heat[4], const uint8_t (**top)[256]
  * reaches, `tables` become the look's at full light and `dark` carries all of L and the beam; where it does not, nothing changes. A tunnel lit at full or more takes none. Sets whether the lamps' tables
  * that follow are over full light too */
 static int wall_polygon;   /* the polygon being drawn is a wall or a ceiling, not the road's surface */
+const uint8_t *beam_open_light;   /* the open road's own light (bytes) at the four corners of a mouth's outside step, NULL when not known */
 
 /* a polygon is the road's surface when it lies flat under the eye (camera space: y up); everything else of a tunnel is its walls, the ceiling too */
 void tunnel_polygon(const int32_t *const cam[4])
@@ -431,6 +436,9 @@ void tunnel_beam(const uint8_t (**tables)[256], float dark[4])
     if (full == NULL) return;
     /* out = L + (1 - L) x beam on the surface's light L. A tunnel darker than full light is drawn over the full-light tables; one brighter keeps its own, which hold its share */
     const float unit = share < 1.0f ? 1.0f : share;
+    /* the open road's own light in the units of `full` (a look-3 step's tables hold the step's gain; the others are full light): it takes no pool by day, dawn or dusk, so the beam on a mouth's outside step
+     * only gives that back, never more */
+    const float open_road = mouth_step ? 1.0f / (full == *tables ? step_gain(&light_effects->tone[tone - 1]) : full_gain()) : 0.0f;
     float beam[4], most = 0.0f;
     for (int k = 0; k < 4; k++) {
         const int lift = pool->cone ? headlight_pool_lift_xz(pool, track_light_xz[k][0], track_light_xz[k][1]) : headlight_pool_beam(pool, track_light_node[k]);
@@ -441,6 +449,8 @@ void tunnel_beam(const uint8_t (**tables)[256], float dark[4])
     for (int k = 0; k < 4; k++) {
         const float surface = share * (1.0f - dark[k] / (MODERN_FOG_LEVELS - 1));
         float out = surface < 1.0f ? surface + (1.0f - surface) * beam[k] : surface;
+        const float open = open_road * (beam_open_light != NULL ? (float)beam_open_light[k] / 255.0f : 1.0f);
+        if (mouth_step && out > open) out = surface > open ? surface : open;
         dark[k] = (1.0f - out / unit) * (MODERN_FOG_LEVELS - 1);
     }
     if (share < 1.0f) *tables = full, beam_full = 1;
