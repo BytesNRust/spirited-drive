@@ -73,16 +73,12 @@ void mask_row(App *a, int i)
         ImGui::SetTooltip("This texture has no mask. To give it one, save a PSD named %s.psd in the track's %s folder, with a layer named mask where the shiny parts are painted;\nStudio makes the PNG from it by itself.", r.name, psd_folder(a));
 }
 
-// the buttons above the table, as the car's Masks tab has them: the two folders in the Finder, the PNGs made again from the PSDs, and a new scan
+// the buttons above the table, as the car's Masks tab has them: the PSD folder in the Finder, the PNGs made again from the PSDs, and a new scan
 void actions(App *a)
 {
-    if (ImGui::Button("Show PSD folder")) app_track_masks_reveal(a, 1);
+    if (ImGui::Button("Open PSD folder")) app_track_masks_reveal(a);
     ui_probe("tmask_show_psd");
     ImGui::SetItemTooltip("Shows the folder with the track's mask PSDs (%s) in the Finder. The PSDs are never written.", psd_folder(a));
-    ImGui::SameLine();
-    if (ImGui::Button("Show masks folder")) app_track_masks_reveal(a, 0);
-    ui_probe("tmask_show_png");
-    ImGui::SetItemTooltip("Shows the folder with the PNGs the game reads (%s) in the Finder.", png_folder(a));
     ImGui::SameLine();
     const bool pending = a->tmasks.to_make > 0;
     ImGui::BeginDisabled(!pending);

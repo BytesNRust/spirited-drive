@@ -57,7 +57,7 @@ studio $opts --frames 4 --steps tweak-open-row:CY1,sun:130,40,80,save,tweak-stat
 echo "# the repo's own line" >>"$work/r/data/track_light/CY1.txt"
 cp "$work/r/data/track_light/CY1.txt" "$work/own.txt"
 studio $opts --frames 4 --steps tweak-open-row:CY1,tweak-status,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,ui-click:tweak_cancel || fail "own change, Cancel: $(tail -3 "$work/log")"
-grep -q 'repo has changes of its own' "$work/log" || fail "the panel does not mark the file the repo changed: $(grep -A3 '^tweak cy1' "$work/log")"
+grep -q 'not the version this tweak was made from' "$work/log" || fail "the panel does not mark the file the repo changed: $(grep -A3 '^tweak cy1' "$work/log")"
 cmp -s "$work/r/data/track_light/CY1.txt" "$work/own.txt" || fail "Cancel changed the repo"
 studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,ui-click:tweak_skip || fail "own change, Skip: $(tail -3 "$work/log")"
 cmp -s "$work/r/data/track_light/CY1.txt" "$work/own.txt" || fail "Skip changed the repo's own file"

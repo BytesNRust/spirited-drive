@@ -355,19 +355,18 @@ int app_track_mask_create_psd(App *a)
     return 1;
 }
 
-int app_track_masks_reveal(App *a, int psd)
+int app_track_masks_reveal(App *a)
 {
-    char dir[APP_PATH], src[APP_PATH], gen[APP_PATH];
+    char src[APP_PATH], gen[APP_PATH];
     struct stat st;
     const char *root = root_of(a);
     if (root[0] == '\0') return 0;
     track_masks_folders(root, src, gen, sizeof src);
-    snprintf(dir, sizeof dir, "%s", psd ? src : gen);
-    if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) {
-        snprintf(a->tmask_note, sizeof a->tmask_note, psd ? "There is no PSD folder yet: Create PSD makes it" : "There is no masks folder yet: it appears when a PNG is made");
+    if (stat(src, &st) != 0 || !S_ISDIR(st.st_mode)) {
+        snprintf(a->tmask_note, sizeof a->tmask_note, "There is no PSD folder yet: Create PSD makes it");
         return 0;
     }
-    snprintf(a->reveal, sizeof a->reveal, "%s", dir);
+    snprintf(a->reveal, sizeof a->reveal, "%s", src);
     return 1;
 }
 

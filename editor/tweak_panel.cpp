@@ -111,7 +111,7 @@ void own_popup(App *a)
     }
     ImGui::TextUnformatted("Files the repo has changed itself");
     ImGui::SameLine();
-    help_marker("These files are not the game's own any more in the repo, and the tweak has another version of each.");
+    help_marker("The repo's file is newer, older or edited by hand. Check that the repo is up to date, then compare before you Replace it.");
     if (ImGui::BeginChild("##own", ImVec2(520.0f, 150.0f), ImGuiChildFlags_Borders)) {
         for (int i = 0; i < a->tweak_st.count; ++i)
             if (a->tweak_st.item[i].own) ImGui::TextUnformatted(a->tweak_st.item[i].file);
@@ -239,7 +239,8 @@ void tweak_panel(App *a)
                         if (f.own) {   // on its own line: beside the state it does not fit the panel
                             ImGui::Indent(12.0f);
                             ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
-                            text_elided("the repo has changes of its own");
+                            text_elided("not the version this tweak was made from");
+                            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", "The repo's file is newer, older or edited by hand. Check that the repo is up to date, then compare before you Replace it.");
                             ImGui::PopStyleColor();
                             ImGui::Unindent(12.0f);
                         }
