@@ -56,7 +56,7 @@ int track_has_lit_scenery(void);
 void track_masks_unlit_scenery(const TrackArt *art, int s);
 
 /* The lamps of the scenery boards of the track last given to track_masks_set_race (`track`, any case), from their yellow and lamps.txt (lamp_boards.h): at most `max` in `out`,
- * how many. Their `lens` holds until the masks are set again. */
+ * how many. An added track that looks like a CD one (track_look_of) takes that track's yellow for a board it has no mask of, and its lamps.txt when it has none; either name asks. Their `lens` holds until the masks are set again. */
 int track_board_lamps(const char *track, StreetLamp *out, int max);
 
 /* The track the masks are set for ("CY1"); "" with none. */

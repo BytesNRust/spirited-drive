@@ -236,11 +236,12 @@ void track_lamp_marks_refresh(void)
 }
 
 /* `slot` >= 0: a road texture slot (its yellow makes a lamp); else a board, whose yellow goes to `*yellow`; `reflective` 0 keeps no reflective mask (a rally's road) */
-static void keep(const char *track, const char *name, const TrackTexture *t, int slot, int reflective, uint8_t **yellow)
+static int keep(const char *track, const char *name, const TrackTexture *t, int slot, int reflective, uint8_t **yellow)
 {
-    if (!t->present || t->bitmap.width <= 0 || t->bitmap.height <= 0) return;
+    if (!t->present || t->bitmap.width <= 0 || t->bitmap.height <= 0) return 0;
     uint8_t *lamp = NULL, *lit = NULL, *colour = NULL;
     uint8_t *mask = load_marks(track, name, t->bitmap.width, t->bitmap.height, &lamp, &lit, &colour);
+    const int found = mask != NULL;   /* a mask file of this texture's, whatever it marks */
     const size_t n = (size_t)t->bitmap.width * (size_t)t->bitmap.height;
     if (lit != NULL && memchr(lit, 1, n) == NULL) free(lit), lit = NULL;
     if (mask != NULL && !reflective) free(mask), mask = NULL;
@@ -249,6 +250,26 @@ static void keep(const char *track, const char *name, const TrackTexture *t, int
     if (lamp != NULL && memchr(lamp, 1, n) == NULL) free(lamp), lamp = NULL;
     if (slot < 0) *yellow = lamp;
     else if (lamp != NULL) mark_lamp(slot, t, lamp);   /* it keeps the yellow */
+    return found;
+}
+
+/* the yellow of a board in the mask of the CD track an added track looks like; NULL when there is none */
+static uint8_t *look_yellow(const char *look, const char *name, const TrackTexture *t)
+{
+    if (!t->present || t->bitmap.width <= 0 || t->bitmap.height <= 0) return NULL;
+    uint8_t *lamp = NULL;
+    uint8_t *const mask = load_marks(look, name, t->bitmap.width, t->bitmap.height, &lamp, NULL, NULL);
+    free(mask);
+    if (mask != NULL && memchr(lamp, 1, (size_t)t->bitmap.width * (size_t)t->bitmap.height) != NULL) return lamp;
+    free(lamp);
+    return NULL;
+}
+
+static int same_track(const char *a, const char *b)
+{
+    for (; *a != '\0' && *b != '\0'; a++, b++)
+        if (toupper((unsigned char)*a) != toupper((unsigned char)*b)) return 0;
+    return *a == *b;
 }
 
 int track_masks_set_race(const char *track, const TrackArt *art, int rally)
@@ -258,18 +279,22 @@ int track_masks_set_race(const char *track, const TrackArt *art, int rally)
     drop_marks();
     if (track == NULL || art == NULL) return 0;
     snprintf(marked_track, sizeof marked_track, "%s", track);
-    char name[32];
+    char name[32], look[16];   /* port (studio clones): a clone's board with no mask of its own, and its lamps.txt, are the CD track's */
+    snprintf(look, sizeof look, "%s", track_look_of(track));
+    for (char *c = look; *c != '\0'; c++) *c = (char)toupper((unsigned char)*c);
+    const int cloned = !same_track(look, track);
     for (int s = 0; s < TRACK_TEXTURE_SLOTS; s++) {   /* a rally's road has no cat's eyes (no reflective mask), but its lamps are the track's all the same */
         snprintf(name, sizeof name, "slot_%02d", s);
         keep(track, name, &art->slots[s][0], s, !rally, NULL);
     }
     for (int s = 0; s < TRACK_SCENERY_TEXTURES; s++) {
         snprintf(name, sizeof name, "scenery_%02d", s);
-        keep(track, name, &art->scenery[s], -1, 1, &board_yellow[s]);
+        if (!keep(track, name, &art->scenery[s], -1, 1, &board_yellow[s]) && cloned) board_yellow[s] = look_yellow(look, name, &art->scenery[s]);
         scenery_lit |= track_lit_for(&art->scenery[s]) != NULL;
         if (art->scenery[s].present) boards[board_count++] = (LampPlane){ s, art->scenery[s].bitmap.width, art->scenery[s].bitmap.height, board_yellow[s] };
     }
     char *lines = load_lines(track);
+    if (lines == NULL && cloned) lines = load_lines(look);
     board_lamp_count = lamp_boards_build(lines, boards, board_count, board_lamps, STREET_LAMPS_MAX);
     free(lines);
     int reflective = 0;
@@ -306,16 +331,9 @@ void track_masks_unlit_scenery(const TrackArt *art, int s)
         if (masks[i].texture == &art->scenery[s]) free(masks[i].lit), masks[i].lit = NULL;
 }
 
-static int same_track(const char *a, const char *b)
-{
-    for (; *a != '\0' && *b != '\0'; a++, b++)
-        if (toupper((unsigned char)*a) != toupper((unsigned char)*b)) return 0;
-    return *a == *b;
-}
-
 int track_board_lamps(const char *track, StreetLamp *out, int max)
 {
-    if (track == NULL || out == NULL || !same_track(track, marked_track)) return 0;
+    if (track == NULL || out == NULL || marked_track[0] == '\0' || !same_track(track_look_of(track), track_look_of(marked_track))) return 0;   /* a clone's boards, asked for by either name */
     const int n = board_lamp_count < max ? board_lamp_count : max;
     if (n > 0) memcpy(out, board_lamps, (size_t)n * sizeof *out);
     return n > 0 ? n : 0;
