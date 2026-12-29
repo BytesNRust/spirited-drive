@@ -15,10 +15,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#ifdef _WIN32
-#include <direct.h>
-#define mkdir(p, m) _mkdir(p)
-#endif
 
 enum { SLOTS = ROAD_GROUPS * LETTERS, BOARDS = 64, VARIANTS = KIT_TRACK_FAR + 1, EN = 0, DE, LANGUAGES };
 static const char *const DAY_BANKS[LANGUAGES] = { "art/day-english", "art/day-german" };
