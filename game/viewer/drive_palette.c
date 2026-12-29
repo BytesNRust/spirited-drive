@@ -32,7 +32,7 @@ enum {
 };
 
 enum { RESERVE_MAX = 12 };   /* the entries the exe leaves free after the cars are mapped, CL1 at night */
-enum { NIGHT_LAMP_ENTRIES = 8, NIGHT_LAMP_MAX = NIGHT_LAMP_ENTRIES + 4 };   /* + the street lamp's (drive_light_street_lamp_entries) */
+enum { NIGHT_LAMP_ENTRIES = 8, NIGHT_LAMP_MAX = NIGHT_LAMP_ENTRIES + 8 };   /* + the street lamp's, the windows' and the lit areas' (drive_light_street_lamp_entries) */
 
 static const uint8_t TRACK_PAL[4] = { '!', 'p', 'a', 'l' };
 static const uint8_t MODEL_PAL[4] = { '!', 'P', 'A', 'L' };

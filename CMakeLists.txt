@@ -703,6 +703,7 @@ add_library(tnfs_game_logic STATIC
     game/race/tunnel_lamps.c
     game/race/light_field_list.c
     game/race/window_lights.c
+    game/race/lit_areas.c
     game/race/reflector.c
     game/race/spray_tint.c
     game/race/wiper.c
