@@ -282,9 +282,15 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
         uint32_t word = thick == 0 ? gradient[band > dot] : cloud[thick > 1];
         if (s->hour == GEN_SKY_NIGHT && a < 0.2f && up > h / 20) {   /* stars fixed to the compass */
             const int across = (int)((float)turn * (6.2831853f / 16777216.0f) * focal) + x - w / 2 + 100000;
-            uint32_t n = (uint32_t)(across / step) * 374761393u + (uint32_t)(up / step) * 668265263u;
+            const int cell = h >= 960 ? 2 * step : step;   /* a star's place: today's block, four of the finer ones */
+            uint32_t n = (uint32_t)(across / cell) * 374761393u + (uint32_t)(up / cell) * 668265263u;
             n = (n ^ (n >> 13)) * 1274126177u;
-            if ((n ^ (n >> 16)) % 700u == 0) word = star;
+            n ^= n >> 16;
+            if (n % 700u == 0) {
+                const uint32_t more = n / 700u;
+                const int quarter = (across / step & 1) + 2 * (up / step & 1);
+                if (cell == step || more % 10u == 0 || quarter == (int)(more / 10u % 4u)) word = star;   /* about one in ten as big as the block was */
+            }
         }
         for (int k = 0; k < step && x + k < w; k++) row[x + k] = word;
     }
@@ -315,7 +321,7 @@ int gen_sky_body_row(int line, float focal, const int32_t way[3])
 
 void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last)
 {
-    const int step = shot->height >= 480 ? shot->height / 240 : 1;
+    const int step = shot->height >= 960 ? shot->height / 480 : shot->height >= 480 ? shot->height / 240 : 1;   /* 240 rows at 1x, 480 at 2x and 3x */
     const float ground[3] = { GROUND[shot->hour][0], GROUND[shot->hour][1], GROUND[shot->hour][2] };
     for (int y = first; y < last; y++) {
         uint32_t *const row = out + (size_t)y * shot->width;
