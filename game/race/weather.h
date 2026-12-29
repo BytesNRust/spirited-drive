@@ -125,6 +125,8 @@ void weather_flash_colour(uint8_t out[3]);
  * at weather_thunder_volume(delay) percent: full at the shortest delay, WEATHER_THUNDER_FAR_PERCENT at the longest. */
 enum { WEATHER_THUNDER_MIN_TICKS = 30, WEATHER_THUNDER_MAX_TICKS = 240, WEATHER_THUNDER_FAR_PERCENT = 35 };
 int weather_thunder_strike(uint32_t tick);
+/* the ticks since the flash at `tick` began, -1 with no flash; `*strike` (left alone then) is the strike's own tick, the same for both flashes of a double */
+int weather_strike_age(uint32_t tick, uint32_t *strike);
 int weather_thunder_delay(uint32_t tick);
 int weather_thunder_volume(int delay);   /* (below, weather_thunder_inside) */
 

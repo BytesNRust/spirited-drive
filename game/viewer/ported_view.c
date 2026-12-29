@@ -411,7 +411,7 @@ void ported_view_render_cars(const Tri *tri, const TrackArt *art, const TrackInf
     view_lamps_draw(&quad, art->palette);
     street_halo_draw(&quad, art->palette, drive_light_night());
     if (wt == NULL) gen_sky_race_flare(pixels, view_screen_w, box);   /* port (sun flare) */
-    if (wt != NULL) gen_sky_race_bake(pixels, view_screen_w, box, storm_flash_level() > 0 ? wt->flash[storm_flash_level()] : NULL);
+    if (wt != NULL) gen_sky_race_bake(pixels, view_screen_w, box, storm_flash_level() > 0 ? wt->flash[gen_sky_flash_level(storm_flash_level())] : NULL);
     rain_over_view(pixels, box, &view, rs, wt);
 }
 

@@ -36,6 +36,9 @@ void weather_hooks_thunder(const WeatherFrame *f);
 void weather_hooks_rain_roll(const WeatherFrame *f);
 void weather_hooks_snow_roll(const WeatherFrame *f);
 
+/* the tick the lightning's clock is read at */
+uint32_t weather_hooks_flash_tick(const WeatherFrame *f);
+
 /* the lightning's brightness this frame, 0 none */
 int weather_hooks_flash_level(const WeatherFrame *f);
 

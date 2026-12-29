@@ -234,13 +234,13 @@ static void test_the_storms_clouds_are_heavier_than_the_rains(void)
 {
     static uint32_t rain[H][W], storm[H][W];
     paint_covered(WEATHER_RAIN, rain), paint_covered(WEATHER_STORM, storm);
-    int rainy = 0, stormy = 0;
+    long rainy = 0, stormy = 0, rain_tone = 0, storm_tone = 0;   /* each row's spread against its own tone: the storm's sky is the darker one */
     for (int y = 20; y < 120; y += 20) {
         int spread, mean;
-        greens(rain[y], &spread, &mean), rainy += spread;
-        greens(storm[y], &spread, &mean), stormy += spread;
+        greens(rain[y], &spread, &mean), rainy += spread, rain_tone += mean;
+        greens(storm[y], &spread, &mean), stormy += spread, storm_tone += mean;
     }
-    CHECK(stormy > rainy + rainy / 8);
+    CHECK(stormy * rain_tone * 8 > rainy * storm_tone * 9);
 }
 
 /* fog: an almost plain sky, faint clouds high up only, none near the horizon; the tone is today's grey or the weather's own, flat */
@@ -440,6 +440,161 @@ static void test_the_sky_has_480_rows_over_1x(void)
     CHECK(big * 100 > stars * 3 && big * 100 < stars * 25);
 }
 
+enum { BOLT = 0xEBF0FF };
+
+typedef struct { int pixels, top, bottom, left, right; } Core;
+
+/* where the bolt's own colour is in `a` */
+static Core core_of(uint32_t (*a)[W])
+{
+    Core c = { 0, H, -1, W, -1 };
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            if ((a[y][x] & 0xffffffu) != BOLT) continue;
+            c.pixels++;
+            c.top = y < c.top ? y : c.top, c.bottom = y > c.bottom ? y : c.bottom;
+            c.left = x < c.left ? x : c.left, c.right = x > c.right ? x : c.right;
+        }
+    return c;
+}
+
+static int changed(uint32_t (*a)[W], uint32_t (*b)[W], int first, int last)
+{
+    int n = 0;
+    for (int y = first; y < last; y++)
+        for (int x = 0; x < W; x++) n += a[y][x] != b[y][x];
+    return n;
+}
+
+static void storm_shot(GenSkyShot *shot)
+{
+    static uint8_t cover[N];
+    static GenSkyDeck deck;
+    static const uint8_t GREY[3] = { 110, 116, 128 };
+    gen_sky_clouds(GEN_SKY_DAY, cover);
+    gen_sky_deck(&deck, cover);
+    *shot = (GenSkyShot){ GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, GREY, 0, WEATHER_STORM, &deck, (float)W * 0.714f, 0, NULL };
+}
+
+/* a strike with a bolt (not the clouds' glow alone) whose thunder comes after `lo`..`hi` ticks */
+static uint32_t strike_with_a_bolt(const GenSkyShot *shot, int lo, int hi)
+{
+    static uint32_t out[H][W];
+    for (uint32_t strike = 1000; strike < 9000; strike++) {
+        const int delay = weather_thunder_delay(strike);
+        if (delay < lo || delay > hi) continue;
+        const GenSkyBolt bolt = { strike, 0, 15, 0.0f };
+        memset(out, 0, sizeof out);
+        gen_sky_bolt(shot, &bolt, &out[0][0], 0, H);
+        if (core_of(out).pixels > 0) return strike;
+    }
+    return 0;
+}
+
+static void test_the_storm_sky_is_darker_with_a_pale_horizon(void)
+{
+    static uint32_t storm[H][W], rain[H][W];
+    GenSkyShot shot;
+    storm_shot(&shot);
+    gen_sky_paint(&shot, &storm[0][0], 0, H);
+    shot.weather = WEATHER_RAIN;
+    gen_sky_paint(&shot, &rain[0][0], 0, H);
+    long high_storm = 0, high_rain = 0, low_storm = 0;
+    for (int x = 0; x < W; x++) {
+        for (int y = 0; y < 16; y++) high_storm += storm[y][x] >> 8 & 255, high_rain += rain[y][x] >> 8 & 255;
+        for (int y = LINE - 16; y < LINE; y++) low_storm += storm[y][x] >> 8 & 255;
+    }
+    CHECK(high_storm * 100 < high_rain * 82);
+    CHECK(low_storm * 100 > high_storm * 130);
+}
+
+static void test_a_bolt_falls_to_the_horizon(void)
+{
+    static uint32_t sky[H][W], lit[H][W], split[H][W];
+    GenSkyShot shot;
+    storm_shot(&shot);
+    gen_sky_paint(&shot, &sky[0][0], 0, H);
+    GenSkyBolt bolt = { strike_with_a_bolt(&shot, 30, 240), 0, 15, 0.0f };
+    memcpy(lit, sky, sizeof sky);
+    gen_sky_bolt(&shot, &bolt, &lit[0][0], 0, H);
+    const Core c = core_of(lit);
+    CHECK(c.pixels > 0 && c.bottom >= LINE - 2 && c.bottom <= LINE && c.top < LINE - H / 6);
+    CHECK(c.left < W / 2 + W / 5 && c.right > W / 2 - W / 5);   /* straight ahead */
+    CHECK(changed(lit, sky, LINE + 1, H) == 0);
+    memcpy(split, sky, sizeof sky);
+    gen_sky_bolt(&shot, &bolt, &split[0][0], 0, 37);
+    gen_sky_bolt(&shot, &bolt, &split[0][0], 37, H);
+    CHECK(memcmp(split, lit, sizeof lit) == 0);
+    bolt.age = 10;   /* the bolt is gone before the flash is: the clouds still glow */
+    memcpy(lit, sky, sizeof sky);
+    gen_sky_bolt(&shot, &bolt, &lit[0][0], 0, H);
+    CHECK(core_of(lit).pixels == 0 && changed(lit, sky, 0, H) > 0);
+    bolt.age = 0, bolt.level = 0;
+    memcpy(lit, sky, sizeof sky);
+    gen_sky_bolt(&shot, &bolt, &lit[0][0], 0, H);
+    CHECK(changed(lit, sky, 0, H) == 0);
+}
+
+static void test_a_bolt_keeps_to_the_compass(void)
+{
+    static uint32_t ahead[H][W], turned[H][W];
+    GenSkyShot shot;
+    storm_shot(&shot);
+    const GenSkyBolt bolt = { strike_with_a_bolt(&shot, 30, 240), 0, 15, 0.0f };
+    gen_sky_bolt(&shot, &bolt, &ahead[0][0], 0, H);
+    shot.yaw = (int32_t)(atanf(64.0f / shot.focal) * (16777216.0f / 6.2831853f));
+    gen_sky_bolt(&shot, &bolt, &turned[0][0], 0, H);
+    const Core a = core_of(ahead), b = core_of(turned);
+    CHECK(abs((a.left - b.left) - 64) <= 6);
+    shot.yaw = 1 << 23;   /* behind: none of it */
+    memset(turned, 0, sizeof turned);
+    gen_sky_bolt(&shot, &bolt, &turned[0][0], 0, H);
+    CHECK(core_of(turned).pixels == 0);
+}
+
+/* the thunder's delay is the distance */
+static void test_a_near_bolt_is_larger(void)
+{
+    static uint32_t near[H][W], far[H][W];
+    GenSkyShot shot;
+    storm_shot(&shot);
+    const GenSkyBolt close = { strike_with_a_bolt(&shot, 30, 60), 0, 15, 0.0f }, distant = { strike_with_a_bolt(&shot, 210, 240), 0, 15, 0.0f };
+    gen_sky_bolt(&shot, &close, &near[0][0], 0, H);
+    gen_sky_bolt(&shot, &distant, &far[0][0], 0, H);
+    const Core a = core_of(near), b = core_of(far);
+    CHECK(a.top + H / 12 < b.top);
+    CHECK(a.pixels > b.pixels);
+}
+
+static void test_the_strikes_are_mostly_ahead_and_some_only_glow(void)
+{
+    static uint32_t out[H][W];
+    GenSkyShot shot;
+    storm_shot(&shot);
+    shot.yaw = 3 << 20;
+    const float heading = 6.2831853f * 3.0f / 16.0f, half = atanf((float)W / 2 / shot.focal);
+    int ahead = 0, glow_only = 0;
+    for (uint32_t strike = 1000; strike < 1400; strike++) {
+        const float at = gen_sky_bolt_azimuth(&shot, strike);
+        CHECK(at == gen_sky_bolt_azimuth(&shot, strike));
+        const float off = fabsf(remainderf(at - heading, 6.2831853f));
+        ahead += off < half;
+        const GenSkyBolt bolt = { strike, 0, 15, heading };
+        memset(out, 0, sizeof out);
+        gen_sky_bolt(&shot, &bolt, &out[0][0], 0, H);
+        glow_only += core_of(out).pixels == 0;
+    }
+    CHECK(ahead > 220 && ahead < 380);
+    CHECK(glow_only > 60 && glow_only < 140);
+}
+
+/* the flash whitens the storm's sky part of the way only: a bolt on a white sky is not seen */
+static void test_the_flash_leaves_the_bolt_seen(void)
+{
+    CHECK(gen_sky_flash_level(0) == 0 && gen_sky_flash_level(1) == 1 && gen_sky_flash_level(15) == 6);
+    for (int level = 1; level <= 15; level++) CHECK(gen_sky_flash_level(level) >= gen_sky_flash_level(level - 1));
+}
+
 static void test_the_sun_and_the_stars(void)
 {
     static uint8_t cover[N];
@@ -538,6 +693,12 @@ int main(void)
     test_the_covered_sky_turns_as_the_lens_sees();
     test_the_covered_sky_drifts_slowly_and_evenly();
     test_the_clear_sky_is_a_few_flat_colours();
+    test_the_storm_sky_is_darker_with_a_pale_horizon();
+    test_a_bolt_falls_to_the_horizon();
+    test_a_bolt_keeps_to_the_compass();
+    test_a_near_bolt_is_larger();
+    test_the_strikes_are_mostly_ahead_and_some_only_glow();
+    test_the_flash_leaves_the_bolt_seen();
     test_the_gradient_is_dithered();
     test_a_cloudy_noon_is_near_white();
     test_the_overcast_takes_the_weathers_colour();
