@@ -39,6 +39,11 @@ void gen_sky_warm_grey(GenSkyHour hour, const uint8_t today[3], const uint8_t re
 /* how much of the pixel at (dx, dy) from its middle a disc of radius r covers: 0..255 */
 int gen_sky_disc(int dx, int dy, int r);
 
+/* where a column of the sky looks over the ground */
+typedef struct {
+    float ca, sa;
+} GenSkyColumn;
+
 /* a frame's sky */
 typedef struct {
     GenSkyHour hour;
@@ -53,7 +58,11 @@ typedef struct {
     const GenSkyDeck *deck;        /* covered: gen_sky_deck's */
     float focal;                   /* the camera lens's, in pixels */
     int cloudy;                    /* at noon: an overcast near white, broad banks under the hour's clouds (City) */
+    const GenSkyColumn *columns;   /* gen_sky_columns', `width` of them; NULL: each row works out its own */
 } GenSkyShot;
+
+/* the columns' directions of a shot, once a frame for all its rows */
+void gen_sky_columns(const GenSkyShot *shot, GenSkyColumn *out);
 
 /* the row the sun or moon stands on: its way's (gen_sky_sun_way) height over the horizon through the lens, the same wherever the view is turned, as the
  * clouds' rows are */
