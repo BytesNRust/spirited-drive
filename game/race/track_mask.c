@@ -1,4 +1,6 @@
 #include "game/race/track_mask.h"
+
+#include "game/race/lamp_boards.h"
 #include "game/race/track_traits.h"
 #include "game/race/tunnel_lamp_textures.h"
 #include "game/sys/data_path.h"
@@ -78,24 +80,49 @@ static uint8_t *load_colour(const char *mask_path, int width, int height)
 }
 
 /* the mask file's reflective mask; with `lamp` not NULL its yellow marks and with `lit` not NULL its green ones (each a malloc'd width x height of 0 / 1, set when a file is found) */
+/* candidate `r` (0 the dev override TNFS_TRACK_MASKS, then a mod's, the program's own data, the working directory, a development build's source tree) of `track`'s `file`; 0 none */
+static int candidate(int r, const char *track, const char *file, char found[DATA_PATH_CANDIDATES][DATA_PATH_MAX], char path[DATA_PATH_MAX])
+{
+    const char *env = getenv("TNFS_TRACK_MASKS");
+    if (r == 0) {
+        if (env == NULL || env[0] == '\0') return 0;
+        snprintf(path, DATA_PATH_MAX, "%s/%s/%s", env, track, file);
+        return 1;
+    }
+    if (found[r - 1][0] == '\0') return 0;
+    snprintf(path, DATA_PATH_MAX, "%s", found[r - 1]);
+    return data_path_exists(path);   /* masks are optional: a data folder without this one is passed over, no "cannot read" line (i191); the dev override is read as named */
+}
+
+/* lamps.txt of `track` as a string, malloc'd; NULL when there is none */
+static char *load_lines(const char *track)
+{
+    char file_name[256], found[DATA_PATH_CANDIDATES][DATA_PATH_MAX];
+    snprintf(file_name, sizeof file_name, "track_masks/%s/lamps.txt", track);
+    (void)data_path_candidates(file_name, found);
+    for (int r = 0; r < 1 + DATA_PATH_CANDIDATES; r++) {
+        char path[DATA_PATH_MAX];
+        if (!candidate(r, track, "lamps.txt", found, path) || !data_path_exists(path)) continue;
+        size_t size = 0;
+        uint8_t *file = platform_read_file(path, &size);
+        char *text = file != NULL ? malloc(size + 1) : NULL;
+        if (text != NULL) memcpy(text, file, size), text[size] = '\0';
+        platform_free_file(file);
+        if (text != NULL) return text;
+    }
+    return NULL;
+}
+
 static uint8_t *load_marks(const char *track, const char *name, int width, int height, uint8_t **lamp, uint8_t **lit, uint8_t **colour)
 {
     if (track == NULL || name == NULL || width <= 0 || height <= 0) return NULL;
-    const char *env = getenv("TNFS_TRACK_MASKS");
-    char file_name[256], found[DATA_PATH_CANDIDATES][DATA_PATH_MAX];
+    char file_name[256], found[DATA_PATH_CANDIDATES][DATA_PATH_MAX], leaf[64];
     snprintf(file_name, sizeof file_name, "track_masks/%s/%s.png", track, name);
-    const int dev = env != NULL && env[0] != '\0';   /* a dev override first: TNFS_TRACK_MASKS=<dir of <TRACK>/<file>.png> */
-    (void)data_path_candidates(file_name, found);     /* then a mod's, the program's own data, the working directory, a development build's source tree */
+    snprintf(leaf, sizeof leaf, "%s.png", name);
+    (void)data_path_candidates(file_name, found);
     for (int r = 0; r < 1 + DATA_PATH_CANDIDATES; r++) {
         char path[DATA_PATH_MAX];
-        if (r == 0) {
-            if (!dev) continue;
-            snprintf(path, sizeof path, "%s/%s/%s.png", env, track, name);
-        } else {
-            if (found[r - 1][0] == '\0') continue;
-            snprintf(path, sizeof path, "%s", found[r - 1]);
-        }
-        if (r > 0 && !data_path_exists(path)) continue;   /* masks are optional: a data folder without this one is passed over, no "cannot read" line (i191); the dev override is read as named */
+        if (!candidate(r, track, leaf, found, path)) continue;
         size_t size = 0;
         uint8_t *file = platform_read_file(path, &size);
         if (file == NULL) continue;
@@ -130,8 +157,21 @@ static char marked_track[16];
 static const TrackTexture *marked_texture[MAX_MARKED];   /* the texture each lamp was marked on, and its yellow (width x height bytes, owned): track_lamp_marks_refresh reads it again */
 static uint8_t *marked_yellow[MAX_MARKED];
 
+static uint8_t *board_yellow[TRACK_SCENERY_TEXTURES];   /* a board's yellow (width x height, owned) */
+static LampPlane boards[TRACK_SCENERY_TEXTURES];         /* every board the track has, with its yellow or none */
+static int board_count;
+static StreetLamp board_lamps[STREET_LAMPS_MAX];
+static int board_lamp_count;
+
+static void drop_boards(void)
+{
+    for (int s = 0; s < TRACK_SCENERY_TEXTURES; s++) free(board_yellow[s]), board_yellow[s] = NULL;
+    board_count = 0, board_lamp_count = 0;
+}
+
 static void drop_marks(void)
 {
+    drop_boards();
     for (int i = 0; i < marked_count; i++) free(marked_yellow[i]), marked_yellow[i] = NULL, marked_texture[i] = NULL;
     marked_count = 0;
     marked_track[0] = '\0';
@@ -195,18 +235,20 @@ void track_lamp_marks_refresh(void)
             port_log_detail("lamp marks: slot %d read again (the race's palette): %d colours, first %d\n", marked[i].slot, marked[i].count, marked[i].idx[0]);
 }
 
-/* `slot` >= 0: a road texture slot (its yellow makes a lamp); `reflective` 0 keeps no reflective mask (a rally's road) */
-static void keep(const char *track, const char *name, const TrackTexture *t, int slot, int reflective)
+/* `slot` >= 0: a road texture slot (its yellow makes a lamp); else a board, whose yellow goes to `*yellow`; `reflective` 0 keeps no reflective mask (a rally's road) */
+static void keep(const char *track, const char *name, const TrackTexture *t, int slot, int reflective, uint8_t **yellow)
 {
     if (!t->present || t->bitmap.width <= 0 || t->bitmap.height <= 0) return;
     uint8_t *lamp = NULL, *lit = NULL, *colour = NULL;
-    uint8_t *mask = load_marks(track, name, t->bitmap.width, t->bitmap.height, slot >= 0 ? &lamp : NULL, &lit, &colour);
+    uint8_t *mask = load_marks(track, name, t->bitmap.width, t->bitmap.height, &lamp, &lit, &colour);
     const size_t n = (size_t)t->bitmap.width * (size_t)t->bitmap.height;
     if (lit != NULL && memchr(lit, 1, n) == NULL) free(lit), lit = NULL;
     if (mask != NULL && !reflective) free(mask), mask = NULL;
     if ((mask != NULL || lit != NULL) && mask_count < MAX_MASKS) masks[mask_count++] = (Entry){ t, mask, lit, colour };
     else free(mask), free(lit), free(colour);
-    if (lamp != NULL) mark_lamp(slot, t, lamp);   /* it keeps the yellow */
+    if (lamp != NULL && memchr(lamp, 1, n) == NULL) free(lamp), lamp = NULL;
+    if (slot < 0) *yellow = lamp;
+    else if (lamp != NULL) mark_lamp(slot, t, lamp);   /* it keeps the yellow */
 }
 
 int track_masks_set_race(const char *track, const TrackArt *art, int rally)
@@ -219,13 +261,17 @@ int track_masks_set_race(const char *track, const TrackArt *art, int rally)
     char name[32];
     for (int s = 0; s < TRACK_TEXTURE_SLOTS; s++) {   /* a rally's road has no cat's eyes (no reflective mask), but its lamps are the track's all the same */
         snprintf(name, sizeof name, "slot_%02d", s);
-        keep(track, name, &art->slots[s][0], s, !rally);
+        keep(track, name, &art->slots[s][0], s, !rally, NULL);
     }
     for (int s = 0; s < TRACK_SCENERY_TEXTURES; s++) {
         snprintf(name, sizeof name, "scenery_%02d", s);
-        keep(track, name, &art->scenery[s], -1, 1);
+        keep(track, name, &art->scenery[s], -1, 1, &board_yellow[s]);
         scenery_lit |= track_lit_for(&art->scenery[s]) != NULL;
+        if (art->scenery[s].present) boards[board_count++] = (LampPlane){ s, art->scenery[s].bitmap.width, art->scenery[s].bitmap.height, board_yellow[s] };
     }
+    char *lines = load_lines(track);
+    board_lamp_count = lamp_boards_build(lines, boards, board_count, board_lamps, STREET_LAMPS_MAX);
+    free(lines);
     int reflective = 0;
     for (int i = 0; i < mask_count; i++) reflective += masks[i].mask != NULL;
     return reflective;
@@ -260,6 +306,21 @@ void track_masks_unlit_scenery(const TrackArt *art, int s)
         if (masks[i].texture == &art->scenery[s]) free(masks[i].lit), masks[i].lit = NULL;
 }
 
+static int same_track(const char *a, const char *b)
+{
+    for (; *a != '\0' && *b != '\0'; a++, b++)
+        if (toupper((unsigned char)*a) != toupper((unsigned char)*b)) return 0;
+    return *a == *b;
+}
+
+int track_board_lamps(const char *track, StreetLamp *out, int max)
+{
+    if (track == NULL || out == NULL || !same_track(track, marked_track)) return 0;
+    const int n = board_lamp_count < max ? board_lamp_count : max;
+    if (n > 0) memcpy(out, board_lamps, (size_t)n * sizeof *out);
+    return n > 0 ? n : 0;
+}
+
 int track_has_lit_scenery(void) { return scenery_lit; }
 
 const char *track_masks_track(void) { return marked_track; }
@@ -269,13 +330,6 @@ int track_has_lit(void)
     for (int i = 0; i < mask_count; i++)
         if (masks[i].lit != NULL) return 1;
     return 0;
-}
-
-static int same_track(const char *a, const char *b)
-{
-    for (; *a != '\0' && *b != '\0'; a++, b++)
-        if (toupper((unsigned char)*a) != toupper((unsigned char)*b)) return 0;
-    return *a == *b;
 }
 
 int track_lamp_marks(const char *track, const TunnelLampTexture **out)

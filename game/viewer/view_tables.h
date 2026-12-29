@@ -12,7 +12,7 @@
 
 enum { LAMP_CACHE = 128, LAMP_BUCKETS = 5, LAMP_NEAR = 24, LAMP_KEY_STEPS = 16, LAMP_STEPS = 12 };
 enum { POOL_CLASSES = 4 };   /* the lamp pool's classes 1..4 (track_node_light_tunnel_class 2..5): the warmth at class c is c / POOL_CLASSES */
-enum { STREET_BOARDS = 3 };
+enum { STREET_BOARDS = 8 };
 
 void tone_lamp_tables_prime(int steps);
 void tone_lamp_tables_patch(const uint8_t rows[256]);   /* the rows of the tone and lamp tables made so far again (a palette entry the searches cannot pick moved) */

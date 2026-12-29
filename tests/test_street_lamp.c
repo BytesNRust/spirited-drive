@@ -14,76 +14,33 @@ static void board(uint8_t px[W * H])
     for (int x = 48; x <= 62; x++) px[7 * W + x] = A, px[8 * W + x] = B, px[9 * W + x] = x % 2 ? B : C;   /* the lens */
 }
 
-static void test_the_lamp_of_each_track(void)
+static const StreetLamp CY1 = { 10, 64, 128, { 48, 7, 62, 9 }, 55, 10, 5, 10, 255, 0, NULL, 0 };
+static const StreetLamp BARREL = { 29, 50, 120, { 0, 0, 0, -1 }, 25, 24, 6, 20, 255, 1, NULL, 0 };
+static const StreetLamp BULB = { 34, 144, 82, { 69, 69, 75, 80 }, 72, 75, 5, 14, 255, 1, NULL, 1 };
+static const StreetLamp TRUSS[3] = { { 28, 64, 127, { 50, 16, 57, 19 }, 54, 21, 5, 10, 255, 0, NULL, 0 }, { 22, 194, 24, { 44, 22, 54, 23 }, 49, 21, 3, 6, 255, 1, NULL, 1 },
+                                     { 22, 194, 24, { 140, 22, 150, 23 }, 145, 21, 3, 6, 255, 1, NULL, 1 } };
+
+/* a fire: no lens, the glow round it on the board's transparent texels */
+static void test_a_glow_with_no_lens(void)
 {
-    StreetLamp l;
-    CHECK(street_lamp_for("CY1", &l));
-    CHECK(street_lamp_for("cy1", &l));
-    CHECK_EQ_INT(l.scenery, 10);
-    CHECK_EQ_INT(l.width, 64);
-    CHECK(!street_lamp_for("TR5", &l) && !street_lamp_for(NULL, &l));
-    /* Coastal's first track: the lamp with the arm, board 10 (87 x 128; its amber lens is at the arm's end, rows 7 and 8) */
-    CHECK(street_lamp_for("CL1", &l));
-    CHECK(street_lamp_for("cl1r", &l));
-    CHECK_EQ_INT(l.scenery, 10);
-    CHECK_EQ_INT(l.width, 87);
-    CHECK_EQ_INT(l.height, 128);
-    CHECK(l.lens_rect[0] >= 70 && l.lens_rect[2] < 87 && l.lens_rect[1] == 7 && l.lens_rect[3] == 8);
-    CHECK(!street_lamp_for("CL2", &l) && !street_lamp_for("AL1", &l));
-    /* Autumn Valley (TR2): the floodlight pole, board 5 (38 x 148; four heads over rows 0..21, the pole under them) */
-    CHECK(street_lamp_for("TR2", &l));
-    CHECK_EQ_INT(l.scenery, 5);
-    CHECK_EQ_INT(l.width, 38);
-    CHECK_EQ_INT(l.height, 148);
-    CHECK(l.lens_rect[3] <= 21 && l.halo_y >= l.lens_rect[3]);
-    CHECK(!street_lamp_for("TR1", &l));
+    uint8_t px[50 * 120];
+    memset(px, 255, sizeof px);
+    for (int y = 40; y < 120; y++) memset(px + y * 50, 30, 50);   /* the barrel */
+    const uint8_t e[STREET_LAMP_ENTRIES] = { 200, 201, 202 };
+    const StreetLampPaint p = street_lamp_paint(&BARREL, px, 50, 120, e);
+    CHECK_EQ_INT((int)p.lens, 0);
+    CHECK(p.halo > 20);
+    for (int y = 40; y < 120; y++) CHECK(px[y * 50] == 30);   /* the barrel is left alone */
 }
 
-/* the other lamps: Cyberia's boards 7 (CY2 a texel wider) and Transtropolis' lamp with the foundry truss's two bulbs */
-static void test_the_other_tracks_lamps(void)
+static void test_a_halo_all_round(void)
 {
-    StreetLamp l[STREET_LAMPS_MAX];
-    /* Lost Vegas' burning barrels (boards 29 and 31, 50 x 120): no lens, the halo round the flame on the board's transparent texels */
-    CHECK_EQ_INT(street_lamps_for("TR4", l, STREET_LAMPS_MAX), 2);
-    CHECK_EQ_INT(l[0].scenery, 29); CHECK_EQ_INT(l[1].scenery, 31); CHECK_EQ_INT(l[0].width, 50); CHECK_EQ_INT(l[0].height, 120);
-    {
-        uint8_t px[50 * 120];
-        memset(px, 255, sizeof px);
-        for (int y = 40; y < 120; y++) memset(px + y * 50, 30, 50);   /* the barrel */
-        const uint8_t e[STREET_LAMP_ENTRIES] = { 200, 201, 202 };
-        const StreetLampPaint p = street_lamp_paint(&l[0], px, 50, 120, e);
-        CHECK_EQ_INT((int)p.lens, 0);
-        CHECK(p.halo > 20);
-        for (int y = 40; y < 120; y++) CHECK(px[y * 50] == 30);   /* the barrel is left alone */
-    }
-    CHECK_EQ_INT(street_lamps_for("CY2", l, STREET_LAMPS_MAX), 1);
-    CHECK_EQ_INT(l[0].scenery, 7); CHECK_EQ_INT(l[0].width, 65); CHECK_EQ_INT(l[0].height, 128);
-    CHECK_EQ_INT(street_lamps_for("TR7", l, STREET_LAMPS_MAX), 3);
-    CHECK_EQ_INT(l[1].scenery, 22); CHECK_EQ_INT(l[2].scenery, 22); CHECK_EQ_INT(l[1].width, 194); CHECK_EQ_INT(l[1].height, 24);
-    CHECK(l[1].lens_rect[2] < l[2].lens_rect[0]);   /* the truss's two bulbs are apart */
-    CHECK_EQ_INT(l[0].scenery, 28); CHECK_EQ_INT(l[0].width, 64); CHECK_EQ_INT(l[0].height, 127);
-    CHECK_EQ_INT(street_lamps_for("CY3", l, STREET_LAMPS_MAX), 1);
-    CHECK_EQ_INT(l[0].scenery, 7); CHECK_EQ_INT(l[0].width, 64); CHECK_EQ_INT(l[0].height, 128);
-}
-
-/* Vertigo Ridge (TR3): two boards, the lantern post (16 x 150) and the truss with its hanging bulb (144 x 82, the bulb at its foot: the halo goes round it) */
-static void test_vertigo_ridge_has_two_lamps(void)
-{
-    StreetLamp l[STREET_LAMPS_MAX];
-    CHECK_EQ_INT(street_lamps_for("TR3", l, STREET_LAMPS_MAX), 2);
-    CHECK_EQ_INT(l[0].scenery, 33);
-    CHECK_EQ_INT(l[0].width, 16);
-    CHECK_EQ_INT(l[1].scenery, 34);
-    CHECK_EQ_INT(l[1].width, 144);
-    CHECK_EQ_INT(l[1].height, 82);
-    CHECK_EQ_INT(street_lamps_for("CY1", l, STREET_LAMPS_MAX), 1);
-    CHECK_EQ_INT(street_lamps_for("AL1", l, STREET_LAMPS_MAX), 0);
     enum { BW = 144, BH = 82 };
     uint8_t px[BW * BH];
     memset(px, 255, sizeof px);
     for (int y = 69; y <= 80; y++) memset(px + y * BW + 69, 40, 7);   /* the bulb */
     const uint8_t entry[STREET_LAMP_ENTRIES] = { 200, 201, 202 };
-    const StreetLampPaint p = street_lamp_paint(&l[1], px, BW, BH, entry);
+    const StreetLampPaint p = street_lamp_paint(&BULB, px, BW, BH, entry);
     CHECK_EQ_INT((int)p.lens, 7 * 12);
     int above = 0, beside = 0;
     for (int y = 0; y < BH; y++)
@@ -94,8 +51,7 @@ static void test_vertigo_ridge_has_two_lamps(void)
 
 static void test_the_lens_and_the_halo(void)
 {
-    StreetLamp l;
-    street_lamp_for("CY1", &l);
+    const StreetLamp l = CY1;
     uint8_t px[W * H], before[W * H];
     board(px);
     memcpy(before, px, sizeof px);
@@ -127,8 +83,7 @@ static void test_the_lens_and_the_halo(void)
 
 static void test_painting_again_and_the_wrong_board(void)
 {
-    StreetLamp l;
-    street_lamp_for("CY1", &l);
+    const StreetLamp l = CY1;
     uint8_t px[W * H], once[W * H];
     board(px);
     const uint8_t entry[STREET_LAMP_ENTRIES] = { 200, 201, 202 };
@@ -146,8 +101,7 @@ static void test_painting_again_and_the_wrong_board(void)
 
 static void test_the_lamp_posts_nodes(void)
 {
-    StreetLamp l;
-    street_lamp_for("CY1", &l);
+    const StreetLamp l = CY1;
     TriDescriptor d[3] = { { 0 } };
     d[0].type = 6, d[0].resource_id = 40;   /* the lamp */
     d[1].type = 1, d[1].resource_id = 40;   /* a model of the same resource number: not a board */
@@ -170,8 +124,7 @@ static void test_the_lamp_posts_nodes(void)
 /* TR7's truss lists its board twice (two bulbs): its 6 placements count once, and distinct boards' nodes all stay */
 static void test_a_board_named_twice_counts_once(void)
 {
-    StreetLamp lamps[3];
-    CHECK_EQ_INT(street_lamps_for("TR7", lamps, 3), 3);
+    const StreetLamp *const lamps = TRUSS;
     CHECK_EQ_INT(lamps[1].scenery, lamps[2].scenery);
     TriDescriptor d[3] = { { 0 } };
     d[0].type = 4, d[0].resource_id = (uint8_t)(lamps[0].scenery * 4);   /* the street lamp's board */
@@ -188,23 +141,15 @@ static void test_a_board_named_twice_counts_once(void)
     CHECK_EQ_INT((int)street_lamps_nodes(lamps, 3, d, 3, sc, 5, nodes, 2), 2);
 }
 
-/* by day (street_lamp.h): Vertigo Ridge's two boards and the foundry's truss are lit, nothing else; the day's paint is the lens and the glow's core, no outer rim */
+/* by day: the lamps marked for it stay, in their order; the day's paint is the lens and the glow's core, no outer rim */
 static void test_the_lamps_lit_by_day(void)
 {
-    StreetLamp l[STREET_LAMPS_MAX];
-    CHECK_EQ_INT(street_lamps_for_day("TR3", l, STREET_LAMPS_MAX), 2);
-    CHECK_EQ_INT(l[0].scenery, 33); CHECK_EQ_INT(l[1].scenery, 34);
-    CHECK_EQ_INT(street_lamps_for_day("tr7", l, STREET_LAMPS_MAX), 2);   /* the foundry truss's two bulbs, not the street lamp */
-    CHECK_EQ_INT(l[0].scenery, 22); CHECK_EQ_INT(l[1].scenery, 22);
-    CHECK_EQ_INT(street_lamps_for_day("CY1", l, STREET_LAMPS_MAX), 0);
-    CHECK_EQ_INT(street_lamps_for_day("TR4", l, STREET_LAMPS_MAX), 0);
-    CHECK_EQ_INT(street_lamps_for_day("TR2", l, STREET_LAMPS_MAX), 0);
-    CHECK_EQ_INT(street_lamps_for_day(NULL, l, STREET_LAMPS_MAX), 0);
-    CHECK_EQ_INT(street_lamps_for_day("TR3", l, 1), 1);
+    StreetLamp l[3] = { TRUSS[0], TRUSS[1], TRUSS[2] };
+    CHECK_EQ_INT(street_lamps_by_day(l, 3), 2);
+    CHECK_EQ_INT(l[0].lens_rect[0], 44); CHECK_EQ_INT(l[1].lens_rect[0], 140);
+    CHECK_EQ_INT(street_lamps_by_day(l, 0), 0);
     /* the truss bulb (board 34, 144 x 82): bulb at x 69..75, y 69..80, the transparent texels round it */
-    StreetLamp bulb;
-    CHECK_EQ_INT(street_lamps_for("TR3", l, STREET_LAMPS_MAX), 2);
-    bulb = l[1];
+    const StreetLamp bulb = BULB;
     static uint8_t day[144 * 82], night[144 * 82];
     memset(day, 255, sizeof day);
     for (int y = 69; y <= 80; y++) memset(day + y * 144 + 69, 40, 7);   /* the bulb's opaque texels */
@@ -227,9 +172,8 @@ int main(void)
 {
     test_a_board_named_twice_counts_once();
     test_the_lamp_posts_nodes();
-    test_the_lamp_of_each_track();
-    test_the_other_tracks_lamps();
-    test_vertigo_ridge_has_two_lamps();
+    test_a_glow_with_no_lens();
+    test_a_halo_all_round();
     test_the_lens_and_the_halo();
     test_painting_again_and_the_wrong_board();
     test_the_lamps_lit_by_day();

@@ -216,8 +216,8 @@ static void light_effects_set(int time, const char *track)
 {
     headlights_on = (time == LIGHT_TIME_NIGHT || is_lost_vegas(track)) && port_light_effects();
     city_night3 = headlights_on && is_city(track) && port_city_lift() != 0;
-    street_lamp_count = headlights_on ? street_lamps_for(track, street_lamps, STREET_LAMPS_MAX)
-                                      : port_light_effects() ? street_lamps_for_day(track, street_lamps, STREET_LAMPS_MAX) : 0;   /* port: the Light Effects' lamps lit by day too (street_lamp.h) */
+    street_lamp_count = headlights_on || port_light_effects() ? track_board_lamps(track, street_lamps, STREET_LAMPS_MAX) : 0;
+    if (!headlights_on) street_lamp_count = street_lamps_by_day(street_lamps, street_lamp_count);   /* port: the Light Effects' lamps lit by day too (street_lamp.h) */
     street_lamp_by_day = !headlights_on;
     street_lamp_on = street_lamp_count > 0;
     window_board_count = headlights_on ? window_boards_for(track, &window_boards) : 0;
