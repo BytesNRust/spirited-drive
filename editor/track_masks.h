@@ -46,7 +46,7 @@ typedef struct {
 } TrackMasks;
 
 /* Where the masks of `dir` live: its PSDs and the PNGs made from them. An original track's folder has art-source/masks and art-generated/track_masks; a stage of a whole track's kit
- * (KIT/stage<n>, core/formats/track_kit_paths.h: named stage<n>, inside a folder that says what it was made from) has masks-psd and masks. Every function below takes either folder.
+ * (KIT/stage<n>, core/formats/track_kit_paths.h: named stage<n>, inside a folder that says what it was made from) has art-source/textures and masks. Every function below takes either folder.
  * Inline: the PSD writer (track_mask_make_psd.h) is linked on its own by the tools. */
 static inline void track_masks_folders(const char *dir, char *psd, char *png, size_t cap)
 {
@@ -72,6 +72,13 @@ int track_masks_generate(const char *dir, const TrackMasks *rows, int *written, 
 
 /* The newest modification time (seconds, fractions kept) of a mask PSD of `dir`; 0 when there is none. Stat only: what the Masks panel polls to find a PSD that was saved again. */
 double track_masks_newest_psd(const char *dir);
+
+/* The marks a mask made before the texture's PSD leaves for it: `old_psd`'s, or `png`'s when it was painted after the PSD (or there is no PSD with marks). NULL when there are none; `*w` x `*h`
+ * classes (formats/psd_mask.h), malloc'd. */
+uint8_t *track_mask_old_marks(const char *old_psd, const char *png, uint32_t *w, uint32_t *h);
+
+/* A PSD of `rgba` (w x h) as its "texture" layer with `marks` (mw x mh, NULL for none) painted in its "mask" layer, scaled by nearest neighbour as the game does. NULL on no memory. */
+uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t *marks, uint32_t mw, uint32_t mh, size_t *len);
 
 /* Paints the mask layer of `name`'s PSD with the marks of its PNG, over the PSD's own "texture" layer or, when there is none, `tex_rgba` (w x h x 4; NULL: none), keeps the PSD as it was
  * as <name>.before-masks.psd and makes the PNG from the new one. 1, or 0 with `why` and the files as they were. */

@@ -48,7 +48,7 @@ int track_mask_make_psd(const char *root, const char *name, const uint8_t *rgba,
     if (name[0] == '\0' || strchr(name, '/') != NULL || strchr(name, '.') != NULL) return say(why, why_cap, "\"%s\" is not a texture name", name);
     char png[MP_PATH];
     track_masks_folders(root, dir, png, sizeof dir);
-    const char *const shown = dir + strlen(root) + 1;   /* "art-source/masks", or a kit's "masks-psd" */
+    const char *const shown = dir + strlen(root) + 1;   /* "art-source/masks", or a kit's "art-source/textures" */
     snprintf(dest, sizeof dest, "%s/%s.psd", dir, name);
     snprintf(tmp, sizeof tmp, "%s/.%s.psd.part", dir, name);
     if (access(dest, F_OK) == 0) return say(why, why_cap, "%s.psd is already in %s: Studio does not overwrite a PSD", name, shown);

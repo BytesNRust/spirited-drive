@@ -317,6 +317,37 @@ static uint8_t *texture_layer(const uint8_t *bytes, size_t len, int *w, int *h)
     return out;
 }
 
+uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t *marks, uint32_t mw, uint32_t mh, size_t *len)
+{
+    uint8_t *mask = w > 0 && h > 0 ? calloc((size_t)w * (size_t)h, 4) : NULL;
+    if (mask == NULL) return NULL;
+    for (int y = 0; marks != NULL && y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const unsigned char v = marks[((size_t)y * mh / (size_t)h) * mw + (size_t)x * mw / (size_t)w];
+            const uint8_t c[4] = { 255, 255, (uint8_t)(v == TRACK_MASK_LAMP ? 0 : 255), 255 };
+            if (v != TRACK_MASK_NONE) memcpy(mask + ((size_t)y * (size_t)w + (size_t)x) * 4, c, 4);
+        }
+    uint8_t *const bytes = psd_write_masked("texture", rgba, mask, w, h, len);
+    free(mask);
+    return bytes;
+}
+
+uint8_t *track_mask_old_marks(const char *old_psd, const char *png, uint32_t *w, uint32_t *h)
+{
+    Marks from_psd = { NULL, 0, 0 }, from_png = { NULL, 0, 0 };
+    char why[TM_NOTE] = "";
+    int lamp = 0;
+    if (!psd_track_mask(old_psd, &from_psd.marks, &lamp, &from_psd.w, &from_psd.h, why, sizeof why) || psd_track_marks_count(from_psd.marks, (size_t)from_psd.w * from_psd.h) == 0)
+        free(from_psd.marks), from_psd.marks = NULL;
+    double tp = 0, tg = 0;
+    mtime_of(old_psd, &tp), mtime_of(png, &tg);
+    const int painted = writable(png) && tg > tp;
+    Marks use = from_psd;
+    if ((from_psd.marks == NULL || painted) && png_marks(png, &from_png)) free(from_psd.marks), use = from_png;
+    *w = use.w, *h = use.h;
+    return use.marks;
+}
+
 int track_masks_carry(const char *dir, const char *name, const uint8_t *tex_rgba, int w, int h, char *why, size_t why_cap)
 {
     char psd[1100], png[1100], part[1130], kept[1140];
@@ -328,19 +359,9 @@ int track_masks_carry(const char *dir, const char *name, const uint8_t *tex_rgba
     const int had = old != NULL;
     free(old);
     const uint8_t *base = own != NULL ? own : tex_rgba;
-    uint8_t *mask = base != NULL && w > 0 && h > 0 ? calloc((size_t)w * (size_t)h, 4) : NULL;
     size_t len = 0;
-    uint8_t *bytes = NULL;
-    if (mask != NULL) {
-        for (int y = 0; y < h; ++y)   /* a mask of another size is scaled to the texture by nearest neighbour, as the game does */
-            for (int x = 0; x < w; ++x) {
-                const unsigned char v = m.marks[((size_t)y * m.h / (size_t)h) * m.w + (size_t)x * m.w / (size_t)w];
-                const uint8_t c[4] = { 255, 255, (uint8_t)(v == TRACK_MASK_LAMP ? 0 : 255), 255 };
-                if (v != TRACK_MASK_NONE) memcpy(mask + ((size_t)y * (size_t)w + (size_t)x) * 4, c, 4);
-            }
-        bytes = psd_write_masked("texture", base, mask, w, h, &len);
-    }
-    free(mask), free(own), free(m.marks);
+    uint8_t *bytes = base != NULL ? track_mask_psd_marked(base, w, h, m.marks, m.w, m.h, &len) : NULL;
+    free(own), free(m.marks);
     if (bytes == NULL) return say(why, why_cap, "%s: there is no texture to make its PSD from", name), 0;
     char src[1100], gen[1100];
     track_masks_folders(dir, src, gen, sizeof src);

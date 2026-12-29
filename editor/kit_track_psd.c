@@ -1,5 +1,7 @@
 /* kit_track_psd.h */
 #include "kit_track_psd.h"
+#include "formats/psd_mask.h"
+#include "track_masks.h"
 
 #include "formats/kit_textures.h"
 #include "formats/png.h"
@@ -112,6 +114,25 @@ int kit_track_psd_path(const char *kit, int stage, const char *name, char *out, 
     return kit_art_fits(snprintf(out, cap, "%s/stage%d/art-source/textures/%s.psd", kit, stage, name), cap);
 }
 
+int kit_track_psd_carry_old(const char *kit, int stage, int *made, char *why, size_t why_cap)
+{
+    *made = 0;
+    KitTrackTexture *const all = calloc(KIT_TRACK_TEXTURES, sizeof *all);
+    if (all == NULL) return snprintf(why, why_cap, "out of memory"), 0;
+    const int count = kit_track_psd_list(kit, stage, all, KIT_TRACK_TEXTURES, why, why_cap);
+    int ok = count >= 0;
+    for (int i = 0; ok && i < count; ++i) {
+        char old[1100], new_one[1024];
+        struct stat st;
+        snprintf(old, sizeof old, "%s/stage%d/" TRACK_KIT_MASKS_PSD_OLD "/%s.psd", kit, stage, all[i].name);
+        if (stat(old, &st) != 0 || !kit_track_psd_path(kit, stage, all[i].name, new_one, sizeof new_one) || stat(new_one, &st) == 0) continue;
+        ok = kit_track_psd_make(kit, stage, &all[i], why, why_cap);
+        *made += ok;
+    }
+    free(all);
+    return ok;
+}
+
 /* one picture of a bank, as it is and as it is to be */
 typedef struct {
     char path[1100];
@@ -141,6 +162,17 @@ static void picture_free(Picture *p)
     free(p->now);
 }
 
+/* the RGBA that indices show: index 255 is see-through */
+static uint8_t *shown(const uint8_t *indices, size_t n, const uint8_t pal[768])
+{
+    uint8_t *const rgba = malloc(n * 4);
+    for (size_t i = 0; rgba != NULL && i < n; ++i) {
+        memcpy(rgba + 4 * i, pal + 3 * indices[i], 3);
+        rgba[4 * i + 3] = indices[i] == 255 ? 0 : 255;
+    }
+    return rgba;
+}
+
 int kit_track_psd_make(const char *kit, int stage, const KitTrackTexture *t, char *why, size_t why_cap)
 {
     char path[1024], dir[1024];
@@ -158,24 +190,24 @@ int kit_track_psd_make(const char *kit, int stage, const KitTrackTexture *t, cha
     snprintf(dir, sizeof dir, "%s/stage%d/art-source/textures", kit, stage);
     mkdir(dir, 0755);
     size_t len = 0;
-    uint8_t *const psd = kit_texture_psd(p.img.pixels, p.img.width, p.img.height, p.img.palette, 1, NULL, &len);
+    char old[1100], png[1100];
+    snprintf(old, sizeof old, "%s/stage%d/" TRACK_KIT_MASKS_PSD_OLD "/%s.psd", kit, stage, t->name);
+    snprintf(png, sizeof png, "%s/stage%d/" TRACK_KIT_MASKS "/%s.png", kit, stage, t->name);
+    uint32_t mw = 0, mh = 0;
+    uint8_t *const marks = track_mask_old_marks(old, png, &mw, &mh);
+    uint8_t *psd = NULL;
+    if (marks == NULL) psd = kit_texture_psd(p.img.pixels, p.img.width, p.img.height, p.img.palette, 1, NULL, &len);
+    else {
+        uint8_t *const rgba = shown(p.img.pixels, (size_t)p.img.width * p.img.height, p.img.palette);
+        if (rgba != NULL) psd = track_mask_psd_marked(rgba, (int)p.img.width, (int)p.img.height, marks, mw, mh, &len);
+        free(rgba), free(marks);
+    }
     ExchangeError err = { { 0 } };
     const int ok = psd != NULL && kit_unsaved_write_atomic(path, psd, len, &err);
     if (!ok) snprintf(why, why_cap, "%s", psd == NULL ? "out of memory" : err.message);
     free(psd);
     picture_free(&p);
     return ok;
-}
-
-/* the RGBA that indices show: index 255 is see-through */
-static uint8_t *shown(const uint8_t *indices, size_t n, const uint8_t pal[768])
-{
-    uint8_t *const rgba = malloc(n * 4);
-    for (size_t i = 0; rgba != NULL && i < n; ++i) {
-        memcpy(rgba + 4 * i, pal + 3 * indices[i], 3);
-        rgba[4 * i + 3] = indices[i] == 255 ? 0 : 255;
-    }
-    return rgba;
 }
 
 /* the texel (x, y) of `rgba` shrunk to sw x sh: the mean of what it covers, see-through when most of that is */
@@ -276,5 +308,87 @@ int kit_track_psd_apply(const char *kit, int stage, const KitTrackTexture *t, in
     }
     kit_psd_free(&psd);
     free(bytes);
+    return ok;
+}
+
+/* 1 when `path` was written after `than` was (or in the same second) */
+static int saved_after(const char *path, const char *than)
+{
+    struct stat a, b;
+    return stat(path, &a) == 0 && stat(than, &b) == 0 && a.st_mtime >= b.st_mtime;
+}
+
+int kit_track_psd_sync(const char *kit, int *written, char *why, size_t why_cap)
+{
+    *written = 0;
+    why[0] = '\0';
+    KitTrackTexture *const all = calloc(KIT_TRACK_TEXTURES, sizeof *all);
+    TrackMasks *const masks = calloc(1, sizeof *masks);
+    if (all == NULL || masks == NULL) return free(all), free(masks), snprintf(why, why_cap, "out of memory"), 0;
+    int ok = 1;
+    char text[300];
+    for (int stage = 1; stage <= kit_art_stages(kit); ++stage) {
+        int made = 0;
+        if (!kit_track_psd_carry_old(kit, stage, &made, text, sizeof text) && ok) ok = 0, snprintf(why, why_cap, "%s", text);
+        *written += made;
+        const int count = kit_track_psd_list(kit, stage, all, KIT_TRACK_TEXTURES, text, sizeof text);
+        int sources = 0;
+        for (int i = 0; i < count; ++i) {
+            char psd[1024], dir[1024], picture[1100];
+            struct stat st;
+            if (!kit_track_psd_path(kit, stage, all[i].name, psd, sizeof psd) || stat(psd, &st) != 0) continue;
+            ++sources;
+            if (!bank_dir(kit, stage, EN, dir, sizeof dir) || !kit_art_fits(snprintf(picture, sizeof picture, "%s/%s", dir, all[i].near_picture), sizeof picture) || !saved_after(psd, picture))
+                continue;
+            int here = 0;
+            if (!kit_track_psd_apply(kit, stage, &all[i], &here, text, sizeof text) && ok) ok = 0, snprintf(why, why_cap, "stage %d, %s: %s", stage, all[i].name, text);
+            *written += here;
+        }
+        if (sources == 0) continue;
+        char root[1024];
+        snprintf(root, sizeof root, "%s/stage%d", kit, stage);
+        int pngs = 0;
+        if (track_masks_scan(root, NULL, 0, masks, text, sizeof text) && !track_masks_generate(root, masks, &pngs, text, sizeof text) && ok) ok = 0, snprintf(why, why_cap, "stage %d, masks: %s", stage, text);
+        *written += pngs;
+    }
+    free(all), free(masks);
+    return ok;
+}
+
+int kit_track_psd_follow(const char *kit, int stage, const char *near_picture, char *why, size_t why_cap)
+{
+    why[0] = '\0';
+    KitTrackTexture *const all = calloc(KIT_TRACK_TEXTURES, sizeof *all);
+    if (all == NULL) return snprintf(why, why_cap, "out of memory"), 0;
+    const int count = kit_track_psd_list(kit, stage, all, KIT_TRACK_TEXTURES, why, why_cap);
+    int at = 0;
+    while (at < count && strcmp(all[at].near_picture, near_picture) != 0) ++at;
+    char name[KIT_TRACK_NAME] = "", path[1024], kept[1100];
+    if (at < count) snprintf(name, sizeof name, "%s", all[at].name);
+    const KitTrackTexture t = at < count ? all[at] : (KitTrackTexture){ 0 };
+    free(all);
+    struct stat st;
+    if (name[0] == '\0' || !kit_track_psd_path(kit, stage, name, path, sizeof path) || stat(path, &st) != 0) return count >= 0;
+    ExchangeError err = { { 0 } };
+    size_t size = 0, len = 0;
+    uint8_t *const old = fsio_read_file(path, &size, &err);
+    uint8_t *marks = NULL;
+    uint32_t mw = 0, mh = 0;
+    int lamp = 0;
+    char text[200];
+    if (old != NULL && !psd_track_mask_bytes(old, size, &marks, &lamp, &mw, &mh, text, sizeof text)) marks = NULL;
+    Picture p;
+    if (old == NULL || !picture_read(kit, stage, EN, t.near_picture, &p, why, why_cap)) {
+        if (why[0] == '\0') snprintf(why, why_cap, "%s: cannot read the PSD or its picture", name);
+        return free(old), free(marks), 0;
+    }
+    uint8_t *const rgba = shown(p.img.pixels, (size_t)p.img.width * p.img.height, p.img.palette);
+    uint8_t *const psd = rgba != NULL ? track_mask_psd_marked(rgba, (int)p.img.width, (int)p.img.height, marks, mw, mh, &len) : NULL;
+    snprintf(kept, sizeof kept, "%.*s.before-picture.psd", (int)strlen(path) - 4, path);
+    for (int i = 2; stat(kept, &st) == 0 && i < 100; ++i) snprintf(kept, sizeof kept, "%.*s.before-picture-%d.psd", (int)strlen(path) - 4, path, i);
+    const int ok = psd != NULL && kit_unsaved_write_atomic(kept, old, size, &err) && kit_unsaved_write_atomic(path, psd, len, &err);
+    if (!ok) snprintf(why, why_cap, "%s: %s", name, psd == NULL ? "out of memory" : err.message);
+    free(psd), free(rgba), free(marks), free(old);
+    picture_free(&p);
     return ok;
 }
