@@ -1,5 +1,8 @@
 /* See mod_check.h. */
 #include "formats/mod_check.h"
+#include "formats/tournament_ini.h"
+#include "formats/stock_content.h"
+#include "formats/edition_ini.h"
 
 #include "formats/car_piece.h"
 #include "formats/chunk.h"
@@ -120,6 +123,7 @@ ModFileKind mod_file_kind(const char *rel)
     if (p.count == 3 && is(p.first, "skins") && car_piece_picture(rel)) return MOD_KIND_PNG;   /* a car piece's skin (dep59 step 3) */
     if (p.count == 1) {
         if (is(rel, "mod.ini")) return MOD_KIND_CARD;
+        if (is(rel, "edition.ini") || is(rel, "tournament.ini")) return MOD_KIND_RECIPE;   /* port (BYTES-685) */
         if (car_piece_sound_wav(rel)) return MOD_KIND_WAV;   /* port (piece 2): a car piece's own sounds */
         if (is(rel, "car_envmap.png") || is(rel, "preview.png") || car_piece_picture(rel)) return MOD_KIND_PNG;   /* a car's pictures: dep59 step 3 */
         static const char *const DOCS[] = { "README", "README.txt", "README.md", "LICENSE", "LICENSE.txt", "LICENSE.md" };
@@ -192,11 +196,16 @@ static int dash_file(const char *stem, const char *rel)
     return 0;
 }
 
+static const char *recipe_name(int type) { return type == MOD_TYPE_EDITION ? "edition.ini" : "tournament.ini"; }
+
 ModFileRule mod_file_rule(int type, const char *stem, const char *rel)
 {
     const Parts p = parts_of(rel);
     const ModFileKind kind = mod_file_kind(rel);
     if (kind == MOD_KIND_CARD || kind == MOD_KIND_DOC || (kind == MOD_KIND_PNG && is(rel, "preview.png"))) return MOD_FILE_OK;
+    if (type == MOD_TYPE_EDITION || type == MOD_TYPE_TOURNAMENT)   /* port (BYTES-685): its recipe, and nothing the game would lay over its own */
+        return is(rel, recipe_name(type)) ? MOD_FILE_OK : MOD_FILE_FOREIGN;
+    if (kind == MOD_KIND_RECIPE) return MOD_FILE_FOREIGN;
     if (type == MOD_TYPE_TRACK && strcmp(rel, "card.png") == 0) return MOD_FILE_OK;   /* port (dep59 step 5, T7e): its card, 208 x 127 (pictures_ok) */
     if (type == MOD_TYPE_TRACK) return track_piece_owns(stem, rel) ? MOD_FILE_OK : MOD_FILE_FOREIGN;   /* dep59 step 5: its stages' files */
     if (type == MOD_TYPE_CAR) {
@@ -340,6 +349,7 @@ static int content_ok(ModFileKind kind, const char *rel, const uint8_t *data, si
         return good ? 1 : refuse(why, cap, "%s is not a readable WAV", rel);
     }
     case MOD_KIND_CARD: return mod_ini_parse(data, size, &c->info, why, cap);
+    case MOD_KIND_RECIPE: return 1;   /* recipe_ok reads it, with the card's needs */
     default: return refuse(why, cap, "%s is not a file the game reads", rel);
     }
 }
@@ -495,6 +505,9 @@ static int rules_ok(const ZipArchive *z, const ModCheck *c, char (*rels)[ZIP_NAM
         case MOD_FILE_OK: break;
         case MOD_FILE_RACE: return refuse(why, cap, "%s changes the race: a tweak cannot carry it", rels[i]);
         case MOD_FILE_FOREIGN:
+            if (c->info.type == MOD_TYPE_TWEAK) return refuse(why, cap, "%s is not one of the files of a tweak", rels[i]);
+            if (c->info.type == MOD_TYPE_EDITION || c->info.type == MOD_TYPE_TOURNAMENT)
+                return refuse(why, cap, "%s is not one of the files of %s", rels[i], c->info.type == MOD_TYPE_EDITION ? "an edition" : "a tournament");
             return refuse(why, cap, "%s is not one of the files of the %s %s", rels[i], c->info.type == MOD_TYPE_TRACK ? "track" : "car", c->info.stem);
         }
     }
@@ -537,6 +550,68 @@ static int piece_ok(const ZipArchive *z, const ModCheck *c, char (*rels)[ZIP_NAM
     return ok;
 }
 
+/* port (BYTES-685): `id`, which `file` names, is the game's own or in the card's needs */
+static int needed(const ModNeeds *needs, const char *id, int stock, const char *file, char *why, size_t cap)
+{
+    if (stock) return 1;
+    for (int i = 0; i < needs->count; i++)
+        if (strcmp(needs->id[i], id) == 0) return 1;
+    return refuse(why, cap, "mod.ini: needs lacks %s, which %s names", id, file);
+}
+
+static int edition_needs_ok(const uint8_t *data, size_t size, const ModNeeds *needs, char *why, size_t cap)
+{
+    Edition *e = malloc(sizeof *e);
+    char reason[160];
+    if (e == NULL) return refuse(why, cap, "out of memory");
+    int ok = edition_parse(data, size, e, reason, sizeof reason) ? 1 : refuse(why, cap, "edition.ini: %s", reason);
+    for (int i = 0; ok && i < e->cars; i++) ok = needed(needs, e->car[i], stock_car_of_id(e->car[i]) >= 0, "edition.ini", why, cap);
+    for (int i = 0; ok && i < e->tracks; i++) ok = needed(needs, e->track[i], stock_track_of_id(e->track[i]) >= 0, "edition.ini", why, cap);
+    for (int i = 0; ok && i < e->tweaks; i++) ok = needed(needs, e->tweak[i], 0, "edition.ini", why, cap);
+    free(e);
+    return ok;
+}
+
+static int tournament_needs_ok(const uint8_t *data, size_t size, const ModNeeds *needs, char *why, size_t cap)
+{
+    TournamentIni *t = malloc(sizeof *t);
+    char reason[160];
+    if (t == NULL) return refuse(why, cap, "out of memory");
+    int ok = tournament_ini_parse(data, size, t, reason, sizeof reason) ? 1 : refuse(why, cap, "tournament.ini: %s", reason);
+    for (int i = 0; ok && i < t->cars; i++) ok = needed(needs, t->car[i], stock_car_of_id(t->car[i]) >= 0, "tournament.ini", why, cap);
+    for (int i = 0; ok && i < t->races; i++)
+        ok = needed(needs, t->race[i].track, stock_track_of_id(t->race[i].track) >= 0, "tournament.ini", why, cap);
+    free(t);
+    return ok;
+}
+
+/* port (BYTES-685): an edition or a tournament has its recipe, and every piece it names that is not the game's own is in the card's needs */
+static int recipe_ok(const ZipArchive *z, const ModCheck *c, char (*rels)[ZIP_NAME_MAX + 1], const int *kinds, char *why, size_t cap)
+{
+    const int type = c->info.type;
+    if (type != MOD_TYPE_EDITION && type != MOD_TYPE_TOURNAMENT) return 1;
+    uint8_t *card = NULL, *recipe = NULL;
+    size_t card_size = 0, recipe_size = 0;
+    for (size_t i = 0; i < z->count; i++) {   /* both were read once already, by contents_ok */
+        if (kinds[i] == MOD_KIND_CARD && card == NULL && zip_extract(z, i, &card, &card_size) != ZIP_OK) card = NULL;
+        if (kinds[i] == MOD_KIND_RECIPE && recipe == NULL && is(rels[i], recipe_name(type)) && zip_extract(z, i, &recipe, &recipe_size) != ZIP_OK)
+            recipe = NULL;
+    }
+    ModNeeds *needs = malloc(sizeof *needs);
+    int ok = needs != NULL && card != NULL ? 1 : refuse(why, cap, "out of memory");
+    if (ok && recipe == NULL) ok = refuse(why, cap, "the mod has no %s", recipe_name(type));
+    if (ok) {
+        mod_ini_needs(card, card_size, needs);
+        for (int i = 0; ok && i < needs->count; i++)
+            if (strcmp(needs->id[i], c->info.id) == 0) ok = refuse(why, cap, "mod.ini: needs names the mod itself");
+    }
+    if (ok)
+        ok = type == MOD_TYPE_EDITION ? edition_needs_ok(recipe, recipe_size, needs, why, cap)
+                                      : tournament_needs_ok(recipe, recipe_size, needs, why, cap);
+    free(needs), free(card), free(recipe);
+    return ok;
+}
+
 /* `whole`: the zip holds every file of the mod, so a car or a track is checked as the game checks it */
 static int check_zip(const uint8_t *zip, size_t size, int whole, ModCheck *out, char *why, size_t why_cap)
 {
@@ -551,7 +626,8 @@ static int check_zip(const uint8_t *zip, size_t size, int whole, ModCheck *out, 
     int ok = rels != NULL && kinds != NULL && out->entries != NULL ? 1 : refuse(why, why_cap, "out of memory");
     ok = ok && format_ok(&z, out, why, why_cap) && names_ok(&z, out, rels, kinds, why, why_cap) && card_first(&z, out, kinds, why, why_cap) &&
          rules_ok(&z, out, rels, kinds, why, why_cap) && pictures_ok(&z, out, rels, kinds, why, why_cap) &&
-         contents_ok(&z, out, rels, kinds, why, why_cap) && (!whole || piece_ok(&z, out, rels, kinds, why, why_cap));
+         contents_ok(&z, out, rels, kinds, why, why_cap) && recipe_ok(&z, out, rels, kinds, why, why_cap) &&
+         (!whole || piece_ok(&z, out, rels, kinds, why, why_cap));
     free(rels), free(kinds);
     zip_close(&z);
     if (!ok) mod_check_free(out);

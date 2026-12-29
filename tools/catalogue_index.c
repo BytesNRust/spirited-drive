@@ -151,6 +151,9 @@ static int card_read(const uint8_t *data, size_t size, const char *file, ModInfo
             if (got != ZIP_OK) snprintf(why, why_cap, "%s", zip_result_text(got));
             else {
                 ok = mod_ini_parse(text, n, info, why, why_cap);
+                /* BYTES-685: not published yet, the games out there would refuse the whole index for one such entry */
+                if (ok && (info->type == MOD_TYPE_EDITION || info->type == MOD_TYPE_TOURNAMENT))
+                    ok = 0, snprintf(why, why_cap, "an edition or a tournament is not published yet");
                 free(text);
                 if (ok) *requires_cd = takes_from_cd(&z, root);
                 if (ok) *png = picture_take(&z, root, file, png_len);

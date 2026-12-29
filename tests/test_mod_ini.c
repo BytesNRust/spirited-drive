@@ -187,6 +187,44 @@ static void test_piece_fields(void)
 
 /* dep59 step 3: a car's figures, shown as written, and its paints, the Color selector's choices (Review Focus 3) */
 /* a car's exhaust pipes: kept as written, for car_pipes.h to judge */
+/* port (BYTES-685): an Edition and a tournament are mods: two more types, the needs list (ids only, the latest version is what is installed) and
+ * made_with, the versions they had when the file was made, as information */
+static void test_edition_and_tournament(void)
+{
+    ModInfo m;
+    ModNeeds n;
+    char why[160];
+    CHECK_EQ_INT(parse("id=a\nname=A\nversion=1\ntype=edition\n", &m, why), 1);
+    CHECK_EQ_INT(m.type, MOD_TYPE_EDITION);
+    CHECK_EQ_INT(parse("id=a\nname=A\nversion=1\ntype=tournament\n", &m, why), 1);
+    CHECK_EQ_INT(m.type, MOD_TYPE_TOURNAMENT);
+
+    static const char card[] = "id=a\nname=A\nversion=1\ntype=edition\nneeds= f40 , monaco,\nmade_with=f40@1.2,monaco@3\n";
+    CHECK_EQ_INT(parse(card, &m, why), 1);
+    CHECK_EQ_INT(mod_ini_needs((const uint8_t *)card, strlen(card), &n), 2);
+    CHECK_EQ_INT(n.count, 2);
+    CHECK(strcmp(n.id[0], "f40") == 0 && strcmp(n.id[1], "monaco") == 0);
+    CHECK_EQ_INT(mod_ini_needs((const uint8_t *)"id=a\n", 5, &n), 0);   /* no line: nothing needed */
+
+    static const char *const BAD[] = {
+        "needs=F40\n", "needs=f40,f40\n", "needs=f40 monaco\n", "needs=\n", "needs=legacy\n",
+        "made_with=f40\n", "made_with=f40@\n", "made_with=@1\n", "made_with=F40@1\n", "needs=a\nneeds=b\n",
+    };
+    for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; i++) {
+        char text[256];
+        snprintf(text, sizeof text, "id=a\nname=A\nversion=1\ntype=edition\n%s", BAD[i]);
+        CHECK_EQ_INT(parse(text, &m, why), 0);
+        CHECK(strstr(why, i < 5 || i == 9 ? "needs" : "made_with") != NULL);
+    }
+    /* at most MOD_INI_NEEDS_MAX */
+    static char big[MOD_INI_MAX_SIZE];
+    for (int over = 0; over <= 1; over++) {
+        size_t len = (size_t)snprintf(big, sizeof big, "id=a\nname=A\nversion=1\ntype=edition\nneeds=");
+        for (int k = 0; k < MOD_INI_NEEDS_MAX + over; k++) len += (size_t)snprintf(big + len, sizeof big - len, "p%d,", k);
+        CHECK_EQ_INT(parse(big, &m, why), !over);
+    }
+}
+
 static void test_the_pipes_are_kept(void)
 {
     static const char card[] = "id=x\nname=X\nversion=1\ntype=car\npipes=0.5,0.3,0.9;-0.5,0.3,0.9\n";
@@ -457,6 +495,7 @@ int main(void)
     test_values_are_clean_utf8();
     test_messages_hold_no_control_bytes();
     test_piece_fields();
+    test_edition_and_tournament();
     test_the_pipes_are_kept();
     test_figures_and_paints();
     test_card_name();

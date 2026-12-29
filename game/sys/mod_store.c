@@ -253,6 +253,13 @@ static uint8_t *cd_read(void *ctx, const char *path, size_t *size)
     return copy;
 }
 
+/* port (BYTES-685): an Edition or a tournament as a mod is checked (mod_check.h) but no player can install one yet: 0 with `why` */
+static int installable(int type, char *why, size_t cap)
+{
+    if (type != MOD_TYPE_EDITION && type != MOD_TYPE_TOURNAMENT) return 1;
+    return refuse(why, cap, "this version of the game does not install editions or tournaments as mods yet");
+}
+
 /* the zip at `path`, made whole when it is a format 2 one, and checked: 1 and `*zip` (free it) and `c` (mod_check_free it) */
 static int checked(const char *path, uint8_t **zip, size_t *size, ModCheck *c, char *why, size_t why_cap)
 {
@@ -267,6 +274,7 @@ static int checked(const char *path, uint8_t **zip, size_t *size, ModCheck *c, c
         *size = made_size;
     }
     ok = ok && mod_check_zip(*zip, *size, c, why, why_cap);
+    if (ok && !installable(c->info.type, why, why_cap)) ok = 0, mod_check_free(c);
     if (!ok) free(*zip), *zip = NULL;
     return ok;
 }
@@ -288,7 +296,7 @@ int mod_store_check_no_cd(const char *zip_path, ModInfo *info_out, size_t *cd_fi
     size_t size = 0;
     uint8_t *zip = read_zip(zip_path, &size, why, why_cap);
     if (zip == NULL) return 0;
-    const int ok = mod_check_no_cd(zip, size, CD_FILES, CD_FILES_COUNT, info_out, cd_files, why, why_cap);
+    const int ok = mod_check_no_cd(zip, size, CD_FILES, CD_FILES_COUNT, info_out, cd_files, why, why_cap) && installable(info_out->type, why, why_cap);
     free(zip);
     return ok;
 }

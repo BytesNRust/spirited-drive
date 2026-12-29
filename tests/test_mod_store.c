@@ -290,6 +290,25 @@ static void test_what_is_never_replaced(void)
     CHECK(!mod_store_install(missing, &got, old, sizeof old, why, sizeof why));
 }
 
+/* port (BYTES-685): Editions and tournaments as mods are checked, but no player can install one yet */
+static void test_an_edition_mod_is_not_installed_yet(void)
+{
+    fresh();
+    const ZbEntry e[] = { zb_text("mod.ini", "id=night\nname=Night\nversion=1\ntype=edition\n"),
+                          zb_text("edition.ini", "name=Night\ncars=rx7\ntracks=city\n") };
+    const size_t size = zb_build(e, 2, buf, sizeof buf);
+    char path[400];
+    snprintf(path, sizeof path, "%s/night.zip", zips);
+    FILE *f = fopen(path, "wb");
+    CHECK(f != NULL && size > 0);
+    if (f != NULL) fwrite(buf, 1, size, f), fclose(f);
+    CHECK(!mod_store_check(path, &got, why, sizeof why));
+    CHECK(strstr(why, "does not install editions") != NULL);
+    CHECK(!mod_store_install(path, &got, old, sizeof old, why, sizeof why));
+    CHECK(strstr(why, "does not install editions") != NULL);
+    CHECK(!exists("mods/night") && !exists("mods_backup"));
+}
+
 #ifdef _WIN32
 /* a junction at `rel` of the player's folder to the folder `target` */
 static void make_junction(const char *rel, const char *target)
@@ -633,6 +652,7 @@ int main(int argc, char **argv)
 #endif
     test_a_busy_store_is_said();
     test_what_is_never_replaced();
+    test_an_edition_mod_is_not_installed_yet();
     test_mods_not_a_folder();
     test_uninstall_and_restore();
     test_the_last_one_out_comes_back();
