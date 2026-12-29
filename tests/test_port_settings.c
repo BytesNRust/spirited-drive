@@ -46,6 +46,9 @@ static void test_defaults(void)
     CHECK_EQ_INT(d.tunnel_lamps, 0);   /* the exe's, until asked */
     CHECK_EQ_INT(d.wrong_way, 0);   /* the exe's: no warning */
     CHECK_EQ_INT(d.light_edit, 0);   /* off, until asked */
+    CHECK_EQ_INT(d.light_engine, 1);   /* the old light, until asked */
+    CHECK_EQ_INT(port_settings_parse("light_engine=2\n", 15).light_engine, 2);
+    CHECK_EQ_INT(port_settings_parse("light_engine=3\n", 15).light_engine, 1);
     CHECK_EQ_INT(d.weather_fog, 0);   /* the exe's, until asked */
     CHECK_EQ_INT(d.spray_v4, 0);
     CHECK_EQ_INT(d.analog_pad, 0);   /* the exe's key paths, until a profile or the file asks */
