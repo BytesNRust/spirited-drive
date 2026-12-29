@@ -56,6 +56,8 @@ struct ModelScene {
     CarScene scene;
     Shine shine;
     Tones tone;
+    int in_race;   /* the picture in a race's colours */
+    RaceColours race;
     uint8_t *file;   /* the CFM's bytes: the scene points into them */
     size_t file_size;
     uint8_t *pixels, *layer;
@@ -527,6 +529,18 @@ static const EnvShine *shine_for(ModelScene *m, const uint8_t pal[768])
     return &sh->env;
 }
 
+const uint8_t *model_scene_file(const ModelScene *m, size_t *size)
+{
+    *size = m->file_size;
+    return m->file;
+}
+
+void model_scene_race_colours(ModelScene *m, const RaceColours *colours)
+{
+    m->in_race = colours != NULL;
+    if (colours != NULL) m->race = *colours;
+}
+
 int model_scene_render(ModelScene *m, const Orbit *o, int w, int h, const CarNightState *night, uint8_t *rgba)
 {
     if (w < 1 || h < 1 || h > QUAD_MAX_ROWS) return 0;
@@ -538,6 +552,7 @@ int model_scene_render(ModelScene *m, const Orbit *o, int w, int h, const CarNig
     const CarNightState *s = &state;
     uint8_t pal[768];
     shown_palette(m, s, pal);
+    if (m->in_race) race_colours_map(&m->race, pal);
     const int32_t lids = object3d_part_named(&m->scene.obj, "popup");
     if (lids >= 0) object3d_morph_part(&m->scene.obj, lids, s->raised ? 0x10000 : 0);   /* the pop-up headlights ("Headlights up") */
     memset(m->pixels, CAR_SCENE_CLEAR, n);

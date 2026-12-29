@@ -1345,7 +1345,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/light_band.c editor/light_brush.c editor/light_drive.c editor/light_photo.c editor/light_pools.c editor/live_client.c editor/live_orbit.c editor/live_view.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_write.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
         editor/original_track_trace.c editor/path_expand.c editor/pipes_view.c editor/point_ops.c editor/police_cars.c editor/proc_run.c editor/project_trace.c editor/project.c editor/provenance.c editor/format2.c
-        editor/psd_convert.c editor/psd_job.c editor/psd_stale.c editor/race_sheet.c editor/selection.c editor/session.c
+        editor/psd_convert.c editor/psd_job.c editor/psd_stale.c editor/race_colours.c editor/race_sheet.c editor/selection.c editor/session.c
         editor/shortcut_keys.c editor/slope_block.c editor/sources.c editor/status_log.c editor/studio_log.c editor/texture_file.c editor/track_help.c
         editor/track_mask_make_psd.c editor/track_masks.c editor/track_tex.c editor/track_undo.c editor/trash.c editor/tweak.c editor/value_help.c
         editor/view.c editor/window_fit.c editor/wizard.c editor/workspace.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c game/sys/port_log.c game/sys/log_path.c
@@ -1558,6 +1558,11 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_link_libraries(test_editor_model_view PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_model_view PRIVATE editor tests)
     target_compile_options(test_editor_model_view PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_race_colours tests/test_editor_race_colours.c)   # «In race»: the race's screen palette and a car's colours matched to it
+    target_link_libraries(test_editor_race_colours PRIVATE tnfs_editor_core)
+    target_include_directories(test_editor_race_colours PRIVATE editor tests)
+    target_compile_options(test_editor_race_colours PRIVATE ${TNFS_WARNINGS})
+    target_compile_definitions(test_editor_race_colours PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_executable(test_colour_row_diff tests/test_colour_row_diff.c)   # Copy to game repo's line about a car's row of colors: the count, what changed, what was added or taken away
     target_link_libraries(test_colour_row_diff PRIVATE tnfs_editor_core)
     target_include_directories(test_colour_row_diff PRIVATE editor tests)
@@ -2161,6 +2166,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_key_scope COMMAND test_editor_key_scope)
         add_test(NAME editor_arc_block COMMAND test_editor_arc_block)
         add_test(NAME editor_model_view COMMAND test_editor_model_view)
+        add_test(NAME editor_race_colours COMMAND test_editor_race_colours)
         add_test(NAME colour_row_diff COMMAND test_colour_row_diff)
         add_test(NAME editor_psd_stale COMMAND test_editor_psd_stale)
         add_test(NAME editor_race_sheet COMMAND test_editor_race_sheet)

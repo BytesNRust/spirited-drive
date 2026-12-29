@@ -124,7 +124,7 @@ void open_scene(App *a, const uint8_t *rgb)
     if (f != nullptr) fclose(f);
     else g.envmap[0] = '\0';
     set_shine(a, rgb);
-    g.dirty = true;
+    g.dirty = true, g.race_made = false;
 }
 
 // the keys the picture is made from
@@ -220,6 +220,30 @@ int wheel_frame(const App *a)
     return a->model_wheels == 2 ? 3 : 0;
 }
 
+// In race: the screen colours of the track and race of Drive (the first game track for a track of one's own or an added one), read again only when what they are made of changes
+void race_ensure(const App *a)
+{
+    if (g.race_dialog != (a->drive_dialog != 0) || g.race_look != g.look || (a->drive_dialog != 0 && memcmp(&g.race_drive, &a->drive, sizeof g.race_drive) != 0)) g.race_made = false;
+    if (g.race_made) return;
+    g.race_made = true, g.dirty = true;
+    g.race_dialog = a->drive_dialog != 0, g.race_look = g.look, g.race_drive = a->drive;
+    DriveChoice c;
+    drive_choice_default(&c);
+    if (a->drive_dialog != 0) c = a->drive;   // the dialog's choice as it stands
+    else drive_choice_load(app_car_is_kit(a) ? a->car.root : "", &c);
+    const char *track = c.track_own == DRIVE_GAME && c.track[0] != '\0' ? c.track : car_race_track(0)->stem;
+    char stem[64];
+    const char *name = strrchr(a->car.cfm, '/');
+    snprintf(stem, sizeof stem, "%s", name != nullptr ? name + 1 : a->car.cfm);
+    if (char *dot = strrchr(stem, '.')) *dot = '\0';
+    size_t size = 0;
+    const uint8_t *cfm = model_scene_file(g.scene, &size);
+    g.race_why[0] = '\0';
+    g.race_ok = false;
+    if (a->export_src.cd[0] == '\0') snprintf(g.race_why, sizeof g.race_why, "The game's files were not found: start the editor with --cd DIR or Locate game.");
+    else g.race_ok = race_colours_load(a->export_src.cd, track, stem, cfm, size, c.race, g.look == LOOK_RESTOMOD, &g.race, g.race_why, sizeof g.race_why) != 0;
+}
+
 // the picture in the Preview window's light: Day or Night, the track the night is of, the light at the car, the lamps (editor/night_view.h)
 void draw_picture(const App *a, int phase, int w, int h, int scale)
 {
@@ -230,6 +254,7 @@ void draw_picture(const App *a, int phase, int w, int h, int scale)
     g.key_wheel = wheels;
     model_scene_wheels(g.scene, wheels);
     const CarNightState night = night_settings_state(&a->night, phase * POLICE_FLASH_TICKS);
+    model_scene_race_colours(g.scene, g.in_race && !g.card_view && g.race_ok ? &g.race : nullptr);
     const bool made = g.card_view ? card_photo_render(g.scene, &g.orbit, &night, backdrop_pixels(), g.render_scale, g.rgba) : model_scene_render(g.scene, &g.orbit, w, h, &night, g.rgba);
     if (made && g.card_view && g.as_card && g.cpal_ok) {   // what Central makes of it: the same dither into the same palette
         uint8_t *drawn = static_cast<uint8_t *>(malloc(static_cast<size_t>(w) * h * 4));
@@ -541,6 +566,7 @@ void model_panel(App *a, SDL_Renderer *ren)
                     g.dirty = true, g.moving = true;
                 }
                 const int phase = a->night.police ? static_cast<int>((SDL_GetTicks() / 500u) & 1u) : 0;   // the flash, as the Preview window has it
+                if (g.in_race && !g.card_view) race_ensure(a);
                 if (g.dirty || (g.back_dirty && g.card_view) || g.key_phase != phase || g.key_wheel != wheel_frame(a) || memcmp(&g.key_night, &a->night, sizeof a->night) != 0) { draw_picture(a, phase, w, h, moving ? 1 : g.render_scale); g.drawn_low = moving; }
                 const ImVec2 at = ImGui::GetCursorScreenPos(), area(static_cast<float>(area_w), static_cast<float>(area_h));
                 ImGui::SetNextItemAllowOverlap();   // the pipes' markers are on top of it

@@ -3,16 +3,16 @@
 #include <math.h>
 #include <stdio.h>
 
-ModelView model_view_of(int card_view, int as_card)
+ModelView model_view_of(int card_view, int in_race)
 {
-    if (!card_view) return MODEL_VIEW_MODEL;
-    return as_card ? MODEL_VIEW_GAME : MODEL_VIEW_CARD;
+    if (card_view) return MODEL_VIEW_CARD;
+    return in_race ? MODEL_VIEW_RACE : MODEL_VIEW_MODEL;
 }
 
-void model_view_flags(ModelView view, int *card_view, int *as_card)
+void model_view_flags(ModelView view, int *card_view, int *in_race)
 {
-    *card_view = view != MODEL_VIEW_MODEL;
-    *as_card = view == MODEL_VIEW_GAME;
+    *card_view = view == MODEL_VIEW_CARD;
+    *in_race = view == MODEL_VIEW_RACE;
 }
 
 int model_view_render_size(int scale, int *w, int *h)
@@ -79,7 +79,7 @@ void model_view_fit(int area_w, int area_h, int w, int h, int *x, int *y, int *f
 
 const char *model_view_name(ModelView view)
 {
-    static const char *const NAMES[MODEL_VIEWS] = { "Model", "Card", "As the game draws it" };
+    static const char *const NAMES[MODEL_VIEWS] = { "Model", "Card", "In race" };
     return view >= 0 && view < MODEL_VIEWS ? NAMES[view] : "";
 }
 

@@ -14,6 +14,7 @@ extern "C" {
 #include "formats/car_popup.h"
 #include "raster/orbit.h"
 #include "car_preview.h"
+#include "race_colours.h"
 
 typedef struct ModelScene ModelScene;
 
@@ -57,6 +58,10 @@ int model_scene_lamp_pixels(const ModelScene *m);
 int model_scene_shine(ModelScene *m, int on, const PreviewIn *in, const char *envmap);
 /* The game's Body shine (port_extras.h paint_shine) while the shine is on: `full` 1 Full (the default), 0 Soft (the paint and glass move half the way from neutral). */
 void model_scene_paint_shine(ModelScene *m, int full);
+/* the car file's bytes as the scene draws them (painted) */
+const uint8_t *model_scene_file(const ModelScene *m, size_t *size);
+/* The car in the colours of a race (race_colours.h) from the next picture on; NULL: its own again. `colours` is copied. */
+void model_scene_race_colours(ModelScene *m, const RaceColours *colours);
 /* the high bank's textures the shine knows (a class map each), 0 for none (or none drafted yet) */
 int model_scene_shine_textures(const ModelScene *m);
 
