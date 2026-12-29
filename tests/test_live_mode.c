@@ -136,6 +136,19 @@ static int drawn(const uint8_t *rgb, size_t bytes)
     return 0;
 }
 
+/* The four places between a race's five start lights, at the top of an 854x480 picture: no race starts
+ * here, so none of them may be painted over the 3D. */
+static void top_is_clear(const uint8_t *rgb, int w)
+{
+    const int s = w / 854;
+    for (int i = 0; i < 4; i++) {
+        int seen = 0;
+        for (int y = 0; y < 16 * s; y++)
+            seen |= drawn(rgb + ((size_t)y * w + (size_t)(i * (854 - 120) / 4 + 120) * s) * 3, (size_t)60 * s * 3);
+        CHECK(seen);
+    }
+}
+
 /* a player folder work/tag holding `cfg` as its port.cfg and, with `light`, mods/track_light/AL1.txt */
 static void player(char *user, size_t cap, const char *work, const char *tag, const char *cfg, const char *light)
 {
@@ -297,6 +310,7 @@ int main(int argc, char **argv)
     /* the whole frame is drawn: no rows left black for a race's HUD */
     const size_t row = (size_t)w * 3;
     CHECK(drawn(first, row) && drawn(first + ((size_t)h - 1) * row, row));
+    top_is_clear(first, w);
 
     command(LIVE_CHASE, (const int32_t[2]){ NODE, 0 }, 2);
     CHECK(reply(line, sizeof line));
