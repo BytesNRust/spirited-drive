@@ -131,5 +131,37 @@ studio "$start,ui-click:light_brush_erase,ui-span:light_band,0.2,0.8,light-idle:
 grep -q '^  paint ' "$file" && fail "Erase left paint: $(grep -m3 '^  paint' "$file")"
 grep -q '^  brightness 0 19 200$' "$file" || fail "the other lines of the file did not stay"
 
+# Select: a stretch of point C (nodes 30..41) copied and pasted from node 65 on: the pasted cells equal the copied ones, from cells nobody painted; keys and buttons alike; each action is one Undo
+sel="$start,ui-click:light_select,ui-span:light_band,0.254,0.346,light-idle:600"
+for how in "key:cmd-c,ui-at:light_band,0.546,light-idle:600,key:cmd-v" "ui-click:light_clip_copy,ui-at:light_band,0.546,light-idle:600,ui-click:light_clip_paste"; do
+    cp "$work/AL1.before" "$file"
+    studio "$sel,$how,light-idle:600,ui-click:save,light-idle:600" || fail "copy and paste ($how): $(tail -3 "$work/log")"
+    for n in 65 76; do grep -q "^  paint $n -35 0 0 0 0 0 0 0 0 0 0$" "$file" || fail "$how: node $n is not the copied 30..41: $(grep "^  paint $n " "$file")"; done
+    grep -q '^  paint 77 \|^  paint 30 ' "$file" && fail "$how: pasted past the stretch or over the source"
+done
+cp "$work/AL1.before" "$file"
+studio "$sel,key:cmd-c,ui-at:light_band,0.546,light-idle:600,key:cmd-v,light-idle:600,key:cmd-z,light-idle:600,ui-click:save,light-idle:600" || fail "undo of a paste: $(tail -3 "$work/log")"
+cmp -s "$file" "$work/AL1.before" || fail "one undo did not take the paste back: $(diff "$work/AL1.before" "$file" | head -3)"
+# the copy survives a change of the time of day
+studio "$sel,key:cmd-c,ui-click:time_N,light-idle:600,layout-settled:30,ui-at:light_band,0.546,light-idle:600,key:cmd-v,light-idle:600,ui-click:save,light-idle:600" || fail "paste at Night: $(tail -3 "$work/log")"
+night | grep -q '^  paint 65 ' || fail "Day's copy was not pasted at Night: $(night | head -4)"
+sed -n '1,/^time N/p' "$file" | grep -q '^  paint ' && fail "the paste at Night painted Day"
+# Cut: the copy, and the light without the retouches: the Rows line (nodes 90..119, 250) gives point C back to the made light, the other points keep it
+cp "$work/AL1.before" "$file"
+studio "$start,ui-click:light_select,ui-span:light_band,0.754,0.796,light-idle:600,key:cmd-x,light-idle:600,ui-at:light_band,0.046,light-idle:600,key:cmd-v,light-idle:600,ui-click:save,light-idle:600" || fail "cut: $(tail -3 "$work/log")"
+grep -q '^  rows 90 90 90 250 250 250 250 250 250 250 250 250 250$' "$file" || fail "cut: point C of node 90 was not given back to the made light: $(grep '^  rows' "$file" | head -3)"
+grep -q '^  rows 96 119 250' "$file" || fail "cut: the Rows line past the stretch is gone"
+grep -q '^  paint 5 ' "$file" || fail "cut: what was cut was not pasted at node 5"
+# Delete: a drag on the ruler marks all the rows, so the Rows line loses those nodes; the key and the button; one undo
+for how in key:Delete key:Backspace ui-click:light_clip_delete; do
+    cp "$work/AL1.before" "$file"
+    studio "$start,ui-click:light_select,ui-span:light_ruler,0.754,0.846,light-idle:600,$how,light-idle:600,ui-click:save,light-idle:600" || fail "delete ($how): $(tail -3 "$work/log")"
+    grep -q '^  rows 102 119 250' "$file" && ! grep -q '^  rows 90 ' "$file" || fail "$how: the Rows line was not cut back: $(grep '^  rows' "$file" | head -3)"
+done
+# Esc drops the selection: Delete then does nothing
+cp "$work/AL1.before" "$file"
+studio "$start,ui-click:light_select,ui-span:light_ruler,0.754,0.846,light-idle:600,key:Escape,light-idle:600,key:Delete,light-idle:600,ui-click:save,light-idle:600" || fail "Esc: $(tail -3 "$work/log")"
+cmp -s "$file" "$work/AL1.before" || fail "Delete after Esc changed the file"
+
 [ "$failures" -eq 0 ] && echo "editor_light_band_window: ok"
 exit "$failures"
