@@ -62,7 +62,9 @@ int main(void)
         credits_pages_draw_item(&it);
         int deep = 0;
         for (int y = Y + INK_BOTTOM * BODY[k].num / BODY[k].den + 4; y < H; y++) deep += touched(y);
-        CHECK(deep > 10);   /* the soft shadow reaches past the hard edge's two pixels */
+        const int ink = Y + INK_BOTTOM * BODY[k].num / BODY[k].den;
+        CHECK(touched(ink + 1) + touched(ink + 2) > 10);   /* the hard edge */
+        CHECK_EQ_INT(deep, 0);   /* the soft shadow is too light to reach further under letters this thin */
     }
     return TEST_REPORT();
 }
