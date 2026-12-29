@@ -239,7 +239,7 @@ static const uint8_t *covered_colour(const uint8_t fog[3], const uint8_t rain[25
 int gen_sky_race_overcast(const uint8_t fog[3], const uint8_t rain[256], uint32_t tick)
 {
     if (sky.state <= 0 || !sky.painted) return -1;
-    sky.shot.overcast = covered_colour(fog, rain), sky.shot.drift = (int32_t)(tick / 8u);
+    sky.shot.overcast = covered_colour(fog, rain), sky.shot.drift = gen_sky_drift(tick);
     sky.shot.weather = port_weather(), sky.shot.deck = &deck;
     sky.covered = 1;
     paint(&sky.shot, sky.plane, 0, sky.height);
@@ -300,7 +300,7 @@ void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[
         size = plane != NULL ? n : 0;
     }
     if (plane == NULL) return;
-    const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog, rain), (int32_t)(tick / 8u), port_weather(), &deck, sky.focal, 0, NULL };
+    const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog, rain), gen_sky_drift(tick), port_weather(), &deck, sky.focal, 0, NULL };
     paint(&shot, plane, box[1], box[3]);
     bake(pixels, pitch, box, plane, width, (width - (box[2] - box[0])) / 2 - box[0], sky.mirror_marker, flash);
 }

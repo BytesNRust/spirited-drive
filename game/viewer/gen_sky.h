@@ -53,7 +53,7 @@ typedef struct {
     int body, body_x, body_y;      /* the sun or moon is in the frame, and where */
     const uint8_t *cover;          /* gen_sky_clouds' */
     const uint8_t *overcast;       /* rain and snow: the covered sky of this colour (the horizon's); NULL: the hour's clear one */
-    int32_t drift;                 /* how far the overcast's clouds have moved, in cover texels */
+    float drift;                   /* how far the overcast's clouds have moved, in cover texels */
     int weather;                   /* covered: race/weather.h's */
     const GenSkyDeck *deck;        /* covered: gen_sky_deck's */
     float focal;                   /* the camera lens's, in pixels */
@@ -64,6 +64,8 @@ typedef struct {
 /* the columns' directions of a shot, once a frame for all its rows */
 void gen_sky_columns(const GenSkyShot *shot, GenSkyColumn *out);
 
+/* the drift at the race's tick */
+float gen_sky_drift(uint32_t tick);
 /* the row the sun or moon stands on: its way's (gen_sky_sun_way) height over the horizon through the lens, the same wherever the view is turned, as the
  * clouds' rows are */
 int gen_sky_body_row(int line, float focal, const int32_t way[3]);

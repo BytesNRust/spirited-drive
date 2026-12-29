@@ -167,9 +167,6 @@ void gen_sky_deck(GenSkyDeck *deck, const uint8_t *cover)
     deck->mean = (float)(tone / count), deck->level = (float)(level / count / 255.0);
 }
 
-/* the covered sky keeps a lens of its own */
-static float lens(const GenSkyShot *s) { return s->overcast != NULL ? (float)s->width * 0.714f : s->focal; }
-
 static float heading_of(const GenSkyShot *s)
 {
     const int32_t turn = (int32_t)((uint32_t)s->yaw << 8) >> 8;
@@ -184,7 +181,7 @@ static GenSkyColumn column_at(int width, float focal, float heading, int x)
 
 void gen_sky_columns(const GenSkyShot *shot, GenSkyColumn *out)
 {
-    const float focal = lens(shot), heading = heading_of(shot);
+    const float focal = shot->focal, heading = heading_of(shot);
     for (int x = 0; x < shot->width; x++) out[x] = column_at(shot->width, focal, heading, x);
 }
 
@@ -192,7 +189,7 @@ void gen_sky_columns(const GenSkyShot *shot, GenSkyColumn *out)
 static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
 {
     const int w = s->width, up = s->line - y;
-    const float focal = lens(s), heading = heading_of(s);
+    const float focal = s->focal, heading = heading_of(s);
     float t = (float)up / (float)(s->height * 9 / 16);
     t = t > 1.0f ? 1.0f : t;
     const float distance = focal / ((float)up + 0.17f * focal) * 80.0f;
@@ -202,7 +199,7 @@ static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
     for (int x = 0; x < w; x += step) {
         const GenSkyColumn column = s->columns != NULL ? s->columns[x] : column_at(w, focal, heading, x);
         const float ca = column.ca, sa = column.sa;
-        const float tone = layer(s->deck->v, ca * distance + (float)s->drift, sa * distance, -ca * DECK_LOOK, -sa * DECK_LOOK) - s->deck->mean;
+        const float tone = layer(s->deck->v, ca * distance + s->drift, sa * distance, -ca * DECK_LOOK, -sa * DECK_LOOK) - s->deck->mean;
         float light;
         if (s->weather == WEATHER_FOG)
             light = 1.0f + tone * 0.09f * smooth_step(0.35f, 0.85f, t) + (GEN_SKY_FOG_LIGHT ? 0.0f : darkening);
@@ -307,6 +304,9 @@ static void disc_row(const GenSkyShot *s, uint32_t *row, int y)
         if (cover >= 64) row[x] = cover >= 170 ? disc : ring;
     }
 }
+
+/* a quarter of a texel every eight ticks, about half a degree a second a quarter of the way up; the cover's pattern is back every two sides, which keeps the number small */
+float gen_sky_drift(uint32_t tick) { return (float)(tick % (GEN_SKY_CLOUD_SIDE * 2u * 32u)) / 32.0f; }
 
 int gen_sky_body_row(int line, float focal, const int32_t way[3])
 {

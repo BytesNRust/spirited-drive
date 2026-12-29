@@ -376,6 +376,35 @@ static void test_the_columns_once_a_frame(void)
             CHECK(memcmp(plain, tabled, sizeof plain) != 0);
         }
     }
+    }
+}
+
+/* a covered sky turns by the same lens (it kept the 4:3 one's, and turned too fast on a wide screen) */
+static void test_the_covered_sky_turns_as_the_lens_sees(void)
+{
+    static uint8_t cover[N];
+    static uint32_t ahead[H][W], turned[H][W];
+    static GenSkyDeck deck;
+    static const uint8_t FOG[3] = { 150, 150, 150 };
+    gen_sky_clouds(GEN_SKY_DAY, cover);
+    gen_sky_deck(&deck, cover);
+    const float focal = (float)W * 0.34f;
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, FOG, 0, WEATHER_RAIN, &deck, focal, 0, NULL };
+    gen_sky_paint(&shot, &ahead[0][0], 0, H);
+    const int across = (int)focal & ~7;   /* a whole number of dither patterns */
+    shot.yaw = (int32_t)(atanf((float)across / focal) * (16777216.0f / 6.2831853f));
+    gen_sky_paint(&shot, &turned[0][0], 0, H);
+    int same = 0;
+    for (int y = 0; y < LINE; y++) same += abs((int)(turned[y][W / 2] >> 8 & 255) - (int)(ahead[y][W / 2 + across] >> 8 & 255)) <= 2;
+    CHECK(same >= LINE * 9 / 10);
+}
+
+/* the wind: under two texels of the cover a second (60 ticks), and every tick a little, not a jump every eighth */
+static void test_the_covered_sky_drifts_slowly_and_evenly(void)
+{
+    CHECK(gen_sky_drift(0) == 0.0f);
+    CHECK(fabsf(gen_sky_drift(60) - 1.875f) < 0.001f);
+    CHECK(gen_sky_drift(1) > 0.0f && gen_sky_drift(2) > gen_sky_drift(1));
 }
 
 static void test_the_sun_and_the_stars(void)
@@ -473,6 +502,8 @@ int main(void)
     test_the_frame_is_painted_by_the_horizon();
     test_the_clouds_turn_with_the_view();
     test_the_sky_turns_as_the_lens_sees();
+    test_the_covered_sky_turns_as_the_lens_sees();
+    test_the_covered_sky_drifts_slowly_and_evenly();
     test_the_clear_sky_is_a_few_flat_colours();
     test_the_gradient_is_dithered();
     test_a_cloudy_noon_is_near_white();
