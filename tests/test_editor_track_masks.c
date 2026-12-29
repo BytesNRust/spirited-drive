@@ -251,6 +251,30 @@ static void test_lit_colour(void)
     memcpy(g_dir, was, sizeof was);
 }
 
+/* the flat colours of all the lit areas are counted over the track: the game keeps LIT_AREA_ENTRIES of them */
+static void test_lit_colours(void)
+{
+    static const uint8_t LIT[16] = { 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 0, 0, 0 };
+    static const uint8_t ONE[16] = { 236, 190, 96, 255, 255, 0, 0, 255, 0, 0, 255, 255, 1, 2, 3, 255 };   /* the last texel is not lit */
+    static const uint8_t TWO[16] = { 236, 190, 96, 255, 0, 255, 255, 255, 255, 0, 255, 255, 0, 0, 0, 0 };   /* the first colour again */
+    char why[200] = "", p[400], was[sizeof g_dir];
+    memcpy(was, g_dir, sizeof was);
+    snprintf(g_dir, sizeof g_dir, "%s/colours", was);
+    mkdir(g_dir, 0777);
+    for (const char *d = "art-source"; d != NULL; d = strcmp(d, "art-source") == 0 ? "art-source/masks" : NULL) {
+        path_of(p, sizeof p, d);
+        mkdir(p, 0777);
+    }
+    psd_coloured("slot_01", LIT, ONE);
+    psd_coloured("slot_02", LIT, TWO);
+    TrackMasks m;
+    CHECK(track_masks_scan(g_dir, NULL, 0, &m, why, sizeof why) && m.lit_colours == 5, "5 colours, one of them in both: %d %s", m.lit_colours, why);
+    psd_coloured("slot_01", LIT, NULL);
+    psd_coloured("slot_02", LIT, NULL);
+    CHECK(track_masks_scan(g_dir, NULL, 0, &m, why, sizeof why) && m.lit_colours == 0, "the texture's own colours are not counted: %d", m.lit_colours);
+    memcpy(g_dir, was, sizeof was);
+}
+
 static void kit_stage(void)
 {
     char kit[400], stage[440], p[600], why[200] = "";
@@ -479,6 +503,7 @@ int main(void)
 
     test_lit();
     test_lit_colour();
+    test_lit_colours();
     kit_stage();
     printf("test_editor_track_masks: %s\n", g_fail == 0 ? "ok" : "FAILED");
     return g_fail != 0;

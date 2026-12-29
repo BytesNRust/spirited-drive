@@ -5,6 +5,8 @@
 
 #include "help_marker.h"
 
+#include "game/race/lit_areas.h"
+
 #include <stdio.h>
 
 const char *const PANEL_TRACK_MASKS = "Track masks";
@@ -166,6 +168,12 @@ void track_masks_panel(App *a, ImTextureID picture)
         ImGui::SetItemTooltip("Makes the layered PSD of the selected texture in %s: the texture on a locked layer and an empty mask layer over it, to paint what is reflective.\nOnly a texture with no PSD; a PSD that is already there is never replaced.", psd_folder(a));
     }
     if (a->tmask_note[0] != '\0') ImGui::TextWrapped("%s", a->tmask_note);
+    if (m.lit_colours > LIT_AREA_ENTRIES) {
+        ImGui::PushStyleColor(ImGuiCol_Text, state_colour(TM_CARRY));
+        ImGui::TextWrapped("The lit areas use %d colours: the game keeps %d, and the others take the nearest.", m.lit_colours, (int)LIT_AREA_ENTRIES);
+        ImGui::PopStyleColor();
+        ui_probe("tmask_colours");
+    }
     if (m.count == 0) {
         ImGui::TextDisabled("This track has no textures or masks to list.");
         ImGui::End();
