@@ -19,6 +19,7 @@
 #include "game/race/psx_lgt.h"
 #include "game/race/street_lamp.h"
 #include "game/race/track_mask.h"
+#include "game/race/window_marks.h"
 #include "game/race/tunnel_lamps.h"
 #include "game/race/finish_gate_light.h"
 #include "game/race/window_lights.h"
@@ -161,14 +162,30 @@ static int brighter(const uint8_t palette[768], int a, int b)
 
 /* the pool's last entries are the extras': the street lamp's three, then the windows' one */
 static int street_entries(void) { return street_lamp_on ? STREET_LAMP_ENTRIES : 0; }
-static int window_entries(void) { return window_board_count > 0 || dark_board_count > 0 || sign_board_count > 0 ? WINDOW_ENTRIES : 0; }
+static const char *marks_dir(void)   /* TNFS_WINDOW_MARKS (window_marks.h): the tables are painted and written out, marks or no marks */
+{
+    const char *dir = getenv("TNFS_WINDOW_MARKS");
+    return dir != NULL && dir[0] != '\0' ? dir : NULL;
+}
+static int tables_read(void) { return !track_has_lit_scenery() || marks_dir() != NULL; }   /* a track with marked boards is lit from them */
+static int window_entries(void) { return tables_read() && (window_board_count > 0 || dark_board_count > 0 || sign_board_count > 0) ? WINDOW_ENTRIES : 0; }
 
 /* port (lit areas): the green-marked texels' entries, at night and where there are tunnel lamps; they sit before the street lamp's and the windows' */
-static int lit_entries(void) { return track_has_lit() && (drive_light_night() || night_lamp_count > 0) ? LIT_AREA_ENTRIES : 0; }
+static int lit_entries(void) { return marks_dir() == NULL && port_light_effects() && track_has_lit() && (drive_light_night() || night_lamp_count > 0) ? LIT_AREA_ENTRIES : 0; }
 
 int drive_light_street_lamp_entries(void)
 {
     return street_entries() + window_entries() + lit_entries();
+}
+
+/* the marked boards are the renderer's lit boards, as the tables' are: their entry is kept in their own light tables and under the lamps' halos */
+static void marked_boards(const TrackArt *art, uint8_t entry)
+{
+    int scenery[WINDOW_BOARDS_MAX];
+    int n = 0;
+    for (int s = 0; s < TRACK_SCENERY_TEXTURES && n < WINDOW_BOARDS_MAX; s++)
+        if (track_lit_for(&art->scenery[s]) != NULL) scenery[n++] = s;
+    ported_view_set_window_boards(scenery, n, entry);
 }
 
 static void lit_night(TrackArt *art)
@@ -179,6 +196,7 @@ static void lit_night(TrackArt *art)
     int used = 0;
     const size_t texels = lit_areas_apply(art, art->palette, entry, &used);
     for (int k = 0; k < used; k++) drive_palette_write(entry[k], art->palette + 3 * entry[k]);
+    if (used > 0 && !tables_read()) marked_boards(art, entry[0]);
     port_log("lit_areas: %zu texels in %d entries of their own\n", texels, used);
 }
 
@@ -207,11 +225,25 @@ static void street_lamps_night(TrackArt *art)
     }
 }
 
+static uint8_t *board_before(const TrackTexture *t)   /* a copy of the board to tell the painted texels from, with TNFS_WINDOW_MARKS */
+{
+    const size_t n = (size_t)t->bitmap.width * (size_t)t->bitmap.height;
+    uint8_t *copy = marks_dir() != NULL ? malloc(n) : NULL;
+    if (copy != NULL) memcpy(copy, t->bitmap.payload, n);
+    return copy;
+}
+
+static void board_marks(const TrackTexture *t, int scenery, uint8_t *before)
+{
+    if (before != NULL) (void)window_marks_write(marks_dir(), track_masks_track(), scenery, before, t->bitmap.payload, t->bitmap.width, t->bitmap.height);
+    free(before);
+}
+
 /* the lit windows' colour (a warm yellow, dimmer than the lamps' lens), the pool's very last entry, painted into each window board */
 static void windows_night(TrackArt *art)
 {
     static const uint8_t RGB[3] = { 236, 190, 96 };
-    if ((window_board_count <= 0 && dark_board_count <= 0 && sign_board_count <= 0) || lamp_pool_count < window_entries() || art == NULL) return;
+    if (window_entries() == 0 || lamp_pool_count < window_entries() || art == NULL) return;
     const uint8_t entry = lamp_pool[lamp_pool_count - 1];
     memcpy(art->palette + 3 * entry, RGB, 3);
     drive_palette_write(entry, RGB);
@@ -221,7 +253,9 @@ static void windows_night(TrackArt *art)
         const WindowBoard *b = &window_boards[i];
         TrackTexture *t = b->scenery >= 0 && b->scenery < TRACK_SCENERY_TEXTURES ? &art->scenery[b->scenery] : NULL;
         if (t == NULL || !t->present) continue;
+        uint8_t *const before = board_before(t);
         const size_t lit = window_board_paint(b, (uint8_t *)(uintptr_t)t->bitmap.payload, t->bitmap.width, t->bitmap.height, entry, WINDOW_SEED);
+        board_marks(t, b->scenery, before);
         port_log("windows: board %d: %zu of %d windows lit in entry %d\n", b->scenery, lit, b->ncol * b->nrow, entry);
         scenery[n++] = b->scenery;
     }
@@ -229,7 +263,9 @@ static void windows_night(TrackArt *art)
         const WindowDark *b = &dark_boards[i];
         TrackTexture *t = b->scenery >= 0 && b->scenery < TRACK_SCENERY_TEXTURES ? &art->scenery[b->scenery] : NULL;
         if (t == NULL || !t->present) continue;
+        uint8_t *const before = board_before(t);
         const size_t lit = window_dark_paint(b, (uint8_t *)(uintptr_t)t->bitmap.payload, t->bitmap.width, t->bitmap.height, art->palette, entry, WINDOW_SEED);
+        board_marks(t, b->scenery, before);
         port_log("windows: board %d (by darkness): %zu patches lit in entry %d\n", b->scenery, lit, entry);
         scenery[n++] = b->scenery;
     }
@@ -237,7 +273,9 @@ static void windows_night(TrackArt *art)
         const WindowSign *b = &sign_boards[i];
         TrackTexture *t = b->scenery >= 0 && b->scenery < TRACK_SCENERY_TEXTURES ? &art->scenery[b->scenery] : NULL;
         if (t == NULL || !t->present) continue;
+        uint8_t *const before = board_before(t);
         const size_t lit = window_sign_paint(b, (uint8_t *)(uintptr_t)t->bitmap.payload, t->bitmap.width, t->bitmap.height, art->palette, entry);
+        board_marks(t, b->scenery, before);
         port_log("sign_glow: board %d: %zu bulb texels lit in entry %d\n", b->scenery, lit, entry);
         scenery[n++] = b->scenery;
     }

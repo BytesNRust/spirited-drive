@@ -703,6 +703,7 @@ add_library(tnfs_game_logic STATIC
     game/race/tunnel_lamps.c
     game/race/light_field_list.c
     game/race/window_lights.c
+    game/race/window_marks.c
     game/race/lit_areas.c
     game/race/reflector.c
     game/race/spray_tint.c
@@ -3552,6 +3553,15 @@ if(NOT EMSCRIPTEN)
             add_test(NAME live_mode_game COMMAND test_live_mode $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_BINARY_DIR}/tests/live_mode)
             set_tests_properties(live_mode_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         endif()
+        if(NOT WIN32)   # the test builds its folder with a shell
+            add_executable(test_window_marks_dump tests/test_window_marks_dump.c)
+            target_link_libraries(test_window_marks_dump PRIVATE tnfs_core)
+            target_compile_options(test_window_marks_dump PRIVATE ${TNFS_WARNINGS})
+            add_test(NAME window_marks_dump COMMAND test_window_marks_dump $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_BINARY_DIR}/tests/track_window_marks)
+            set_tests_properties(window_marks_dump PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
+        endif()
+        add_test(NAME window_marks_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/window_marks_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(window_marks_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME sun_shadow_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/sun_shadow_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(sun_shadow_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME light_rows_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/light_rows_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
