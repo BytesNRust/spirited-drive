@@ -140,7 +140,8 @@ SkidRing skid_ring(void)
 
 static SkidView skid_view(void)
 {
-    return (SkidView){ object_pixels.target, shadow_remap, &model_view, SKID_HIGH_RES, 0, view_viewport.render_scale };
+    return (SkidView){ object_pixels.target, shadow_remap, &model_view, SKID_HIGH_RES, 0, view_viewport.render_scale,
+                       skid_lens_zoom(view_viewport.fov, ported_view_tv_lens()) };
 }
 
 /* 004596a8's 00459eb8(index): the newest marks, as they are laid. */
@@ -158,7 +159,9 @@ void shadow_followed(void *ctx, Car *car, const int32_t f[3], const int32_t s[3]
     const int32_t surface = car->surface;
     const SkidInputs in = { 0, shadow_race->tick, shadow_race->surfaces[surface].off_road };
     const SkidOps ops = { NULL, skid_draw_new };
-    skid_record(&ops, &skid_marks, car, &in, f, s, p);
+    int32_t tyre[3];
+    skid_tyre_side(s, tyre);   /* port: under the tyres, not at the body's outer edge */
+    skid_record(&ops, &skid_marks, car, &in, f, tyre, p);
 }
 
 /* 0044b87d: 00459eb8(-999, camera node, row; s, t). */

@@ -178,6 +178,7 @@ typedef struct {
 /* port (tv_cameras): 1 when the frame to come is the television's (the watched car, the track open both ways); its lens in
  * degrees, 0 the viewport's own */
 void ported_view_set_tv(int on, int lens);
+int ported_view_tv_lens(void);
 
 /* 0043f540's cache and list part: the segment cache's window and the point
  * list follow the camera as in the race loop, which runs it every frame (the
