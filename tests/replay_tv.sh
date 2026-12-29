@@ -47,7 +47,10 @@ watch "$WORK/restomod.rpl" "" "$WORK/tv"
 grep -aq "replay: tv shot " "$WORK/tv.out" || fail "a Restomod replay did not start on the television cameras"
 
 press="100:CLICK:520:463,"   # the panel's camera button
-watch "$WORK/restomod.rpl" "$press$press$press$press$press" "$WORK/classic"
+# the panel reads the button's name when it is next drawn: a press before that leaves a name never read, so each press waits for its name (classic has none)
+named=
+for label in "TV PAN" "TV FIXED" "HELI SIDE" "HELI FRONT"; do named="$named${press}0:WAIT:replay: button $label:60,"; done
+watch "$WORK/restomod.rpl" "$named$press" "$WORK/classic"
 for name in pan fixed heli-side heli-front classic; do
     grep -aq "replay: camera $name" "$WORK/classic.out" || fail "the camera button never reached $name: $(grep -a 'replay: camera' "$WORK/classic.out")"
 done
