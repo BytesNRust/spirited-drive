@@ -165,11 +165,52 @@ static void tunnels(void)
     light_track_free(&f);
 }
 
+/* a tunnel node's walls written 0 beyond a lit foot are no data: the game draws them lit, so the band shows that, not 0 */
+static void no_data(void)
+{
+    static const char TEXT[] = "track CY1\ntunnel 2 9 gradient 0\ntunnel 32 35 lit\ntime B\n  tunnel_look 70\n";
+    static const char NONE[] = "track CY1\ntime B\n  brightness 0 39 100\n";
+    static LightBandTunnel t[NODES];
+    static unsigned char c[NODES * LT_POINTS];
+    memset(c, 0, sizeof c);
+    c[3 * LT_POINTS + 2] = 100;    /* a lit foot on the right only */
+    c[4 * LT_POINTS + 2] = 63;     /* a foot under 64: a real 0 */
+    c[10 * LT_POINTS + 2] = 100;   /* outside every tunnel */
+    c[33 * LT_POINTS + 7] = 100;   /* a lit hall, the left foot: no tunnel to the game */
+    LightTrack f;
+    char why[LT_WHY] = "";
+    CHECK(light_track_parse(TEXT, sizeof TEXT - 1, NODES, &f, why, sizeof why));
+    light_band_tunnels(&f, LT_TIME_B, NODES, t);
+    int none = 0;
+    CHECK_EQ_INT(light_band_drawn(t, c, 3, 4, &none), 179);   /* 255 x the tunnel's 70 % */
+    CHECK(none);
+    CHECK_EQ_INT(light_band_drawn(t, c, 3, 8, &none), 0);     /* the other wall's foot is 0 */
+    CHECK(!none);
+    CHECK_EQ_INT(light_band_drawn(t, c, 3, 0, &none), 0);     /* the road */
+    CHECK_EQ_INT(light_band_drawn(t, c, 3, 2, &none), 70);    /* the foot itself */
+    CHECK_EQ_INT(light_band_drawn(t, c, 4, 4, &none), 0);
+    CHECK_EQ_INT(light_band_drawn(t, c, 10, 4, &none), 0);
+    CHECK(!none);
+    CHECK_EQ_INT(light_band_drawn(t, c, 33, 9, &none), 0);
+    CHECK(!none);
+    light_track_free(&f);
+
+    /* a file with no tunnel lines: the rows say where the tunnels are, as in the game */
+    CHECK(light_track_parse(NONE, sizeof NONE - 1, NODES, &f, why, sizeof why));
+    light_band_tunnels(&f, LT_TIME_B, NODES, t);
+    CHECK_EQ_INT(light_band_drawn(t, c, 3, 4, &none), 255);
+    CHECK(none);
+    CHECK_EQ_INT(light_band_drawn(t, c, 4, 4, &none), 0);
+    CHECK(!none);
+    light_track_free(&f);
+}
+
 int main(void)
 {
     test_footprint_frame();
     cells();
     view();
     tunnels();
+    no_data();
     return TEST_REPORT();
 }

@@ -112,8 +112,8 @@ void ruler(const App *a, ImDrawList *dl, ImVec2 at, float width, unsigned nodes)
 // what a cell shows: the row's byte, or in a tunnel the light the game gives it there, in the tunnel's colour
 int shown(const Cells &c, unsigned node, int point)
 {
-    const int v = c.out[static_cast<size_t>(node) * LT_POINTS + point];
-    return c.tunnel[node].inside ? light_band_lit(&c.tunnel[node], v) : v;
+    int no_data = 0;
+    return light_band_drawn(c.tunnel.data(), c.out.data(), node, point, &no_data);
 }
 
 ImU32 cell_colour(const Cells &c, unsigned node, int point)
@@ -497,8 +497,11 @@ void mouse(App *a, const Cells &c, ImVec2 at, float width)
             const unsigned n = light_band_node_at(&g_view, x, c.nodes);
             const size_t i = static_cast<size_t>(n) * LT_POINTS + light_band_row_point[row];
             const LightBandTunnel &t = c.tunnel[n];
-            if (t.inside) ImGui::SetTooltip("node %u, point %s: %d (made %d)\nRow %d x tunnel %.3g%% = %d", n, ROW_LABEL[row], c.out[i], c.made[i], c.out[i], t.percent, light_band_lit(&t, c.out[i]));
-            else ImGui::SetTooltip("node %u, point %s: %d (made %d)", n, ROW_LABEL[row], c.out[i], c.made[i]);
+            int no_data = 0;
+            const int drawn = light_band_drawn(c.tunnel.data(), c.out.data(), n, light_band_row_point[row], &no_data);
+            const char *const why = no_data ? "\n0 = no data, drawn lit" : "";
+            if (t.inside) ImGui::SetTooltip("node %u, point %s: %d (made %d)\nRow %d x tunnel %.3g%% = %d%s", n, ROW_LABEL[row], c.out[i], c.made[i], no_data ? 255 : c.out[i], t.percent, drawn, why);
+            else ImGui::SetTooltip("node %u, point %s: %d (made %d)%s", n, ROW_LABEL[row], c.out[i], c.made[i], why);
         }
     }
     if (ImGui::IsItemActivated()) {
