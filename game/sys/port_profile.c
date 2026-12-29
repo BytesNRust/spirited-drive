@@ -40,7 +40,7 @@ typedef struct {
     int movies_wide, extra_liveries, rally_gravel;   /* the mode's file's */
     int bumper_mirror, bumper_radar, follow_camera;   /* the mode's file's, appended */
     int scale_integer;   /* port.cfg's, appended: 1 whole multiples only, 0 fill */
-    int last_camera, replay_no_ffb;   /* port.cfg's, appended */
+    int last_camera;   /* port.cfg's, appended */
     int sky_fill_below;   /* port.cfg's, appended */
     int radar_all_views;   /* port.cfg's, appended */
     int tach_dim;   /* port.cfg's, appended */
@@ -76,9 +76,9 @@ typedef struct {
 } Table;
 
 static const Table TABLES[PROFILE_COUNT] = {
-    [PROFILE_STOCK]    = { 0, 30, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0},   /* 30: the exe's 30 steps a second, each drawn once */
-    [PROFILE_RESTORED] = { 1, PORT_REFRESH_AUTO, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0},
-    [PROFILE_RESTOMOD] = { 1, PORT_REFRESH_AUTO, 1, 1, 1, 1, 1, 2, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},   /* render_scale 2; body_shine 4: the envmap, our pick */
+    [PROFILE_STOCK]    = { 0, 30, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0},   /* 30: the exe's 30 steps a second, each drawn once */
+    [PROFILE_RESTORED] = { 1, PORT_REFRESH_AUTO, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0},
+    [PROFILE_RESTOMOD] = { 1, PORT_REFRESH_AUTO, 1, 1, 1, 1, 1, 2, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},   /* render_scale 2; body_shine 4: the envmap, our pick */
 };
 
 /* what the player may change in a mode, by file key; Restomod '26 leaves everything free but the machine's own */
@@ -200,7 +200,7 @@ PortSettings port_profile_settings(Profile p, PortSettings s)
     s.f3_ultra = t->f3_ultra, s.render_scale = cpus_given > 0 && cpus_given <= 2 ? 1 : t->render_scale, s.light_effects = t->light_effects, s.car_soft_shadow = t->car_soft_shadow;
     s.lamp_flares = t->lamp_flares, s.body_shine = t->body_shine, s.car_colours = t->car_colours, s.fog_sample = t->fog_sample, s.sky_fill = t->sky_fill;
     s.scale_integer = t->scale_integer;
-    s.last_camera = t->last_camera, s.replay_no_ffb = t->replay_no_ffb;
+    s.last_camera = t->last_camera;
     s.sky_fill_below = t->sky_fill_below;
     s.radar_all_views = t->radar_all_views;
     s.tach_dim = t->tach_dim;

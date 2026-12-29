@@ -110,7 +110,6 @@ static inline void check_same(PortSettings a, PortSettings b)
     CHECK_EQ_INT(a.car_colours, b.car_colours);
     CHECK_EQ_INT(a.fog_sample, b.fog_sample);
     CHECK_EQ_INT(a.sky_fill, b.sky_fill);
-    CHECK_EQ_INT(a.replay_no_ffb, b.replay_no_ffb);
     CHECK_EQ_INT(a.last_camera, b.last_camera);
     CHECK_EQ_INT(a.camera_kind, b.camera_kind);
     CHECK_EQ_INT(a.lamp_flares, b.lamp_flares);

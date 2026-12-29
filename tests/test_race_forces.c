@@ -78,23 +78,29 @@ static void test_a_replay_is_silent_only_with_the_flag(void)
     CHECK_EQ_INT(race_forces_replay_silent(NULL, 1), 0);
 }
 
-/* the replay played from the race's menu (Replay, then the director's cut or the last minutes) is no file's replay: race->replay stays 0, the cut word (512f78) rises above -2 */
+/* the replay played from the race's menu (Replay, with the race still open) is no file's replay: race->replay stays 0 and the phase leaves racing. Rewinding, going to an end or stopping puts the cut word (512f78) back to -2, and it stays there as the replay plays on, so the phase says it */
 static void test_the_replay_of_the_menu_is_silent(void)
 {
+    enum { RACING = 1, SEEKING = 2, CATCHING_UP = 3, STOPPED = 4 };
     RaceState race;
     memset(&race, 0, sizeof race);
     race.unknown_4fbb0c = 1;      /* the race records */
     race.unknown_512f78 = -2;     /* recording, no replay playing */
+    race.phase = RACING;
     CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 0);
+    race.phase = SEEKING;
     race.unknown_512f78 = -1;     /* the last minutes play */
     CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 1);
     CHECK_EQ_INT(race_forces_replay_silent(&race, 0), 0);   /* the flag decides, as for a file's replay */
     race.unknown_512f78 = 2;      /* a cut of the director */
     CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 1);
-    race.unknown_512f78 = -2;     /* stopped: the stick shakes again */
-    CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 0);
-    race.unknown_4fbb0c = 0;      /* a race that does not record never has a cut word set */
-    race.unknown_512f78 = 0;
+    race.unknown_512f78 = -2;     /* rewound, then played on: no cut word any more */
+    CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 1);
+    race.phase = CATCHING_UP;     /* a jump being simulated, its bumps with it */
+    CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 1);
+    race.phase = STOPPED;
+    CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 1);
+    race.phase = RACING;          /* back to the race: the stick shakes again */
     CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 0);
 }
 

@@ -92,10 +92,10 @@ void race_buffet(RaceState *race, int32_t on)
 /* port (replay_no_ffb) */
 int race_forces_replay_silent(const RaceState *race, int replay_no_ffb)
 {
-    enum { NO_CUT = -2 };   /* 00512f78 while no replay of the race plays (race_replay_seek.c) */
+    enum { RACING = 1 };   /* 004c5390: above it the replay of the race's own menu is up */
     if (replay_no_ffb == 0 || race == NULL) return 0;
-    /* a replay file (race->replay), or the replay of the race's own menu: the race records and a cut plays */
-    return race->replay != 0 || (race->unknown_4fbb0c != 0 && race->unknown_512f78 > NO_CUT);
+    /* a replay file (race->replay), or the replay of the race's own menu. Not its cut word (512f78): rewinding, an end button or stop put it back to none, and it stays so as the replay plays on */
+    return race->replay != 0 || race->phase > RACING;
 }
 
 /* port (replay_no_ffb) */

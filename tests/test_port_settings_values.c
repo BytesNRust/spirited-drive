@@ -260,11 +260,11 @@ static void test_reflectors_values(void)
     unsetenv("TNFS_REFLECTORS");
 }
 
+/* a replay leaves the stick and the pad still in every mode, whatever an older file saved (there was no menu row to choose it): the variable alone brings the exe's shaking back */
 static void test_replay_no_ffb_values(void)
 {
-    const char *const on = "replay_no_ffb=1\n", *const bad = "replay_no_ffb=2\n";
-    CHECK_EQ_INT(port_settings_parse(on, strlen(on)).replay_no_ffb, 1);
-    CHECK_EQ_INT(port_settings_parse(bad, strlen(bad)).replay_no_ffb, 0);
+    unsetenv("TNFS_REPLAY_NO_FFB");
+    CHECK_EQ_INT(port_replay_no_ffb(), 1);
     setenv("TNFS_REPLAY_NO_FFB", "1", 1);
     CHECK_EQ_INT(port_replay_no_ffb(), 1);
     setenv("TNFS_REPLAY_NO_FFB", "0", 1);

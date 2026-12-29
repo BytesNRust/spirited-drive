@@ -75,7 +75,6 @@ typedef struct PortSettings {
     int gauge_light;    /* 0..5: at night the lit parts of the dash gauges take a colour (1 greenish, 2 reddish, 3 orange, 4 bluish, 5 the car's: the colours painted in the dash's dash_color.png, orange where none); 0 the exe's untinted white */
     int sky_fill;            /* 1: the flat sky's art extended upward until it reaches the view's top (sky_stretch.h);
                               * 0: the exe's, a flat colour above the art's top */
-    int replay_no_ffb;       /* 1: a replay does not move the force-feedback stick or the pad's rumble (race_forces_replay_silent); 0: the exe's, it shakes as in the race */
     int last_camera;         /* 1: a race starts in the camera the player last used (the intro's fly-over lands on it, not on the dash): the game writes camera_kind itself; 0: the exe's, the dash */
     int camera_kind;         /* the chase kind last used live (0..5, race_chase.h), -1 none yet; read only with last_camera */
     int sky_fill_below;      /* 1: the flat sky's art extended downward until it reaches the bottom of the view, every column in the colour its last rows share (sky_stretch_below), 16:9 and 21:9 only; 0: the exe's, one flat colour from the art's last pixel */
@@ -153,7 +152,7 @@ int port_host_allows_radar_and_camera(void);
 
 /* 1 when the police radar shows in every outside view: TNFS_RADAR_ALL_VIEWS=0/1 when set, else the mode's radar_all_views. */
 int port_radar_all_views(void);
-/* 1 when a replay leaves the force feedback still: TNFS_REPLAY_NO_FFB=0/1 when set, else the mode's replay_no_ffb. */
+/* 1 when a replay leaves the force feedback still, which is always: there is no setting. TNFS_REPLAY_NO_FFB=0 shakes it as the exe does. */
 int port_replay_no_ffb(void);
 /* 1 when a race starts in the last camera used: TNFS_LAST_CAMERA=0/1 when set, else the mode's last_camera. */
 int port_last_camera(void);
