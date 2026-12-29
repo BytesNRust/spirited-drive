@@ -29,7 +29,7 @@ The CD file a car's file is set against is the one of the car the kit was starte
 
 A mod of `type=edition` or `type=tournament` carries no game file: its zip is `mod.ini`, `edition.ini` (the file of `editions/<id>.ini`) or `tournament.ini` (that of `tournaments/<id>.ini`), and optionally `preview.png` and a README or LICENSE. Its card names the mods it is made of, `needs=<id>,<id>`: every car, track and tweak of the recipe that is not the game's own must be there. `made_with=<id>@<version>,...` records the versions they had; it is information only.
 
-This version of the game checks such a zip but does not install it, and the catalogue does not take it.
+This version of the game checks such a zip but does not install it. The catalogue's index lists it only when asked to ([catalogue.md](catalogue.md)).
 
 ## Format 1
 

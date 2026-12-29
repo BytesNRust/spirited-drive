@@ -208,6 +208,22 @@ def publishing(root, workspace, run):
     check(code == 0 and "spaced-1.0.zip" not in held(), "it can be withdrawn", text)
     check(".DS_S" not in sheet, "no release is asked for what is not a piece", sheet)
 
+    exports = os.path.join(root, "exports")   # what the Manager's "Make a mod..." writes
+    os.makedirs(exports)
+    with zipfile.ZipFile(os.path.join(exports, "night-1.0.zip"), "w") as z:
+        z.writestr("mod.ini", "id=night\nname=Night\nversion=1.0\ntype=edition\nauthor=Ann\nlicence=CC0-1.0\nneeds=first\n")
+        z.writestr("edition.ini", "name=Night\ncars=rx7\ntracks=city\ntweaks=first\n")
+    code, text = go("--for-publishing", "night")
+    check(code != 0 and "night-1.0.zip" not in held(), "an edition is published only from --editions", text)
+    code, text = go("--editions", exports, "--for-publishing", "night")
+    check(code == 0 and "night-1.0.zip" in held() and "type=edition\n" in index(), "an edition from the Manager's exports", text)
+    check("needs:" not in text, "its need is published, so nothing is said of it", text)
+    piece(workspace, "tweaks", "later", "later-1.0.zip")
+    code, text = go("--for-publishing", "later")
+    check(code == 0 and "id=night\n" in index(), "a later publish keeps the edition", text)
+    code, text = go("--withdraw", "night", "a test")
+    check(code == 0 and "night-1.0.zip" not in held(), "an edition is withdrawn like any piece", text)
+
     ssl = openssl()
     if not ssl:
         print("no openssl with Ed25519: signing not tested")

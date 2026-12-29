@@ -131,6 +131,31 @@ static uint8_t *picture_take(const ZipArchive *z, const char *root, const char *
     return NULL;
 }
 
+/* port (BYTES-685): with --editions, Edition and tournament mods are listed. Without it they are refused: a game that does not know the two
+ * types refuses the whole index for one such entry. */
+static int editions_taken;
+
+typedef struct {
+    char by[MOD_INI_ID_MAX + 1], id[MOD_INI_ID_MAX + 1];
+} Need;
+static Need *wanted;   /* every needs= of the recipes listed */
+static size_t wanted_count;
+
+static int recipe(int type) { return type == MOD_TYPE_EDITION || type == MOD_TYPE_TOURNAMENT; }
+
+static void needs_keep(const ModInfo *info, const uint8_t *text, size_t n)
+{
+    static ModNeeds needs;
+    mod_ini_needs(text, n, &needs);
+    Need *const more = realloc(wanted, (wanted_count + (size_t)needs.count + 1) * sizeof *wanted);
+    if (more == NULL) exit(1);
+    wanted = more;
+    for (int i = 0; i < needs.count; i++, wanted_count++) {
+        snprintf(wanted[wanted_count].by, sizeof wanted[wanted_count].by, "%s", info->id);
+        snprintf(wanted[wanted_count].id, sizeof wanted[wanted_count].id, "%s", needs.id[i]);
+    }
+}
+
 /* The zip's mod.ini into `info`, and whether it needs the CD: 0 with the reason in `why` */
 static int card_read(const uint8_t *data, size_t size, const char *file, ModInfo *info, int *requires_cd, uint8_t **png, size_t *png_len,
                      char *why, size_t why_cap)
@@ -151,9 +176,10 @@ static int card_read(const uint8_t *data, size_t size, const char *file, ModInfo
             if (got != ZIP_OK) snprintf(why, why_cap, "%s", zip_result_text(got));
             else {
                 ok = mod_ini_parse(text, n, info, why, why_cap);
-                /* BYTES-685: not published yet, the games out there would refuse the whole index for one such entry */
-                if (ok && (info->type == MOD_TYPE_EDITION || info->type == MOD_TYPE_TOURNAMENT))
-                    ok = 0, snprintf(why, why_cap, "an edition or a tournament is not published yet");
+                if (ok && recipe(info->type) && !editions_taken)
+                    ok = 0, snprintf(why, why_cap, "an edition or a tournament is listed only with --editions");
+                else if (ok && recipe(info->type))
+                    needs_keep(info, text, n);
                 free(text);
                 if (ok) *requires_cd = takes_from_cd(&z, root);
                 if (ok) *png = picture_take(&z, root, file, png_len);
@@ -189,7 +215,7 @@ static int thumb_put(Out *o, const char *thumbs, const char *address, const ModI
 
 static int entry_put(Out *o, const char *folder, const char *file, const char *address, const char *thumbs)
 {
-    static const char *const TYPES[] = { "tweak", "car", "track" };
+    static const char *const TYPES[] = { "tweak", "car", "track", "edition", "tournament" };
     char path[4096], why[200];
     snprintf(path, sizeof path, "%s/%s", folder, file);
     size_t size = 0;
@@ -211,7 +237,7 @@ static int entry_put(Out *o, const char *folder, const char *file, const char *a
         put(o, "requires_cd=%s\nurl=%s%s-%s/%s\nsize=%zu\n", requires_cd ? "yes" : "no", address, info.id, info.version, file, size);
         put_sha256(o, "sha256", sha);
         if (png != NULL && thumbs != NULL) ok = thumb_put(o, thumbs, address, &info, png, png_len);
-        if (info.format == 1 && info.type != MOD_TYPE_TWEAK)
+        if (info.format == 1 && info.type != MOD_TYPE_TWEAK && !recipe(info.type))
             fprintf(stderr, "warning: %s is format 1: it carries its files as they are, so publish it only if none comes from a CD\n", file);
     }
     free(png);
@@ -246,6 +272,7 @@ int main(int argc, char **argv)
     const char *folder = NULL, *address = NULL, *previous = NULL, *date = NULL, *out_path = "index.txt", *thumbs = NULL;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--previous") == 0 && i + 1 < argc) previous = argv[++i];
+        else if (strcmp(argv[i], "--editions") == 0) editions_taken = 1;
         else if (strcmp(argv[i], "--date") == 0 && i + 1 < argc) date = argv[++i];
         else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) out_path = argv[++i];
         else if (strcmp(argv[i], "--thumbs") == 0 && i + 1 < argc) thumbs = argv[++i];
@@ -255,7 +282,7 @@ int main(int argc, char **argv)
     }
     if (folder == NULL || address == NULL || !catalogue_address_ok(address)) {
         fprintf(stderr, "usage: catalogue_index FOLDER https://github.com/<owner>/<repository>/releases/download/ "
-                        "[--previous index.txt] [--date YYYY-MM-DD] [--out index.txt] [--thumbs DIR]\n");
+                        "[--previous index.txt] [--date YYYY-MM-DD] [--out index.txt] [--thumbs DIR] [--editions]\n");
         return 2;
     }
     Catalogue before = { 0 };
@@ -297,6 +324,12 @@ int main(int argc, char **argv)
     if (o.over) return fprintf(stderr, "the index is over %d bytes\n", CATALOGUE_MAX_SIZE), 1;
     if (!catalogue_parse((const uint8_t *)text, o.used, address, &check, why, sizeof why))
         return fprintf(stderr, "the game would refuse this index: %s\n", why), 1;
+    for (size_t i = 0; i < wanted_count; i++) {
+        size_t k = 0;
+        while (k < check.entries && strcmp(check.entry[k].id, wanted[i].id) != 0) k++;
+        if (k == check.entries) fprintf(stderr, "needs: %s needs %s, which this index does not list\n", wanted[i].by, wanted[i].id);
+    }
+    free(wanted);
     const size_t entries = check.entries;
     const uint64_t serial = check.serial;
     catalogue_free(&check);

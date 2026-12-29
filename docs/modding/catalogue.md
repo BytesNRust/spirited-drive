@@ -19,7 +19,7 @@ Then one `[entry]` section per mod, up to 2000, each `id` once:
 | Key | Value |
 |---|---|
 | `id`, `name`, `version`, `author` | as in the zip's `mod.ini` ([mod format](mod-format.md)), with its limits |
-| `type` | `tweak`, `car` or `track` |
+| `type` | `tweak`, `car`, `track`, `edition` or `tournament` |
 | `format` | the zip's `format=`, 1 when not given. A game that reads less says the mod needs a newer one |
 | `licence` | the licence's identifier, up to 32 of `A-Z a-z 0-9 . _ - +`. The catalogue takes `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` and `GPL-3.0-or-later`, and `LicenseRef-third-party` for somebody else's content that came with no licence: the Manager and Studio show it as "no licence from its owner", and such a mod is taken down when its owner asks |
 | `description` | optional, up to 400 bytes |
@@ -71,7 +71,7 @@ sha256=abababababababababababababababababababababababababababababababab
 catalogue_index FOLDER https://github.com/<owner>/<repository>/releases/download/ --previous index.txt --out index.txt --thumbs thumbs
 ```
 
-Each entry's fields come from the zip's `mod.ini`, its `size` and `sha256` from the file, and its `url` is `<address><id>-<version>/<file name>`: publish each zip in the release of that tag. `--previous` gives the next `serial` and keeps the `[withdrawn]` sections (leave it out for the first index; add a new withdrawal by hand, before signing). A zip with no `author=` or no licence the catalogue takes, or one the game would refuse, is named and nothing is written. With `--thumbs DIR` (a folder that is there), each piece's picture is written as `DIR/<id>-<version>.png` and listed: publish it in the same release as the zip. The picture is the zip's `card.png`, else its `preview.png`, as a PNG of up to 256 KB and 512 pixels each way; New car's generic card and a photo from the CD are not used. A piece with neither has no thumbnail keys.
+Each entry's fields come from the zip's `mod.ini`, its `size` and `sha256` from the file, and its `url` is `<address><id>-<version>/<file name>`: publish each zip in the release of that tag. `--previous` gives the next `serial` and keeps the `[withdrawn]` sections (leave it out for the first index; add a new withdrawal by hand, before signing). A zip with no `author=` or no licence the catalogue takes, or one the game would refuse, is named and nothing is written. An `edition` or a `tournament` is listed only with `--editions`: a game that does not know the two types refuses the whole index for one such entry, so publish one only when the released games read them. A need of its `needs=` that the index does not list is named. The Manager installs what it needs from the same catalogue, and nothing when one is not there. With `--thumbs DIR` (a folder that is there), each piece's picture is written as `DIR/<id>-<version>.png` and listed: publish it in the same release as the zip. The picture is the zip's `card.png`, else its `preview.png`, as a PNG of up to 256 KB and 512 pixels each way; New car's generic card and a photo from the CD are not used. A piece with neither has no thumbnail keys.
 
 ### From a Studio workspace
 
@@ -81,7 +81,7 @@ Each entry's fields come from the zip's `mod.ini`, its `size` and `sha256` from 
 tools/catalogue_collect.py WORKSPACE --out FOLDER [--zip --cd CDFOLDER]
 ```
 
-From each car, track and tweak it takes the newest zip made to share (`<id>-<version>.zip` in the piece's `build`), asks the game whether it would install it (`--check-mod --no-cd`) and writes `FOLDER/index.txt`, with the zips it lists in `FOLDER/zips` and the next `serial`. A piece that is not ready is named with the reason and the rest go on; a zip that holds a path of this computer is left out. `--zip` makes the missing zips with Studio and no window. `FOLDER` cannot be inside the game's repository, and nothing is signed or uploaded. This index lists only what was ready this time: it is for trying things, not the one to publish.
+`--editions FOLDER` adds the edition and tournament zips of `FOLDER` (the `exports/` of the player folder, where the Manager's "Make a mod..." writes them). From each car, track and tweak it takes the newest zip made to share (`<id>-<version>.zip` in the piece's `build`), asks the game whether it would install it (`--check-mod --no-cd`) and writes `FOLDER/index.txt`, with the zips it lists in `FOLDER/zips` and the next `serial`. A piece that is not ready is named with the reason and the rest go on; a zip that holds a path of this computer is left out. `--zip` makes the missing zips with Studio and no window. `FOLDER` cannot be inside the game's repository, and nothing is signed or uploaded. This index lists only what was ready this time: it is for trying things, not the one to publish.
 
 ### Publishing
 

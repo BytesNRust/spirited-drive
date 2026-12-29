@@ -31,6 +31,7 @@ import zipfile
 PREFIX = "https://github.com/spirited-drive-garage/spirited-drive-catalogue/releases/download/"
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 KINDS = ("cars", "tracks", "tweaks")
+RECIPES = ("edition", "tournament")
 REASONS = {"mod.ini has no author=": "no author", "mod.ini has no licence= the catalogue takes": "no licence"}
 TEXT = (".ini", ".txt", ".json", ".md", ".cfg")
 ZIP_STEPS = "patience:30,zip-ask,zip-write,patience:10"
@@ -132,7 +133,7 @@ class Tools:
 
     def index(self, folder, out, previous=None, thumbs=None):
         """`thumbs`: a folder for the pieces' pictures; without one the index lists none"""
-        args = [self.index_tool, folder, PREFIX, "--out", out] + (["--previous", previous] if previous else []) + (["--thumbs", thumbs] if thumbs else [])
+        args = [self.index_tool, folder, PREFIX, "--out", out, "--editions"] + (["--previous", previous] if previous else []) + (["--thumbs", thumbs] if thumbs else [])
         return subprocess.run(args, capture_output=True, text=True, errors="replace")
 
     def make_zip(self, piece):
@@ -169,7 +170,14 @@ class Tools:
         return "", entry
 
 
-def collect(workspace, tools, work):
+def exported(folder):
+    """The zips the Manager's "Make a mod..." wrote, in the folder given with --editions"""
+    for name in sorted(os.listdir(folder)):
+        if name.endswith(".zip") and not name.startswith("."):
+            yield "editions/" + name, os.path.join(folder, name)
+
+
+def collect(workspace, tools, work, editions=None):
     """The zips that can be listed, copied into work/zips, and {id: (file, version)}; every piece is said, listed or not"""
     zips = os.path.join(work, "zips")
     os.makedirs(zips)
@@ -177,8 +185,10 @@ def collect(workspace, tools, work):
     taken = {}
     ready = {}
     left = []
-    for number, (label, piece) in enumerate(pieces(workspace)):
-        source = newest_zip(piece)
+    every = [(label, piece, None) for label, piece in pieces(workspace)]
+    every += [(label, None, path) for label, path in exported(editions)] if editions else []
+    for number, (label, piece, made) in enumerate(every):
+        source = made or newest_zip(piece)
         why = ""
         if source is None and tools.studio:
             why = tools.make_zip(piece)
@@ -192,6 +202,8 @@ def collect(workspace, tools, work):
         copy = shutil.copy2(source, alone)   # what is checked is what is kept, whatever Studio writes meanwhile
         member = leak(copy, marks)
         why, found = ("it holds a path of this computer, in %s" % member, None) if member else tools.why_not(alone, name)
+        if not why and made is None and found["type"] in RECIPES:
+            why = "an edition or a tournament is listed only from --editions"
         if not why:
             if found["id"] in taken:
                 why = "%s has the same id, %s" % (taken[found["id"]], found["id"])
@@ -208,6 +220,13 @@ def collect(workspace, tools, work):
     for label, why in left:
         print("not ready: %s: %s" % (label, why))
     return zips, ready
+
+
+def say_needs(p):
+    """The needs no entry of the index just made answers: said, so the piece can be published too"""
+    for line in p.stderr.splitlines():
+        if line.startswith("needs: "):
+            print(line)
 
 
 def not_ours(out):
@@ -232,12 +251,13 @@ def prepare(a, out, work):
     tools = Tools(a, work)
     last = os.path.join(out, "index.txt")
     previous = last if os.path.exists(last) else None
-    zips = collect(a.workspace, tools, work)[0]
+    zips = collect(a.workspace, tools, work, a.editions)[0]
     index, thumbs = os.path.join(work, "index.txt"), os.path.join(work, "thumbs")
     os.makedirs(thumbs)
     p = tools.index(zips, index, previous, thumbs)
     if p.returncode != 0:
         raise Refused("the index could not be made: " + last_line(p.stderr))
+    say_needs(p)
     for made, name in ((zips, "zips"), (thumbs, "thumbs")):
         kept = os.path.join(out, name)
         shutil.rmtree(kept, ignore_errors=True)
@@ -301,6 +321,7 @@ def next_index(tools, out, work, staged, withdrawn=None):
     p = tools.index(staged, index, previous, thumbs)
     if p.returncode != 0:
         raise Refused("the index could not be made: " + last_line(p.stderr))
+    say_needs(p)
     emergency = emergency_index(tools, work, index)   # both indexes are made before the folder is touched
     kept, was = os.path.join(out, "published"), os.path.join(work, "was")
     if os.path.isdir(kept):
@@ -337,7 +358,7 @@ def stage(tools, out, work, without=()):
 
 def publish(a, out, work):
     tools = Tools(a, work)
-    zips, ready = collect(a.workspace, tools, work)
+    zips, ready = collect(a.workspace, tools, work, a.editions)
     missing = [ident for ident in a.for_publishing if ident not in ready]
     if missing:
         raise Refused("not ready to publish: %s (see the reasons above; an id is mod.ini's)" % ", ".join(missing))
@@ -407,6 +428,7 @@ def main():
     parser.add_argument("--for-publishing", nargs="+", metavar="ID")
     parser.add_argument("--withdraw", nargs=2, metavar=("ID", "REASON"))
     parser.add_argument("--zip", action="store_true")
+    parser.add_argument("--editions", metavar="FOLDER", help="also list the edition and tournament zips of FOLDER (the player folder's exports/)")
     parser.add_argument("--build", default=os.path.join(REPOSITORY, "build", "release"))
     parser.add_argument("--cd")
     for name in ("--tnfs", "--index-tool", "--studio"):

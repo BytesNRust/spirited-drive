@@ -44,6 +44,10 @@ int mod_store_rules_changed(void);
 /* 1 and the card in `info_out` when the zip at `zip_path` is a mod this game would install (made whole first when format 2, with the CD of
  * mod_store_set_cd); 0 with the reason in `why`. Nothing is written. */
 int mod_store_check(const char *zip_path, ModInfo *info_out, char *why, size_t why_cap);
+
+/* port (BYTES-685): the mods the zip's card needs that are not installed, in `missing`: 1; 0 with the reason in `why` when the zip is one this
+ * game would not install */
+int mod_store_missing_needs(const char *zip_path, ModNeeds *missing, char *why, size_t why_cap);
 /* The check with no CD (mod_check_no_cd), against the table of the CD's files (cd_files.h); `cd_files` gets how many files the mod takes from it. */
 int mod_store_check_no_cd(const char *zip_path, ModInfo *info_out, size_t *cd_files, char *why, size_t why_cap);
 

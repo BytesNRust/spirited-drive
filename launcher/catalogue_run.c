@@ -118,7 +118,7 @@ static int SDLCALL install_run(void *data)
 {
     CatalogueRun *const r = data;
     r->why[0] = '\0';
-    r->result = catalogue_model_install(&r->source, &r->catalogue.entry[r->at], r->cd_set, r->replace, r->why, sizeof r->why);
+    r->result = catalogue_model_install(&r->source, &r->catalogue, &r->catalogue.entry[r->at], r->cd_set, r->replace, r->why, sizeof r->why);
     SDL_SetAtomicInt(&r->install_done, 1);
     return 0;
 }

@@ -152,6 +152,8 @@ static void test_values(void)
     CHECK(entry_refuses("description", long_text));
     CHECK(entry_refuses("new_key", "a\x07" "b"));          /* even a value nobody reads */
     CHECK(entry_refuses("type", "boat"));
+    CHECK(entry_with("type", "edition"));                  /* port (BYTES-685): a recipe of other mods is listed like any mod */
+    CHECK(entry_with("type", "tournament"));
     CHECK(entry_refuses("format", "0"));
     CHECK(entry_refuses("format", "100"));
     CHECK(entry_with("format", "9"));                      /* a newer mod: the Manager says it needs a newer game */
