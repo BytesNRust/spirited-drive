@@ -262,6 +262,20 @@ static void test_yellow_is_not_reflective(void)
 }
 
 /* the lamps the yellow of a road slot's mask names: the slot, the bounding box of the yellow texels, the palette entries under them (the most used first); rally or not; the table is the fallback */
+/* a green mark is a lit area: its own plane, not reflective and not a lamp */
+static void test_green_is_lit(void)
+{
+    const uint8_t rgba[5 * 4] = { 0, 255, 0, 255, 255, 255, 255, 255, 255, 255, 0, 255, 0, 255, 0, 0, 0, 255, 255, 255 };   /* green, white, yellow, see-through green, cyan */
+    uint8_t *png = NULL, reflective[5], lit[5];
+    size_t len = 0;
+    CHECK_EQ_INT(png_write_rgba(rgba, 5, 1, &png, &len), PNG_OK);
+    CHECK(track_mask_parse_lit(png, len, 5, 1, reflective, lit));
+    const uint8_t want_lit[5] = { 1, 0, 0, 0, 0 }, want_reflective[5] = { 0, 1, 0, 0, 0 };
+    CHECK_MEM(lit, want_lit, sizeof want_lit);
+    CHECK_MEM(reflective, want_reflective, sizeof want_reflective);
+    png_free(png);
+}
+
 static void test_yellow_marks_make_lamps(void)
 {
     static TrackArt art;
@@ -357,6 +371,7 @@ int main(void)
     test_registry();
     test_a_rally_keeps_no_road_masks();
     test_yellow_is_not_reflective();
+    test_green_is_lit();
     test_yellow_marks_make_lamps();
     test_marks_follow_the_remapped_texels();
     return TEST_REPORT();

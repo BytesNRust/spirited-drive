@@ -43,11 +43,11 @@ static int car_class(int v)
     return 0;
 }
 
-/* 0 naming the first texel that is no class of the mask's kind; kind: 0 car (a grey level that is a class), 1 dash (a class colour), 2 track (black, white, yellow, red, transparent) */
+/* 0 naming the first texel that is no class of the mask's kind; kind: 0 car (a grey level that is a class), 1 dash (a class colour), 2 track (black, white, yellow, red, green, transparent) */
 static int classes_ok(const PngImage *img, int kind, char *bad, size_t cap)
 {
     static const uint8_t DASH[][3] = { { 0, 0, 0 }, { 0, 0, 255 }, { 0, 255, 0 }, { 255, 255, 255 }, { 255, 0, 0 }, { 0, 255, 255 } };
-    static const uint8_t TRACK[][3] = { { 0, 0, 0 }, { 255, 255, 255 }, { 255, 255, 0 }, { 255, 0, 0 } };
+    static const uint8_t TRACK[][3] = { { 0, 0, 0 }, { 255, 255, 255 }, { 255, 255, 0 }, { 255, 0, 0 }, { 0, 255, 0 } };
     const size_t n = (size_t)img->width * img->height;
     for (size_t i = 0; i < n; ++i) {
         uint8_t c[4];
@@ -58,10 +58,10 @@ static int classes_ok(const PngImage *img, int kind, char *bad, size_t cap)
         } else if (kind == 1) {
             ok = one_of(c, DASH, 6);
         } else {
-            ok = c[3] == 0 || one_of(c, TRACK, 4);
+            ok = c[3] == 0 || one_of(c, TRACK, 5);
         }
         if (!ok) {
-            snprintf(bad, cap, "texel (%u,%u) is %d,%d,%d%s", (unsigned)(i % img->width), (unsigned)(i / img->width), c[0], c[1], c[2], kind == 0 ? ", no class of a car mask" : kind == 1 ? ", no class colour of a dash mask" : ", not black, white, yellow, red or transparent");
+            snprintf(bad, cap, "texel (%u,%u) is %d,%d,%d%s", (unsigned)(i % img->width), (unsigned)(i / img->width), c[0], c[1], c[2], kind == 0 ? ", no class of a car mask" : kind == 1 ? ", no class colour of a dash mask" : ", not black, white, yellow, red, green or transparent");
             return 0;
         }
     }

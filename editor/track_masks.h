@@ -11,7 +11,7 @@
  *   TM_EMPTY       a PSD with nothing painted in its mask layer: not a source; a PNG made before the PNGs were read-only is kept
  *   TM_BAD         the PSD does not read (the reason is in `note`)
  *   TM_NONE        a texture of the track (known from `tex`) with no PSD and no PNG: it has no mask (the panel offers to make its PSD)
- * The rule that makes the PNG is tools/track_mask_from_psd.py's, in C (formats/psd_mask.h: psd_track_mask): white reflective, yellow a lamp's mark; the PNG is grey without lamps, RGBA with.
+ * The rule that makes the PNG is tools/track_mask_from_psd.py's, in C (formats/psd_mask.h: psd_track_mask): white reflective, yellow a lamp's mark, green a lit area; the PNG is grey without lamps or lit areas, RGBA with.
  * Pure C, POSIX files, no window. */
 #ifndef TNFS_EDITOR_TRACK_MASKS_H
 #define TNFS_EDITOR_TRACK_MASKS_H
@@ -35,7 +35,7 @@ typedef struct {
     TrackMaskState state;
     int has_psd, has_png;
     int width, height;           /* the texture's (from `tex` when given), else the PSD's or the PNG's */
-    int reflective, lamps;       /* texels the source marks (the PSD's, else the PNG's) */
+    int reflective, lamps, lit;  /* texels the source marks (the PSD's, else the PNG's) */
     char note[TM_NOTE];
 } TrackMaskRow;
 

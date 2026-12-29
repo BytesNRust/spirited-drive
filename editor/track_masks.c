@@ -13,6 +13,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "game/race/track_mask.h"
 #include "formats/png.h"
 #include "formats/psd_mask.h"
 #include "formats/psd_read.h"
@@ -73,7 +74,7 @@ static uint8_t *slurp(const char *path, size_t *len)
     return b;
 }
 
-/* a mask PNG as marks, the game's reading (track_mask.h): red 128 or more and not transparent is reflective; red and green 128 or more with blue under 128 a lamp */
+/* a mask PNG as marks, the game's reading (track_mask.h): red 128 or more and not transparent is reflective; red and green 128 or more with blue under 128 a lamp, green a lit area */
 static int png_marks(const char *path, Marks *out)
 {
     size_t len;
@@ -90,17 +91,25 @@ static int png_marks(const char *path, Marks *out)
         uint8_t px[4];
         if (img.indexed) memcpy(px, img.palette + img.pixels[i] * 3, 3), px[3] = 255;
         else memcpy(px, img.pixels + i * 4, 4);
-        out->marks[i] = px[3] != 0 && px[0] >= 128 ? (px[1] >= 128 && px[2] < 128 ? TRACK_MASK_LAMP : TRACK_MASK_REFLECTIVE) : TRACK_MASK_NONE;
+        out->marks[i] = px[3] == 0 ? TRACK_MASK_NONE : track_mask_green(px) ? TRACK_MASK_LIT : px[0] < 128 ? TRACK_MASK_NONE : track_mask_yellow(px) ? TRACK_MASK_LAMP : TRACK_MASK_REFLECTIVE;
     }
     out->w = img.width, out->h = img.height;
     png_free(img.pixels);
     return 1;
 }
 
-static void count_marks(const Marks *m, int *reflective, int *lamps)
+static void count_marks(const Marks *m, TrackMaskRow *r)
 {
-    *reflective = *lamps = 0;
-    for (size_t i = 0; i < (size_t)m->w * m->h; ++i) *reflective += m->marks[i] == TRACK_MASK_REFLECTIVE, *lamps += m->marks[i] == TRACK_MASK_LAMP;
+    r->reflective = r->lamps = r->lit = 0;
+    for (size_t i = 0; i < (size_t)m->w * m->h; ++i)
+        r->reflective += m->marks[i] == TRACK_MASK_REFLECTIVE, r->lamps += m->marks[i] == TRACK_MASK_LAMP, r->lit += m->marks[i] == TRACK_MASK_LIT;
+}
+
+/* the RGBA PNG's and the PSD mask layer's colour of a mark */
+static const uint8_t *mark_colour(int v)
+{
+    static const uint8_t COLOUR[4][4] = { { 0, 0, 0, 0 }, { 255, 255, 255, 255 }, { 255, 255, 0, 255 }, { 0, 255, 0, 255 } };   /* TRACK_MASK_* order */
+    return COLOUR[v & 3];
 }
 
 static int same(const Marks *a, const Marks *b)
@@ -170,7 +179,7 @@ static void judge(const char *dir, TrackMaskRow *r)
     const int png_ok = r->has_png && png_marks(png, &from_png);
     if (!r->has_psd) {
         r->state = TM_PNG_SOURCE;
-        if (png_ok) count_marks(&from_png, &r->reflective, &r->lamps), r->width = r->width != 0 ? r->width : (int)from_png.w, r->height = r->height != 0 ? r->height : (int)from_png.h;
+        if (png_ok) count_marks(&from_png, r), r->width = r->width != 0 ? r->width : (int)from_png.w, r->height = r->height != 0 ? r->height : (int)from_png.h;
         else snprintf(r->note, sizeof r->note, "the PNG does not read");
         free(from_png.marks);
         return;
@@ -183,7 +192,7 @@ static void judge(const char *dir, TrackMaskRow *r)
         return;
     }
     if (r->width == 0) r->width = (int)from_psd.w, r->height = (int)from_psd.h;
-    count_marks(&from_psd, &r->reflective, &r->lamps);
+    count_marks(&from_psd, r);
     double tp = 0, tg = 0;
     mtime_of(psd, &tp), mtime_of(png, &tg);
     const int painted = png_ok && writable(png) && tg > tp;   /* by hand, after the PSD was saved: Studio's own are read-only */
@@ -192,7 +201,7 @@ static void judge(const char *dir, TrackMaskRow *r)
     else if (!r->has_png) r->state = TM_NEW;
     else if (png_ok && same(&from_psd, &from_png)) r->state = TM_OK;
     else r->state = painted ? TM_CARRY : TM_STALE;
-    if (r->state == TM_CARRY) count_marks(&from_png, &r->reflective, &r->lamps);   // what was painted: what the game uses until it is carried
+    if (r->state == TM_CARRY) count_marks(&from_png, r);   // what was painted: what the game uses until it is carried
     free(from_psd.marks), free(from_png.marks);
 }
 
@@ -255,7 +264,7 @@ void track_masks_lock(const char *dir, const TrackMasks *rows)
     if (f != NULL) fputs(NOTE, f), fclose(f);
 }
 
-/* the PNG of one PSD's marks, written beside its name and renamed whole; grey without lamps, RGBA with them */
+/* the PNG of one PSD's marks, written beside its name and renamed whole; grey without lamps or lit areas, RGBA with them */
 static int write_png(const char *dir, const char *name, char *why, size_t cap)
 {
     char psd[1100], png[1100], part[1120], text[TM_NOTE] = "";
@@ -271,8 +280,7 @@ static int write_png(const char *dir, const char *name, char *why, size_t cap)
     for (size_t i = 0; i < n; ++i) {
         const int v = m.marks[i];
         if (lamp) {
-            const uint8_t c[4] = { 255, 255, (uint8_t)(v == TRACK_MASK_REFLECTIVE ? 255 : 0), (uint8_t)(v != TRACK_MASK_NONE ? 255 : 0) };
-            memcpy(px + i * 4, c, 4);
+            memcpy(px + i * 4, mark_colour(v), 4);
         } else {
             px[i] = v != TRACK_MASK_NONE ? 255 : 0;
         }
@@ -327,8 +335,7 @@ uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t 
     for (int y = 0; marks != NULL && y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const unsigned char v = marks[((size_t)y * mh / (size_t)h) * mw + (size_t)x * mw / (size_t)w];
-            const uint8_t c[4] = { 255, 255, (uint8_t)(v == TRACK_MASK_LAMP ? 0 : 255), 255 };
-            if (v != TRACK_MASK_NONE) memcpy(mask + ((size_t)y * (size_t)w + (size_t)x) * 4, c, 4);
+            memcpy(mask + ((size_t)y * (size_t)w + (size_t)x) * 4, mark_colour(v), 4);
         }
     /* the texture's layer keeps its see-through texels (psd_write_masked would write it opaque) */
     const PsdOutLayer layers[2] = { { layer, rgba, 1, 255, 0 }, { "mask", mask, 1, 128, 0 } };

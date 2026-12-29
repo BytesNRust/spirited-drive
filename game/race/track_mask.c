@@ -22,8 +22,8 @@ typedef struct {
 static Entry masks[MAX_MASKS];
 static int mask_count;
 
-/* a texel's marks: `reflective` (out) red 128 or more, `lamp` (out, NULL when not asked) the yellow of a lamp (red and green 128 or more, blue below 128), which is not reflective */
-static int parse_marks(const uint8_t *png, size_t len, int width, int height, uint8_t *reflective, uint8_t *lamp)
+/* a texel's marks: `reflective` (out) red 128 or more; `lamp` and `lit` (out, NULL when not asked) the yellow of a lamp, which is not reflective, and the green of a lit area */
+static int parse_marks(const uint8_t *png, size_t len, int width, int height, uint8_t *reflective, uint8_t *lamp, uint8_t *lit)
 {
     if (png == NULL || reflective == NULL || width <= 0 || height <= 0 || width > MAX_SIDE || height > MAX_SIDE) return 0;
     PngImage img;
@@ -37,13 +37,15 @@ static int parse_marks(const uint8_t *png, size_t len, int width, int height, ui
             const int yellow = opaque && track_mask_yellow(c);
             reflective[out] = (uint8_t)(opaque && c[0] >= REFLECTIVE_FROM && !yellow);
             if (lamp != NULL) lamp[out] = (uint8_t)yellow;
+            if (lit != NULL) lit[out] = (uint8_t)(opaque && track_mask_green(c));
         }
     }
     png_free(img.pixels);
     return 1;
 }
 
-int track_mask_parse(const uint8_t *png, size_t len, int width, int height, uint8_t *out) { return parse_marks(png, len, width, height, out, NULL); }
+int track_mask_parse(const uint8_t *png, size_t len, int width, int height, uint8_t *out) { return parse_marks(png, len, width, height, out, NULL, NULL); }
+int track_mask_parse_lit(const uint8_t *png, size_t len, int width, int height, uint8_t *out, uint8_t *lit) { return parse_marks(png, len, width, height, out, NULL, lit); }
 
 /* the mask file's reflective mask, and with `lamp` not NULL its yellow marks (a malloc'd width x height of 0 / 1, set when a file is found) */
 static uint8_t *load_marks(const char *track, const char *name, int width, int height, uint8_t **lamp)
@@ -68,7 +70,7 @@ static uint8_t *load_marks(const char *track, const char *name, int width, int h
         uint8_t *file = platform_read_file(path, &size);
         if (file == NULL) continue;
         uint8_t *mask = malloc((size_t)width * (size_t)height), *marks = lamp != NULL ? malloc((size_t)width * (size_t)height) : NULL;
-        const int ok = mask != NULL && (lamp == NULL || marks != NULL) && parse_marks(file, size, width, height, mask, marks);
+        const int ok = mask != NULL && (lamp == NULL || marks != NULL) && parse_marks(file, size, width, height, mask, marks, NULL);
         platform_free_file(file);
         if (ok) {
             if (r <= 1) port_log("track mask: %s\n", path);   /* a dev override's or a mod's: what a bug report needs */

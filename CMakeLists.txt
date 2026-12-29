@@ -1555,7 +1555,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_tweak_pipes PRIVATE editor tests)
     target_link_libraries(test_editor_tweak_pipes PRIVATE tnfs_editor_core tnfs_game)
     target_compile_options(test_editor_tweak_pipes PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_track_masks tests/test_editor_track_masks.c)   # an original track's masks: PSD -> PNG, the states, never overwrite a hand-edited PNG
+    add_executable(test_editor_track_masks tests/test_editor_track_masks.c editor/tweak_pack.c)   # an original track's masks: PSD -> PNG, the states, never overwrite a hand-edited PNG; the lit mark in a tweak package
     target_include_directories(test_editor_track_masks PRIVATE editor tests)
     target_link_libraries(test_editor_track_masks PRIVATE tnfs_editor_core tnfs_game)   # tnfs_core with it
     target_compile_options(test_editor_track_masks PRIVATE ${TNFS_WARNINGS})

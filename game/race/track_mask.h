@@ -17,9 +17,14 @@
  * more and it is not transparent (an indexed image's palette colour, opaque). Returns 0 for data that is not a readable PNG or a zero size. */
 int track_mask_parse(const uint8_t *png, size_t len, int width, int height, uint8_t *out);
 
+/* The same, with the lit areas too: `lit` (width x height bytes) is 1 for a green texel (track_mask_green), which keeps its light at night and is not reflective. */
+int track_mask_parse_lit(const uint8_t *png, size_t len, int width, int height, uint8_t *out, uint8_t *lit);
+
 /* The mask file `name` ("slot_07", "scenery_02") of `track` ("CL1") for a texture of width x height texels, from the first place that has it; malloc'd, width x height bytes; NULL
  * when there is none or it does not read. */
 uint8_t *track_mask_load(const char *track, const char *name, int width, int height);
+/* a lit area's mark: the green of a mask texel (`rgb`) */
+static inline int track_mask_green(const uint8_t *rgb) { return rgb[0] < 128 && rgb[1] >= 128 && rgb[2] < 128; }
 /* a lamp's mark: the yellow of a mask texel (`rgb`) */
 static inline int track_mask_yellow(const uint8_t *rgb) { return rgb[0] >= 128 && rgb[1] >= 128 && rgb[2] < 128; }
 

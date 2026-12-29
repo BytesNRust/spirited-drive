@@ -61,6 +61,7 @@ static void track_texel(uint8_t *dst, size_t at, const uint8_t *px)
 {
     if (px[3] < 128) return;
     if (px[0] >= 192 && px[1] >= 192 && px[2] <= 64) dst[at] = TRACK_MASK_LAMP;
+    else if (px[0] <= 64 && px[1] >= 192 && px[2] <= 64) dst[at] = TRACK_MASK_LIT;
     else if (max3(px[0], px[1], px[2]) >= 64) dst[at] = TRACK_MASK_REFLECTIVE;
 }
 
@@ -111,7 +112,7 @@ int psd_track_mask_bytes(const uint8_t *bytes, size_t len, uint8_t **marks, int 
     }
     paint(&psd, layer, out, track_texel);
     int lamp = 0;
-    for (size_t i = 0; i < (size_t)psd.width * psd.height && !lamp; ++i) lamp = out[i] == TRACK_MASK_LAMP;
+    for (size_t i = 0; i < (size_t)psd.width * psd.height && !lamp; ++i) lamp = out[i] == TRACK_MASK_LAMP || out[i] == TRACK_MASK_LIT;
     *marks = out, *has_lamp = lamp, *w = psd.width, *h = psd.height;
     psd_free(&psd);
     return 1;
