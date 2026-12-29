@@ -691,6 +691,7 @@ int app_kit_sky_set(App *a, KitSkyField field, int value)
     memcpy(a->ksky.edit, a->ksky.sky.value, sizeof a->ksky.edit);
     snprintf(a->status, sizeof a->status, "sky of stage %d saved", a->ksky.stage);
     library_changed();
+    app_live_art_changed(a);
     return 1;
 }
 
@@ -706,6 +707,7 @@ int app_kit_sky_back(App *a)
     app_kit_sky_reread(a);
     snprintf(a->status, sizeof a->status, "sky of stage %d put back", a->ksky.stage);
     library_changed();
+    app_live_art_changed(a);
     return 1;
 }
 
@@ -721,6 +723,7 @@ static int own_art(const App *a, char *out, size_t cap)
 void app_track_pictures_changed(App *a)
 {
     library_changed();
+    app_live_art_changed(a);
     if (a->kind != APP_KIND_TRACK) return;
     a->scenery_art_path[0] = '\0';
     a->scenery_art_serial++;
@@ -799,6 +802,7 @@ const KitSizeNote *app_kit_size_notes(App *a, int *count)
 
 void app_kit_art_reread(App *a)
 {
+    app_live_art_changed(a);
     a->kart.sizes_read = 0;
     char name[KIT_ART_NAME] = "";
     if (!a->kart.scanned) return;

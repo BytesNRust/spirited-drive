@@ -119,4 +119,16 @@ case $first in "running picture=1 "*) ;; *) fail "an imported track: $first" ;; 
 case $panned in *" cam=free "*) ;; *) fail "a right drag on an import: $panned" ;; esac
 [ "$(value eye "$panned")" != "$(value eye "$free")" ] || fail "a right drag did not move the camera of an import: $panned"
 
+# a texture, mask or sky change starts the view again by itself, once for several, and the camera stays where it was
+run "$ws/tracks/my-copy" --steps "ui-click:step_Light,patience:10,$look,ui-at:live_along,0.5,patience:5,live-wait,patience:10,ui-span:live_picture,0.3,0.45,live-wait,patience:10,ui-click:live_time,patience:5,ui-click:live_time_3,patience:5,live-wait,patience:10,live-wait,live-print,ui-click:step_Look,patience:10,ui-focus:Sky,patience:10,ui-click:kit_sky_horizon,key:Cmd+A,ui-text:42,key:Tab,patience:5,ui-click:kit_sky_red,key:Cmd+A,ui-text:64,key:Tab,patience:5,ui-focus:Live view,patience:10,live-wait,patience:10,live-wait,live-print,ui-click:live_stop,patience:5" ||
+    fail "A sky change: $(tail -5 "$work/log")"
+sed -n 's/^live: //p' "$work/log" >"$work/live"
+{ read -r _; read -r before; read -r after; } <"$work/live"
+case $after in "running picture=1 "*) ;; *) fail "after the sky change: $after" ;; esac
+[ "$(value starts "$after")" = "$(($(value starts "$before") + 1))" ] || fail "two sky changes are one start: $before -> $after"
+case $after in *" cam=free "*) ;; *) fail "the camera was lost: $after" ;; esac
+[ "$(value node "$after")" = "$(value node "$before")" ] || fail "the point was lost: $before -> $after"
+[ "$(value yaw "$after")" = "$(value yaw "$before")" ] || fail "the camera turned: $before -> $after"
+[ "$(value time "$after")" = 3 ] || fail "the Night chosen in the view was lost: $after"
+
 [ "$failures" = 0 ] || exit 1
