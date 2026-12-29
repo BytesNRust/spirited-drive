@@ -147,7 +147,7 @@ void lt::copy_modal(App *a)
         const LightTrackCopyTime &to = ui.copy_plan.to[t];
         char theirs[64];
         if (to.action == LT_COPY_CLASH && ui.copy_plan.kind == LT_COPY_RETOUCHES)
-            ImGui::Text("  %s: %d painted node%s and %d Rows line%s differ", light_ui_time_name(t), to.clash, to.clash == 1 ? "" : "s", to.overlaps, to.overlaps == 1 ? "" : "s");
+            ImGui::Text("  %s: differs at %d painted node%s and %d node%s of Rows values", light_ui_time_name(t), to.clash, to.clash == 1 ? "" : "s", to.overlaps, to.overlaps == 1 ? "" : "s");
         else if (to.action == LT_COPY_CLASH && ui.copy_plan.kind == LT_PAINT) ImGui::Text("  %s: %d node%s painted differently", light_ui_time_name(t), to.clash, to.clash == 1 ? "" : "s");
         else if (to.action == LT_COPY_CLASH && light_track_copy_value_text(&file_of(a), ui.copy_plan.kind, t, to.clash, theirs, sizeof theirs))
             ImGui::Text("  %s: %s  ->  %s", light_ui_time_name(t), theirs, mine);

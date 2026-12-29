@@ -124,27 +124,35 @@ static int paint_to_time(LightTrack *work, int from_time, int t, int replace, ch
     return ok;
 }
 
-// the last line of the same nodes, -1 for none: the one that counts
-static int find_rows(const LightTrack *f, int time, const LightTrackRows *v)
+// Which Rows line of `time` counts at each node (the last one over it), -1 where none does; NULL when out of memory
+static int *rows_by_node(const LightTrack *f, int time)
 {
+    int *line = malloc((size_t)f->nodes * sizeof *line);
+    if (line == NULL) return NULL;
+    for (unsigned n = 0; n < f->nodes; n++) line[n] = -1;
     LightTrackRows r;
-    int at = -1;
     for (int i = 0; light_track_get_rows(f, time, i, &r); i++)
-        if (r.from == v->from && r.to == v->to) at = i;
-    return at;
+        for (unsigned n = r.from; n <= r.to && n < f->nodes; n++) line[n] = i;
+    return line;
 }
 
-// the paint and the Rows lines of `from_time` against each time's
+static int same_rows_at(const LightTrack *f, int time, int line, int other_time, int other)
+{
+    LightTrackRows a, b;
+    return light_track_get_rows(f, time, line, &a) && light_track_get_rows(f, other_time, other, &b) && memcmp(a.value, b.value, sizeof a.value) == 0;
+}
+
+// the paint and the Rows lines of `from_time` against each time's, node by node
 static int retouch_plan(const LightTrack *f, int from_time, unsigned times, LightTrackCopyPlan *plan, char *why, size_t cap)
 {
-    const int painted = light_track_count(f, from_time, LT_PAINT), lines = light_track_count(f, from_time, LT_ROWS);
-    if (painted == 0 && lines == 0) {
+    if (light_track_count(f, from_time, LT_PAINT) + light_track_count(f, from_time, LT_ROWS) == 0) {
         if (why != NULL && cap > 0) snprintf(why, cap, "there are no retouches at %s", TIME_NAME[from_time]);
         return 0;
     }
     memset(plan, 0, sizeof *plan);
     plan->kind = LT_COPY_RETOUCHES, plan->from_time = from_time;
-    for (int t = 0; t < LT_TIMES; t++) {
+    int *mine_at = rows_by_node(f, from_time), ok = mine_at != NULL;
+    for (int t = 0; ok && t < LT_TIMES; t++) {
         if (t == from_time || !((times >> t) & 1u)) continue;
         LightTrackCopyTime *to = &plan->to[t];
         int missing = 0;
@@ -153,40 +161,54 @@ static int retouch_plan(const LightTrack *f, int from_time, unsigned times, Ligh
             if (!find_paint(f, t, mine.node, &theirs)) missing++;
             else if (memcmp(mine.value, theirs.value, sizeof mine.value) != 0) to->clash++;
         }
-        LightTrackRows row, other;
-        for (int i = 0; light_track_get_rows(f, from_time, i, &row); i++) {
-            if (find_rows(f, from_time, &row) != i) continue;   // a later line of the same nodes covers it
-            const int at = find_rows(f, t, &row);
-            if (at < 0 || !light_track_get_rows(f, t, at, &other)) missing++;
-            else if (memcmp(row.value, other.value, sizeof row.value) != 0) to->overlaps++;
+        int *their_at = rows_by_node(f, t);
+        if (their_at == NULL) {
+            ok = 0;
+            break;
         }
+        for (unsigned n = 0; n < f->nodes; n++) {
+            if (mine_at[n] < 0) continue;
+            if (their_at[n] < 0) missing++;
+            else if (!same_rows_at(f, from_time, mine_at[n], t, their_at[n])) to->overlaps++;
+        }
+        free(their_at);
         to->action = to->clash > 0 || to->overlaps > 0 ? LT_COPY_CLASH : missing > 0 ? LT_COPY_ADD : LT_COPY_SAME;
     }
-    return 1;
+    free(mine_at);
+    return ok ? 1 : fail(why, cap, "out of memory");
 }
 
-// The source's Rows lines written at `t` in the source's order, since a later line wins: one `t` already has stays where it is unless a line written before it would then cover it
+// The source's Rows lines written at `t` in the source's order, after `t`'s own, since a later line wins: replacing, each whole line (instead of one over the same nodes);
+// else only the stretches of it where `t` has no Rows line.
 static int rows_to_time(LightTrack *work, int from_time, int t, int replace, char *why, size_t cap)
 {
+    int *mine_at = rows_by_node(work, from_time), *their_at = rows_by_node(work, t);
+    int ok = mine_at != NULL && their_at != NULL;
+    if (!ok) fail(why, cap, "out of memory");
     LightTrackRows row, theirs;
-    int floor = 0;
-    for (int i = 0; light_track_get_rows(work, from_time, i, &row); i++) {
-        if (find_rows(work, from_time, &row) != i) continue;
-        const int at = find_rows(work, t, &row);
-        if (at >= 0 && !replace && light_track_get_rows(work, t, at, &theirs)) row = theirs;
-        if (at >= floor) {
-            if (!light_track_set_rows(work, t, at, &row, why, cap)) return 0;
-            floor = at + 1;
-        } else {
-            if (at >= 0) {
-                if (!light_track_remove(work, t, LT_ROWS, at, why, cap)) return 0;
-                floor--;
+    for (int i = 0; ok && light_track_get_rows(work, from_time, i, &row); i++) {
+        unsigned n = row.from;
+        while (ok && n <= row.to && n < work->nodes) {
+            if (mine_at[n] != i || (!replace && their_at[n] >= 0)) {
+                n++;
+                continue;
             }
-            if (!light_track_set_rows(work, t, -1, &row, why, cap)) return 0;
-            floor = light_track_count(work, t, LT_ROWS);
+            if (replace) {
+                for (int k = light_track_count(work, t, LT_ROWS) - 1; ok && k >= 0; k--)
+                    if (light_track_get_rows(work, t, k, &theirs) && theirs.from == row.from && theirs.to == row.to) ok = light_track_remove(work, t, LT_ROWS, k, why, cap);
+                if (ok) ok = light_track_set_rows(work, t, -1, &row, why, cap);
+                break;
+            }
+            LightTrackRows piece = row;
+            piece.from = n;
+            while (n <= row.to && n < work->nodes && mine_at[n] == i && their_at[n] < 0) n++;
+            piece.to = n - 1;
+            ok = light_track_set_rows(work, t, -1, &piece, why, cap);
         }
     }
-    return 1;
+    free(mine_at);
+    free(their_at);
+    return ok;
 }
 
 int light_track_copy_plan(const LightTrack *f, int kind, int from_time, int index, unsigned times, LightTrackCopyPlan *plan, char *why, size_t cap)
