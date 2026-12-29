@@ -1,6 +1,7 @@
 /* kit_track_psd.h */
 #include "kit_track_psd.h"
 #include "formats/psd_mask.h"
+#include "track_mask_make_psd.h"
 #include "track_masks.h"
 
 #include "formats/kit_textures.h"
@@ -195,7 +196,7 @@ int kit_track_psd_make(const char *kit, int stage, const KitTrackTexture *t, cha
     if (marks == NULL) psd = kit_texture_psd(p.img.pixels, p.img.width, p.img.height, p.img.palette, 1, NULL, &len);
     else {
         uint8_t *const rgba = shown(p.img.pixels, (size_t)p.img.width * p.img.height, p.img.palette);
-        if (rgba != NULL) psd = track_mask_psd_marked(rgba, (int)p.img.width, (int)p.img.height, marks, mw, mh, &len);
+        if (rgba != NULL) psd = track_mask_psd_marked(rgba, (int)p.img.width, (int)p.img.height, marks, mw, mh, TRACK_MASK_TEXTURE_LAYER, &len);
         free(rgba), free(marks);
     }
     ExchangeError err = { { 0 } };
@@ -379,7 +380,7 @@ int kit_track_psd_follow(const char *kit, int stage, const char *near_picture, c
         return free(old), free(marks), 0;
     }
     uint8_t *const rgba = shown(p.img.pixels, (size_t)p.img.width * p.img.height, p.img.palette);
-    uint8_t *const psd = rgba != NULL ? track_mask_psd_marked(rgba, (int)p.img.width, (int)p.img.height, marks, mw, mh, &len) : NULL;
+    uint8_t *const psd = rgba != NULL ? track_mask_psd_marked(rgba, (int)p.img.width, (int)p.img.height, marks, mw, mh, TRACK_MASK_TEXTURE_LAYER, &len) : NULL;
     snprintf(kept, sizeof kept, "%.*s.before-picture.psd", (int)strlen(path) - 4, path);
     for (int i = 2; stat(kept, &st) == 0 && i < 100; ++i) snprintf(kept, sizeof kept, "%.*s.before-picture-%d.psd", (int)strlen(path) - 4, path, i);
     const int ok = psd != NULL && kit_unsaved_write_atomic(kept, old, size, &err) && kit_unsaved_write_atomic(path, psd, len, &err);

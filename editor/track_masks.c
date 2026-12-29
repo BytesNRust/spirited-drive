@@ -4,6 +4,8 @@
 /* track_masks.h: the masks of an original track's folder. */
 #include "track_masks.h"
 
+#include "track_mask_make_psd.h"
+
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -298,14 +300,15 @@ static int write_png(const char *dir, const char *name, char *why, size_t cap)
     return 1;
 }
 
-/* the PSD's "texture" layer over its whole canvas (w x h x 4, malloc'd); NULL when it has none */
-static uint8_t *texture_layer(const uint8_t *bytes, size_t len, int *w, int *h)
+/* the PSD's texture layer, under either of its names, over its whole canvas (w x h x 4, malloc'd); NULL when it has none. `*name` gets the name it has. */
+static uint8_t *texture_layer(const uint8_t *bytes, size_t len, int *w, int *h, const char **name)
 {
-    static const char *const want[] = { "texture" };
+    static const char *const want[] = { TRACK_MASK_TEXTURE_LAYER, TRACK_MASK_REFERENCE_LAYER };
     PsdFile psd;
     char why[TM_NOTE];
-    if (!psd_parse(bytes, len, want, 1, &psd, why, sizeof why)) return NULL;
-    const PsdLayer *l = psd_find_layer(&psd, want, 1);
+    if (!psd_parse(bytes, len, want, 2, &psd, why, sizeof why)) return NULL;
+    const PsdLayer *l = psd_find_layer(&psd, want, 2);
+    if (l != NULL) *name = want[psd_find_layer(&psd, want + 1, 1) == l];
     uint8_t *out = l != NULL && l->rgba != NULL ? calloc((size_t)psd.width * psd.height, 4) : NULL;
     if (out != NULL) {
         *w = (int)psd.width, *h = (int)psd.height;
@@ -317,7 +320,7 @@ static uint8_t *texture_layer(const uint8_t *bytes, size_t len, int *w, int *h)
     return out;
 }
 
-uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t *marks, uint32_t mw, uint32_t mh, size_t *len)
+uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t *marks, uint32_t mw, uint32_t mh, const char *layer, size_t *len)
 {
     uint8_t *mask = w > 0 && h > 0 ? calloc((size_t)w * (size_t)h, 4) : NULL;
     if (mask == NULL) return NULL;
@@ -327,8 +330,8 @@ uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t 
             const uint8_t c[4] = { 255, 255, (uint8_t)(v == TRACK_MASK_LAMP ? 0 : 255), 255 };
             if (v != TRACK_MASK_NONE) memcpy(mask + ((size_t)y * (size_t)w + (size_t)x) * 4, c, 4);
         }
-    /* "texture" keeps its see-through texels (psd_write_masked would write it opaque) */
-    const PsdOutLayer layers[2] = { { "texture", rgba, 1, 255, 0 }, { "mask", mask, 1, 128, 0 } };
+    /* the texture's layer keeps its see-through texels (psd_write_masked would write it opaque) */
+    const PsdOutLayer layers[2] = { { layer, rgba, 1, 255, 0 }, { "mask", mask, 1, 128, 0 } };
     uint8_t *const bytes = psd_write(layers, 2, w, h, len);
     free(mask);
     return bytes;
@@ -350,19 +353,20 @@ uint8_t *track_mask_old_marks(const char *old_psd, const char *png, uint32_t *w,
     return use.marks;
 }
 
-int track_masks_carry(const char *dir, const char *name, const uint8_t *tex_rgba, int w, int h, char *why, size_t why_cap)
+int track_masks_carry(const char *dir, const char *name, const uint8_t *tex_rgba, int w, int h, int reference, char *why, size_t why_cap)
 {
     char psd[1100], png[1100], part[1130], kept[1140];
     paths(dir, name, psd, png, sizeof psd);
     Marks m = { NULL, 0, 0 };
     if (!png_marks(png, &m)) return say(why, why_cap, "%s.png does not read", name), 0;
     size_t old_len = 0;
-    uint8_t *old = slurp(psd, &old_len), *own = old != NULL ? texture_layer(old, old_len, &w, &h) : NULL;
+    const char *layer = reference ? TRACK_MASK_REFERENCE_LAYER : TRACK_MASK_TEXTURE_LAYER;   /* a PSD that is there keeps the name its layer has */
+    uint8_t *old = slurp(psd, &old_len), *own = old != NULL ? texture_layer(old, old_len, &w, &h, &layer) : NULL;
     const int had = old != NULL;
     free(old);
     const uint8_t *base = own != NULL ? own : tex_rgba;
     size_t len = 0;
-    uint8_t *bytes = base != NULL ? track_mask_psd_marked(base, w, h, m.marks, m.w, m.h, &len) : NULL;
+    uint8_t *bytes = base != NULL ? track_mask_psd_marked(base, w, h, m.marks, m.w, m.h, layer, &len) : NULL;
     free(own), free(m.marks);
     if (bytes == NULL) return say(why, why_cap, "%s: there is no texture to make its PSD from", name), 0;
     char src[1100], gen[1100];
@@ -410,7 +414,7 @@ int track_masks_generate(const char *dir, const TrackMasks *rows, int *written, 
         const TrackMaskRow *r = &rows->row[i];
         if (r->state == TM_CARRY) {
             char why_not[TM_NOTE];
-            *written += track_masks_carry(dir, r->name, NULL, 0, 0, why_not, sizeof why_not);   /* one that cannot be carried stays as it is */
+            *written += track_masks_carry(dir, r->name, NULL, 0, 0, 0, why_not, sizeof why_not);   /* one that cannot be carried stays as it is */
             continue;
         }
         if (r->state != TM_NEW && r->state != TM_STALE) continue;

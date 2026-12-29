@@ -53,6 +53,20 @@ static void psd(const char *name, const uint8_t mask[16])
     free(f.p);
 }
 
+static int layer_in(const char *name, const char *layer)   /* the PSD has a layer of that name */
+{
+    char path[512], rel[128];
+    snprintf(rel, sizeof rel, "art-source/masks/%s.psd", name);
+    path_of(path, sizeof path, rel);
+    static uint8_t buf[1 << 16];
+    FILE *f = fopen(path, "rb");
+    const size_t n = f != NULL ? fread(buf, 1, sizeof buf, f) : 0, m = strlen(layer);
+    if (f != NULL) fclose(f);
+    for (size_t i = 0; i + m <= n; ++i)
+        if (memcmp(buf + i, layer, m) == 0 && buf[i - 1] == m) return 1;   /* a Pascal name */
+    return 0;
+}
+
 static const TrackMaskRow *row(const TrackMasks *m, const char *name)
 {
     for (int i = 0; i < m->count; ++i) if (strcmp(m->row[i].name, name) == 0) return &m->row[i];
@@ -242,7 +256,11 @@ int main(void)
     CHECK(track_masks_scan(g_dir, NULL, 0, &m, why, sizeof why) && row(&m, "slot_10")->state == TM_PNG_SOURCE, "PNG alone");
     CHECK(track_masks_generate(g_dir, &m, &written, why, sizeof why) && written == 0, "no texture, so it is left as it is");
     static const uint8_t TEXTURE[16] = { 10, 20, 30, 255, 10, 20, 30, 255, 10, 20, 30, 255, 10, 20, 30, 255 };
-    CHECK(track_masks_carry(g_dir, "slot_10", TEXTURE, 4, 1, why, sizeof why), "carry: %s", why);
+    CHECK(track_masks_carry(g_dir, "slot_10", TEXTURE, 4, 1, 1, why, sizeof why), "carry: %s", why);
+    CHECK(layer_in("slot_10", "REFERENCE - do not edit"), "a retouch's PSD made for a PNG calls its texture a reference");
+    /* carried again (into a PSD that has that layer): read by that name, and it keeps it */
+    CHECK(track_masks_carry(g_dir, "slot_10", NULL, 0, 0, 0, why, sizeof why), "carry into the reference layer: %s", why);
+    CHECK(layer_in("slot_10", "REFERENCE - do not edit"), "the layer keeps its name");
     CHECK(there("art-source/masks/slot_10.psd") && !writable("art-generated/track_masks/slot_10.png"), "a PSD now, the PNG made from it");
     CHECK(track_masks_scan(g_dir, NULL, 0, &m, why, sizeof why) && row(&m, "slot_10")->state == TM_OK && row(&m, "slot_10")->reflective == 2, "in sync");
 

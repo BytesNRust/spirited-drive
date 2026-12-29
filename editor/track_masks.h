@@ -66,7 +66,7 @@ static inline void track_masks_folders(const char *dir, char *psd, char *png, si
  * lists the track's textures, a TM_NONE row for each of them that has neither (the table lists every texture, masked or not). `tex` also gives the texture sizes. 1; 0 with `why` when the folder has neither art-source/masks nor art-generated/track_masks. */
 int track_masks_scan(const char *dir, const TrackTexInfo *tex, int tex_count, TrackMasks *out, char *why, size_t why_cap);
 
-/* Writes the PNG of every NEW, STALE and CARRY row into art-generated/track_masks (made when missing); `written` gets how many. A CARRY row whose PSD has no "texture" layer is left
+/* Writes the PNG of every NEW, STALE and CARRY row into art-generated/track_masks (made when missing); `written` gets how many. A CARRY row whose PSD has no texture layer (either name, track_mask_make_psd.h) is left
  * as it is, as are PNG_SOURCE and EMPTY rows. Then locks (track_masks_lock). 1, or 0 with `why` (the files before the failing one are written). The rows are scanned again by the caller. */
 int track_masks_generate(const char *dir, const TrackMasks *rows, int *written, char *why, size_t why_cap);
 
@@ -77,12 +77,12 @@ double track_masks_newest_psd(const char *dir);
  * classes (formats/psd_mask.h), malloc'd. */
 uint8_t *track_mask_old_marks(const char *old_psd, const char *png, uint32_t *w, uint32_t *h);
 
-/* A PSD of `rgba` (w x h) as its "texture" layer with `marks` (mw x mh, NULL for none) painted in its "mask" layer, scaled by nearest neighbour as the game does. NULL on no memory. */
-uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t *marks, uint32_t mw, uint32_t mh, size_t *len);
+/* A PSD of `rgba` (w x h) as its texture layer, named `layer` (track_mask_make_psd.h), with `marks` (mw x mh, NULL for none) painted in its "mask" layer, scaled by nearest neighbour as the game does. NULL on no memory. */
+uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t *marks, uint32_t mw, uint32_t mh, const char *layer, size_t *len);
 
-/* Paints the mask layer of `name`'s PSD with the marks of its PNG, over the PSD's own "texture" layer or, when there is none, `tex_rgba` (w x h x 4; NULL: none), keeps the PSD as it was
+/* Paints the mask layer of `name`'s PSD with the marks of its PNG, over the PSD's own texture layer (which keeps its name) or, when there is none, `tex_rgba` (w x h x 4; NULL: none), keeps the PSD as it was
  * as <name>.before-masks.psd and makes the PNG from the new one. 1, or 0 with `why` and the files as they were. */
-int track_masks_carry(const char *dir, const char *name, const uint8_t *tex_rgba, int w, int h, char *why, size_t why_cap);
+int track_masks_carry(const char *dir, const char *name, const uint8_t *tex_rgba, int w, int h, int reference, char *why, size_t why_cap);
 
 /* The PNGs of art-generated/track_masks that are in step with their PSDs are made read-only, with art-generated/README.txt saying where to paint. Nothing in a whole track's kit. */
 void track_masks_lock(const char *dir, const TrackMasks *rows);
