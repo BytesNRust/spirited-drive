@@ -213,6 +213,31 @@ static int marks_of(const char *psd, uint8_t at0, uint8_t at1)
     return ok;
 }
 
+/* a see-through texel stays see-through in a PSD that takes old marks */
+static void see_through(const char *dir)
+{
+    char kit[1024], png[1100], why[256] = "";
+    KitTrackTexture *all = calloc(KIT_TRACK_TEXTURES, sizeof *all);
+    snprintf(kit, sizeof kit, "%s/clear-kit", dir);
+    make_stage_kit(kit);
+    uint8_t texels[16] = { 255, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10 };
+    snprintf(png, sizeof png, "%s/stage1/art/day-english/c1/c3", kit);
+    picture(png, "0000_0000.png", 4, 4, texels);
+    snprintf(png, sizeof png, "%s/stage1/masks", kit), make_dirs(png);
+    snprintf(png, sizeof png, "%s/stage1/masks/scenery_03.png", kit);
+    uint8_t grey[16] = { 0, 255 }, *out = NULL;
+    size_t len = 0;
+    CHECK(png_write_grey(grey, 4, 4, &out, &len) == PNG_OK);
+    write_file(png, out, len);
+    free(out);
+    const int n = kit_track_psd_list(kit, 1, all, KIT_TRACK_TEXTURES, why, sizeof why);
+    const KitTrackTexture *board = named(all, n, "scenery_03");
+    int written = -1;
+    CHECK(board != NULL && kit_track_psd_make(kit, 1, board, why, sizeof why) && kit_track_psd_apply(kit, 1, board, &written, why, sizeof why));
+    CHECK_EQ_INT(written, 0);
+    free(all);
+}
+
 /* a kit from before: its mask PSDs in masks-psd and its PNGs in masks come into the texture PSDs, and stay where they are */
 static void old_masks(const char *dir)
 {
@@ -331,14 +356,47 @@ static void real_kit(const char *kit)
     free(all);
 }
 
+/* what a person does in their picture program, for the window's test: the first texture PSD of stage 1 painted in one colour. Prints its picture's name below the bank. */
+static int repaint(const char *kit)
+{
+    KitTrackTexture *all = calloc(KIT_TRACK_TEXTURES, sizeof *all);
+    char why[256] = "", psd[1024], path[1100];
+    struct stat st;
+    const int n = kit_track_psd_list(kit, 1, all, KIT_TRACK_TEXTURES, why, sizeof why);
+    for (int i = 0; i < n; ++i) {
+        if (!kit_track_psd_path(kit, 1, all[i].name, psd, sizeof psd) || stat(psd, &st) != 0) continue;
+        ExchangeError err = { { 0 } };
+        size_t size = 0, len = 0;
+        PngImage img = { 0 };
+        snprintf(path, sizeof path, "%s/stage1/art/day-english/%s", kit, all[i].near_picture);
+        uint8_t *data = fsio_read_file(path, &size, &err);
+        if (data == NULL || png_read(data, size, &img) != PNG_OK) return 1;
+        uint8_t *texels = malloc((size_t)img.width * img.height);
+        memset(texels, img.pixels[0] == 1 ? 2 : 1, (size_t)img.width * img.height);
+        uint8_t *out = kit_texture_psd(texels, img.width, img.height, img.palette, 1, NULL, &len);
+        write_file(psd, out, len);
+        printf("%s\n", all[i].near_picture);
+        return 0;
+    }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     for (int i = 0; i < 255; ++i) PAL[3 * i] = PAL[3 * i + 1] = PAL[3 * i + 2] = (uint8_t)i;
     PAL[767] = 255;
+    if (argc > 2 && strcmp(argv[1], "--repaint") == 0) return repaint(argv[2]);
     if (argc > 2 && strcmp(argv[1], "--real") == 0) real_kit(argv[2]);
     else {
         CHECK(argc > 1);
-        if (argc > 1) stage_kit(argv[1]), circuit_kit(argv[1]), old_masks(argv[1]), sync_and_follow(argv[1]);
+        if (argc > 1) {   /* a folder of its own each run: a PSD left by the last one is never written over */
+            char run[1024];
+            make_dirs(argv[1]);
+            int i = 0;
+            do snprintf(run, sizeof run, "%s/run%d", argv[1], ++i);
+            while (mkdir(run, 0755) != 0 && i < 100000);
+            stage_kit(run), circuit_kit(run), see_through(run), old_masks(run), sync_and_follow(run);
+        }
     }
     return TEST_REPORT();
 }

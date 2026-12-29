@@ -3,6 +3,7 @@
 #include "panels.h"
 
 #include "app.h"
+#include "app_kit_track_psd.h"
 #include "help_marker.h"
 #include "imgui.h"
 #include "ui_probe.h"
@@ -136,6 +137,16 @@ void picked(App *a, ImTextureID picture)
     ui_probe("kit_art_revert");
     ImGui::EndDisabled();
     ImGui::EndDisabled();
+    if (a->kind == APP_KIND_KIT) {
+        ImGui::SameLine();
+        ImGui::BeginDisabled(app_kit_track_psd_working() != 0);
+        if (ImGui::Button("Make texture PSDs")) app_kit_track_psd_make_all(a, a->kart.stage);
+        ui_probe("kit_art_psds");
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        help_marker("A PSD for every texture of the road and the roadside of this stage that has none, in stage<n>/art-source/textures: paint its \"texture\" layer for the picture "
+                    "and its \"mask\" layer for the headlight reflections. Saving it makes the stage's day pictures and masks again.");
+    }
     change(a);
     if (picture != 0 && a->kart.w > 0 && a->kart.h > 0) {
         const ImVec2 room = ImGui::GetContentRegionAvail();

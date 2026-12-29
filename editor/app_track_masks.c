@@ -2,6 +2,7 @@
 #include "app.h"
 #include "app_job.h"
 #include "app_light.h"
+#include "app_kit_track_psd.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -327,22 +328,9 @@ int app_track_mask_regenerate(App *a)
     return 1;
 }
 
-int app_track_mask_create_psd(App *a)
+/* the new PSD of `name` on show, and said */
+static int psd_made(App *a, const char *name)
 {
-    char stem[16], name[TRACK_TEX_NAME], why[APP_MSG] = "";
-    const int sel = a->tmask_sel;
-    if (!stem_of(a, stem, sizeof stem)) return 0;
-    if (sel < 0 || sel >= a->tmasks.count) return snprintf(a->tmask_note, sizeof a->tmask_note, "pick a texture first"), 0;
-    if (a->tmasks.row[sel].has_psd) return snprintf(a->tmask_note, sizeof a->tmask_note, "this texture has a PSD already"), 0;
-    snprintf(name, sizeof name, "%s", a->tmasks.row[sel].name);
-    TrackTexSet *set = textures(a, stem, 0);
-    int tw = 0, th = 0;
-    uint8_t *tex = NULL;
-    const int have = set != NULL && track_tex_rgba(set, name, &tw, &th, &tex);
-    if (!have) return snprintf(a->tmask_note, sizeof a->tmask_note, "the game's files were not found: there is no texture to make a PSD from"), 0;
-    const int ok = track_mask_make_psd(root_of(a), name, tex, tw, th, why, sizeof why);
-    free(tex);
-    if (!ok) return snprintf(a->tmask_note, sizeof a->tmask_note, "%s", why), 0;
     a->tmask_note[0] = '\0';
     app_track_masks_refresh(a);
     for (int i = 0; i < a->tmasks.count; ++i)
@@ -353,6 +341,29 @@ int app_track_mask_create_psd(App *a)
     snprintf(a->status, sizeof a->status, "masks: %s.psd made in %s: paint its mask layer", name, psd + strlen(root) + 1);
     library_changed();
     return 1;
+}
+
+int app_track_mask_create_psd(App *a)
+{
+    char stem[16], name[TRACK_TEX_NAME], why[APP_MSG] = "";
+    const int sel = a->tmask_sel;
+    if (!stem_of(a, stem, sizeof stem)) return 0;
+    if (sel < 0 || sel >= a->tmasks.count) return snprintf(a->tmask_note, sizeof a->tmask_note, "pick a texture first"), 0;
+    if (a->tmasks.row[sel].has_psd) return snprintf(a->tmask_note, sizeof a->tmask_note, "this texture has a PSD already"), 0;
+    snprintf(name, sizeof name, "%s", a->tmasks.row[sel].name);
+    if (a->kind == APP_KIND_KIT) {   /* from the kit's own pictures: a saved PSD makes them */
+        if (!app_kit_track_psd_make_one(a, a->tmask_stage + 1, name, why, sizeof why)) return snprintf(a->tmask_note, sizeof a->tmask_note, "%s", why), 0;
+        return psd_made(a, name);
+    }
+    TrackTexSet *set = textures(a, stem, 0);
+    int tw = 0, th = 0;
+    uint8_t *tex = NULL;
+    const int have = set != NULL && track_tex_rgba(set, name, &tw, &th, &tex);
+    if (!have) return snprintf(a->tmask_note, sizeof a->tmask_note, "the game's files were not found: there is no texture to make a PSD from"), 0;
+    const int ok = track_mask_make_psd(root_of(a), name, tex, tw, th, why, sizeof why);
+    free(tex);
+    if (!ok) return snprintf(a->tmask_note, sizeof a->tmask_note, "%s", why), 0;
+    return psd_made(a, name);
 }
 
 int app_track_masks_reveal(App *a)
@@ -465,7 +476,7 @@ int app_original_check_all(App *a, char *out, size_t cap)
 int app_track_masks_poll(App *a)
 {
     const char *root = root_of(a);
-    if (a->tmasks_making || !a->tmasks_loaded || root[0] == '\0' || clock_of(a) < a->tmask_check_at) return 0;
+    if (a->tmasks_making || app_kit_track_psd_working() || !a->tmasks_loaded || root[0] == '\0' || clock_of(a) < a->tmask_check_at) return 0;
     a->tmask_check_at = clock_of(a) + 1.0;
     if (track_masks_newest_psd(root) <= a->tmask_psd_seen) return 0;
     a->tmasks_loaded = 0;   // a PSD was saved again: scan, make the PNGs, and show the photos again with them
