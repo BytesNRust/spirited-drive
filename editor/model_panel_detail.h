@@ -59,6 +59,14 @@ struct Model {
     char back_why[400] = "";
     bool card_view = false;       // the picture is the card's: 309 x 166 over the card's backdrop, as card.png would be saved
     bool as_card = false;         // and put in Control Central's palette as the game draws it (card_central.h)
+    bool in_race = false;         // the car in the colours a race gives it (race_colours.h): the track and race of Drive
+    bool race_made = false;       // `race` was read for this scene, Drive choice and look (race_why when it could not be)
+    bool race_ok = false;
+    RaceColours race = {};
+    char race_why[240] = "";
+    DriveChoice race_drive = {};  // Drive's choice in memory when it was read: another one reads it again
+    bool race_dialog = false;     // the Drive dialog was up when they were read
+    int race_look = -1;
     uint8_t cpal[768] = {};       // Central's palette, read from the game's files (cpal_cd says where from)
     bool cpal_ok = false;
     char cpal_cd[APP_PATH] = "", cpal_why[240] = "";

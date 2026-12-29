@@ -1061,12 +1061,53 @@ static void test_drawn_pop_up_lids(void)
     model_scene_close(m);
 }
 
+/* «In race»: the car in the colours of a race's screen palette (here one red entry: all of the car is that red), and its own again with none */
+static void test_the_race_colours(void)
+{
+    char dir[400], path[500], why[200] = "";
+    snprintf(dir, sizeof dir, "%s/race", base);
+    mkdir(dir, 0777);
+    size_t len = 0;
+    uint8_t *cfm = make_cfm(&len);
+    CHECK(cfm != NULL);
+    if (cfm == NULL) return;
+    snprintf(path, sizeof path, "%s/BOX.CFM", dir);
+    CHECK(write_file(path, cfm, len));
+    free(cfm);
+    ModelScene *m = model_scene_open(path, why, sizeof why);
+    CHECK(m != NULL);
+    if (m == NULL) return;
+    Orbit o;
+    orbit_init(&o, model_scene_radius(m));
+    const Picture own = picture(m, &o, NULL, NULL);
+    CHECK(own.drawn > 0);
+    static RaceColours red;
+    red.enabled[10] = 1;
+    red.bgra[4 * 10 + 2] = 200;
+    model_scene_race_colours(m, &red);
+    const Picture in_race = picture(m, &o, NULL, NULL);
+    int red_ones = 0, others = 0;
+    for (int i = 0; i < W * H; i++) {
+        const uint8_t *px = rgba + 4 * i;
+        if (px[3] == 0) continue;
+        if (px[0] == 200 && px[1] == 0 && px[2] == 0) red_ones++;
+        else others += !(px[1] >= 250 && px[0] < 200);   /* the box's row of brake lamp (entry 0xfe) is a special entry: not a colour of the car's */
+    }
+    CHECK(red_ones > in_race.drawn / 2);
+    CHECK_EQ_INT(others, 0);
+    CHECK_EQ_INT(in_race.drawn, own.drawn);
+    model_scene_race_colours(m, NULL);
+    CHECK(picture(m, &o, NULL, NULL).hash == own.hash);
+    model_scene_close(m);
+}
+
 int main(void)
 {
     snprintf(base, sizeof base, "%s/model_scene_XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
     if (mkdtemp(base) == NULL) return 2;
     test_a_synthetic_car();
     test_the_card_photo();
+    test_the_race_colours();
     test_the_body_shine();
     test_the_cds_911();
     test_the_cds_police_shines();

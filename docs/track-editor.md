@@ -197,8 +197,9 @@ runs). The car window has no Save, Undo or Redo buttons: File > Save and Edit > 
 files; the old Rehacer, which ran a kit's own `rehacer.command`, is gone. Installing only makes a piece available: the game uses it in Restomod, once an edition lists it (Stock and Restored load no mods; [modding.md](modding.md), *Editions*), and the status line after an Install says so. When an Install ends and the game says the files changed but the version did not, the status
 line says to raise Version in the Car tab (and to which).
 
-**The car's Model window** shows the car in 3D. **View** is *Model* (the car on its own) or *Card* (the card's picture, 309 x 166 over a backdrop, what
-**Use as card photo** saves). **Look** is Stock, Restored or Restomod and changes only this window: Restomod has the body shine and its soft mask edges, the
+**The car's Model window** shows the car in 3D. **View** is *Model* (the car on its own), *Card* (the card's picture, 309 x 166 over a backdrop, what
+**Use as card photo** saves) or *In race* (the car on its own, each colour drawn as the nearest one of the screen palette a race would have: the track and
+race of Drive, the first game track for a track of your own or an added one; without the other cars, the HUD or the track's light). **Look** is Stock, Restored or Restomod and changes only this window: Restomod has the body shine and its soft mask edges, the
 other two neither. **Shine** is Off, Soft or Full (Full by default); only Restomod can choose it. **Render scale** (1x to 3x, the game's own option until you
 choose another here) draws the picture at that many times the frame's size and averages it down to what is shown (in *Card*, to 309 x 166). The Card
 row, only in *Card*, has the **Backdrop**, **Palette** (*Full colour*, or *Menu*: Control Central's palette, dithered as the game does it) and the card photo button.
@@ -489,7 +490,7 @@ A **copy of a CD track** and an **imported track** have the tab too, beside thei
 
 The **Preview** window (a tab beside Masks and Drive) shows each texture of the car file as the race has it: the game's own code (the fixed black of the masks, then the paint) runs on a copy of the car file with this project's masks in front of the game's, and an unsaved mask edit counts as if it were saved. Pick the paint from the card's `paints=` (a car you drive; a traffic or police car has none: the race does not paint it). It updates by itself when a mask is edited or saved, a paint or its colour changes, (not while a pencil stroke is going).
 
-The bank's palette is taken to 6 bits a channel, as the race loads it. Not applied: the track's light and the screen palette's nearest-colour snapping. Instead Preview counts the distinct colours of the body and says how many the car's entries in the race palette (23 of its own, 72 shared when several cars race) cannot hold: the rest will look like their nearest. Texels that name one of the race's screen entries (0xfa-0xfe) are hatched, and 0xff is a chequer. Headless: `--paint N` shows the card's N-th paint.
+The bank's palette is taken to 6 bits a channel, as the race loads it. Not applied: the track's light and the screen palette's nearest-colour snapping (the Model window's *In race* view shows the snapping). Instead Preview counts the distinct colours of the body and says how many the car's entries in the race palette (23 of its own, 72 shared when several cars race) cannot hold: the rest will look like their nearest. Texels that name one of the race's screen entries (0xfa-0xfe) are hatched, and 0xff is a chequer. Headless: `--paint N` shows the card's N-th paint.
 
 ## Changes from the game's masks
 

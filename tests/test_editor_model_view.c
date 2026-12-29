@@ -1,4 +1,4 @@
-/* The Model window's View choice (editor/model_view.h): Model / Card / As the game draws it are the old Card view + As on the card boxes, one control; and the
+/* The Model window's View choice (editor/model_view.h): Model / Card / In race, one control; and the
  * caption under the picture names the colour in use. */
 #include "model_view.h"
 #include "test.h"
@@ -8,26 +8,26 @@
 
 static void test_view_flags(void)
 {
-    int card = -1, as = -1;
+    int card = -1, race = -1;
     CHECK_EQ_INT(model_view_of(0, 0), MODEL_VIEW_MODEL);
     CHECK_EQ_INT(model_view_of(1, 0), MODEL_VIEW_CARD);
-    CHECK_EQ_INT(model_view_of(1, 1), MODEL_VIEW_GAME);
-    CHECK_EQ_INT(model_view_of(0, 1), MODEL_VIEW_MODEL);   /* As on the card without Card view shows nothing of it: the Model */
+    CHECK_EQ_INT(model_view_of(1, 1), MODEL_VIEW_CARD);
+    CHECK_EQ_INT(model_view_of(0, 1), MODEL_VIEW_RACE);   /* In race without the Card view is In race */
 
-    model_view_flags(MODEL_VIEW_MODEL, &card, &as);
-    CHECK(card == 0 && as == 0);
-    model_view_flags(MODEL_VIEW_CARD, &card, &as);
-    CHECK(card == 1 && as == 0);
-    model_view_flags(MODEL_VIEW_GAME, &card, &as);
-    CHECK(card == 1 && as == 1);
+    model_view_flags(MODEL_VIEW_MODEL, &card, &race);
+    CHECK(card == 0 && race == 0);
+    model_view_flags(MODEL_VIEW_CARD, &card, &race);
+    CHECK(card == 1 && race == 0);
+    model_view_flags(MODEL_VIEW_RACE, &card, &race);
+    CHECK(card == 0 && race == 1);
 
     for (int v = 0; v < MODEL_VIEWS; ++v) {   /* a round trip */
-        model_view_flags((ModelView)v, &card, &as);
-        CHECK_EQ_INT(model_view_of(card, as), v);
+        model_view_flags((ModelView)v, &card, &race);
+        CHECK_EQ_INT(model_view_of(card, race), v);
     }
     CHECK(strcmp(model_view_name(MODEL_VIEW_MODEL), "Model") == 0);
     CHECK(strcmp(model_view_name(MODEL_VIEW_CARD), "Card") == 0);
-    CHECK(strcmp(model_view_name(MODEL_VIEW_GAME), "As the game draws it") == 0);
+    CHECK(strcmp(model_view_name(MODEL_VIEW_RACE), "In race") == 0);
     CHECK(strcmp(model_view_name((ModelView)99), "") == 0);   /* a value outside the choice names nothing */
 }
 

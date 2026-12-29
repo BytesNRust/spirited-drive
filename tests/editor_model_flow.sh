@@ -47,6 +47,15 @@ out=$(run u2 --frames 4 "$kit" --steps psd-wait:3,ui-click:model_shine,psd-wait:
 out=$(run u2 --frames 4 "$kit" --steps psd-wait:3,ui-click:model_render_scale,psd-wait:3 2>&1) || fail "render scale combo: $out"
 echo "$out" | grep -q 'no such widget' && fail "the Render scale combo was not on screen: $out"
 
+# In race: the Model's picture in a race's colours, the Model's again with Model; no Card row
+out=$(run u2b --orbit 215,18,470 --paint 1 --frames 4 "$kit" --steps psd-wait:3 --model-shot "$work/view_model.png" 2>&1) || fail "model view shot: $out"
+out=$(run u2b --orbit 215,18,470 --paint 1 --frames 4 "$kit" --steps psd-wait:3,ui-click:model_view_race,psd-wait:3,ui-absent:model_palette,ui-absent:card_backdrop --model-shot "$work/view_race.png" 2>&1) || fail "In race view: $out"
+echo "$out" | grep -q 'no such widget' && fail "the In race choice was not on screen: $out"
+echo "$out" | grep -q '^model picture: [0-9]* x [0-9]*, [1-9][0-9]* drawn' || fail "In race has no car in it: $out"
+cmp -s "$work/view_model.png" "$work/view_race.png" && fail "In race draws the Model's own colours"
+out=$(run u2b --orbit 215,18,470 --paint 1 --frames 4 "$kit" --steps psd-wait:3,ui-click:model_view_race,psd-wait:3,ui-click:model_view_model,psd-wait:3 --model-shot "$work/view_back.png" 2>&1) || fail "back to Model: $out"
+cmp -s "$work/view_model.png" "$work/view_back.png" || fail "back on Model the colours are not the Model's own"
+
 # the Card row is the Card view's alone, with the menu's palette as a control of it
 out=$(run u3 --frames 4 "$kit" --steps psd-wait:3,ui-absent:model_palette,ui-absent:card_backdrop,card-view:1,0,psd-wait:3,ui-click:model_palette,psd-wait:3,ui-click:palette_menu,psd-wait:3 2>&1) || fail "card row: $out"
 echo "$out" | grep -q 'no such widget' && fail "a card control was not on screen in the Card view: $out"

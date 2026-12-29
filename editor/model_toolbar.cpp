@@ -91,13 +91,22 @@ void central_palette_of(const App *a)
 void view_controls(const App *a)
 {
     (void)a;
-    for (int v = MODEL_VIEW_MODEL; v <= MODEL_VIEW_CARD; ++v) {
+    static const char *const PROBES[MODEL_VIEWS] = { "model_view_model", "model_view_card", "model_view_race" };
+    const ModelView now = model_view_of(g.card_view, g.in_race);
+    for (int v = MODEL_VIEW_MODEL; v < MODEL_VIEWS; ++v) {
         if (v > MODEL_VIEW_MODEL) ImGui::SameLine();
-        if (ImGui::RadioButton(model_view_name(static_cast<ModelView>(v)), g.card_view == (v == MODEL_VIEW_CARD))) g.card_view = v == MODEL_VIEW_CARD, g.dirty = true;
+        if (ImGui::RadioButton(model_view_name(static_cast<ModelView>(v)), now == v)) {
+            int card = 0, race = 0;
+            model_view_flags(static_cast<ModelView>(v), &card, &race);
+            g.card_view = card != 0, g.in_race = race != 0, g.dirty = true, g.race_made = false;
+        }
+        ui_probe(PROBES[v]);
     }
+    if (g.in_race && g.race_made && !g.race_ok) ImGui::SameLine(), ImGui::TextDisabled("%s", g.race_why);
     ImGui::SameLine();
     help_marker("Model: the car on its own.\n"
-                "Card: the picture at the card's 309 x 166 proportions over the card's backdrop, what Use as card photo saves. The shaded corner is where Control Central writes the car's name.");
+                "Card: the picture at the card's 309 x 166 proportions over the card's backdrop, what Use as card photo saves. The shaded corner is where Control Central writes the car's name.\n"
+                "In race: the car in the colours a race gives it (the track and race of Drive; the first game track for a track of your own or an added one).");
 }
 
 // the card as it is made, or in Control Central's palette as the game draws it
