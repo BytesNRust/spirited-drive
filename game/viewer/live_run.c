@@ -32,9 +32,10 @@ static const char *wanted;
 void live_run_wanted(const char *shm_name) { wanted = shm_name; }
 const char *live_run_name(void) { return wanted; }
 
-static int car_hidden;
+static int car_hidden, lamps_off;
 
 int live_run_car_hidden(void) { return car_hidden; }
+int live_run_headlights_off(void) { return car_hidden || lamps_off; }
 
 typedef struct {
     Track *t;
@@ -247,6 +248,7 @@ static int commands(Live *live, LiveStream *stream)
             live->view = (int)((uint32_t)c.v[0] % LIVE_VIEWS);
             live->car_shown = c.v[1] != 0;
             car_hidden = !live->car_shown;
+            lamps_off = c.v[2] != 0;
             if (live->free_camera) place_camera(live);
             else chase(live);
             moved = 1;

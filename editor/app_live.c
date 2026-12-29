@@ -258,8 +258,8 @@ int app_live_poll(App *a, double now)
         int32_t pos[3];
         int heading;
         if (!own && node != a->live_at_asked && live_client_at(&a->live.client, node)) a->live_at_asked = node;
-        const int look = a->live_view * 2 + a->live_car_shown;
-        if (look != a->live_look_sent && live_client_look(&a->live.client, a->live_view, a->live_car_shown)) a->live_look_sent = look, a->live_chased = a->live.client.frames;
+        const int look = a->live_view * 4 + a->live_car_shown * 2 + a->live_headlights_off;
+        if (look != a->live_look_sent && live_client_look(&a->live.client, a->live_view, a->live_car_shown, a->live_headlights_off)) a->live_look_sent = look, a->live_chased = a->live.client.frames;
         /* the car stands at the selected point whatever the camera: a chase takes it there too, but not its turn */
         const int32_t car[3] = { node, (int32_t)lround(sideways(a) * a->live_across * 65536.0), (int32_t)lround(sideways(a) * a->live_turn * (0x1000000 / 360.0)) };
         if (!a->live_free && node != a->live_node && live_client_chase(&a->live.client, node, car[1])) {

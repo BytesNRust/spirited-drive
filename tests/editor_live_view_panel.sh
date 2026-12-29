@@ -31,13 +31,17 @@ case $stopped in "off "*) ;; *) fail "stopped: $stopped" ;; esac
 [ -z "$(find "$work/tmp" -maxdepth 1 -name 'studio-race-*')" ] || fail "the scratch folder is left behind"
 
 # the camera changes, the car shows and hides, another car is taken: each draws a new picture
-run "$ws/tracks/loop" --steps 'ui-focus:Live view,patience:5,ui-click:live_start,live-wait,live-print,ui-click:live_camera,live-wait,live-print,ui-click:live_show_car,live-wait,live-print,ui-click:live_car,patience:5,ui-click:live_car_1,patience:5,live-wait,live-print,ui-click:live_stop,patience:5' \
+run "$ws/tracks/loop" --steps 'ui-focus:Live view,patience:5,ui-click:live_start,live-wait,live-print,ui-click:live_camera,live-wait,live-print,ui-click:live_show_car,live-wait,live-print,ui-click:live_headlights,live-wait,live-print,ui-click:live_car,patience:5,ui-click:live_car_1,patience:5,live-wait,live-print,ui-click:live_stop,patience:5' \
     || fail "Live view's camera and car: $(tail -5 "$work/log")"
 sed -n 's/^live: //p' "$work/log" > "$work/look"
-{ read -r first; read -r camera; read -r shown; read -r other; } < "$work/look"
+{ read -r first; read -r camera; read -r shown; read -r dark; read -r other; } < "$work/look"
 case $first in "running picture=1 "*" view=0 car=0 shown=0 drawn=7 "*) ;; *) fail "as it starts: $first" ;; esac
 case $camera in "running picture=1 "*" view=1 car=0 shown=0 "*) ;; *) fail "the next camera: $camera" ;; esac
 case $shown in "running picture=1 "*" view=1 car=0 shown=1 "*) ;; *) fail "the car shown: $shown" ;; esac
+# its headlights, on as the car shows, turned off: a new picture
+case $shown in *" headlights=1 "*) ;; *) fail "the headlights of a car shown: $shown" ;; esac
+case $dark in "running picture=1 "*" shown=1 "*" headlights=0 "*) ;; *) fail "the headlights turned off: $dark" ;; esac
+[ "${dark##* frames=}" != "${shown##* frames=}" ] || fail "the headlights off drew no new picture: $dark"
 case $other in "running picture=1 "*" view=1 car=1 shown=1 drawn=6 "*) ;; *) fail "another car: $other" ;; esac
 [ "${camera##* frames=}" != "${first##* frames=}" ] || fail "the camera drew no new picture: $camera"
 [ "${shown##* frames=}" != "${camera##* frames=}" ] || fail "the car drew no new picture: $shown"
