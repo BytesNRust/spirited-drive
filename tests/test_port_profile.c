@@ -251,6 +251,29 @@ static void test_free_keys(void)
     }
 }
 
+/* port (new light engine): port.cfg's `light_engine`, or TNFS_LIGHT_ENGINE; the old light in Stock and Restored whatever either says */
+static void test_light_engine(void)
+{
+    clear_files();
+    unsetenv("TNFS_LIGHT_ENGINE");
+    put_file("port.cfg", "profile=restomod\n");
+    CHECK_EQ_INT(port_light_engine(), 1);
+    put_file("port.cfg", "profile=restomod\nlight_engine=2\n");
+    CHECK_EQ_INT(port_light_engine(), 2);
+    put_file("restomod.cfg", "light_engine=1\n");   /* the machine's: no mode file holds it */
+    CHECK_EQ_INT(port_light_engine(), 2);
+    setenv("TNFS_LIGHT_ENGINE", "1", 1);
+    CHECK_EQ_INT(port_light_engine(), 1);
+    put_file("port.cfg", "profile=restomod\n");
+    setenv("TNFS_LIGHT_ENGINE", "2", 1);
+    CHECK_EQ_INT(port_light_engine(), 2);
+    put_file("port.cfg", "profile=stock\nlight_engine=2\n");
+    CHECK_EQ_INT(port_light_engine(), 1);
+    put_file("port.cfg", "profile=restored\nlight_engine=2\n");
+    CHECK_EQ_INT(port_light_engine(), 1);
+    unsetenv("TNFS_LIGHT_ENGINE");
+}
+
 /* port (online): the keys a guest may not change while in a host's game: what the host's rules carry (session_rules.h), whatever the mode */
 static void test_keys_the_session_holds(void)
 {
@@ -542,6 +565,7 @@ int main(void)
     test_names_and_monitor();
     test_tables();
     test_free_keys();
+    test_light_engine();
     test_keys_the_session_holds();
     test_reading();
     test_saving();
