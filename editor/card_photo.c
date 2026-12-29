@@ -17,14 +17,31 @@ static int fail(char *why, size_t cap, const char *what, const char *detail)
     return 0;
 }
 
-int card_photo_render(ModelScene *scene, const Orbit *o, const CarNightState *night, const uint8_t *backdrop, uint8_t *rgba)
+int card_photo_render(ModelScene *scene, const Orbit *o, const CarNightState *night, const uint8_t *backdrop, int scale, uint8_t *rgba)
 {
-    if (!model_scene_render(scene, o, CARD_PHOTO_W, CARD_PHOTO_H, night, rgba)) return 0;
-    for (size_t i = 0; i < (size_t)CARD_PHOTO_W * CARD_PHOTO_H; ++i) {   /* the car where it is drawn (alpha 0 is the clear background), else the backdrop; the card is opaque */
-        uint8_t *px = rgba + 4 * i;
-        if (px[3] == 0) memcpy(px, backdrop + 4 * i, 3);
-        px[3] = 255;
+    const int s = scale < 1 ? 1 : scale > 3 ? 3 : scale;
+    const int w = CARD_PHOTO_W * s, h = CARD_PHOTO_H * s;
+    uint8_t *big = s > 1 ? malloc((size_t)w * h * 4) : rgba;
+    if (big == NULL) return 0;
+    if (!model_scene_render(scene, o, w, h, night, big)) {
+        if (big != rgba) free(big);
+        return 0;
     }
+    for (int y = 0; y < CARD_PHOTO_H; ++y)   /* each card pixel the mean of its s x s: the car where it is drawn (alpha 0 is the clear background), else the backdrop; the card is opaque */
+        for (int x = 0; x < CARD_PHOTO_W; ++x) {
+            const uint8_t *back = backdrop + 4 * ((size_t)y * CARD_PHOTO_W + x);
+            unsigned sum[3] = { 0, 0, 0 };
+            for (int j = 0; j < s; ++j)
+                for (int i = 0; i < s; ++i) {
+                    const uint8_t *from = big + 4 * ((size_t)(y * s + j) * w + x * s + i);
+                    if (from[3] == 0) from = back;
+                    for (int k = 0; k < 3; ++k) sum[k] += from[k];
+                }
+            uint8_t *px = rgba + 4 * ((size_t)y * CARD_PHOTO_W + x);   /* at s 1 the same pixel as read above */
+            for (int k = 0; k < 3; ++k) px[k] = (uint8_t)((sum[k] + s * s / 2) / (s * s));
+            px[3] = 255;
+        }
+    if (big != rgba) free(big);
     return 1;
 }
 
@@ -35,7 +52,7 @@ int card_photo_exists(const char *piece)
     return piece != NULL && snprintf(path, sizeof path, "%s/card.png", piece) < (int)sizeof path && stat(path, &st) == 0 && S_ISREG(st.st_mode);
 }
 
-int card_photo_write(ModelScene *scene, const Orbit *o, const CarNightState *night, const uint8_t *backdrop, const char *piece, char *why, size_t why_cap)
+int card_photo_write(ModelScene *scene, const Orbit *o, const CarNightState *night, const uint8_t *backdrop, int scale, const char *piece, char *why, size_t why_cap)
 {
     if (scene == NULL || o == NULL || backdrop == NULL || piece == NULL) return fail(why, why_cap, "there is no car picture to use", NULL);
     char path[CARD_PATH], tmp[CARD_PATH + 8];
@@ -44,7 +61,7 @@ int card_photo_write(ModelScene *scene, const Orbit *o, const CarNightState *nig
     const size_t pixels = (size_t)CARD_PHOTO_W * CARD_PHOTO_H;
     uint8_t *rgba = malloc(pixels * 4);
     if (rgba == NULL) return fail(why, why_cap, "out of memory", NULL);
-    if (!card_photo_render(scene, o, night, backdrop, rgba)) {
+    if (!card_photo_render(scene, o, night, backdrop, scale, rgba)) {
         free(rgba);
         return fail(why, why_cap, "the car cannot be drawn at the card's size", NULL);
     }

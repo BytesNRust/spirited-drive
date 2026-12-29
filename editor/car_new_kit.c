@@ -243,7 +243,7 @@ static void card_from_model(const char *piece)
         Orbit o;
         orbit_init(&o, model_scene_radius(scene));
         model_scene_frame(scene, &o, CARD_PHOTO_W, CARD_PHOTO_H, CARD_PHOTO_PERCENT);
-        (void)card_photo_write(scene, &o, NULL, backdrop, piece, why, sizeof why);
+        (void)card_photo_write(scene, &o, NULL, backdrop, 1, piece, why, sizeof why);
     }
     free(backdrop);
     model_scene_close(scene);

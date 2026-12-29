@@ -35,6 +35,7 @@ typedef struct {
  * tables of the palette last shown */
 typedef struct {
     int slot, textures, on;
+    float paint_cut;           /* 0 Full, 0.5 Soft (body_shine.c) */
     int painted;               /* a painted scene: its masks can be drafted (when the shine is first on: slot is 0 until then) */
     uint8_t image[CAR_ENVMAP_SIZE * CAR_ENVMAP_SIZE];
     uint8_t palette[768];
@@ -432,6 +433,11 @@ int model_scene_shine(ModelScene *m, int on, const PreviewIn *in, const char *en
     return 1;
 }
 
+void model_scene_paint_shine(ModelScene *m, int full)
+{
+    m->shine.paint_cut = full ? 0.0f : 0.5f;
+}
+
 int model_scene_wheels(ModelScene *m, int frame)
 {
     if (frame == m->wheel_frame) return 1;   // already bound: nothing to remake
@@ -517,6 +523,7 @@ static const EnvShine *shine_for(ModelScene *m, const uint8_t pal[768])
         sh->env = shine_tables_env(&sh->tables, sh->image);
         sh->made = 1;
     }
+    sh->env.paint_cut = sh->paint_cut;
     return &sh->env;
 }
 

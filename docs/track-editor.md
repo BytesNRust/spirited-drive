@@ -197,6 +197,12 @@ runs). The car window has no Save, Undo or Redo buttons: File > Save and Edit > 
 files; the old Rehacer, which ran a kit's own `rehacer.command`, is gone. Installing only makes a piece available: the game uses it in Restomod, once an edition lists it (Stock and Restored load no mods; [modding.md](modding.md), *Editions*), and the status line after an Install says so. When an Install ends and the game says the files changed but the version did not, the status
 line says to raise Version in the Car tab (and to which).
 
+**The car's Model window** shows the car in 3D. **View** is *Model* (the car on its own) or *Card* (the card's picture, 309 x 166 over a backdrop, what
+**Use as card photo** saves). **Look** is Stock, Restored or Restomod and changes only this window: Restomod has the body shine and its soft mask edges, the
+other two neither. **Shine** is Off, Soft or Full (Full by default); only Restomod can choose it. **Render scale** (1x to 3x, the game's own option until you
+choose another here) draws the picture at that many times the frame's size and averages it down to what is shown (in *Card*, to 309 x 166). The Card
+row, only in *Card*, has the **Backdrop**, **Palette** (*Full colour*, or *Menu*: Control Central's palette, dithered as the game does it) and the card photo button.
+
 **Exhaust pipes** (a box on the Camera row of a car kit's Model window): where the vapour of a standing car comes out, 1 to 4 pipes. Ticked, the car is shown from behind with a numbered marker on each pipe; drag a marker, or the numbers (metres: side from the centre line, + right; up from the ground; back from the rear axle). Add mirrors the last pipe to the other side, Default takes the card's `pipes=` line out. Save writes that line in the card (`mod.ini`). One of the game's own cars shows the game's pipes until they are changed; its tweak carries them as `car_pipes/<STEM>.txt`, and Copy to game repo writes that file in `data/car_pipes/`. Traffic and police cars have no card: their pipes are not edited in Studio.
 
 **Import a model** (Model window of a car kit): takes another shape from an OBJ with its MTL and textures (an optional far model and textures folder) and makes the

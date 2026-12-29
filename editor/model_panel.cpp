@@ -81,12 +81,24 @@ bool files_ready(App *a, const uint8_t *rgb)
     return preview_warm(warm, panel_files(), stamp, &src.in) != 0;
 }
 
+int shine_level()
+{
+    return g.look == LOOK_RESTOMOD ? g.shine : 0;
+}
+
+void set_look(int look)
+{
+    g.look = look, g.soft = look == LOOK_RESTOMOD ? 1 : 0;
+    g.shine_asked = g.dirty = true;
+}
+
 // the shine on or off as the box says, with the kit's envmap or the game's own; the masks' draft read the first time it is on
 void set_shine(App *a, const uint8_t *rgb)
 {
     Source src;
     source_of(a, rgb, &src);
-    g.shines = g.scene != nullptr && model_scene_shine(g.scene, g.shine, &src.in, g.envmap[0] != '\0' ? g.envmap : nullptr);
+    g.shines = g.scene != nullptr && model_scene_shine(g.scene, shine_level() > 0, &src.in, g.envmap[0] != '\0' ? g.envmap : nullptr);
+    if (g.scene != nullptr) model_scene_paint_shine(g.scene, shine_level() == 2);
     g.shine_asked = false;
 }
 
@@ -164,10 +176,10 @@ const uint8_t *paint_rgb(const App *a)
     return paint >= 0 && paint < count ? a->edit.now.paints[paint].rgb : nullptr;
 }
 
-// the surface and the texture, for a picture of w x h
-bool make_target(SDL_Renderer *ren, int w, int h)
+// the surface and the texture, for a picture of w x h averaged by k into the texture
+bool make_target(SDL_Renderer *ren, int w, int h, int k)
 {
-    if (g.tex != nullptr && g.tw == w && g.th == h) return true;
+    if (g.tex != nullptr && g.tw == w && g.th == h && g.tk == k) return true;
     if (g.tex != nullptr) SDL_DestroyTexture(g.tex), g.tex = nullptr;
     const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
     if (n > g.capacity) {
@@ -176,11 +188,11 @@ bool make_target(SDL_Renderer *ren, int w, int h)
         g.capacity = g.rgba != nullptr ? n : 0;
         if (g.capacity == 0) return false;
     }
-    g.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, w, h);
+    g.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, w / k, h / k);
     if (g.tex == nullptr) return false;
     SDL_SetTextureBlendMode(g.tex, SDL_BLENDMODE_BLEND);
     SDL_SetTextureScaleMode(g.tex, SDL_SCALEMODE_NEAREST);
-    g.tw = w, g.th = h;
+    g.tw = w, g.th = h, g.tk = k;
     g.dirty = true;
     return true;
 }
@@ -213,12 +225,12 @@ void draw_picture(const App *a, int phase, int w, int h, int scale)
 {
     // the shine's soft edges and render scale are the process's (the Preview, the card photos and the captures read them too): this window's own values stand only for its one draw
     const int studio_soft = shine_draw_get_soft(), studio_scale = shine_draw_get_render_scale();
-    if (!g.card_view) shine_draw_set_soft(g.soft), shine_draw_set_render_scale(scale);
+    shine_draw_set_soft(g.soft), shine_draw_set_render_scale(g.card_view ? g.render_scale : scale);
     const int wheels = wheel_frame(a);   // once: the clock moves between two calls
     g.key_wheel = wheels;
     model_scene_wheels(g.scene, wheels);
     const CarNightState night = night_settings_state(&a->night, phase * POLICE_FLASH_TICKS);
-    const bool made = g.card_view ? card_photo_render(g.scene, &g.orbit, &night, backdrop_pixels(), g.rgba) : model_scene_render(g.scene, &g.orbit, w, h, &night, g.rgba);
+    const bool made = g.card_view ? card_photo_render(g.scene, &g.orbit, &night, backdrop_pixels(), g.render_scale, g.rgba) : model_scene_render(g.scene, &g.orbit, w, h, &night, g.rgba);
     if (made && g.card_view && g.as_card && g.cpal_ok) {   // what Central makes of it: the same dither into the same palette
         uint8_t *drawn = static_cast<uint8_t *>(malloc(static_cast<size_t>(w) * h * 4));
         if (drawn != nullptr) {
@@ -242,7 +254,13 @@ void draw_picture(const App *a, int phase, int w, int h, int scale)
         }
         g.box[0] = x0, g.box[1] = y0, g.box[2] = x1, g.box[3] = y1, g.box_w = w, g.box_h = h;
     }
-    if (made) SDL_UpdateTexture(g.tex, nullptr, g.rgba, w * 4);
+    if (made) {   // the screen's filter reads 4 texels whatever the reduction: a frame 2 or 3 times the panel is averaged here, or its finer pixels are lost
+        uint8_t *small = g.tk > 1 ? static_cast<uint8_t *>(malloc(static_cast<size_t>(w / g.tk) * (h / g.tk) * 4)) : nullptr;
+        if (small != nullptr) model_view_average(g.rgba, w, h, g.tk, small);
+        if (g.tk == 1) SDL_UpdateTexture(g.tex, nullptr, g.rgba, w * 4);
+        else if (small != nullptr) SDL_UpdateTexture(g.tex, nullptr, small, (w / g.tk) * 4);
+        free(small);
+    }
     g.key_night = a->night, g.key_phase = phase;
     g.dirty = false;
 }
@@ -294,9 +312,14 @@ void model_panel_soft(bool on)
     g.dirty = true;
 }
 
-void model_panel_shine(bool on)
+void model_panel_look(int look)
 {
-    g.shine = on;
+    set_look(look < 0 ? LOOK_STOCK : look > LOOK_RESTOMOD ? LOOK_RESTOMOD : look);
+}
+
+void model_panel_shine(int level)
+{
+    g.shine = level < 0 ? 0 : level > 2 ? 2 : level;
     g.shine_asked = true;
 }
 
@@ -386,6 +409,11 @@ void model_panel_state(int *big, int *docked, int *scale, int *soft)
     *big = g.big, *docked = g.docked, *scale = g.render_scale, *soft = g.soft;
 }
 
+void model_panel_look_state(int *look, int *shine)
+{
+    *look = g.look, *shine = shine_level();
+}
+
 int model_panel_rebuilds(void)
 {
     return g.rebuilds;
@@ -419,7 +447,6 @@ static void remember_dock()
 
 void model_panel(App *a, SDL_Renderer *ren)
 {
-    if (g.soft < 0) g.soft = car_race_player_shine_soft();   // the options the player set: this window starts as the game is
     if (g.render_scale < 1) g.render_scale = car_race_player_render_scale();
     if (g.big_ask > 0) {   // Enlarge: out of the dock, over nearly the whole window, for this frame (then it is an ordinary window: resize it)
         const ImGuiViewport *vp = ImGui::GetMainViewport();
@@ -483,7 +510,7 @@ void model_panel(App *a, SDL_Renderer *ren)
             keys();
             if (g.shine_asked && !busy) set_shine(a, rgb), g.dirty = true;   // the draft is of the masks as they are
             const ImVec2 size = ImGui::GetContentRegionAvail();
-            const int lines = g.shine && !g.shines ? 2 : 1;   // the words under the picture: the state, and "no shine" when Shine has nothing to show
+            const int lines = shine_level() && !g.shines ? 2 : 1;   // the words under the picture: the state, and "no shine" when Shine has nothing to show
             const int area_w = static_cast<int>(size.x), area_h = static_cast<int>(size.y) - lines * static_cast<int>(ImGui::GetTextLineHeightWithSpacing());
             int w = 0, h = 0;   // the picture fills the area (car_scene keeps its pixels square, the car whole in the smaller side)
             // the frame the car is drawn on: the game's at this render scale (4:3, 640 x 480 times it), whatever the panel's size; while something moves (the camera by hand, Auto-rotate, the Slow wheels) it is the scale 1 frame drawn with the scale 1 rules (a 1280 x 960
@@ -495,7 +522,7 @@ void model_panel(App *a, SDL_Renderer *ren)
             int rw = 0, rh = 0;
             const bool sized = g.card_view ? (w = CARD_PHOTO_W, h = CARD_PHOTO_H, true) : (area_w >= 64 && area_h >= 64 && model_view_frame_size(moving ? 1 : g.render_scale, area_w, area_h, MAX_W, &rw, &rh) && (w = rw, h = rh, true));   // the Model view's picture has the panel's own shape (height 480 times the scale)
             if (moving != g.drawn_low) g.dirty = true;
-            if (sized && make_target(ren, w, h)) {
+            if (sized && make_target(ren, w, h, g.card_view ? 1 : model_view_average_factor(w, area_w))) {
                 const int aspect = w * 1000 / h;
                 // the panel's shape changed (docked another way, the window resized) and the car the picture shows is cut by its edge: framed again, once for that shape. A car not cut keeps its camera (the same car read again, the
                 // layout settling in the first frames): only a car that is changed, Home, Front, Side... or a cut one is framed
@@ -536,7 +563,7 @@ void model_panel(App *a, SDL_Renderer *ren)
                     from = ImVec2(at.x + (area.x - fw) / 2, at.y + (area.y - fh) / 2), to = ImVec2(from.x + fw, from.y + fh);
                 }
                 ImDrawList *draw = ImGui::GetWindowDrawList();
-                if (!g.card_view) SDL_SetTextureScaleMode(g.tex, to.x - from.x < static_cast<float>(w) ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);   // a frame larger than the panel is averaged down; at 1:1 or enlarged its pixels stay as they are
+                if (!g.card_view) SDL_SetTextureScaleMode(g.tex, to.x - from.x < static_cast<float>(w / g.tk) ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);   // a frame larger than the panel is averaged down; at 1:1 or enlarged its pixels stay as they are
                 const ImVec2 whole_from = from, whole_to = to;
                 ImVec2 uv0(0, 0), uv1(1, 1);
                 if (!g.card_view) {   // the part of the moved picture inside the area, with the matching part of the texture (a quad drawn partly outside the window is not drawn right by every renderer)
@@ -557,7 +584,7 @@ void model_panel(App *a, SDL_Renderer *ren)
                 const bool painted = g.painted && rgb != nullptr;
                 model_paint_caption(painted ? a->edit.now.paints[a->preview_paint].name : nullptr, painted, caption, sizeof caption);
                 ImGui::TextDisabled("%s", caption);
-                if (g.shine && !g.shines) {
+                if (shine_level() && !g.shines) {
                     ImGui::TextDisabled("Shine: nothing shines");
                     ImGui::SameLine();
                     help_marker("No texel of this car shines: its masks mark none as paint or shine.");

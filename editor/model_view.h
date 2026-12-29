@@ -27,6 +27,10 @@ int model_view_render_size(int scale, int *w, int *h);
  * panel's (area_w : area_h), so the car fills the whole panel with no bars at the sides; a picture wider than max_w, or with more pixels than the game's frame at that scale (640 x 480 times scale squared: the cost of a 4:3 one), is made smaller with the same shape. Fills *w and *h (both at least 1) and returns 1, or 0 for an
  * area with no size. */
 int model_view_frame_size(int scale, int area_w, int area_h, int max_w, int *w, int *h);
+/* The whole number of picture pixels that fall on one of the panel's (w over panel_w, at least 1): the block model_view_average makes one pixel of. */
+int model_view_average_factor(int w, int panel_w);
+/* The k x k blocks of a w x h RGBA picture averaged into dst ((w / k) x (h / k)): the colour weighted by alpha, so the clear around the car does not darken its edge. */
+void model_view_average(const uint8_t *src, int w, int h, int k, uint8_t *dst);
 /* How far (in the picture's pixels, *sx and *sy) a w x h picture is to be moved so that the box the car is drawn in (x0, y0, x1, y1: box[0..3], x1 > x0) is in the middle of it; 0 and 0 for an empty box. A car whole in the
  * picture stays whole in it after the move (the box centred cannot leave it). */
 void model_view_centre_shift(int w, int h, const int box[4], int *sx, int *sy);

@@ -2,7 +2,7 @@
  * car project's card, textures and masks (dep59 car editor 1d, read only for now); with nothing open, a start screen.
  *
  *   tnfs-track-editor [PROJECT] [--game PATH] [--user DIR]
- *                     [--frames N] [--save] [--build] [--install] [--select N] [--orbit YAW,PITCH[,DIST]] [--render-scale 1..3] [--big] [--shine on|off] [--soft on|off] [--model-shot OUT.png] [--wheels still|slow|fast] [--edit] [--steps STEP,...] [--set KEY=VALUE] [--ask quit|new|open|opencar] [--shot OUT.png]
+ *                     [--frames N] [--save] [--build] [--install] [--select N] [--orbit YAW,PITCH[,DIST]] [--render-scale 1..3] [--big] [--shine on|off|soft|full] [--soft on|off] [--model-shot OUT.png] [--wheels still|slow|fast] [--edit] [--steps STEP,...] [--set KEY=VALUE] [--ask quit|new|open|opencar] [--shot OUT.png]
  *
  * PROJECT is a folder such as <workspace>/tracks/<id>/ (created with its project.ini and trace.json when missing), or a car's kit folder such as
  * <workspace>/cars/<kit>/ (the workspace: one folder with cars/ and tracks/, --workspace or File > Workspace): a folder with a project.ini is a track, one with a car's mod.ini is a car. The build uses no CD data:
@@ -344,15 +344,16 @@ static int run(App *a, const Options *o)
     if (o->render_scale > 0) ui_model_render_scale(o->render_scale);
     if (o->big) ui_model_big(1);
     if (o->shine != NULL) {
-        if (strcmp(o->shine, "on") != 0 && strcmp(o->shine, "off") != 0) {
-            fprintf(stderr, "--shine %s: on or off expected\n", o->shine);
+        const int level = strcmp(o->shine, "off") == 0 ? 0 : strcmp(o->shine, "soft") == 0 ? 1 : strcmp(o->shine, "full") == 0 || strcmp(o->shine, "on") == 0 ? 2 : -1;
+        if (level < 0) {
+            fprintf(stderr, "--shine %s: on or off, soft or full expected\n", o->shine);
             ui_close();
             SDL_DestroyRenderer(ren);
             SDL_DestroyWindow(win);
             SDL_Quit();
             return 0;   /* a run that did not go */
         }
-        ui_model_shine(strcmp(o->shine, "on") == 0);
+        ui_model_shine(level);
     }
     if (o->soft != NULL) {
         if (strcmp(o->soft, "on") != 0 && strcmp(o->soft, "off") != 0) {
