@@ -24,7 +24,8 @@ typedef struct {
     int overlaps;   /* LT_COPY_ADD: the lines of that time (other keys) the new one shares nodes with, and points for a brightness: the file's order will matter for them */
 } LightTrackCopyTime;
 
-/* Not a line kind: the retouches of a time, its paint and its Rows lines together. In a plan's time, `clash` counts the painted nodes that differ and `overlaps` the Rows lines that do. */
+/* Not a line kind: the retouches of a time, its paint and its Rows lines together. In a plan's time, `clash` counts the painted nodes that differ and `overlaps` the nodes where a Rows line of another value counts there, whatever its nodes.
+ * Skipping writes only where the time has no retouch of its own. */
 enum { LT_COPY_RETOUCHES = 1000 };
 
 typedef struct {

@@ -394,12 +394,12 @@ static void the_retouches_of_a_time(void)
     CHECK_EQ_INT(plan.to[LT_TIME_B].action, LT_COPY_SAME);
     CHECK_EQ_INT(plan.to[LT_TIME_C].action, LT_COPY_CLASH);
     CHECK_EQ_INT(plan.to[LT_TIME_C].clash, 1);      /* painted nodes that differ */
-    CHECK_EQ_INT(plan.to[LT_TIME_C].overlaps, 1);   /* Rows lines that differ */
+    CHECK_EQ_INT(plan.to[LT_TIME_C].overlaps, 21);  /* nodes with other Rows values */
     CHECK_EQ_INT(plan.to[LT_TIME_N].action, LT_COPY_ADD);
     LightTrackCopyResult r;
     CHECK(light_track_copy_apply(&f, &plan, 0, &r, why, sizeof why));   /* Skip: what C has stays, what it lacks is added */
     CHECK(offset_at(&f, LT_TIME_C, 5) == 99 && offset_at(&f, LT_TIME_C, 6) == 20);
-    CHECK(row_at(&f, LT_TIME_C, 15) == 70 && row_at(&f, LT_TIME_C, 22) == 60);
+    CHECK(row_at(&f, LT_TIME_C, 15) == 70 && row_at(&f, LT_TIME_C, 22) == 70);   /* its own line stays over all its nodes */
     CHECK(row_at(&f, LT_TIME_N, 15) == 50 && row_at(&f, LT_TIME_N, 22) == 60);   /* the order of overlapping lines is kept */
     CHECK(offset_at(&f, LT_TIME_N, 5) == 10 && offset_at(&f, LT_TIME_N, 6) == 20);
     CHECK(r.added == 1 && r.replaced == 0 && r.same == 1 && r.skipped == 1);
@@ -416,7 +416,23 @@ static void the_retouches_of_a_time(void)
     CHECK(light_track_copy_plan(&f, LT_COPY_RETOUCHES, LT_TIME_A, 0, 1u << LT_TIME_N, &plan, why, sizeof why));
     CHECK(light_track_copy_apply(&f, &plan, 0, &r, why, sizeof why));
     CHECK(row_at(&f, LT_TIME_N, 15) == 50 && row_at(&f, LT_TIME_N, 22) == 60);
-    CHECK_EQ_INT(light_track_count(&f, LT_TIME_N, LT_ROWS), 2);
+    CHECK_EQ_INT(plan.to[LT_TIME_N].action, LT_COPY_ADD);
+    light_track_free(&f);
+
+    /* N has a Rows line of another range inside A's: it differs, Skip writes only around it, Replace writes over it */
+    static const char INSIDE[] = "track CY1\ntime A\n  rows 90 119 250 250 250 250 250 250 250 250 250 250 250\ntime N\n  rows 95 100 100 100 100 100 100 100 100 100 100 100 100\n";
+    open_file(INSIDE, &f);
+    CHECK(light_track_copy_plan(&f, LT_COPY_RETOUCHES, LT_TIME_A, 0, 1u << LT_TIME_N, &plan, why, sizeof why));
+    CHECK_EQ_INT(plan.to[LT_TIME_N].action, LT_COPY_CLASH);
+    CHECK_EQ_INT(plan.to[LT_TIME_N].overlaps, 6);
+    CHECK(light_track_copy_apply(&f, &plan, 0, &r, why, sizeof why));
+    CHECK(row_at(&f, LT_TIME_N, 90) == 250 && row_at(&f, LT_TIME_N, 95) == 100 && row_at(&f, LT_TIME_N, 100) == 100 && row_at(&f, LT_TIME_N, 119) == 250);
+    CHECK_EQ_INT(row_at(&f, LT_TIME_N, 89), -1);
+    light_track_free(&f);
+    open_file(INSIDE, &f);
+    CHECK(light_track_copy_plan(&f, LT_COPY_RETOUCHES, LT_TIME_A, 0, 1u << LT_TIME_N, &plan, why, sizeof why));
+    CHECK(light_track_copy_apply(&f, &plan, 1, &r, why, sizeof why));
+    CHECK(row_at(&f, LT_TIME_N, 95) == 250 && row_at(&f, LT_TIME_N, 100) == 250);
     light_track_free(&f);
 
     /* Rows lines alone, and paint alone, are retouches too; neither is nothing to copy */
