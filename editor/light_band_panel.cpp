@@ -8,6 +8,7 @@
 extern "C" {
 #include "light_band.h"
 #include "light_brush.h"
+#include "light_clip.h"
 }
 
 #include "imgui.h"
@@ -45,6 +46,14 @@ int g_stroke_time;
 char g_stroke_track[16];   // the track the stroke is on
 char *g_before;            // the file's text when it began, for Undo
 size_t g_before_size;
+
+bool g_selecting;          // the Select tool: the left button marks a stretch
+bool g_has_sel;            // one is marked (nodes and rows of the band), on the track g_view_of
+LightSel g_sel;
+unsigned g_anchor_node;    // where the press that marks it began
+int g_anchor_row;
+LightClip g_clip;          // the copy: values, so it pastes at another time of day too
+bool g_band_keys;          // the last click was on the band or its tools: Cmd+X, C, V and Delete are the band's
 
 const unsigned char *made_of(const App *a, unsigned *nodes)
 {
@@ -200,6 +209,97 @@ void finish_stroke(App *a)
     light_stroke_end(&g_stroke);
 }
 
+int circuit_of(const App *a) { return strncmp(a->light.session.track, "TR", 2) == 0 || app_kit_circuit(a); }
+
+enum ClipDo { CLIP_CUT, CLIP_COPY, CLIP_PASTE, CLIP_DELETE };
+
+bool clip_can(int what) { return g_has_sel && (what != CLIP_PASTE || g_clip.nodes > 0); }
+
+// one button or key: the copy, and what it does to the file as one Undo step
+void clip_do(App *a, int what)
+{
+    unsigned nodes = 0;
+    const unsigned char *made = made_of(a, &nodes);
+    if (made == nullptr || !clip_can(what) || g_sel.to >= nodes) return;
+    LightTrack *const f = &a->light.session.file;
+    if (what == CLIP_CUT || what == CLIP_COPY) {
+        if (!light_clip_copy(&g_clip, f, a->light.time, made, nodes, &g_sel)) return;
+        if (what == CLIP_COPY) return;
+    }
+    size_t size = 0, now_size = 0;
+    char *const before = light_track_format(f, &size);
+    if (before == nullptr) return;
+    char why[LT_WHY] = "";
+    const bool ok = what == CLIP_PASTE ? light_clip_paste(f, a->light.time, made, nodes, &g_clip, g_sel.from, circuit_of(a), why, sizeof why) != 0
+                                       : light_clip_delete(f, a->light.time, made, nodes, &g_sel, why, sizeof why) != 0;
+    char *const now = light_track_format(f, &now_size);
+    const bool changed = now != nullptr && strcmp(before, now) != 0;
+    free(now);
+    if (!ok) snprintf(a->light.error, sizeof a->light.error, "%s", why);
+    if (!changed) {
+        free(before);
+        return;
+    }
+    light_undo_keep(&a->light.session.undo, before, size, f, 0);
+    app_light_touch_kept(a);
+}
+
+void clip_buttons(App *a)
+{
+    static const struct { const char *label, *probe; } DO[] = { { "Cut", "light_clip_cut" }, { "Copy", "light_clip_copy" }, { "Paste", "light_clip_paste" }, { "Delete", "light_clip_delete" } };
+    for (int i = 0; i < 4; i++) {
+        if (i > 0) ImGui::SameLine();
+        ImGui::BeginDisabled(!clip_can(i));
+        if (ImGui::SmallButton(DO[i].label)) clip_do(a, i);
+        ui_probe(DO[i].probe);
+        ImGui::EndDisabled();
+    }
+}
+
+// Cmd+X, C, V, Delete (a Mac's delete key is Backspace) and Esc, while the band has the focus and nothing is typed in
+void clip_keys(App *a)
+{
+    if (!g_selecting || !g_band_keys || !ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) || ImGui::GetIO().WantTextInput) return;
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) g_has_sel = false;
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_X)) clip_do(a, CLIP_CUT);
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_C)) clip_do(a, CLIP_COPY);
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_V)) clip_do(a, CLIP_PASTE);
+    if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) || ImGui::IsKeyPressed(ImGuiKey_Backspace, false)) clip_do(a, CLIP_DELETE);
+}
+
+// the press marks from where it began to where it is
+void mark(unsigned node, int r0, int r1)
+{
+    g_has_sel = true;
+    g_sel.from = node < g_anchor_node ? node : g_anchor_node;
+    g_sel.to = node > g_anchor_node ? node : g_anchor_node;
+    g_sel.r0 = r0, g_sel.r1 = r1;
+}
+
+void frame_cells(ImDrawList *dl, ImVec2 at, float width, unsigned from, unsigned to, int r0, int r1, ImU32 colour, const char *probe)
+{
+    double left, right;
+    if (node_x(at.x, to + 1.0) <= at.x || node_x(at.x, from) >= at.x + width) return;
+    light_band_frame(node_x(at.x, from), node_x(at.x, to + 1.0), 3.0, at.x, at.x + width, &left, &right);
+    const ImVec2 a((float)left, at.y + r0 * ROW_H), b((float)right, at.y + (r1 + 1) * ROW_H);
+    dl->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1), IM_COL32(0, 0, 0, 255));
+    dl->AddRect(a, b, colour);
+    ui_probe_rect(probe, a.x, a.y, b.x - a.x, b.y - a.y);
+}
+
+// the marked stretch, and where the copy would land from its first node
+void selection(const App *a, const Cells &c, ImDrawList *dl, ImVec2 at, float width)
+{
+    if (!g_selecting || !g_has_sel || g_sel.to >= c.nodes) return;
+    frame_cells(dl, at, width, g_sel.from, g_sel.to, g_sel.r0, g_sel.r1, IM_COL32(255, 255, 255, 255), "light_selection");
+    if (g_clip.nodes == 0) return;
+    const unsigned n = light_clip_lands(&g_clip, g_sel.from, c.nodes, circuit_of(a)), end = g_sel.from + n;
+    const ImU32 landing = IM_COL32(255, 120, 200, 255);
+    if (n == 0) return;
+    frame_cells(dl, at, width, g_sel.from, (end < c.nodes ? end : c.nodes) - 1, g_clip.r0, g_clip.r1, landing, "light_landing");
+    if (end > c.nodes) frame_cells(dl, at, width, 0, end - c.nodes - 1, g_clip.r0, g_clip.r1, landing, "light_landing_wrapped");
+}
+
 // "Copy paint to...": the paint of the time on screen to the others, asking first when one is painted otherwise (the Track light panel's window)
 void copy_paint_menu(App *a)
 {
@@ -240,17 +340,24 @@ void footprint(const Cells &c, ImDrawList *dl, ImVec2 at, float width)
 }
 
 // the tools, and the settings of the one picked
-void toolbar(const App *a)
+void toolbar(App *a)
 {
     static const struct { const char *label, *probe; } TOOLS[] = { { "Lighten", "light_brush_lighten" }, { "Darken", "light_brush_darken" }, { "Flatten", "light_brush_flatten" }, { "Erase", "light_brush_erase" }, { "Smooth", "light_brush_smooth" } };
-    if (ImGui::RadioButton("Look", !g_painting_on)) g_painting_on = false;
+    if (ImGui::RadioButton("Look", !g_painting_on && !g_selecting)) g_painting_on = g_selecting = false;
     ui_probe("light_brush_look");
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Select", g_selecting)) g_selecting = true, g_painting_on = false;
+    ui_probe("light_select");
     for (int t = 0; t < 5; t++) {
         const ImGuiStyle &gap = ImGui::GetStyle();
         const float next = ImGui::GetItemRectMax().x + gap.ItemSpacing.x + ImGui::GetFrameHeight() + gap.ItemInnerSpacing.x + ImGui::CalcTextSize(TOOLS[t].label).x;
         if (next < ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x) ImGui::SameLine();   // the next one on the next line when the window is too narrow for it
-        if (ImGui::RadioButton(TOOLS[t].label, g_painting_on && g_brush.tool == t)) g_painting_on = true, g_brush.tool = t;
+        if (ImGui::RadioButton(TOOLS[t].label, g_painting_on && g_brush.tool == t)) g_painting_on = true, g_selecting = false, g_brush.tool = t;
         ui_probe(TOOLS[t].probe);
+    }
+    if (g_selecting) {
+        clip_buttons(a);
+        return;
     }
     if (!g_painting_on) {
         ImGui::AlignTextToFramePadding();
@@ -318,6 +425,14 @@ void mouse(App *a, const Cells &c, ImVec2 at, float width)
         if (ImGui::IsItemDeactivated()) finish_stroke(a);
         return;
     }
+    if (g_selecting) {
+        const unsigned n = light_band_node_at(&g_view, x, c.nodes);
+        const int row = row_at(io.MousePos.y, at.y);
+        if (ImGui::IsItemActivated() && ImGui::IsMouseDown(ImGuiMouseButton_Left)) g_anchor_node = n, g_anchor_row = row;
+        if (ImGui::IsItemActive() && ImGui::IsMouseDown(ImGuiMouseButton_Left)) mark(n, row < g_anchor_row ? row : g_anchor_row, row > g_anchor_row ? row : g_anchor_row);
+        if (ImGui::IsItemActive() && (ImGui::IsMouseDragging(ImGuiMouseButton_Right) || ImGui::IsMouseDragging(ImGuiMouseButton_Middle))) light_band_pan(&g_view, io.MouseDelta.x, c.nodes, width);
+        return;
+    }
     if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
         light_band_pan(&g_view, io.MouseDelta.x, c.nodes, width);
         g_dragged = true;
@@ -351,6 +466,7 @@ void light_band_draw(App *a)
     if (strcmp(g_view_of, a->light.session.track) != 0 || g_view_nodes != nodes) {
         snprintf(g_view_of, sizeof g_view_of, "%s", a->light.session.track);
         g_view_nodes = nodes;
+        g_has_sel = false;
         light_band_whole(&g_view, nodes, width);
     }
     light_band_fit(&g_view, nodes, width);
@@ -361,7 +477,8 @@ void light_band_draw(App *a)
                 "blue one a Brightness line, a green one a paint line. Inside a tunnel a cell shows what the game draws there, the row's light x the tunnel's Light % in its colour, between purple lines at its mouths; the Tunnels tab changes a whole tunnel or a stretch of it, and the band retouches single points on top. Not in the cells: walls %, the lamps (dots on the ruler), tones, headlights and the night's darkness. The wheel zooms, a drag moves along, "
                 "with no tool picked a click puts the photo there, and in a tunnel also opens Tunnels on its row. With one, a drag paints: Lighten and Darken give a stroke "
                 "its strength at the centre, Flatten takes the cells to a value, Erase takes the paint out, Smooth blurs the light along the road (a step, a tunnel's mouth) over the nodes the brush reaches; nodes and points are the brush's reach each way, Soft fades it to the edge. The right button moves "
-                "along while a tool is picked. The white frame is what a dab there would reach. Undo (Cmd+Z) takes the last stroke back, up to 32; Copy paint to... puts this moment's paint at the others. "
+                "along while a tool is picked. Select marks a stretch (a drag over cells, or on the ruler for every row; a click for one cell): Cut, Copy, Paste and Delete (Cmd+X, C, V, Delete) act on it, Esc drops it. Paste puts the copied values from the marked node on, over what is there, on the rows they were copied from, "
+                "shown by a pink frame; at another time of day too. Inside a tunnel the value copied is the row's own, not the one the cell shows. Delete takes the paint and the Rows values out. The white frame is what a dab there would reach. Undo (Cmd+Z) takes the last stroke back, up to 32; Copy paint to... puts this moment's paint at the others. "
                 "Save keeps the paint, Revert drops it.");
     ImGui::SameLine();
     copy_paint_menu(a);
@@ -381,7 +498,20 @@ void light_band_draw(App *a)
     ImGui::SetCursorScreenPos(at);
     ImGui::InvisibleButton("##band", ImVec2(width, LT_POINTS * ROW_H), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
     ui_probe("light_band");
+    if (ImGui::IsItemActivated()) g_band_keys = true;
     const bool over = ImGui::IsItemHovered() || ImGui::IsItemActive();
     mouse(a, c, at, width);
+    ImGui::SetCursorScreenPos(ImVec2(at.x, top.y));   // a drag on the ruler marks every row of a stretch
+    ImGui::InvisibleButton("##ruler", ImVec2(width, RULER_H));
+    ui_probe("light_ruler");
+    if (g_selecting && ImGui::IsItemActive()) {
+        const unsigned n = light_band_node_at(&g_view, ImGui::GetIO().MousePos.x - at.x, nodes);
+        if (ImGui::IsItemActivated()) g_anchor_node = n, g_band_keys = true;
+        mark(n, 0, LT_POINTS - 1);
+    }
+    ImGui::SetCursorScreenPos(ImVec2(top.x, at.y + LT_POINTS * ROW_H));
+    ImGui::Dummy(ImVec2(0, 0));
     if (g_painting_on && over) footprint(c, dl, at, width);
+    clip_keys(a);
+    selection(a, c, dl, at, width);
 }
