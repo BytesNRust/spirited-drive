@@ -376,7 +376,6 @@ static void test_the_columns_once_a_frame(void)
             CHECK(memcmp(plain, tabled, sizeof plain) != 0);
         }
     }
-    }
 }
 
 /* a covered sky turns by the same lens (it kept the 4:3 one's, and turned too fast on a wide screen) */
