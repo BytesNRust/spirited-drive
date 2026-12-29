@@ -104,7 +104,7 @@ grep -q '^  paint 90 -6[0-9] ' "$file" || fail "node 90 was not brought down tow
 grep -q '^  paint 80 ' "$file" && fail "a level stretch was painted by Smooth"
 grep -q '^  paint 100 ' "$file" && fail "a node past the drag was painted by Smooth"
 
-# Copy paint to...: Day's lines at Night; a node painted otherwise there asks first
+# Copy retouches to...: Day's paint and Rows lines at Night; one made otherwise there asks first, and the menu says so
 cp "$work/AL1.painted" "$file"
 copy="$start,ui-click:light_paint_copy,ui-click:paint_copy_Night,light-idle:600"
 studio "$copy,ui-click:save,light-idle:600" || fail "copy paint: $(tail -3 "$work/log")"
@@ -118,6 +118,16 @@ for answer in replace skip; do
     [ "$answer" = skip ] && want=100
     night | grep -q "^  paint 60 $want " || fail "copy paint, $answer: $(night | grep -m1 '^  paint 60 ')"
 done
+studio "$copy,ui-click:copy_replace,light-idle:600,ui-click:save,light-idle:600" || fail "copy paint, replace again: $(tail -3 "$work/log")"
+night | grep -q '^  rows 90 119 250 ' || fail "the Rows line did not go with the paint: $(night | head -5)"
+menu="$start,ui-click:light_paint_copy,patience:5"
+studio "$menu,ui-rect:paint_copy_has_Night" || fail "the menu does not say Night has it: $(tail -3 "$work/log")"
+sed -i.bak '/^time N/,$s/^  rows 90 119 250 /  rows 90 119 100 /' "$file"
+studio "$menu,ui-rect:paint_copy_differs_Night" || fail "the menu does not say Night differs: $(tail -3 "$work/log")"
+# Rows lines alone are retouches too; with neither the button does nothing
+cp "$work/AL1.before" "$file"
+studio "$copy,ui-click:save,light-idle:600" || fail "copy the Rows lines alone: $(tail -3 "$work/log")"
+night | grep -q '^  rows 90 119 250 ' || fail "the Rows line alone did not reach Night: $(night | head -5)"
 
 # the brush's footprint under the pointer: over node 30, ±2 nodes of the 120 on the band, one row of the eleven
 studio "$start,ui-click:light_brush_lighten,ui-hover:light_band,0.2542,patience:5,ui-rect:light_band,ui-rect:light_brush_footprint" || fail "the footprint: $(tail -3 "$work/log")"

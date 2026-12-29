@@ -6,6 +6,7 @@
 #include "ui_probe.h"
 
 extern "C" {
+#include "light_track_copy.h"
 #include "light_band.h"
 #include "light_brush.h"
 #include "light_clip.h"
@@ -300,26 +301,37 @@ void selection(const App *a, const Cells &c, ImDrawList *dl, ImVec2 at, float wi
     if (end > c.nodes) frame_cells(dl, at, width, 0, end - c.nodes - 1, g_clip.r0, g_clip.r1, landing, "light_landing_wrapped");
 }
 
-// "Copy paint to...": the paint of the time on screen to the others, asking first when one is painted otherwise (the Track light panel's window)
-void copy_paint_menu(App *a)
+// "Copy retouches to...": the paint and the Rows lines of the time on screen to the other times of this track, each marked "has it" or "differs", asking first when one is made otherwise (the Track light panel's window)
+void copy_retouches_menu(App *a)
 {
-    const bool none = light_track_count(&a->light.session.file, a->light.time, LT_PAINT) == 0;
+    const LightTrack &f = a->light.session.file;
+    const bool none = light_track_count(&f, a->light.time, LT_PAINT) + light_track_count(&f, a->light.time, LT_ROWS) == 0;
     ImGui::BeginDisabled(none);
-    if (ImGui::SmallButton("Copy paint to...")) ImGui::OpenPopup("##copypaint");
+    if (ImGui::SmallButton("Copy retouches to...")) ImGui::OpenPopup("##copyretouches");
     ui_probe("light_paint_copy");
     ImGui::EndDisabled();
-    why_disabled(none ? "Nothing painted at this moment" : nullptr);
-    if (!ImGui::BeginPopup("##copypaint")) return;
+    why_disabled(none ? "No retouches at this time of day" : nullptr);
+    if (!ImGui::BeginPopup("##copyretouches")) return;
+    LightTrackCopyPlan plan;
+    char why[LT_WHY];
+    const bool planned = light_track_copy_plan(&f, LT_COPY_RETOUCHES, a->light.time, 0, 0xfu, &plan, why, sizeof why) != 0;
     for (int t = 0; t < LT_TIMES; ++t) {
         if (t == a->light.time) continue;
         const char *name = light_ui_time_name(t);
-        if (ImGui::Selectable(name)) app_light_copy(a, LT_PAINT, 0, 1u << t, 0);
+        if (ImGui::Selectable(name, false, ImGuiSelectableFlags_None, ImVec2(120, 0))) app_light_copy(a, LT_COPY_RETOUCHES, 0, 1u << t, 0);
         char probe[32];
         snprintf(probe, sizeof probe, "paint_copy_%s", name);
         ui_probe(probe);
+        if (!planned || (plan.to[t].action != LT_COPY_SAME && plan.to[t].action != LT_COPY_CLASH)) continue;
+        ImGui::SameLine();
+        const bool same = plan.to[t].action == LT_COPY_SAME;
+        if (same) ImGui::TextDisabled("has it");
+        else ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.2f, 1.0f), "differs");
+        snprintf(probe, sizeof probe, "paint_copy_%s_%s", same ? "has" : "differs", name);
+        ui_probe(probe);
     }
     ImGui::Separator();
-    if (ImGui::Selectable("All others")) app_light_copy(a, LT_PAINT, 0, 0xfu & ~(1u << a->light.time), 0);
+    if (ImGui::Selectable("All others")) app_light_copy(a, LT_COPY_RETOUCHES, 0, 0xfu & ~(1u << a->light.time), 0);
     ui_probe("paint_copy_all");
     ImGui::EndPopup();
 }
@@ -478,10 +490,10 @@ void light_band_draw(App *a)
                 "with no tool picked a click puts the photo there, and in a tunnel also opens Tunnels on its row. With one, a drag paints: Lighten and Darken give a stroke "
                 "its strength at the centre, Flatten takes the cells to a value, Erase takes the paint out, Smooth blurs the light along the road (a step, a tunnel's mouth) over the nodes the brush reaches; nodes and points are the brush's reach each way, Soft fades it to the edge. The right button moves "
                 "along while a tool is picked. Select marks a stretch (a drag over cells, or on the ruler for every row; a click for one cell): Cut, Copy, Paste and Delete (Cmd+X, C, V, Delete) act on it, Esc drops it. Paste puts the copied values from the marked node on, over what is there, on the rows they were copied from, "
-                "shown by a pink frame; at another time of day too. Inside a tunnel the value copied is the row's own, not the one the cell shows. Delete takes the paint and the Rows values out. The white frame is what a dab there would reach. Undo (Cmd+Z) takes the last stroke back, up to 32; Copy paint to... puts this moment's paint at the others. "
+                "shown by a pink frame; at another time of day too. Inside a tunnel the value copied is the row's own, not the one the cell shows. Delete takes the paint and the Rows values out. The white frame is what a dab there would reach. Undo (Cmd+Z) takes the last stroke back, up to 32; Copy retouches to... puts this time of day's paint and Rows values at this track's other times; Copy to... in the Track light panel takes single lines, also to other tracks. "
                 "Save keeps the paint, Revert drops it.");
     ImGui::SameLine();
-    copy_paint_menu(a);
+    copy_retouches_menu(a);
 
     toolbar(a);
 
