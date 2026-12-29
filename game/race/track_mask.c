@@ -18,6 +18,7 @@ typedef struct {
     const TrackTexture *texture;
     uint8_t *mask;   /* NULL when not kept (a rally's road) */
     uint8_t *lit;    /* NULL when nothing is green */
+    uint8_t *colour;  /* RGBA, the lit texels' colour at night (NAME_color.png); NULL when the mask has none */
 } Entry;
 
 static Entry masks[MAX_MASKS];
@@ -48,8 +49,35 @@ static int parse_marks(const uint8_t *png, size_t len, int width, int height, ui
 int track_mask_parse(const uint8_t *png, size_t len, int width, int height, uint8_t *out) { return parse_marks(png, len, width, height, out, NULL, NULL); }
 int track_mask_parse_lit(const uint8_t *png, size_t len, int width, int height, uint8_t *out, uint8_t *lit) { return parse_marks(png, len, width, height, out, NULL, lit); }
 
+/* `mask_path`'s colour file (NAME_color.png beside NAME.png) over a width x height texture: malloc'd RGBA, NULL when there is none */
+static uint8_t *load_colour(const char *mask_path, int width, int height)
+{
+    char path[DATA_PATH_MAX + 8];
+    snprintf(path, sizeof path, "%.*s_color.png", (int)strlen(mask_path) - 4, mask_path);
+    if (!data_path_exists(path)) return NULL;
+    size_t size = 0;
+    uint8_t *file = platform_read_file(path, &size);
+    PngImage img;
+    if (file == NULL || png_read(file, size, &img) != PNG_OK) {
+        platform_free_file(file);
+        port_log("track mask: cannot read %s\n", path);
+        return NULL;
+    }
+    platform_free_file(file);
+    uint8_t *out = malloc((size_t)width * (size_t)height * 4);
+    for (int y = 0; out != NULL && y < height; y++)
+        for (int x = 0; x < width; x++) {
+            const size_t at = (size_t)y * img.height / (size_t)height * img.width + (size_t)x * img.width / (size_t)width;
+            uint8_t *const to = out + ((size_t)y * (size_t)width + (size_t)x) * 4;
+            if (img.indexed) memcpy(to, img.palette + 3 * img.pixels[at], 3), to[3] = 255;
+            else memcpy(to, img.pixels + 4 * at, 4);
+        }
+    png_free(img.pixels);
+    return out;
+}
+
 /* the mask file's reflective mask; with `lamp` not NULL its yellow marks and with `lit` not NULL its green ones (each a malloc'd width x height of 0 / 1, set when a file is found) */
-static uint8_t *load_marks(const char *track, const char *name, int width, int height, uint8_t **lamp, uint8_t **lit)
+static uint8_t *load_marks(const char *track, const char *name, int width, int height, uint8_t **lamp, uint8_t **lit, uint8_t **colour)
 {
     if (track == NULL || name == NULL || width <= 0 || height <= 0) return NULL;
     const char *env = getenv("TNFS_TRACK_MASKS");
@@ -79,6 +107,7 @@ static uint8_t *load_marks(const char *track, const char *name, int width, int h
             else port_log_detail("track mask: %s\n", path);   /* the port's own data: a detail */
             if (lamp != NULL) *lamp = marks;
             if (lit != NULL) *lit = green;
+            if (colour != NULL && green != NULL && memchr(green, 1, (size_t)width * (size_t)height) != NULL) *colour = load_colour(path, width, height);
             return mask;
         }
         port_log("track mask: cannot read %s: not a %dx%d mask PNG\n", path, width, height);   /* there, but not a mask: said, then the next folder */
@@ -89,7 +118,7 @@ static uint8_t *load_marks(const char *track, const char *name, int width, int h
     return NULL;
 }
 
-uint8_t *track_mask_load(const char *track, const char *name, int width, int height) { return load_marks(track, name, width, height, NULL, NULL); }
+uint8_t *track_mask_load(const char *track, const char *name, int width, int height) { return load_marks(track, name, width, height, NULL, NULL, NULL); }
 
 /* port (the lamps' marks): the lamps the yellow of the last track's slot masks name, one for each slot that has any */
 static TunnelLampTexture marked[MAX_MARKED];
@@ -169,19 +198,19 @@ void track_lamp_marks_refresh(void)
 static void keep(const char *track, const char *name, const TrackTexture *t, int slot, int reflective)
 {
     if (!t->present || t->bitmap.width <= 0 || t->bitmap.height <= 0) return;
-    uint8_t *lamp = NULL, *lit = NULL;
-    uint8_t *mask = load_marks(track, name, t->bitmap.width, t->bitmap.height, slot >= 0 ? &lamp : NULL, &lit);
+    uint8_t *lamp = NULL, *lit = NULL, *colour = NULL;
+    uint8_t *mask = load_marks(track, name, t->bitmap.width, t->bitmap.height, slot >= 0 ? &lamp : NULL, &lit, &colour);
     const size_t n = (size_t)t->bitmap.width * (size_t)t->bitmap.height;
     if (lit != NULL && memchr(lit, 1, n) == NULL) free(lit), lit = NULL;
     if (mask != NULL && !reflective) free(mask), mask = NULL;
-    if ((mask != NULL || lit != NULL) && mask_count < MAX_MASKS) masks[mask_count++] = (Entry){ t, mask, lit };
-    else free(mask), free(lit);
+    if ((mask != NULL || lit != NULL) && mask_count < MAX_MASKS) masks[mask_count++] = (Entry){ t, mask, lit, colour };
+    else free(mask), free(lit), free(colour);
     if (lamp != NULL) mark_lamp(slot, t, lamp);   /* it keeps the yellow */
 }
 
 int track_masks_set_race(const char *track, const TrackArt *art, int rally)
 {
-    for (int i = 0; i < mask_count; i++) free(masks[i].mask), free(masks[i].lit);
+    for (int i = 0; i < mask_count; i++) free(masks[i].mask), free(masks[i].lit), free(masks[i].colour);
     mask_count = 0;
     drop_marks();
     if (track == NULL || art == NULL) return 0;
@@ -213,6 +242,13 @@ const uint8_t *track_lit_for(const TrackTexture *t)
 {
     for (int i = 0; t != NULL && i < mask_count; i++)
         if (masks[i].texture == t) return masks[i].lit;
+    return NULL;
+}
+
+const uint8_t *track_lit_colour_for(const TrackTexture *t)
+{
+    for (int i = 0; t != NULL && i < mask_count; i++)
+        if (masks[i].texture == t) return masks[i].colour;
     return NULL;
 }
 
