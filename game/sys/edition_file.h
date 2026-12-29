@@ -15,7 +15,15 @@ int edition_active(Edition *out);
 /* edition_active's edition in `buf`, or NULL for the standard edition (and for one that cannot be used) */
 const Edition *edition_in_use(Edition *buf);
 
-/* editions/<id>.ini into `out`: 1; 0 with the reason in `why` (its file missing, or edition_parse's) */
+/* port (BYTES-685): Editions and tournaments as mods. Off unless the build shows the Manager's content pages (TNFS_CONTENT_PAGES): none
+ * installs and none is read from mods/. */
+void edition_mods_set(int on);
+int edition_mods_on(void);
+/* 1 when, switched on, mods/<id>/ is an installed mod of `type` (MOD_TYPE_EDITION or MOD_TYPE_TOURNAMENT): its edition.ini or tournament.ini's
+ * path, under the player's folder, into `rel` (NULL: not wanted) */
+int edition_mod_recipe(const char *id, int type, char *rel, size_t cap);
+
+/* editions/<id>.ini, else an installed Edition mod's, into `out`: 1; 0 with the reason in `why` (its file missing, or edition_parse's) */
 int edition_load(const char *id, Edition *out, char *why, size_t why_cap);
 
 /* 1 when `e` keeps a car and a track that are there (edition_car_present, edition_track_present); 0 with the reason in `why` */

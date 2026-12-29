@@ -45,7 +45,7 @@ void edition_store_new_id(const char *name, char out[EDITION_ID_MAX + 1])
     stem[n] = '\0';
     if (!edition_id_ok(stem)) snprintf(stem, sizeof stem, "edition");
     snprintf(out, EDITION_ID_MAX + 1, "%s", stem);
-    for (int k = 2; there(out) && k < 100; k++) snprintf(out, EDITION_ID_MAX + 1, "%s-%d", stem, k);
+    for (int k = 2; (there(out) || edition_mod_recipe(out, MOD_TYPE_EDITION, NULL, 0)) && k < 100; k++) snprintf(out, EDITION_ID_MAX + 1, "%s-%d", stem, k);
 }
 
 /* the text written whole beside the file, then put in its place */
@@ -69,6 +69,10 @@ int edition_store_save(const char *id, const Edition *e, char *why, size_t why_c
 {
     if (id == NULL || !edition_id_ok(id)) {
         say(why, why_cap, "That is not an edition's id");
+        return 0;
+    }
+    if (!there(id) && edition_mod_recipe(id, MOD_TYPE_EDITION, NULL, 0)) {   /* port (BYTES-685): a copy of its id would hide the mod's updates */
+        say(why, why_cap, "That edition comes from a mod: duplicate it to change it");
         return 0;
     }
     if (!edition_name_ok(e->name, why, why_cap)) return 0;

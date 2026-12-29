@@ -1,14 +1,16 @@
 /* port: see tournament_file.h. */
 #include "game/sys/tournament_file.h"
 
+#include "formats/mod_ini.h"
 #include "formats/stock_content.h"
 #include "game/platform/platform.h"
+#include "game/sys/edition_file.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { CARS = 8, CIRCUIT = 3, VEGAS = 8, HIDDEN = 9, SHORT_FIRST = 4, SHORT_LAPS = 6, LONG_LAPS = 8, REL_MAX = MOD_INI_ID_MAX + 32 };
+enum { CARS = 8, CIRCUIT = 3, VEGAS = 8, HIDDEN = 9, SHORT_FIRST = 4, SHORT_LAPS = 6, LONG_LAPS = 8, REL_MAX = MOD_INI_ID_MAX + 48 };
 
 /* the game's own, written as a player's file is */
 static const struct {
@@ -42,6 +44,8 @@ int tournament_load(const char *id, TournamentIni *out, char *why, size_t why_ca
     snprintf(rel, sizeof rel, "tournaments/%s.ini", id);
     size_t size = 0;
     uint8_t *data = platform_user_read_file_at(rel, &size);
+    char mod[REL_MAX];
+    if (data == NULL && edition_mod_recipe(id, MOD_TYPE_TOURNAMENT, mod, sizeof mod)) data = platform_user_read_file_at(mod, &size);
     if (data == NULL) return snprintf(why, why_cap, "%s is not there", rel), 0;
     const int ok = tournament_ini_parse(data, size, out, why, why_cap);
     platform_free_file(data);
@@ -58,6 +62,15 @@ int tournament_list(char ids[][MOD_INI_ID_MAX + 1], int cap)
     if (!platform_user_dir(dir, sizeof dir) || strlen(dir) + sizeof "tournaments" >= sizeof dir) return n;
     strcat(dir, "tournaments");
     const int first = n;
+    int mods = 0;
+    char **installed = edition_mods_on() ? platform_user_list_dirs("mods", &mods) : NULL;
+    for (int i = 0; i < mods && n < cap; i++) {   /* port (BYTES-685): the installed tournament mods, one hidden by the player's file once */
+        char rel[REL_MAX];
+        if (own_of(installed[i]) >= 0 || !edition_mod_recipe(installed[i], MOD_TYPE_TOURNAMENT, NULL, 0)) continue;
+        snprintf(rel, sizeof rel, "tournaments/%s.ini", installed[i]);
+        if (!platform_user_exists(rel)) strcpy(ids[n++], installed[i]);
+    }
+    platform_free_names(installed);
     int count = 0;
     char **names = platform_list_files(dir, "*.ini", &count);
     for (int i = 0; i < count && n < cap; i++) {

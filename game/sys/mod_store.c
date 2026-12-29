@@ -9,6 +9,7 @@
 #include "game/sys/car_pieces.h"
 #include "game/sys/data_folder.h"
 #include "game/sys/edition_file.h"
+#include "game/sys/tournament_file.h"
 #include "game/sys/mod_set.h"
 #include "game/sys/piece_print.h"
 #include "game/sys/port_log.h"
@@ -256,7 +257,7 @@ static uint8_t *cd_read(void *ctx, const char *path, size_t *size)
 /* port (BYTES-685): an Edition or a tournament as a mod is checked (mod_check.h) but no player can install one yet: 0 with `why` */
 static int installable(int type, char *why, size_t cap)
 {
-    if (type != MOD_TYPE_EDITION && type != MOD_TYPE_TOURNAMENT) return 1;
+    if ((type != MOD_TYPE_EDITION && type != MOD_TYPE_TOURNAMENT) || edition_mods_on()) return 1;
     return refuse(why, cap, "this version of the game does not install editions or tournaments as mods yet");
 }
 
@@ -330,6 +331,40 @@ static int hold_mods(DataFolderLock **lock, char *why, size_t cap)
     return *lock != NULL ? 1 : refuse(why, cap, "another window of the game or the Manager is changing the mods: try again when it ends");
 }
 
+/* port (BYTES-685): an Edition or tournament mod goes in only over no file of the player's of its id, and with everything it needs there */
+static int player_has_it(const ModInfo *m, char *why, size_t cap)
+{
+    if (m->type != MOD_TYPE_EDITION && m->type != MOD_TYPE_TOURNAMENT) return 0;
+    const int edition = m->type == MOD_TYPE_EDITION;
+    char rel[REL_MAX];
+    snprintf(rel, sizeof rel, "%s/%s.ini", edition ? "editions" : "tournaments", m->id);
+    if (!platform_user_exists(rel) && (edition || !tournament_is_ours(m->id))) return 0;
+    refuse(why, cap, "there is already %s called %s", edition ? "an edition" : "a tournament", m->id);
+    return 1;
+}
+
+static int needs_met(const char *folder, char *why, size_t cap)
+{
+    char path[REL_MAX];
+    snprintf(path, sizeof path, "%s/mod.ini", folder);
+    size_t size = 0;
+    uint8_t *text = platform_user_read_file_at(path, &size);
+    static ModNeeds needs;
+    if (text == NULL) return refuse(why, cap, "what it needs cannot be read");
+    mod_ini_needs(text, size, &needs);
+    platform_free_file(text);
+    char missing[120] = "";
+    for (int i = 0; i < needs.count; i++) {
+        char rel[REL_MAX];
+        snprintf(rel, sizeof rel, "mods/%s", needs.id[i]);
+        ModInfo card;
+        if (card_at(rel, &card) && strcmp(card.id, needs.id[i]) == 0) continue;
+        const size_t at = strlen(missing);
+        snprintf(missing + at, sizeof missing - at, "%s%s", at > 0 ? ", " : "", needs.id[i]);
+    }
+    return missing[0] == '\0' ? 1 : refuse(why, cap, "install what it needs first: %s", missing);
+}
+
 /* mod_store_install_outcome with the zip checked and the mods held */
 static int install_checked(const uint8_t *zip, size_t size, const ModCheck *c, ModInfo *info_out, char *old_out, size_t old_cap, ModStoreOutcome *outcome, char *why,
                            size_t why_cap)
@@ -337,11 +372,13 @@ static int install_checked(const uint8_t *zip, size_t size, const ModCheck *c, M
     ModInfo installed;
     int has_card = 0;
     ModInstallPlan p = { 0 };
+    if (player_has_it(&c->info, why, why_cap)) return 0;
     int ok = plan_for(c, &installed, &has_card, &p, why, why_cap);
     const int planned = ok;   /* only a plan made names a staging folder to clean */
     if (ok && (!platform_user_mkdirs("mods/.staging") || !platform_user_remove_tree(p.staging)))   /* one left by a run that stopped */
         ok = refuse(why, why_cap, "the folder mods/.staging cannot be made ready");
     ok = ok && unpack(zip, size, c, p.staging, why, why_cap);
+    if (ok && (c->info.type == MOD_TYPE_EDITION || c->info.type == MOD_TYPE_TOURNAMENT)) ok = needs_met(p.staging, why, why_cap);
     const int changed = ok && p.kind == MOD_INSTALL_SAME && !same_files(c, p.staging, p.target);   /* before the folder is moved away */
     const int update = ok && p.backup[0] != '\0';
     uint8_t before[PIECE_PRINT_SIZE] = { 0 };

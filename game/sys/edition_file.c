@@ -12,7 +12,32 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { TRACK_HIDDEN = 9, REL_MAX = EDITION_ID_MAX + 32 };
+enum { TRACK_HIDDEN = 9, REL_MAX = EDITION_ID_MAX + 40 };
+
+#ifdef TNFS_EDITION_MODS
+static int mods_on = 1;
+#else
+static int mods_on = 0;
+#endif
+
+void edition_mods_set(int on) { mods_on = on; }
+int edition_mods_on(void) { return mods_on; }
+
+int edition_mod_recipe(const char *id, int type, char *rel, size_t cap)
+{
+    if (!mods_on || id == NULL || !mod_ini_id_ok(id)) return 0;
+    char card[REL_MAX];
+    snprintf(card, sizeof card, "mods/%s/mod.ini", id);
+    size_t size = 0;
+    uint8_t *data = platform_user_read_file_at(card, &size);
+    if (data == NULL) return 0;
+    ModInfo info;
+    char why[160];
+    const int is = mod_ini_parse(data, size, &info, why, sizeof why) && info.type == type && strcmp(info.id, id) == 0;
+    platform_free_file(data);
+    if (is && rel != NULL) snprintf(rel, cap, "mods/%s/%s.ini", id, type == MOD_TYPE_EDITION ? "edition" : "tournament");
+    return is;
+}
 
 int edition_load(const char *id, Edition *out, char *why, size_t why_cap)
 {
@@ -22,6 +47,8 @@ int edition_load(const char *id, Edition *out, char *why, size_t why_cap)
     snprintf(rel, sizeof rel, "editions/%s.ini", id);
     size_t size = 0;
     uint8_t *data = platform_user_read_file_at(rel, &size);
+    char mod[REL_MAX];
+    if (data == NULL && edition_mod_recipe(id, MOD_TYPE_EDITION, mod, sizeof mod)) data = platform_user_read_file_at(mod, &size);
     if (data == NULL) return snprintf(why, why_cap, "%s is not there", rel), 0;
     const int ok = edition_parse(data, size, out, why, why_cap);
     platform_free_file(data);
