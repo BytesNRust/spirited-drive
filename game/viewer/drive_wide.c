@@ -826,10 +826,10 @@ void drive_wide_compose(const RaceState *race, const uint8_t *frame)
         frame = empty;
         w.mirror_on = 0;
     }
-    w.hide_top = !w.police && drive_hud_top_hidden(&drive_hud), w.hide_tach = !w.police && !w.in_car && drive_hud_tach_hidden(&drive_hud);
+    w.hide_top = !w.police && (drive_hud_top_hidden(&drive_hud) || drive_wide_no_hud()), w.hide_tach = !w.police && !w.in_car && drive_hud_tach_hidden(&drive_hud);
     drive_light_world_rect(drive_wide.width * drive_wide.scale, 0, 0, 0, 0);
     LayerPiece pieces[12];
-    w.lights = !w.police && hud_start_lights_drawn(&drive_hud.hud, race->tick);
+    w.lights = !w.police && !drive_wide_no_hud() && hud_start_lights_drawn(&drive_hud.hud, race->tick);
     /* 004f9b3c: off, the 640's map box holds the dash, and for a moment the gear gate (0041f5bc's state not 0). The box
      * is a piece at its size and anchor with the map, or with the gate; with neither it is the continuous dash. */
     w.map_on = drive_hud.map_shown != 0;
