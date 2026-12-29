@@ -621,6 +621,42 @@ static void test_the_bolts_differ(void)
     CHECK(narrow > drawn / 10 && wide > drawn / 10);
 }
 
+/* the trunk's thickness on a shot `height` rows tall: the thinnest run of the bolt's colour through its foot on the horizon's row, over the strikes that
+ * reach it and whose thunder comes after `lo`..`hi` ticks */
+static int trunk_at_the_foot(int height, int lo, int hi)
+{
+    enum { WIDE = 1024, TALL = 1440 };
+    static uint32_t out[TALL][WIDE];
+    GenSkyShot shot;
+    storm_shot(&shot);
+    shot.width = WIDE, shot.height = height, shot.line = height - 60, shot.focal = (float)WIDE * 0.714f;
+    int thinnest = WIDE, strikes = 0;
+    for (uint32_t strike = 1000; strike < 9000 && strikes < 40; strike++) {
+        const int delay = weather_thunder_delay(strike);
+        if (delay < lo || delay > hi) continue;
+        const GenSkyBolt bolt = { strike, GROWN, 15, 0.0f };
+        uint32_t *const row = out[shot.line];
+        memset(row, 0, sizeof out[0]);
+        gen_sky_bolt(&shot, &bolt, &out[0][0], shot.line, shot.line + 1);
+        if ((row[WIDE / 2] & 0xffffffu) != BOLT) continue;
+        int left = WIDE / 2, right = WIDE / 2;
+        while (left > 0 && (row[left - 1] & 0xffffffu) == BOLT) left--;
+        while (right < WIDE - 1 && (row[right + 1] & 0xffffffu) == BOLT) right++;
+        strikes++;
+        thinnest = right - left + 1 < thinnest ? right - left + 1 : thinnest;
+    }
+    CHECK(strikes > 5);
+    return thinnest;
+}
+
+/* finer from Render Scale 2x up: at 2x a near trunk is 3 pixels and a far one 1, at 3x 4 and 2; 1x keeps its 4 and 2 */
+static void test_the_bolts_are_thin_over_1x(void)
+{
+    CHECK(trunk_at_the_foot(480, 30, 90) == 4 && trunk_at_the_foot(480, 200, 240) == 2);
+    CHECK(trunk_at_the_foot(960, 30, 90) == 3 && trunk_at_the_foot(960, 200, 240) == 1);
+    CHECK(trunk_at_the_foot(1440, 30, 90) == 4 && trunk_at_the_foot(1440, 200, 240) == 2);
+}
+
 static void test_the_strikes_are_mostly_ahead_and_some_only_glow(void)
 {
     static uint32_t out[H][W];
@@ -752,6 +788,7 @@ int main(void)
     test_a_bolt_falls_to_the_horizon();
     test_a_bolt_keeps_to_the_compass();
     test_a_near_bolt_is_larger();
+    test_the_bolts_are_thin_over_1x();
     test_a_bolt_grows();
     test_the_bolts_differ();
     test_the_strikes_are_mostly_ahead_and_some_only_glow();
