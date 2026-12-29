@@ -50,7 +50,8 @@ static int project_same(const Project *a, const Project *b)
            && strcmp(a->road, b->road) == 0 && strcmp(a->traits_from, b->traits_from) == 0 && strcmp(a->times, b->times) == 0 && strcmp(a->length, b->length) == 0
            && strcmp(a->laps, b->laps) == 0 && strcmp(a->traffic, b->traffic) == 0 && strcmp(a->police, b->police) == 0 && strcmp(a->ground, b->ground) == 0
            && strcmp(a->sound_gravel, b->sound_gravel) == 0 && strcmp(a->sound_water, b->sound_water) == 0 && strcmp(a->rally_dust, b->rally_dust) == 0 && strcmp(a->police_car, b->police_car) == 0
-           && strcmp(a->start, b->start) == 0 && strcmp(a->run_off, b->run_off) == 0 && strcmp(a->splits, b->splits) == 0;
+           && strcmp(a->start, b->start) == 0 && strcmp(a->run_off, b->run_off) == 0 && strcmp(a->splits, b->splits) == 0
+           && strcmp(a->models_removed, b->models_removed) == 0;
 }
 
 static int item_same(const TrackSceneryItem *a, const TrackSceneryItem *b)
@@ -227,6 +228,7 @@ static void describe(const Project *bp, const Trace *bt, const Project *ap, cons
     } else if (!scenery_same(bt, at)) snprintf(out, cap, "Change an object");
     else if (strcmp(bp->name, ap->name) != 0) snprintf(out, cap, "Rename the project");
     else if (strcmp(bp->edge, ap->edge) != 0) snprintf(out, cap, "Change the off-road ground");
+    else if (strcmp(bp->models_removed, ap->models_removed) != 0) snprintf(out, cap, "%s a 3D model", project_models_removed(ap) > project_models_removed(bp) ? "Take out" : "Bring back");
     else snprintf(out, cap, "Change project settings");
 }
 

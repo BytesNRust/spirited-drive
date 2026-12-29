@@ -49,7 +49,13 @@ typedef struct {
     /* port (P12): mod.ini's keys of the same names ("" not given): where a stage's grid stands and how much road follows its finish, in road points (a circuit's card
      * says neither), and the four split points, "20,40,60,80" */
     char start[8], run_off[8], splits[16];
+    char models_removed[17];   /* project.ini's models_removed=: the own 3D models taken out, a bit each in hex ("" none). Their files stay, for Undo */
 } Project;
+
+/* model `k` (from 0, the order they were added) taken out */
+uint64_t project_models_removed(const Project *p);
+int project_model_removed(const Project *p, int k);
+void project_model_set_removed(Project *p, int k, int removed);
 
 /* the engine's six verge words, in its order (core/formats/track_piece.c): project.ini's edge= is one of them, grass when it is not there */
 extern const char *const PROJECT_EDGES[];

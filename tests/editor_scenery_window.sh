@@ -122,5 +122,11 @@ PY
 [ -f "$work/p/stage1/objects/00.pair" ] || fail "the model is not kept in the project: $(cat "$work/log")"
 grep -q '"picture": 64' "$work/p/trace.json" || fail "the model was not placed: $(cat "$work/p/trace.json")"
 grep -q '^build: built ' "$work/log" || fail "Build of a track with a model: $(cat "$work/log")"
+# a second one added and taken out again with its button: project.ini says so; Undo brings it back
+add="$step,ui-click:scenery_model,ui-text:wall/wall.obj,patience:5,ui-click:scenery_add_model,patience:5,ui-click:scenery_remove_model,patience:5"
+(cd "$work" && "$editor" p --user u --window 1280x800 --frames 150 --steps "$add,save" --shot taken.png) >"$work/log" 2>&1 || fail "Take out: $(cat "$work/log")"
+grep -q '^models_removed=2$' "$work/p/project.ini" || fail "the model was not taken out: $(cat "$work/p/project.ini" "$work/log")"
+(cd "$work" && "$editor" p --user u --window 1280x800 --frames 150 --steps "$add,undo,patience:5,save" --shot back.png) >"$work/log" 2>&1 || fail "Undo of Take out: $(cat "$work/log")"
+[ -f "$work/p/stage1/objects/02.pair" ] && grep -q '^models_removed=2$' "$work/p/project.ini" || fail "Undo did not bring the model back: $(cat "$work/p/project.ini" "$work/log")"
 
 exit "$failures"

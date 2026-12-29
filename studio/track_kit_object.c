@@ -50,11 +50,12 @@ static int append(uint8_t **fam, size_t *len, const uint8_t *pair, size_t pair_l
     return 1;
 }
 
-/* the stage's first `n` objects (all of them when it has fewer) appended */
-static int append_first(const char *kit, int stage, int n, uint8_t **fam, size_t *len, ExchangeError *err)
+/* the stage's first `n` objects (all of them when it has fewer) appended, but those of the bits in `skip` */
+static int append_first(const char *kit, int stage, int n, uint64_t skip, uint8_t **fam, size_t *len, ExchangeError *err)
 {
     char rel[64], path[PATH_MAX];
     for (int k = 0; k < n; k++) {
+        if (k < 64 && (skip >> k & 1) != 0) continue;
         object_rel(rel, sizeof rel, stage, k);
         if (!fsio_find_ci(kit, rel, path, sizeof path)) return 1;
         size_t size = 0;
@@ -68,7 +69,12 @@ static int append_first(const char *kit, int stage, int n, uint8_t **fam, size_t
 
 int track_kit_objects_into(const char *kit, int stage, uint8_t **fam, size_t *len, ExchangeError *err)
 {
-    return append_first(kit, stage, INT_MAX, fam, len, err);
+    return append_first(kit, stage, INT_MAX, 0, fam, len, err);
+}
+
+int track_kit_objects_but(const char *kit, int stage, uint64_t skip, uint8_t **fam, size_t *len, ExchangeError *err)
+{
+    return append_first(kit, stage, INT_MAX, skip, fam, len, err);
 }
 
 /* the stage's objects a descriptor shows, and those before them: the last ones an Undo left with no descriptor are replaced by the next */
@@ -136,7 +142,7 @@ static int fits_the_art(const char *kit, int stage, const Tri *tri, const uint8_
         else if (seen && objects.count != *base_count) ok = (exchange_fail(err, "the art files of the stage hold different numbers of objects (%s)", rel), 0);
         else *base_count = objects.count, seen = 1;
         if (ok) *kept = shown_count(kit, stage, tri, *base_count);
-        ok = ok && append_first(kit, stage, *kept, &fam, &len, err) && append(&fam, &len, pair, pair_len, part->kit, err);
+        ok = ok && append_first(kit, stage, *kept, 0, &fam, &len, err) && append(&fam, &len, pair, pair_len, part->kit, err);
         free(fam);
         if (!ok) return 0;
     }

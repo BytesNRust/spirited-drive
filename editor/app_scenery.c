@@ -145,7 +145,7 @@ int app_scenery_models(App *a)
 
 int app_scenery_has_picture(App *a, int picture)
 {
-    if (picture >= TRACK_SCENERY_BITMAPS_MAX) return picture - TRACK_SCENERY_BITMAPS_MAX < app_scenery_models(a);
+    if (picture >= TRACK_SCENERY_BITMAPS_MAX) return picture - TRACK_SCENERY_BITMAPS_MAX < app_scenery_models(a) && !project_model_removed(&a->project, picture - TRACK_SCENERY_BITMAPS_MAX);
     return picture >= 0 && picture < app_scenery_pictures(a);
 }
 
@@ -158,5 +158,20 @@ int app_scenery_add_model(App *a)
     app_track_pictures_changed(a);
     a->scenery_picture = picture;
     snprintf(a->status, sizeof a->status, "Model %d added: place it like a picture", picture - TRACK_SCENERY_BITMAPS_MAX + 1);
+    return 1;
+}
+
+int app_scenery_remove_model(App *a, int picture)
+{
+    if (picture < TRACK_SCENERY_BITMAPS_MAX || !app_scenery_has_picture(a, picture)) return 0;
+    const int number = picture - TRACK_SCENERY_BITMAPS_MAX + 1;
+    for (int i = 0; i < a->trace.scenery_count; ++i)
+        if (a->trace.scenery[i].picture == picture)
+            return snprintf(a->status, sizeof a->status, "object %d shows model %d: remove it first", i + 1, number), 0;
+    project_model_set_removed(&a->project, number - 1, 1);
+    app_track_pictures_changed(a);
+    a->scenery_picture = 0;
+    a->dirty = 1;
+    snprintf(a->status, sizeof a->status, "Model %d taken out: Undo brings it back", number);
     return 1;
 }

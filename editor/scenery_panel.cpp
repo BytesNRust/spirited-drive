@@ -105,7 +105,8 @@ bool picture_combo(SDL_Renderer *ren, App *a, const char *id, int *picture)
     bool changed = false;
     if (ImGui::BeginCombo(id, label, ImGuiComboFlags_HeightLargest)) {   // every picture in sight
         for (int i = 0; i < count && i < TRACK_SCENERY_BITMAPS_MAX; ++i) changed |= picture_row(ren, a, i, picture);
-        for (int i = 0; i < models; ++i) changed |= picture_row(ren, a, TRACK_SCENERY_BITMAPS_MAX + i, picture);
+        for (int i = 0; i < models; ++i)
+            if (app_scenery_has_picture(a, TRACK_SCENERY_BITMAPS_MAX + i)) changed |= picture_row(ren, a, TRACK_SCENERY_BITMAPS_MAX + i, picture);
         ImGui::EndCombo();
     }
     return changed;
@@ -170,6 +171,11 @@ void add_model(App *a)
     if (ImGui::Button("Add the model")) app_scenery_add_model(a);
     ui_probe("scenery_add_model");
     ImGui::EndDisabled();
+    if (a->scenery_picture >= TRACK_SCENERY_BITMAPS_MAX) {   // the model chosen above
+        ImGui::SameLine();
+        if (ImGui::Button("Take out")) app_scenery_remove_model(a, a->scenery_picture);
+        ui_probe("scenery_remove_model");
+    }
     ImGui::SameLine();
     help_marker("An OBJ file, its MTL and PNG pictures beside it, in metres, up to 1000 polygons and 200 m across. A track takes 64 3D models.");
 }

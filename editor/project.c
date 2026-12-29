@@ -6,6 +6,7 @@
 #include "formats/track_piece.h"
 #include "formats/sha256.h"
 
+#include <inttypes.h>
 #include <ctype.h>
 #include <errno.h>
 #include <math.h>
@@ -141,6 +142,18 @@ static int number_in(const char *value, long min, long max)
     return value[0] >= '0' && value[0] <= '9' && *end == '\0' && n >= min && n <= max;
 }
 
+uint64_t project_models_removed(const Project *p) { return strtoull(p->models_removed, NULL, 16); }
+
+int project_model_removed(const Project *p, int k) { return k >= 0 && k < 64 && (project_models_removed(p) >> k & 1) != 0; }
+
+void project_model_set_removed(Project *p, int k, int removed)
+{
+    if (k < 0 || k >= 64) return;
+    const uint64_t bit = (uint64_t)1 << k, mask = removed ? project_models_removed(p) | bit : project_models_removed(p) & ~bit;
+    if (mask == 0) p->models_removed[0] = '\0';
+    else snprintf(p->models_removed, sizeof p->models_removed, "%" PRIx64, mask);
+}
+
 /* four percentages from 1 to 99, each above the one before: track_piece.c's splits= */
 static int splits_ok(const char *value)
 {
@@ -169,6 +182,7 @@ static int gameplay_ok(const char *key, const char *value, char *why, size_t why
         takes = value[0] == '\0' || strcmp(value, "verge") == 0 || strcmp(value, "dirt") == 0 || strcmp(value, "sand") == 0 || strcmp(value, "grass") == 0 ? NULL : "verge, dirt, sand or grass";
     else if (strcmp(key, "start") == 0) takes = value[0] == '\0' || number_in(value, RACE_GRID_FRONT, TRACK_PIECE_POINT_MAX) ? NULL : "a point from 32 to 2000";
     else if (strcmp(key, "run_off") == 0) takes = value[0] == '\0' || number_in(value, TRACK_PIECE_RUN_OFF_MIN, TRACK_PIECE_POINT_MAX) ? NULL : "a number of points from 60 to 2000";
+    else if (strcmp(key, "models_removed") == 0) takes = strspn(value, "0123456789abcdef") == strlen(value) && strlen(value) <= 16 ? NULL : "up to 16 hex digits";
     else if (strcmp(key, "splits") == 0) takes = value[0] == '\0' || splits_ok(value) ? NULL : "four rising percentages from 1 to 99 (20,40,60,80)";
     else if (strcmp(key, "times") == 0) takes = times_ok(value) ? NULL : "some of dawn, day, dusk and night, each once";
     else if (strcmp(key, "length") == 0) takes = strlen(value) <= MOD_INI_FIGURE_MAX && strpbrk(value, "\r\n") == NULL ? NULL : "one line of up to 16 bytes";
@@ -227,7 +241,8 @@ int project_parse_ini(const char *text, Project *p, char *why, size_t why_cap)
            parse_gameplay(text, "rally_dust", "", p->rally_dust, sizeof p->rally_dust, why, why_cap) &&
            parse_gameplay(text, "start", "", p->start, sizeof p->start, why, why_cap) &&
            parse_gameplay(text, "run_off", "", p->run_off, sizeof p->run_off, why, why_cap) &&
-           parse_gameplay(text, "splits", "", p->splits, sizeof p->splits, why, why_cap);
+           parse_gameplay(text, "splits", "", p->splits, sizeof p->splits, why, why_cap) &&
+           parse_gameplay(text, "models_removed", "", p->models_removed, sizeof p->models_removed, why, why_cap);
 }
 
 /* `text` into `path` through a temporary file, then renamed: a write that fails leaves the old file as it was, not a short one */
