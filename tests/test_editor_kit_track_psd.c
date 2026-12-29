@@ -4,6 +4,8 @@
 #include "studio/fsio.h"
 #include "formats/kit_textures.h"
 #include "formats/png.h"
+#include "formats/psd_mask.h"
+#include "formats/psd_write.h"
 #include "kit_track_psd.h"
 #include "test.h"
 
@@ -123,7 +125,10 @@ static void stage_kit(const char *dir)
     CHECK_EQ_INT(n, 2);
     const KitTrackTexture *road = named(all, n, "slot_07"), *board = named(all, n, "scenery_03");
     CHECK(road != NULL && board != NULL);
-    if (road == NULL || board == NULL) return free(all);
+    if (road == NULL || board == NULL) {
+        free(all);
+        return;
+    }
     CHECK_EQ_INT(road->far_count, 1);
     CHECK(strcmp(road->near_picture, "c0/c2/0000_B000.png") == 0);
 
@@ -197,6 +202,114 @@ static void circuit_kit(const char *dir)
     free(all);
 }
 
+static int marks_of(const char *psd, uint8_t at0, uint8_t at1)
+{
+    uint8_t *marks = NULL;
+    uint32_t w = 0, h = 0;
+    int lamp = 0;
+    char why[200] = "";
+    const int ok = psd_track_mask(psd, &marks, &lamp, &w, &h, why, sizeof why) && w == 4 && h == 4 && marks[0] == at0 && marks[1] == at1;
+    free(marks);
+    return ok;
+}
+
+/* a kit from before: its mask PSDs in masks-psd and its PNGs in masks come into the texture PSDs, and stay where they are */
+static void old_masks(const char *dir)
+{
+    char kit[1024], old[1100], png[1100], psd[1024], why[256] = "";
+    snprintf(kit, sizeof kit, "%s/old-kit", dir);
+    make_stage_kit(kit);
+    snprintf(old, sizeof old, "%s/stage1/masks-psd", kit), make_dirs(old);
+    snprintf(old, sizeof old, "%s/stage1/masks-psd/slot_07.psd", kit);
+    uint8_t texture[64], mask[64] = { 0 };
+    memset(texture, 255, sizeof texture);
+    memset(mask, 255, 4);   /* texel 0, white: reflective */
+    size_t n = 0;
+    uint8_t *bytes = psd_write_masked("texture", texture, mask, 4, 4, &n);
+    CHECK(bytes != NULL);
+    write_file(old, bytes, n);
+    free(bytes);
+    snprintf(png, sizeof png, "%s/stage1/masks", kit), make_dirs(png);
+    snprintf(png, sizeof png, "%s/stage1/masks/scenery_03.png", kit);
+    uint8_t grey[16] = { 0, 255 }, *out = NULL;
+    size_t len = 0;
+    CHECK(png_write_grey(grey, 4, 4, &out, &len) == PNG_OK);
+    write_file(png, out, len);
+    free(out);
+
+    int made = -1;
+    CHECK(kit_track_psd_carry_old(kit, 1, &made, why, sizeof why));
+    CHECK_EQ_INT(made, 1);   /* only what had a mask PSD: a PNG alone is still what the build takes */
+    CHECK(kit_track_psd_path(kit, 1, "slot_07", psd, sizeof psd) && marks_of(psd, TRACK_MASK_REFLECTIVE, TRACK_MASK_NONE));
+    struct stat st;
+    CHECK(stat(old, &st) == 0);
+    CHECK(kit_track_psd_carry_old(kit, 1, &made, why, sizeof why));
+    CHECK_EQ_INT(made, 0);
+
+    KitTrackTexture *all = calloc(KIT_TRACK_TEXTURES, sizeof *all);
+    const int count = kit_track_psd_list(kit, 1, all, KIT_TRACK_TEXTURES, why, sizeof why);
+    const KitTrackTexture *board = named(all, count, "scenery_03");
+    CHECK(board != NULL && kit_track_psd_make(kit, 1, board, why, sizeof why));
+    CHECK(kit_track_psd_path(kit, 1, "scenery_03", psd, sizeof psd) && marks_of(psd, TRACK_MASK_NONE, TRACK_MASK_REFLECTIVE));
+    free(all);
+}
+
+/* what Studio does when a kit is opened or a PSD is saved: the pictures and the mask PNGs follow the PSDs */
+static void sync_and_follow(const char *dir)
+{
+    char kit[1024], why[256] = "", psd[1024], near_en[1100], near_de[1100], png[1100];
+    snprintf(kit, sizeof kit, "%s/sync-kit", dir);
+    make_stage_kit(kit);
+    snprintf(png, sizeof png, "%s/stage1/road", kit), make_dirs(png);   /* what counts as a stage */
+    snprintf(png, sizeof png, "%s/studio", kit), make_dirs(png);
+    snprintf(png, sizeof png, "%s/studio/origin.ini", kit);
+    write_file(png, "origin=clone\n", 13);   /* a whole track's kit: its stages keep their masks in art-source/textures */
+    snprintf(near_en, sizeof near_en, "%s/stage1/art/day-english/c0/c2/0000_B000.png", kit);
+    snprintf(near_de, sizeof near_de, "%s/stage1/art/day-german/c0/c2/0000_B000.png", kit);
+    int written = -1;
+    CHECK(kit_track_psd_sync(kit, &written, why, sizeof why));
+    CHECK_EQ_INT(written, 0);   /* no PSD: nothing to do */
+
+    uint8_t texture[64], mask[64] = { 0 }, got[16];
+    for (int i = 0; i < 16; ++i) texture[4 * i] = texture[4 * i + 1] = texture[4 * i + 2] = 50, texture[4 * i + 3] = 255;
+    memset(mask, 255, 4);
+    size_t n = 0;
+    uint8_t *bytes = psd_write_masked("texture", texture, mask, 4, 4, &n);
+    CHECK(kit_track_psd_path(kit, 1, "slot_07", psd, sizeof psd));
+    char folder[1100];
+    snprintf(folder, sizeof folder, "%s/stage1/art-source/textures", kit), make_dirs(folder);
+    write_file(psd, bytes, n);
+    free(bytes);
+    CHECK(kit_track_psd_sync(kit, &written, why, sizeof why));
+    CHECK(written >= 2);
+    indices_of(near_de, got, 16);
+    CHECK_EQ_INT(got[0], 50);
+    snprintf(png, sizeof png, "%s/stage1/masks/slot_07.png", kit);
+    struct stat st;
+    CHECK(stat(png, &st) == 0);   /* the build takes the PNG */
+    CHECK(kit_track_psd_sync(kit, &written, why, sizeof why));
+    CHECK_EQ_INT(written, 0);
+
+    /* a picture put over it (the Look step): the PSD takes it, keeps its mask, and the next sync leaves the picture */
+    flat(folder, "unused.png", 4, 4, 0);
+    char en[1100], de[1100];
+    snprintf(en, sizeof en, "%s/stage1/art/day-english/c0/c2", kit);
+    snprintf(de, sizeof de, "%s/stage1/art/day-german/c0/c2", kit);
+    flat(en, "0000_B000.png", 4, 4, 77), flat(de, "0000_B000.png", 4, 4, 77);
+    CHECK(kit_track_psd_follow(kit, 1, "c0/c2/0000_B000.png", why, sizeof why));
+    CHECK(marks_of(psd, TRACK_MASK_REFLECTIVE, TRACK_MASK_NONE));
+    CHECK(kit_track_psd_sync(kit, &written, why, sizeof why));
+    CHECK_EQ_INT(written, 0);
+    indices_of(near_en, got, 16);
+    CHECK_EQ_INT(got[0], 77);
+    CHECK(kit_track_psd_follow(kit, 1, "c1/c3/0000_0000.png", why, sizeof why));   /* no PSD: nothing to follow */
+
+    /* one that does not read is said, the rest goes on */
+    write_file(psd, "junk", 4);
+    CHECK(!kit_track_psd_sync(kit, &written, why, sizeof why));
+    CHECK(strstr(why, "slot_07") != NULL);
+}
+
 static void real_kit(const char *kit)
 {
     KitTrackTexture *all = calloc(KIT_TRACK_TEXTURES, sizeof *all);
@@ -225,7 +338,7 @@ int main(int argc, char **argv)
     if (argc > 2 && strcmp(argv[1], "--real") == 0) real_kit(argv[2]);
     else {
         CHECK(argc > 1);
-        if (argc > 1) stage_kit(argv[1]), circuit_kit(argv[1]);
+        if (argc > 1) stage_kit(argv[1]), circuit_kit(argv[1]), old_masks(argv[1]), sync_and_follow(argv[1]);
     }
     return TEST_REPORT();
 }

@@ -110,7 +110,7 @@ static void paint_png(const char *rel, const uint8_t grey[4])
     png_free(png);
 }
 
-/* A stage of a whole track's kit (core/formats/track_kit_paths.h): the PNGs the build takes are stage<n>/masks, and their PSDs stay beside them in stage<n>/masks-psd, never in the piece */
+/* A stage of a whole track's kit (core/formats/track_kit_paths.h): the PNGs the build takes are stage<n>/masks, and their PSDs stay in stage<n>/art-source/textures with the textures, never in the piece */
 static void kit_stage(void)
 {
     char kit[400], stage[440], p[600], why[200] = "";
@@ -121,7 +121,8 @@ static void kit_stage(void)
     snprintf(p, sizeof p, "%s/studio/origin.ini", kit);
     FILE *f = fopen(p, "wb");
     if (f != NULL) fputs("origin=clone\nbase=CL\n", f), fclose(f);
-    snprintf(p, sizeof p, "%s/masks-psd", stage), mkdir(p, 0777);
+    snprintf(p, sizeof p, "%s/art-source", stage), mkdir(p, 0777);
+    snprintf(p, sizeof p, "%s/art-source/textures", stage), mkdir(p, 0777);
     static const uint8_t PAINT[16] = { 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const char *outer = g_dir;
     char keep[sizeof g_dir];
@@ -129,7 +130,7 @@ static void kit_stage(void)
     snprintf(g_dir, sizeof g_dir, "%.*s", (int)sizeof g_dir - 1, stage);
     FxLayer l[1] = { { "mask", NULL, 0, 0, 0, 4, 1, PAINT, 0, 1, 0 } };
     FxBuf psdf = fx_psd(4, 1, l, 1, 8, 3, 1);
-    put_bytes("masks-psd/slot_01.psd", psdf.p, psdf.n);
+    put_bytes("art-source/textures/slot_01.psd", psdf.p, psdf.n);
     free(psdf.p);
     snprintf(g_dir, sizeof g_dir, "%s", keep);
 

@@ -70,6 +70,7 @@ enum { TRACK_KIT_PART_COUNT = sizeof TRACK_KIT_PARTS / sizeof TRACK_KIT_PARTS[0]
 #define TRACK_KIT_BUILD "build"
 #define TRACK_KIT_BUILD_PIECE "build/piece"
 #define TRACK_KIT_MASKS "masks"           /* below stage<n>/: the PNGs the build takes (the "masks" part) */
-#define TRACK_KIT_MASKS_PSD "masks-psd"   /* below stage<n>/: the PSDs Studio makes them from; no part, never built */
+#define TRACK_KIT_MASKS_PSD "art-source/textures"   /* below stage<n>/: a PSD a texture, its "mask" layer the PNG's source; no part, never built */
+#define TRACK_KIT_MASKS_PSD_OLD "masks-psd"         /* where the mask PSDs were: carried into the texture PSDs, never deleted */
 
 #endif
