@@ -22,7 +22,7 @@ static uint8_t *glass;   /* DASH_WIDE_W x DASH_WIDE_H, 1 = glass; NULL: no refle
 static int gx0, gy0, gw, gh, have_view;
 static DriveMirror own;
 
-/* the mode's Mirrors row, read once a race (its cockpit's load) */
+/* the mode's Dash view mirrors row, read once a race (its cockpit's load) */
 static MirrorsShown setting(void)
 {
     static unsigned for_dash;
