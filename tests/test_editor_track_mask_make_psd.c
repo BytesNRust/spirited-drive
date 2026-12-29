@@ -32,10 +32,27 @@ static uint8_t *slurp(const char *path, size_t *len)
     return b;
 }
 
+/* a retouch's PSD says in the layer's name that the texture is a reference; a whole track's kit keeps "texture" */
+static void names(void)
+{
+    static const char *const ALL[] = { "texture", TRACK_MASK_REFERENCE_LAYER, "mask" };
+    for (int reference = 0; reference <= 1; ++reference) {
+        size_t len = 0;
+        uint8_t *psd = track_mask_psd_bytes(pic, W, H, reference, &len);
+        PsdFile f;
+        char why[160] = "";
+        CHECK(psd != NULL && psd_parse(psd, len, ALL, 3, &f, why, sizeof why));
+        CHECK((psd_find_layer(&f, (const char *const[]){ "REFERENCE - do not edit" }, 1) != NULL) == reference);
+        CHECK((psd_find_layer(&f, (const char *const[]){ "texture" }, 1) != NULL) == !reference);
+        psd_free(&f);
+        free(psd);
+    }
+}
+
 static void reads_back(void)
 {
     size_t len = 0;
-    uint8_t *psd = track_mask_psd_bytes(pic, W, H, &len);
+    uint8_t *psd = track_mask_psd_bytes(pic, W, H, 0, &len);
     CHECK(psd != NULL && len > 0);
     static const char *const want[] = { "texture", "mask" };
     PsdFile f;
@@ -57,21 +74,21 @@ static void reads_back(void)
     CHECK_EQ_INT(painted, 0);   // an empty mask: nothing painted
     psd_free(&f);
     free(psd);
-    CHECK(track_mask_psd_bytes(pic, 0, H, &len) == NULL && track_mask_psd_bytes(NULL, W, H, &len) == NULL && track_mask_psd_bytes(pic, 9000, 1, &len) == NULL);
+    CHECK(track_mask_psd_bytes(pic, 0, H, 0, &len) == NULL && track_mask_psd_bytes(NULL, W, H, 0, &len) == NULL && track_mask_psd_bytes(pic, 9000, 1, 0, &len) == NULL);
 }
 
 static void writes_once(const char *root)
 {
     char why[200] = "x", path[600];
     snprintf(path, sizeof path, "%s/art-source/masks/slot_04.psd", root);
-    CHECK(track_mask_make_psd(root, "slot_04", pic, W, H, why, sizeof why) && why[0] == '\0');
+    CHECK(track_mask_make_psd(root, "slot_04", pic, W, H, 0, why, sizeof why) && why[0] == '\0');
     size_t a = 0;
     uint8_t *first = slurp(path, &a);
     CHECK(first != NULL && a > 100 && memcmp(first, "8BPS", 4) == 0);
     // a second time, with another picture: refused in words, the PSD as it was (it may be our painted one)
     uint8_t other[W * H * 4];
     memset(other, 200, sizeof other);
-    CHECK(!track_mask_make_psd(root, "slot_04", other, W, H, why, sizeof why) && strstr(why, "already") != NULL);
+    CHECK(!track_mask_make_psd(root, "slot_04", other, W, H, 0, why, sizeof why) && strstr(why, "already") != NULL);
     size_t b = 0;
     uint8_t *again = slurp(path, &b);
     CHECK(again != NULL && a == b && memcmp(first, again, a) == 0);
@@ -80,8 +97,8 @@ static void writes_once(const char *root)
     char cmd[700];
     snprintf(cmd, sizeof cmd, "test \"$(ls -A '%s/art-source/masks' | wc -l)\" -eq 1", root);
     CHECK(system(cmd) == 0);
-    CHECK(!track_mask_make_psd(root, "bad/name", pic, W, H, why, sizeof why) && why[0] != '\0');
-    CHECK(!track_mask_make_psd(root, "slot_05", NULL, W, H, why, sizeof why) && why[0] != '\0');
+    CHECK(!track_mask_make_psd(root, "bad/name", pic, W, H, 0, why, sizeof why) && why[0] != '\0');
+    CHECK(!track_mask_make_psd(root, "slot_05", NULL, W, H, 0, why, sizeof why) && why[0] != '\0');
 }
 
 int main(void)
@@ -91,6 +108,7 @@ int main(void)
     if (mkdtemp(root) == NULL) return 1;
     texture();
     reads_back();
+    names();
     writes_once(root);
     char cmd[400];
     snprintf(cmd, sizeof cmd, "find '%s' -mindepth 1 -delete && rmdir '%s'", root, root);

@@ -234,7 +234,7 @@ static void adopt_pngs(App *a)
         TrackTexSet *set = textures(a, stem, 0);
         int w = 0, h = 0;
         uint8_t *tex = NULL;
-        if (set != NULL && track_tex_rgba(set, a->tmasks.row[i].name, &w, &h, &tex)) carried += track_masks_carry(root_of(a), a->tmasks.row[i].name, tex, w, h, why, sizeof why);
+        if (set != NULL && track_tex_rgba(set, a->tmasks.row[i].name, &w, &h, &tex)) carried += track_masks_carry(root_of(a), a->tmasks.row[i].name, tex, w, h, a->kind == APP_KIND_LIGHT, why, sizeof why);
         free(tex);
     }
     if (carried > 0) app_track_masks_refresh(a), library_changed();
@@ -360,7 +360,7 @@ int app_track_mask_create_psd(App *a)
     uint8_t *tex = NULL;
     const int have = set != NULL && track_tex_rgba(set, name, &tw, &th, &tex);
     if (!have) return snprintf(a->tmask_note, sizeof a->tmask_note, "the game's files were not found: there is no texture to make a PSD from"), 0;
-    const int ok = track_mask_make_psd(root_of(a), name, tex, tw, th, why, sizeof why);
+    const int ok = track_mask_make_psd(root_of(a), name, tex, tw, th, a->kind == APP_KIND_LIGHT, why, sizeof why);
     free(tex);
     if (!ok) return snprintf(a->tmask_note, sizeof a->tmask_note, "%s", why), 0;
     return psd_made(a, name);

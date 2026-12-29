@@ -23,9 +23,9 @@ __attribute__((format(printf, 3, 4))) static int say(char *why, size_t cap, cons
     return 0;
 }
 
-uint8_t *track_mask_psd_bytes(const uint8_t *rgba, int w, int h, size_t *len)
+uint8_t *track_mask_psd_bytes(const uint8_t *rgba, int w, int h, int reference, size_t *len)
 {
-    return w > MP_MAX_SIDE || h > MP_MAX_SIDE ? NULL : psd_write_masked("texture", rgba, NULL, w, h, len);
+    return w > MP_MAX_SIDE || h > MP_MAX_SIDE ? NULL : psd_write_masked(reference ? TRACK_MASK_REFERENCE_LAYER : TRACK_MASK_TEXTURE_LAYER, rgba, NULL, w, h, len);
 }
 
 static int mkdirs(const char *path)   /* path and its parents, as mkdir -p */
@@ -41,7 +41,7 @@ static int mkdirs(const char *path)   /* path and its parents, as mkdir -p */
     return mkdir(tmp, 0755) == 0 || errno == EEXIST;
 }
 
-int track_mask_make_psd(const char *root, const char *name, const uint8_t *rgba, int w, int h, char *why, size_t why_cap)
+int track_mask_make_psd(const char *root, const char *name, const uint8_t *rgba, int w, int h, int reference, char *why, size_t why_cap)
 {
     char dir[MP_PATH], dest[MP_PATH], tmp[MP_PATH];
     if (rgba == NULL || w <= 0 || h <= 0) return say(why, why_cap, "%s has no pixels to make a PSD from", name);
@@ -53,7 +53,7 @@ int track_mask_make_psd(const char *root, const char *name, const uint8_t *rgba,
     snprintf(tmp, sizeof tmp, "%s/.%s.psd.part", dir, name);
     if (access(dest, F_OK) == 0) return say(why, why_cap, "%s.psd is already in %s: Studio does not overwrite a PSD", name, shown);
     size_t len = 0;
-    uint8_t *bytes = track_mask_psd_bytes(rgba, w, h, &len);
+    uint8_t *bytes = track_mask_psd_bytes(rgba, w, h, reference, &len);
     if (bytes == NULL) return say(why, why_cap, "the PSD of %s could not be made (%dx%d)", name, w, h);
     int ok = mkdirs(dir);
     if (!ok) say(why, why_cap, "%s could not be made: %s", shown, strerror(errno));

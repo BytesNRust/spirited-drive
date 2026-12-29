@@ -315,6 +315,10 @@ if [ -r "$repo/original/SIMDATA/ETRACKFM/AL1_001.FAM" ]; then
     echo "$out" | grep -q '^mask scenery_00: ok, 53x127, [1-9][0-9]* reflective' || fail "the texture with a mask says so: $out"
     echo "$out" | grep -q '^mask slot_00: no mask, 128x256, 0 reflective, 0 lamps$' || fail "a texture with no mask is a row: $out"
     [ -s "$work/real/masks.png" ] || fail "no picture of the Masks panel with With mask only"
+    # Create PSD in a retouch: the texture's layer says it is a reference
+    j=$(echo "$out" | sed -n 's/^mask \([^:]*\): .*/\1/p' | awk '$0 == "slot_00" { print NR - 1 }')
+    out=$(real --frames 20 --steps "open-original:0,masks-print,mask-select:$j,ui-focus:Track masks,ui-click:tmask_create_psd,status" 2>&1) || fail "real Create PSD: $out"
+    grep -aq 'REFERENCE - do not edit' "$work/real/ws/tracks/AL1/art-source/masks/slot_00.psd" || fail "the retouch's PSD does not call its texture a reference: $out"
 fi
 
 fi
