@@ -76,6 +76,9 @@ void ui_model_look_state(int *look, int *shine);
 /* 1 when a menu or a popup is open: Escape then closes it and is not the window's own. */
 int ui_popup_open(void);
 
+/* The keyboard id of the keys a --steps script sends: it holds them itself, so they are not asked of the real keyboard. */
+#define UI_SCRIPT_KEYBOARD 0xfffffffeu
+
 /* Gives ImGui an event: the panels read the mouse and the keys from it. */
 void ui_event(const SDL_Event *ev);
 
