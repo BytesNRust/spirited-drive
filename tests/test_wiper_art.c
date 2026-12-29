@@ -143,6 +143,19 @@ static void test_parked_left_sweeps_up(void)
     wiper_art_free(&a);
 }
 
+/* a sweep meets rays almost along the arm's plane, whose meeting is far beyond any texel: no number too big for an int may be made of it (the sanitizer builds stop there) */
+static void test_a_ray_along_the_arm_meets_no_texel(void)
+{
+    for (int i = 0; i < 4; i++) {
+        WiperArt a = { 0 };
+        bar(&a);
+        const WiperPoints at = { 640.0f, 440.0f, 860.0f, 420.0f, 690.0f, 280.0f + (float)i * 40.0f };
+        wiper_art_place(&a, &at, 1, W, 0);
+        for (int f = 0; f <= 40; f++) draw(&a, (float)f / 40.0f);
+        wiper_art_free(&a);
+    }
+}
+
 int main(void)
 {
     memset(glass, 1, sizeof glass);
@@ -152,5 +165,6 @@ int main(void)
     test_the_sides_of_a_wide_frame();
     test_the_same_on_a_wide_frame();
     test_parked_left_sweeps_up();
+    test_a_ray_along_the_arm_meets_no_texel();
     return TEST_REPORT();
 }

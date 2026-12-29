@@ -115,8 +115,11 @@ static int sample(const WiperPicture *art, V3 d, V3 origin, V3 e, V3 g, float te
     const float z = dot(origin, n) / den;
     if (z <= 0.05f) return -1;
     const V3 from = add((V3){ d.x * z, d.y * z, d.z * z }, origin, -1.0f);
-    const int col = (int)floorf(dot(from, e) / texel), row = (int)floorf(t0 - dot(from, g) / texel);
-    if (col < 0 || col >= art->w || row < 0 || row >= art->h || art->rgba[(size_t)(row * art->w + col) * 4 + 3] < SEEN) return -1;
+    /* bounded as floats: a ray almost along the plane meets it far too far off for an int */
+    const float across = floorf(dot(from, e) / texel), down = floorf(t0 - dot(from, g) / texel);
+    if (!(across >= 0.0f && across < (float)art->w && down >= 0.0f && down < (float)art->h)) return -1;
+    const int col = (int)across, row = (int)down;
+    if (art->rgba[(size_t)(row * art->w + col) * 4 + 3] < SEEN) return -1;
     *depth = z;
     return art->index[row * art->w + col];
 }
