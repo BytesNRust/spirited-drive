@@ -33,6 +33,7 @@ typedef struct { uint8_t rgb[3]; uint8_t percent; uint8_t look; uint8_t blend; u
 
 typedef struct {
     uint8_t *data;      /* nodes * TRACK_NODE_LIGHT_POINTS bytes (owned), NULL when none is loaded */
+    uint8_t *data_open; /* port (tunnel gradient): `data` as it was before track_node_light_mouth_darken (owned), NULL when it changed nothing: what the open road's own light is read from */
     uint8_t *data_plain; /* port (pool_brightness): `data` as it was before the file's `brightness` lines (owned), NULL when the file has none: the headlights' pool takes most of its row from it */
     uint32_t nodes;
     PsxLgs script;      /* the track's light script (track_node_light_set_script), read when `scripted` */
@@ -205,6 +206,8 @@ float track_node_light_lane(const TrackNodeLight *light, uint32_t node, double s
 /* The intensity of terrain-row point `point` (0..10, TriRow order) of node `node` (taken modulo the nodes); the file's last
  * node is not light (random bytes) and takes the one before it; TRACK_NODE_LIGHT_FULL without data or for a point out of range. */
 uint8_t track_node_light_at(const TrackNodeLight *light, uint32_t node, int point);
+/* the same without the darkening of the gradient's outer steps: the open road's own light at that place */
+uint8_t track_node_light_at_open(const TrackNodeLight *light, uint32_t node, int point);
 
 /* port (headlight_cone): the same for a point of the row at the ground place xz = { x, z } in metres (NULL: as track_node_light_at, the node's own place): with the pool's cone on the beam is the
  * cone's at that place, so the light changes inside a polygon's corners and not a node's row at a time. */

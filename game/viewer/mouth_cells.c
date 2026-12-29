@@ -80,6 +80,7 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
         const uint32_t from = (uint32_t)lrint((double)node_a + ((double)node_b - (double)node_a) * (double)j / pieces);
         const uint32_t to = (uint32_t)lrint((double)node_a + ((double)node_b - (double)node_a) * (double)(j + 1) / pieces);
         const int in_tunnel = track_node_light_tunnel(light, from) && track_node_light_tunnel(light, to);
+        uint8_t open_light[4];
         for (int k = 0; k < 4; k++) {
             const uint32_t at = S[along][k] ? to : from;
             const int point = T[along][k] ? pq : pp;
@@ -93,6 +94,7 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
                     light_here = TRACK_NODE_LIGHT_WALL;
                 }
             }
+            open_light[k] = track_node_light_at_open(light, at, point);
             piece.dark[k] = (float)((255.0 - light_here) * (MODERN_FOG_LEVELS - 1) / 255.0);
         }
         /* the piece's tables: its shallowest step's, in a tunnel when both its nodes are */
@@ -105,7 +107,9 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
             track_light_node[k] = S[along][k] ? to : from;
             track_light_xz[k][0] = piece.xz[k][0], track_light_xz[k][1] = piece.xz[k][1];
         }
+        beam_open_light = open_light;
         tunnel_beam(&tables, piece.dark);
+        beam_open_light = NULL;
         modern_road_cell_lit(q, view, texture, piece.uv, pc, transparent, tables, piece.dark);
         for (int k = 0; k < 4; k++) track_light_node[k] = saved_node[k], track_light_xz[k][0] = xz[k][0], track_light_xz[k][1] = xz[k][1];
     }
