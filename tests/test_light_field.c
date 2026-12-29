@@ -4,6 +4,7 @@
 #include "game/race/psx_lgt.h"
 #include "test.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 enum { NODES = 6, TRAILER = 12, SIZE = 8 + NODES * TRACK_NODE_LIGHT_POINTS + TRAILER };
@@ -71,9 +72,71 @@ static void test_both_engines_answer_alike(void)
     track_node_light_free(&light);
 }
 
+/* a light file's tunnel on nodes 2..3 (nodes of make_light), at 40 percent, node 2 the mouth's one gradient step, node 1 the outer one */
+static void make_file_tunnel(TrackNodeLight *light)
+{
+    make_light(light);
+    light->tunnel = calloc(NODES, 1);
+    light->tone_id = calloc(NODES, 1);
+    light->tone_mask = calloc(NODES, sizeof *light->tone_mask);
+    light->tunnel[2] = light->tunnel[3] = 1;
+    light->open_tunnel = light->look_set = 1;
+    light->look_light = 40;
+    light->tone[0] = (TrackNodeLightTone){ .look = 2, .blend = 50, .light = 40 };
+    light->tone[1] = (TrackNodeLightTone){ .look = 3, .blend = 1, .share = 50, .light = 40 };
+    light->tone_count = 2;
+    light->tone_id[2] = 1;
+    light->tone_id[1] = 2;
+}
+
+static void test_engine_2_gives_a_files_tunnel_its_fill(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    track_node_light_set_time_mean(1.0f);
+    light_field_select(2);
+    const int row = track_node_light_byte(&light, 3, 0);
+    const int want = (int)((float)row * 0.4f / track_node_light_wall_gain(&light) + 0.5f);
+    CHECK_EQ_INT(light_field_at(&light, 3, 0), want);
+    CHECK_EQ_INT(light_field_at_xz(&light, 3, 0, NULL), want);
+    CHECK(light_field_at(&light, 3, 0) < track_node_light_at(&light, 3, 0));
+    CHECK_EQ_INT(light_field_at(&light, 0, 3), track_node_light_at(&light, 0, 3));   /* the open road: the old light */
+    CHECK(light_field_node(&light, 3) < track_node_light_node(&light, 3));   /* what stands there takes it too */
+    CHECK_EQ_INT(light_field_node(&light, 0), track_node_light_node(&light, 0));
+    light_field_select(1);
+    CHECK_EQ_INT(light_field_at(&light, 3, 0), track_node_light_at(&light, 3, 0));
+    CHECK_EQ_INT(light_field_node(&light, 3), track_node_light_node(&light, 3));
+    track_node_light_free(&light);
+}
+
+static void test_engine_2_draws_a_tunnel_with_one_look(void)   /* the fill and the sky are in the points' light: the tables are the whole light's, the same on every node in */
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    light_field_select(1);
+    CHECK(light_field_table_view(&light) == &light);
+    light_field_select(2);
+    const TrackNodeLight *const view = light_field_table_view(&light);
+    CHECK(view->look_light == 100.0);
+    CHECK_EQ_INT(view->tone[0].blend, 100);
+    CHECK(view->tone[0].light == 100.0f);
+    CHECK_EQ_INT(view->tone[1].blend, 1);   /* the outer step is the open road's look */
+    CHECK(view->tone_id == light.tone_id);
+    CHECK(light.look_light == 40.0);   /* the light itself keeps the file's numbers */
+    CHECK_EQ_INT(light.tone[0].blend, 50);
+    light.look_light = 150;   /* over full light the tables hold it */
+    CHECK(light_field_table_view(&light)->look_light == 150.0);
+    light.look_set = 0;
+    CHECK(light_field_table_view(&light) == &light);
+    light_field_select(1);
+    track_node_light_free(&light);
+}
+
 int main(void)
 {
     test_the_engine_asked_for();
     test_both_engines_answer_alike();
+    test_engine_2_gives_a_files_tunnel_its_fill();
+    test_engine_2_draws_a_tunnel_with_one_look();
     return TEST_REPORT();
 }

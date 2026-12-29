@@ -100,6 +100,23 @@ static void test_the_sky_fades_in_at_a_mouth(void)
     track_node_light_free(&light);
 }
 
+/* a tunnel row's walls written 0 beyond a lit foot are no data, as the old light reads them: they hold the fill (not black), and at a mouth the foot's share of the sky, never full light */
+static void test_a_wall_with_no_data_holds_the_fill_and_the_foots_sky(void)
+{
+    TrackNodeLight light;
+    make_light(&light);
+    static const int WALL[] = { 4, 5, 9, 10 };
+    for (int n = 3; n <= 8; n++)
+        for (size_t i = 0; i < sizeof WALL / sizeof *WALL; i++) light.data[n * TRACK_NODE_LIGHT_POINTS + WALL[i]] = 0;
+    track_node_light_set_time_mean(0.5f);
+    for (size_t i = 0; i < sizeof WALL / sizeof *WALL; i++) {
+        near(light_field_sky(&light, 5, WALL[i]), 0.4f);
+        near(light_field_sky(&light, 3, WALL[i]), 0.67f * (ROW / 255.0f * 0.5f) + 0.33f * 0.4f);
+    }
+    track_node_light_set_time_mean(1.0f);
+    track_node_light_free(&light);
+}
+
 int main(void)
 {
     test_the_skys_share();
@@ -107,5 +124,6 @@ int main(void)
     test_a_made_light_is_the_old_light();
     test_a_tunnel_holds_its_fill_at_any_hour();
     test_the_sky_fades_in_at_a_mouth();
+    test_a_wall_with_no_data_holds_the_fill_and_the_foots_sky();
     return TEST_REPORT();
 }

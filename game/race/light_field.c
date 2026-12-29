@@ -1,4 +1,6 @@
 #include "game/race/light_field.h"
+#include "game/race/headlight_pool.h"
+#include "game/race/light_field_sky.h"
 #include "game/sys/port_log.h"
 
 static int engine = 1;
@@ -11,20 +13,61 @@ void light_field_select(int which)
 
 int light_field_engine(void) { return engine; }
 
+/* port: engine 2's own light is for a light file's tracks (a made light's tunnels are as they are, in this phase) */
+static int own_light(const TrackNodeLight *light) { return engine == 2 && light != NULL && light->open_tunnel && light->look_set; }
+
+/* the light the tunnel tables are made for, of full light */
+static double table_unit(const TrackNodeLight *light) { return light->look_light > 100.0 ? light->look_light / 100.0 : 1.0; }
+
+/* The one sum of a point's light in engine 2, 0..1 a channel of what is seen: the sky's layer. (The fixed lamps of phase 2 are added here, at the point's ground place.) */
+static void point_light(const TrackNodeLight *light, uint32_t node, int point, float rgb[3])
+{
+    rgb[0] = rgb[1] = rgb[2] = light_field_sky(light, node, point);
+}
+
+/* `old` (the old light's byte) on the open road; in a tunnel the sum, as the byte its tables show so */
+static uint8_t point_byte(const TrackNodeLight *light, uint32_t node, int point, uint8_t old)
+{
+    if (!own_light(light) || !track_node_light_tunnel(light, node)) return old;
+    float rgb[3];
+    point_light(light, node, point, rgb);
+    const double byte = (double)rgb[0] * TRACK_NODE_LIGHT_FULL / (table_unit(light) * (double)track_node_light_wall_gain(light));
+    return (uint8_t)(byte >= 255.0 ? 255 : byte + 0.5);
+}
+
 uint8_t light_field_byte(const TrackNodeLight *light, uint32_t node, int point) { return track_node_light_byte(light, node, point); }
-uint8_t light_field_at(const TrackNodeLight *light, uint32_t node, int point) { return track_node_light_at(light, node, point); }
-uint8_t light_field_at_xz(const TrackNodeLight *light, uint32_t node, int point, const double *xz) { return track_node_light_at_xz(light, node, point, xz); }
+uint8_t light_field_at(const TrackNodeLight *light, uint32_t node, int point) { return point_byte(light, node, point, track_node_light_at(light, node, point)); }
+
+uint8_t light_field_at_xz(const TrackNodeLight *light, uint32_t node, int point, const double *xz)
+{
+    return point_byte(light, node, point, track_node_light_at_xz(light, node, point, xz));
+}
 
 void light_field_relight_xz(const TrackNodeLight *light, const int32_t (*world)[3], const uint32_t *node, const uint8_t *point, int32_t count, uint8_t *out)
 {
     track_node_light_relight_xz(light, world, node, point, count, out);
+    if (!own_light(light) || world == NULL || node == NULL || point == NULL || out == NULL) return;
+    const HeadlightPool *const pool = light->pool != NULL ? light->pool : light->tunnel_pool;
+    if (pool == NULL || !pool->cone) return;   /* the old light wrote nothing: `out` keeps the build's */
+    for (int32_t i = 0; i < count; i++) out[i] = point_byte(light, node[i], point[i], out[i]);
+}
+
+/* what stands at a tunnel's node takes the mean of its terrain points, as the old light's does */
+static uint8_t node_byte(const TrackNodeLight *light, uint32_t node, const double *xz, uint8_t old)
+{
+    static const int TERRAIN[] = { 2, 3, 4, 5, 7, 8, 9, 10 };
+    enum { COUNT = sizeof TERRAIN / sizeof *TERRAIN };
+    if (!own_light(light) || !track_node_light_tunnel(light, node)) return old;
+    unsigned sum = 0;
+    for (int i = 0; i < COUNT; i++) sum += light_field_at_xz(light, node, TERRAIN[i], xz);
+    return (uint8_t)((sum + COUNT / 2) / COUNT);
 }
 
 int light_field_vertex_class(const TrackNodeLight *light, uint32_t node, int point) { return track_node_light_vertex_class(light, node, point); }
 int light_field_tunnel_class(const TrackNodeLight *light, uint32_t node) { return track_node_light_tunnel_class(light, node); }
-uint8_t light_field_node(const TrackNodeLight *light, uint32_t node) { return track_node_light_node(light, node); }
-uint8_t light_field_node_xz(const TrackNodeLight *light, uint32_t node, const double *xz) { return track_node_light_node_xz(light, node, xz); }
-uint8_t light_field_object_node(const TrackNodeLight *light, uint32_t node, const double *xz) { return track_node_light_object_node(light, node, xz); }
+uint8_t light_field_node(const TrackNodeLight *light, uint32_t node) { return node_byte(light, node, NULL, track_node_light_node(light, node)); }
+uint8_t light_field_node_xz(const TrackNodeLight *light, uint32_t node, const double *xz) { return node_byte(light, node, xz, track_node_light_node_xz(light, node, xz)); }
+uint8_t light_field_object_node(const TrackNodeLight *light, uint32_t node, const double *xz) { return node_byte(light, node, xz, track_node_light_object_node(light, node, xz)); }
 
 uint8_t light_field_object_lamp(const TrackNodeLight *light, uint32_t node, double x, double z, uint8_t level)
 {
@@ -48,4 +91,18 @@ int light_field_lamps_near(const TrackNodeLight *light, const uint32_t node[4], 
 float light_field_lamp_at(const TrackNodeLight *light, const int idx[], int n, double x, double z, float rgb[3])
 {
     return track_node_light_lamp_at(light, idx, n, x, z, rgb);
+}
+
+const TrackNodeLight *light_field_table_view(const TrackNodeLight *light)
+{
+    static TrackNodeLight view;
+    if (!own_light(light)) return light;
+    view = *light;
+    view.look_light = 100.0 * table_unit(light);
+    for (int i = 0; i < view.tone_count && i < TRACK_NODE_LIGHT_TONES; i++) {
+        TrackNodeLightTone *const slot = &view.tone[i];
+        if (slot->look == 2) slot->blend = 100;   /* a step inside the mouth has the tunnel's tables: its share of sky is in the points */
+        if (slot->look == 1 || slot->look == 2) slot->light = (float)view.look_light;
+    }
+    return &view;
 }
