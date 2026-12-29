@@ -5,7 +5,9 @@
  * mods/ but what was there before. Nothing is written outside mods/ and mods_backup/, and no symbolic link is followed (platform.h).
  * One program at a time installs, uninstalls or restores: another waits its turn, some seconds at most, and is then refused with a reason.
  * port (dep59 step 4): installing or restoring a mod only makes it available, and uninstalling changes no edition (one that names it
- * skips it): the editions say which are in use (edition_file.h). */
+ * skips it): the editions say which are in use (edition_file.h).
+ * port (BYTES-685): an Edition or tournament mod installs only when switched on (edition_mods_set), with every mod it needs installed and
+ * no file of the player's of its id. */
 #ifndef TNFS_MOD_STORE_H
 #define TNFS_MOD_STORE_H
 

@@ -2,8 +2,10 @@
 #include "game/sys/tournament_store.h"
 
 #include "formats/card_art.h"
+#include "formats/mod_ini.h"
 #include "formats/png.h"
 #include "game/platform/platform.h"
+#include "game/sys/edition_file.h"
 #include "game/sys/port_log.h"
 #include "game/sys/tournament_file.h"
 #include "game/sys/tournament_progress.h"
@@ -34,7 +36,7 @@ static int taken(const char *id)
 {
     char rel[REL_MAX];
     rel_of(id, "", rel);
-    return tournament_is_ours(id) || platform_user_exists(rel);
+    return tournament_is_ours(id) || platform_user_exists(rel) || edition_mod_recipe(id, MOD_TYPE_TOURNAMENT, NULL, 0);
 }
 
 void tournament_store_new_id(const char *name, char out[MOD_INI_ID_MAX + 1])
@@ -66,6 +68,10 @@ static int same_tracks(const TournamentIni *a, const TournamentIni *b)
 int tournament_store_save(const char *id, const TournamentIni *t, char *why, size_t why_cap)
 {
     if (!players(id)) return refuse(why, why_cap, "That tournament cannot be changed");
+    char own[REL_MAX];
+    rel_of(id, "", own);
+    if (!platform_user_exists(own) && edition_mod_recipe(id, MOD_TYPE_TOURNAMENT, NULL, 0))   /* port (BYTES-685): a copy would hide the mod's updates */
+        return refuse(why, why_cap, "That tournament comes from a mod: copy it to change it");
     static char text[TOURNAMENT_MAX_SIZE];
     static TournamentIni check, old;
     const int size = tournament_ini_format(t, text, sizeof text);
