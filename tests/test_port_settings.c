@@ -15,7 +15,6 @@ static void test_defaults(void)
     CHECK_EQ_INT(d.fog, 0);
     CHECK_EQ_INT(d.car_colours, 0);     /* the exe's palette slots until asked */
     CHECK_EQ_INT(d.fog_sample, 0);      /* the fog from the art's foot until asked */
-    CHECK_EQ_INT(d.replay_no_ffb, 0);   /* a replay shakes the stick, as the exe's, until asked */
     CHECK_EQ_INT(d.last_camera, 0);     /* the dash at the start, as the exe's, until asked */
     CHECK_EQ_INT(d.camera_kind, -1);    /* and no camera used yet */
     CHECK_EQ_INT(d.sky_fill, 0);        /* the exe's flat colour above the sky art until asked */
@@ -61,7 +60,7 @@ static void test_defaults(void)
 static void test_round_trip(void)
 {
     const PortSettings s = { .format = SCREEN_21_9, .refresh_hz = 144, .scale_integer = 1, .fullscreen = 1,
-                             .fov_adjust = -7, .view_ultra = 1, .perspective = 1, .texture_filter = 1, .fog = 1, .render_scale = 3, .laps = 25, .light_effects = 1, .car_soft_shadow = 1, .light_time = LIGHT_TIME_DUSK, .weather = WEATHER_RAIN, .render_bands = 4, .body_shine = 4, .records_unified = 1, .car_colours = 1, .fog_sample = 1, .sky_fill = 1, .lamp_flares = 1, .replay_no_ffb = 1, .last_camera = 1, .camera_kind = 4 };
+                             .fov_adjust = -7, .view_ultra = 1, .perspective = 1, .texture_filter = 1, .fog = 1, .render_scale = 3, .laps = 25, .light_effects = 1, .car_soft_shadow = 1, .light_time = LIGHT_TIME_DUSK, .weather = WEATHER_RAIN, .render_bands = 4, .body_shine = 4, .records_unified = 1, .car_colours = 1, .fog_sample = 1, .sky_fill = 1, .lamp_flares = 1, .last_camera = 1, .camera_kind = 4 };
     char text[PORT_CFG_TEXT_MAX];
     const size_t n = port_settings_format(&s, text, sizeof text);
     CHECK(n > 0 && n < sizeof text);

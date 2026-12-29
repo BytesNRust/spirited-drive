@@ -1,6 +1,6 @@
 # Settings reference: the modes and their files
 
-Every key the port reads from its two files, its default, the value that reproduces the exe, its range, where a menu shows it, its `TNFS_*` variable, and what each profile sets. Read from `game/sys/port_settings.{c,h}`, `game/sys/port_extras.{c,h}`, `game/sys/port_profile.c` (`TABLES`) and the menus in `game/frontend/`, at `origin/combo/c45` (95d989a2). Every key added to the port since (`police_glow`, `radar_all_views`, `tach_dim`, `gauge_wheel`, `replay_no_ffb`, `last_camera`/`camera_kind`, `sky_fill_below`, `chase_height`, `rally_gravel_shoulder`) is in the tables, with its value in each profile; a key that is in no profile column says "not set" (`camera_kind` and the player's own matters below).
+Every key the port reads from its two files, its default, the value that reproduces the exe, its range, where a menu shows it, its `TNFS_*` variable, and what each profile sets. Read from `game/sys/port_settings.{c,h}`, `game/sys/port_extras.{c,h}`, `game/sys/port_profile.c` (`TABLES`) and the menus in `game/frontend/`, at `origin/combo/c45` (95d989a2). Every key added to the port since (`police_glow`, `radar_all_views`, `tach_dim`, `gauge_wheel`, `last_camera`/`camera_kind`, `sky_fill_below`, `chase_height`, `rally_gravel_shoulder`) is in the tables, with its value in each profile; a key that is in no profile column says "not set" (`camera_kind` and the player's own matters below). A replay leaves a force-feedback stick and the pad's rumble still in every profile, with no key: `TNFS_REPLAY_NO_FFB=0` shakes them as the exe does.
 
 `port.cfg` holds the machine's own: `profile=`, `psx_dir=` and `light_edit=` (0..1, 0 by default whatever the mode: the live light editor in a race, `docs/track-light.md`; `TNFS_LIGHT_EDIT` for one run; no menu row; no mode file holds it). A line put in `port.cfg` by hand that is not one of the modes' settings (`light_edit`, or a key the game does not know) is kept when the game writes `port.cfg` and is not taken for an old setting to move. `stock.cfg`, `restored.cfg` and `restomod.cfg` hold what the player changed in that mode, and only that. No file means Stock. All are plain `key=value` lines in the user folder. An unknown key, or a value out of range, is ignored. `config.dat` and `controls.cfg` are shared by the modes.
 
@@ -125,7 +125,6 @@ The effects' keys used to be called `psx_*` (`psx_light`, `psx_shadow`, `psx_tim
 | `radar_all_views` | 0 | 0 | 0, 1 (the police radar shows in every view outside the car) | Customize Spirited Drive, Race screen: the radar row, labelled "Police radar" when on | `TNFS_RADAR_ALL_VIEWS` | 0 / 0 / 1 |
 | `tach_dim` | 0 | 0 | 0, 1 (the outside views' tachometer takes the dash's tint) | none | `TNFS_TACH_DIM` | 0 / 0 / 1 |
 | `gauge_wheel` | 0 | 0 | 0, 1 (at night the wheel in front of the gauges takes the dash's tint) | none | `TNFS_GAUGE_WHEEL` | 0 / 0 / 1 |
-| `replay_no_ffb` | 0 | 0 | 0, 1 (a replay leaves the force-feedback stick and the pad's rumble still) | none | `TNFS_REPLAY_NO_FFB` | 0 / 0 / 1 |
 | `last_camera` | 0 | 0 (a race starts in the dash) | 0, 1 (a race starts in the last camera used) | none | `TNFS_LAST_CAMERA` | 0 / 0 / 1 |
 | `camera_kind` | -1 | -1 | -1 (none yet), 0..5 | none; the game writes it, read only with `last_camera` | none | not set |
 
@@ -248,7 +247,6 @@ All 65 columns of the table. A column that is not here is not touched by any pro
 | `follow_camera` | switches | 0 | 0 | 1 |
 | `scale_integer` (`scale=integer`) | settings | 0 | 0 | 0 |
 | `last_camera` | settings | 0 | 0 | 1 |
-| `replay_no_ffb` | settings | 0 | 0 | 1 |
 | `sky_fill_below` | settings | 0 | 0 | 1 |
 | `radar_all_views` | settings | 0 | 0 | 1 |
 | `tach_dim` | settings | 0 | 0 | 1 |

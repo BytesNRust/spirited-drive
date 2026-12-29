@@ -54,8 +54,7 @@ int port_vegas_lift(void)
 int port_replay_no_ffb(void)
 {
     const char *v = getenv("TNFS_REPLAY_NO_FFB");
-    if (v != NULL && (v[0] == '0' || v[0] == '1') && v[1] == '\0') return v[0] - '0';
-    return port_settings_load().replay_no_ffb;
+    return v == NULL || v[0] != '0' || v[1] != '\0';
 }
 
 int port_last_camera(void)

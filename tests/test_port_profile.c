@@ -97,7 +97,7 @@ static void test_tables(void)
     CHECK_EQ_INT(s.format, SCREEN_4_3);
     CHECK_EQ_INT(s.refresh_hz, 30);   /* the exe's 30 steps a second, drawn once each */
     CHECK_EQ_INT(s.scale_integer, 0);   /* Fill: the default of all three modes (2026-11-25) */
-    CHECK_EQ_INT(s.last_camera + s.replay_no_ffb, 0);
+    CHECK_EQ_INT(s.last_camera, 0);
     CHECK_EQ_INT(s.f3_ultra, 0);   /* the exe's three views */
     CHECK_EQ_INT(s.light_effects, 0);
     CHECK_EQ_INT(s.sky_fill_below, 0);
@@ -130,7 +130,7 @@ static void test_tables(void)
     CHECK_EQ_INT(s.format, SCREEN_AUTO);   /* the display's own shape */
     CHECK_EQ_INT(s.refresh_hz, PORT_REFRESH_AUTO);
     CHECK_EQ_INT(s.scale_integer, 0);   /* Fill: the default of all three modes (2026-11-25) */
-    CHECK_EQ_INT(s.last_camera + s.replay_no_ffb, 0);
+    CHECK_EQ_INT(s.last_camera, 0);
     CHECK_EQ_INT(s.render_scale, 1);
     CHECK_EQ_INT(s.light_effects, 0);
     CHECK_EQ_INT(s.body_shine, 0);
@@ -175,7 +175,6 @@ static void test_tables(void)
     CHECK_EQ_INT(s.refresh_hz, PORT_REFRESH_AUTO);
     CHECK_EQ_INT(s.scale_integer, 0);   /* Fill */
     CHECK_EQ_INT(s.last_camera, 1);
-    CHECK_EQ_INT(s.replay_no_ffb, 1);
     CHECK_EQ_INT(s.rain_grip, 1);   /* less grip in the rain is Restomod's default */
     CHECK_EQ_INT(s.gauge_light, 5);   /* the dash's own colours ("Car") are Restomod's default; orange where the car paints none */
     CHECK_EQ_INT(s.traffic_halo, 1);      /* the traffic's lit headlights keep their halo at night, as the racers' do */
