@@ -250,7 +250,9 @@ void race_sound_play(RaceState *race, int32_t channel, int32_t b, int32_t c, int
     const int32_t loud = race_sound_loudness(distance);
     b &= 0xff, c &= 0xff;
     if (channel < 0) {
-        race_sound_channel(race, PLAY_ANY_CHANNEL, race_sound_pick_any(speed, b, c), PLAY_ANY_PITCH, loud, pan);
+        const int32_t any = race_sound_pick_any(speed, b, c);
+        const int own = race->port_gear_channel != 0 && any == PICK_20;   /* port: the gear click */
+        race_sound_channel(race, own ? RACE_GEAR_CHANNEL : PLAY_ANY_CHANNEL, any, PLAY_ANY_PITCH, loud, pan);
         return;
     }
     if (speed <= 0) {
