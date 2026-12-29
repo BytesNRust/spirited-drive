@@ -443,17 +443,27 @@ typedef struct { float x, y; } BoltPoint;
 typedef struct {
     uint32_t *plane;
     int width, step, first, last;   /* rows [first, last) */
+    int cell, thick, thin;          /* the lines' own grid, and a near trunk's and the rest's width, in pixels */
 } BoltCanvas;
 
-/* a piece of the bolt, `wide` blocks across, from `a` down to `b`: every row of blocks reaches from where it starts to where it ends, so the line never breaks */
+/* the canvas of a sky `height` rows tall: up to 480 the bolt keeps to the sky's blocks; over it, lines finer than them */
+static BoltCanvas bolt_canvas(uint32_t *plane, int width, int height, int first, int last)
+{
+    const int step = block_of(height), finer = height >= 960;
+    return (BoltCanvas){ .plane = plane, .width = width, .step = step, .first = first, .last = last, .cell = finer ? 1 : step,
+                         .thick = !finer ? 2 * step : height >= 1440 ? 4 : 3, .thin = !finer ? step : height >= 1440 ? 2 : 1 };
+}
+
+/* a piece of the bolt, `wide` pixels across, from `a` down to `b`: every row of the lines' grid reaches from where it starts to where it ends, so the line
+ * never breaks */
 static void bolt_piece(const BoltCanvas *c, BoltPoint a, BoltPoint b, int wide)
 {
-    const int step = c->step;
+    const int step = c->cell;
     for (int y = (int)floorf(a.y / (float)step) * step; (float)y < b.y; y += step) {
         const float fall = b.y - a.y;
         const float from = a.x + (b.x - a.x) * clamp01(((float)y - a.y) / fall), to = a.x + (b.x - a.x) * clamp01(((float)(y + step) - a.y) / fall);
         const int left = (int)floorf((from < to ? from : to) / (float)step) * step;
-        const int right = (int)floorf((from < to ? to : from) / (float)step) * step + wide * step;
+        const int right = (int)floorf((from < to ? to : from) / (float)step) * step + wide;
         for (int row = y > c->first ? y : c->first; row < y + step && row < c->last; row++)
             for (int x = left > 0 ? left : 0; x < right && x < c->width; x++) c->plane[(size_t)row * (size_t)c->width + (size_t)x] = 0x00EBF0FFu;
     }
@@ -481,7 +491,7 @@ static void bolt_glow(const BoltCanvas *c, float cx, float cy, float reach, floa
     }
 }
 
-/* a jagged run of `pieces` from `at`, each `dx` across on average (give or take `jitter`) and `dy` down, `wide` blocks thick */
+/* a jagged run of `pieces` from `at`, each `dx` across on average (give or take `jitter`) and `dy` down, `wide` pixels thick */
 static BoltPoint bolt_run(const BoltCanvas *c, uint32_t strike, uint32_t which, BoltPoint at, int pieces, float dx, float dy, float jitter, int wide)
 {
     for (int i = 0; i < pieces; i++) {
@@ -498,7 +508,7 @@ void gen_sky_bolt(const GenSkyShot *shot, const GenSkyBolt *bolt, uint32_t *plan
     const float off = remainderf(bolt->azimuth - heading_of(shot), 6.2831853f);
     if (fabsf(off) > 1.4f) return;
     const uint32_t strike = bolt->strike;
-    const int w = shot->width, h = shot->height, step = block_of(h);
+    const int w = shot->width, h = shot->height;
     last = last < shot->line + 1 ? last : shot->line + 1;   /* nothing under the horizon */
     const float foot = (float)w / 2 + shot->focal * tanf(off);
     /* the thunder's delay is the distance */
@@ -506,7 +516,7 @@ void gen_sky_bolt(const GenSkyShot *shot, const GenSkyBolt *bolt, uint32_t *plan
     const float rise = (float)h * (0.15f + 0.14f * near) * (1.0f + 0.1f * bolt_side(strike, 8)), top = (float)shot->line - rise;
     const int ground = bolt_hash(strike, 9) % 3u != 0;   /* two in three fall to the ground, the others stop in the air */
     const float end = ground ? (float)shot->line + 1.0f : top + rise * (0.6f + 0.15f * bolt_side(strike, 11));
-    BoltCanvas canvas = { plane, w, step, first > 0 ? first : 0, last };
+    BoltCanvas canvas = bolt_canvas(plane, w, h, first > 0 ? first : 0, last);
 
     const float strength = (float)bolt->level / 15.0f;
     bolt_glow(&canvas, foot, top + 0.25f * rise, (float)w * (0.15f + 0.20f * near), 0.55f * strength);
@@ -522,7 +532,7 @@ void gen_sky_bolt(const GenSkyShot *shot, const GenSkyBolt *bolt, uint32_t *plan
     const int pieces = shape == 0 ? 12 + (int)(bolt_hash(strike, 13) % 5u) : 8 + (int)(bolt_hash(strike, 13) % 4u);
     const float piece = (end - top) / (float)pieces, lean = bolt_side(strike, 14) * (shape == 0 ? 0.3f : 0.6f) * piece;
     const float jitter = piece * (shape == 0 ? 0.7f : shape == 1 ? 1.2f : 0.9f);
-    const int wide = near > 0.5f ? 2 : 1;
+    const int wide = near > 0.5f ? canvas.thick : canvas.thin;
     BoltPoint line[BOLT_PIECES + 1];
     line[pieces] = (BoltPoint){ foot, end };   /* from the foot upwards, so it lands where it is meant to */
     for (int i = pieces - 1; i >= 0; i--) line[i] = (BoltPoint){ line[i + 1].x - lean + bolt_side(strike, 40u + (uint32_t)i) * jitter, top + piece * (float)i };
@@ -538,7 +548,7 @@ void gen_sky_bolt(const GenSkyShot *shot, const GenSkyBolt *bolt, uint32_t *plan
         const float side = (bolt_hash(strike, 7u + 100u * b) & 1u) != 0 ? 1.0f : -1.0f;
         const int reach = shape == 1 ? 3 + (int)(bolt_hash(strike, 16u + 100u * b) % 4u) : 2 + (int)(bolt_hash(strike, 16u + 100u * b) % 3u);
         const float spread = side * piece * (shape == 1 ? 1.5f : 0.8f);
-        const BoltPoint tail = bolt_run(&canvas, strike, 100u + 10u * b, from, reach, spread, piece * 0.6f, piece * 0.5f, 1);
-        if (shape == 1 && (bolt_hash(strike, 17u + 100u * b) & 1u) != 0) bolt_run(&canvas, strike, 200u + 10u * b, tail, 2, -spread * 0.3f, piece * 0.7f, piece * 0.4f, 1);
+        const BoltPoint tail = bolt_run(&canvas, strike, 100u + 10u * b, from, reach, spread, piece * 0.6f, piece * 0.5f, canvas.thin);
+        if (shape == 1 && (bolt_hash(strike, 17u + 100u * b) & 1u) != 0) bolt_run(&canvas, strike, 200u + 10u * b, tail, 2, -spread * 0.3f, piece * 0.7f, piece * 0.4f, canvas.thin);
     }
 }
