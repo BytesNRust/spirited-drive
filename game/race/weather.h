@@ -86,6 +86,8 @@ float weather_rain_blend(int32_t speed);   /* 0 a standing car's falling streak 
 enum { WEATHER_RAIN_SLOPE_EASE_PERCENT = 15 };
 #define WEATHER_RAIN_SLOPE_MAX 1.0f
 float weather_rain_slope(int32_t vx, int32_t vy, int32_t vz, int32_t fx, int32_t fz);
+/* The slope for a car as the race holds it: `yaw` its 24-bit heading, the velocity in the physics' frame, whose x runs the other way from the heading's (the car's position moves by -vx). */
+float weather_rain_slope_of_car(int32_t yaw, int32_t vx, int32_t vy, int32_t vz);
 /* The slope eased: the first frame (`known` 0) takes `slope` as it is, then each frame goes WEATHER_RAIN_SLOPE_EASE_PERCENT % of the way to it from `eased`. */
 float weather_rain_slope_eased(int known, float eased, float slope);
 void weather_rain_spoke(int drop, uint32_t tick, int32_t speed, int32_t box_w, int32_t box_h, int32_t vx, int32_t vy, float focal, int night, int32_t out[4], int *level);

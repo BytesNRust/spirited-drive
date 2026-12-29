@@ -174,7 +174,7 @@ void rain_vanishing_point(int32_t out[2])
     /* the car's own slope: on a climb or a descent it is heading up or down the road, not at the horizon (the camera tilts with it); eased, so a hop or a crash does not jerk the point */
     static float eased_slope;
     static int slope_known;
-    eased_slope = weather_rain_slope_eased(slope_known, eased_slope, weather_rain_slope(car->velocity_x, car->velocity_y, car->velocity_z, fx, fz));
+    eased_slope = weather_rain_slope_eased(slope_known, eased_slope, weather_rain_slope_of_car(car->yaw, car->velocity_x, car->velocity_y, car->velocity_z));
     slope_known = 1;
     far[0] = at[0] + (int32_t)(((int64_t)fx * far_m) >> 16), far[1] = at[1] + (int32_t)(eased_slope * (float)far_m), far[2] = at[2] + (int32_t)(((int64_t)fz * far_m) >> 16);
     if (world_screen(far, camera, s_far) && camera[2] > 64) {
