@@ -112,6 +112,66 @@ static void remember_card(App *a, const char *path, const uint8_t *before, size_
     kit_road_remember(a->kit_road, step);
 }
 
+/* 1 for the card's version line, spaced as a hand may have written it */
+static int is_version_line(const char *p, const char *end)
+{
+    while (p < end && (*p == ' ' || *p == '\t')) ++p;
+    if (end - p < 7 || memcmp(p, "version", 7) != 0) return 0;
+    for (p += 7; p < end && (*p == ' ' || *p == '\t'); ++p) {}
+    return p < end && *p == '=';
+}
+
+/* the card with its version= line saying `version`, into `text`; its length, `cap` or more when it does not fit */
+static size_t with_version(const uint8_t *card, size_t size, const char *version, char *text, size_t cap)
+{
+    size_t n = 0;
+    for (const char *p = (const char *)card, *const end = p + size; p < end && n < cap;) {
+        const char *eol = memchr(p, '\n', (size_t)(end - p));
+        const char *next = eol != NULL ? eol + 1 : end;
+        if (is_version_line(p, next)) n += (size_t)snprintf(text + n, cap - n, "version=%s\n", version);
+        else n += (size_t)snprintf(text + n, cap - n, "%.*s", (int)(next - p), p);
+        p = next;
+    }
+    return n;
+}
+
+/* a kept copy of the card says the new version too, or Undo would take the file for one changed outside; without memory it stays, and is refused */
+static void reversion(uint8_t **card, size_t *size, const char *version)
+{
+    char text[MOD_INI_MAX_SIZE];
+    const size_t n = with_version(*card, *size, version, text, sizeof text);
+    uint8_t *made = n < sizeof text ? malloc(n ? n : 1) : NULL;
+    if (made == NULL) return;
+    memcpy(made, text, n);
+    free(*card);
+    *card = made, *size = n;
+}
+
+int app_kit_version_set(App *a, const char *version)
+{
+    char path[APP_PATH], text[MOD_INI_MAX_SIZE], why[160];
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    size_t size = 0;
+    uint8_t *card = snprintf(path, sizeof path, "%s/mod.ini", a->dir) < (int)sizeof path ? fsio_read_file(path, &size, &err) : NULL;
+    if (card == NULL) return snprintf(a->status, sizeof a->status, "mod.ini: %s", err.message), 0;
+    const size_t n = with_version(card, size, version, text, sizeof text);
+    free(card);
+    ModInfo info;
+    if (n >= sizeof text || !mod_ini_parse((const uint8_t *)text, n, &info, why, sizeof why))
+        return snprintf(a->status, sizeof a->status, "mod.ini: %s", n >= sizeof text ? "the card does not fit" : why), 0;
+    if (strcmp(info.version, version) != 0) return snprintf(a->status, sizeof a->status, "mod.ini: it has no version= line to write %s in", version), 0;
+    if (!fsio_write_atomic(path, (const uint8_t *)text, n, &err)) return snprintf(a->status, sizeof a->status, "mod.ini: %s", err.message), 0;
+    a->kit_info = info;
+    for (int i = 0; a->kit_road != NULL && i < a->kit_road->count; ++i) {
+        KitRoadStep *s = &a->kit_road->step[i];
+        if (strcmp(s->path, path) != 0) continue;
+        reversion(&s->before, &s->before_size, version);
+        reversion(&s->after, &s->after_size, version);
+    }
+    return 1;
+}
+
 int app_kit_card_set(App *a, const char *key, const char *value, char *why, size_t why_cap)
 {
     char path[APP_PATH], text[MOD_INI_MAX_SIZE + 1];
