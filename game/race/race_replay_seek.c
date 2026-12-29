@@ -562,6 +562,11 @@ static void keys_request(RaceState *race, RaceReplayDirector *w, const RaceRepla
     }
 }
 
+/* port: the ticks a held scrub button goes between two jumps that bring its picture */
+enum { HELD_SHOWS_EVERY = 8 };
+
+static int scrubs(int32_t button) { return button >= REPLAY_TO_START && button <= REPLAY_FORWARD; }
+
 void race_replay_keys(RaceState *race, RaceReplayDirector *w, const RaceReplayKeysOps *ops)
 {
     if (w->request != 0) keys_request(race, w, ops);
@@ -569,15 +574,14 @@ void race_replay_keys(RaceState *race, RaceReplayDirector *w, const RaceReplayKe
         if (race->replay != 0 || race->viewed != race->player || race->unknown_513e6c != 0) ops->panel_draw(ops->ctx);
         return;
     }
+    /* port (tv_cameras): the original brings the wound moment's cars only with a play button; here the scrub buttons do */
+    const int wound = ops->shows_wound != NULL && ops->shows_wound(ops->ctx);
+    if (wound && race->phase == CATCHING_UP && scrubs(w->last_button)) return;   /* port: a held button's jump, its steps reading the button again: left to finish */
     w->button = 0;
     ops->panel_input(ops->ctx);
     if (w->button == 0) {
         w->held = 0;
-        /* port (tv_cameras): the original brings the wound moment's cars only with a play button; here the release
-         * does, as the pause button would */
-        if (race->phase == STOPPED && w->last_button >= REPLAY_TO_START && w->last_button <= REPLAY_FORWARD &&
-            ops->shows_wound != NULL && ops->shows_wound(ops->ctx))
-            ops->button(ops->ctx, REPLAY_PAUSE, 0);
+        if (wound && race->phase == STOPPED && scrubs(w->last_button)) ops->button(ops->ctx, REPLAY_PAUSE, 0);   /* port: as the pause button would */
     } else {
         if (w->button == w->last_button) {
             w->held++;
@@ -586,8 +590,13 @@ void race_replay_keys(RaceState *race, RaceReplayDirector *w, const RaceReplayKe
             w->unknown_513888 = 0;
             w->unknown_513898 = 1;
         }
-        if (w->button >= REPLAY_TO_START && w->button <= REPLAY_FORWARD) {
+        if (scrubs(w->button)) {
             ops->scrub(ops->ctx, w->button, w->held);
+            if (wound && w->held % HELD_SHOWS_EVERY == 0) {   /* port: held, the picture goes with the clock */
+                const int32_t lit = w->unknown_513730;
+                ops->button(ops->ctx, REPLAY_PAUSE, 0);
+                w->unknown_513730 = lit;
+            }
             w->unknown_4c5388 = 1;
             race->unknown_51371c = 0;
         } else if (w->held == 0 && w->button == BUTTON_VIEW && race->phase != STOPPED) {
