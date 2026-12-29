@@ -85,7 +85,7 @@ uint8_t track_node_light_byte(const TrackNodeLight *light, uint32_t node, int po
     return light->data[(size_t)node * TRACK_NODE_LIGHT_POINTS + (size_t)point];
 }
 
-static int row_is_tunnel(const uint8_t *row)
+int track_node_light_row_tunnel(const uint8_t *row)
 {
     return (row[2] >= TRACK_NODE_LIGHT_WALL_FOOT && row[4] == 0 && row[5] == 0) || (row[7] >= TRACK_NODE_LIGHT_WALL_FOOT && row[9] == 0 && row[10] == 0);
 }
@@ -99,7 +99,7 @@ static int tunnel_in_file(const TrackNodeLight *light, uint32_t node)
     if (light->tunnel != NULL && !light->scripted) return light->tunnel[node] != 0;   /* a made light's marks are the road's tunnels (made_tunnels): its ramped approach rows (a foot, 0s beyond) are not one */
     if (light->tunnel != NULL && light->tunnel[node]) return 1;
     if (light->scripted) return psx_lgs_switched(&light->script, (int)(node >> 2));
-    return row_is_tunnel(light->data + (size_t)node * TRACK_NODE_LIGHT_POINTS);
+    return track_node_light_row_tunnel(light->data + (size_t)node * TRACK_NODE_LIGHT_POINTS);
 }
 
 int track_node_light_tunnel(const TrackNodeLight *light, uint32_t node)
@@ -272,6 +272,12 @@ static uint8_t open_tunnel_byte(const TrackNodeLight *light, int row_byte)
     return (uint8_t)((row_byte * 100 + peak / 2) / peak);
 }
 
+int track_node_light_row_no_data(const uint8_t *row, int point)
+{
+    const int foot = point >= 3 && point <= 5 ? row[2] : point >= 8 ? row[7] : 0;
+    return row[point] == 0 && foot >= TRACK_NODE_LIGHT_WALL_FOOT;
+}
+
 /* `outer` 0: without the gradient's outer steps (the row as the pool lights it: a beam's light on the open road is not the mouth's ramp); `allow_clamp` 0: a tunnel's road is not held at the tunnel's level (the unlit reading) */
 static uint8_t light_at_rows_x(const TrackNodeLight *light, const uint8_t *rows, uint32_t node, int point, int outer, int allow_clamp)
 {
@@ -290,10 +296,10 @@ static uint8_t light_at_rows_x(const TrackNodeLight *light, const uint8_t *rows,
     const int road_clamps = allow_clamp && tunnel;
     /* in a tunnel a 0 beyond a lit wall foot (point 2 right, 7 left) is no data, not black: the console version shows its walls and pillars at about half light;
      * anywhere else (a cutting, a bridge's shade) a 0 is the black it says */
-    const int foot = point >= 3 && point <= 5 ? row[2] : point >= 8 ? row[7] : 0;
+    const int no_data = track_node_light_row_no_data(row, point);
     const int open_tunnel = light->open_tunnel && tunnel;   /* a file's tunnel: the open road's row, no cap; its walls are the road's x the wall factor */
-    if (open_tunnel && road_clamps) return open_tunnel_byte(light, row[point] == 0 && foot >= TRACK_NODE_LIGHT_WALL_FOOT ? TRACK_NODE_LIGHT_FULL : row[point]);
-    if (tunnel && row[point] == 0 && foot >= TRACK_NODE_LIGHT_WALL_FOOT) return TRACK_NODE_LIGHT_WALL;
+    if (open_tunnel && road_clamps) return open_tunnel_byte(light, no_data ? TRACK_NODE_LIGHT_FULL : row[point]);
+    if (tunnel && no_data) return TRACK_NODE_LIGHT_WALL;
     /* the road inside a tunnel (a lit foot with 0s from point 4 on, either side) is dark on the console version although its bytes say 255 */
     /* a tunnel mouth's gradient: over its steps the clamp comes in by the step's blend and a half of it (25, 50, 75 % come in as 37, 75, 100 %): the tunnel's floor is a dark road surface of its own, so the light on the first nodes in has to give way
  * fast for the road not to rise again after the open road's last step; the road darkens node by node instead of all at the first tunnel node */

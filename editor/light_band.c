@@ -64,13 +64,24 @@ void light_band_tunnels(const LightTrack *f, int time, unsigned nodes, LightBand
         for (unsigned n = 0; n < nodes; n++) {
             const TrackNodeLight *l = &file->light;
             LightBandTunnel *t = &out[n];
-            if (l->tunnel == NULL || !l->tunnel[n] || (l->hall != NULL && l->hall[n])) continue;
+            t->facts = l->tunnel != NULL;
+            t->closed = t->facts && l->tunnel[n];
+            if (!t->closed || (l->hall != NULL && l->hall[n])) continue;
             t->inside = track_node_light_zone_look_blend(l, n, 0.0f, &t->percent, t->cast);
         }
         track_light_file_free(file);
     }
     free(file);
     free(text);
+}
+
+int light_band_drawn(const LightBandTunnel *tunnels, const unsigned char *cells, unsigned node, int point, int *no_data)
+{
+    const LightBandTunnel *t = &tunnels[node];
+    const unsigned char *row = cells + (size_t)node * LT_POINTS;
+    *no_data = (t->facts ? t->closed : track_node_light_row_tunnel(row)) && track_node_light_row_no_data(row, point);
+    const int v = *no_data ? TRACK_NODE_LIGHT_FULL : row[point];
+    return t->inside ? light_band_lit(t, v) : v;
 }
 
 int light_band_lit(const LightBandTunnel *t, int v)

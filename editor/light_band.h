@@ -20,12 +20,17 @@ typedef struct {
     int inside;
     double percent;   /* of the row's light */
     float cast[3];    /* the factor on each channel */
+    int facts;        /* the file says where the tunnels are */
+    int closed;       /* with `facts`: the node is in one of them (a lit hall is not one, as in the game) */
 } LightBandTunnel;
 
 /* `out` is `nodes` long; all 0 when the game would refuse the file */
 void light_band_tunnels(const LightTrack *f, int time, unsigned nodes, LightBandTunnel *out);
 /* a cell of value `v` as that node shows it: v x percent, rounded, at most 255 */
 int light_band_lit(const LightBandTunnel *t, int v);
+/* the light the band shows at point `point` of node `node` (`cells` as light_band_cells makes them): a tunnel node's wall written 0 beyond a lit foot is no data and shows as the game draws it,
+ * lit, with `no_data` 1; then what the tunnel does to it */
+int light_band_drawn(const LightBandTunnel *tunnels, const unsigned char *cells, unsigned node, int point, int *no_data);
 /* the Tunnels table's row (light_track_look_rows) of `node`: the shortest stretch over it; -1 outside every tunnel */
 int light_band_row_of(const LightTrack *f, unsigned node);
 

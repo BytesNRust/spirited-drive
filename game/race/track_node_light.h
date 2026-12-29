@@ -205,6 +205,9 @@ float track_node_light_lane(const TrackNodeLight *light, uint32_t node, double s
 
 /* The intensity of terrain-row point `point` (0..10, TriRow order) of node `node` (taken modulo the nodes); the file's last
  * node is not light (random bytes) and takes the one before it; TRACK_NODE_LIGHT_FULL without data or for a point out of range. */
+/* a row of TRACK_NODE_LIGHT_POINTS bytes as a file has it: 1 when its bytes are a tunnel's, and 1 when point `point` of a tunnel's row is no data (written 0 beyond a lit wall foot: drawn lit) */
+int track_node_light_row_tunnel(const uint8_t *row);
+int track_node_light_row_no_data(const uint8_t *row, int point);
 uint8_t track_node_light_at(const TrackNodeLight *light, uint32_t node, int point);
 /* the same without the darkening of the gradient's outer steps: the open road's own light at that place */
 uint8_t track_node_light_at_open(const TrackNodeLight *light, uint32_t node, int point);
