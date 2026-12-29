@@ -282,6 +282,28 @@ static void test_rain_spray_plume(void)
 }
 
 /* WEATHER_STORM: the storm's clock: a strike is full on its first tick and decays; one or two a slot, the second weaker and well apart */
+/* the lightning's age: the ticks since this flash began (a double's second starts it again), and the strike's own tick for both */
+static void test_storm_strike_age(void)
+{
+    uint32_t strike = 0, first = 0;
+    int doubles = 0;
+    for (uint32_t t = 1; t < 60 * WEATHER_STORM_SLOT; t++) {
+        const int age = weather_strike_age(t, &strike);
+        CHECK((age >= 0) == (weather_rain_flash(t) > 0));
+        if (age < 0) continue;
+        CHECK(age < WEATHER_FLASH_TICKS);
+        CHECK_EQ_INT(age == 0, weather_thunder_strike(t));
+        CHECK(weather_rain_flash(strike) > 0 && !weather_rain_flash(strike - 1));
+        if (age == 0 && strike == t) first = t;
+        CHECK_EQ_INT(strike, first);
+        if (age == 0 && strike != t) {
+            doubles++;
+            CHECK_EQ_INT(t - strike, WEATHER_STORM_DOUBLE);
+        }
+    }
+    CHECK(doubles > 2);
+}
+
 static void test_storm_clock(void)
 {
     int strikes = 0, doubles = 0, quiet_slots = 0;
@@ -506,6 +528,7 @@ int main(void)
     test_weather_zones();
     test_reflection_weight();
     test_storm_clock();
+    test_storm_strike_age();
     test_rain_spray_plume();
     test_rain_spokes_follow_the_speed();
     test_rain_slope_follows_the_climb();

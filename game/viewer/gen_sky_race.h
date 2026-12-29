@@ -29,6 +29,8 @@ const FshEntry *gen_sky_race_mirror(const FshEntry *horz, const uint8_t palette[
 int gen_sky_race_mirror_marker(void);
 void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[4], int screen_width, const uint8_t fog[3], const uint8_t rain[256], uint32_t tick,
                                   const uint8_t *flash);
+/* the frame's lightning: weather_strike_age at `tick`, `level` as seen. Drawn in the covered sky painted after, and in the mirror's */
+void gen_sky_race_lightning(uint32_t tick, int level);
 /* rain and snow (`fog`: the weather's colour, `rain`: its table for the CD's sky): the frame's sky is the covered one, painted now; returns the marker the
  * weather's tables must keep, -1 when the frame has no generated sky. `tick` moves the clouds. At dawn and dusk the rain's sky takes the CD's hue */
 int gen_sky_race_overcast(const uint8_t fog[3], const uint8_t rain[256], uint32_t tick);

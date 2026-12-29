@@ -5,6 +5,7 @@
 #include "game/sys/port_log.h"
 #include "game/sys/port_settings.h"
 #include "game/viewer/cone_cells.h"
+#include "game/viewer/gen_sky.h"
 #include "game/viewer/gen_sky_race.h"
 #include "game/viewer/view_shared.h"
 #include "game/viewer/view_screen.h"
@@ -81,7 +82,7 @@ void ported_view_mirror_sky(const TrackArt *art, const QuadTarget *target, const
     if (marker >= 0) {   /* port (generated sky): the same covered sky as ahead */
         const int32_t box[4] = { target->clip_left, target->clip_top, target->clip_right, target->clip_bottom };
         drive_light_set_flash(0);
-        gen_sky_race_mirror_overcast(target->pixels, target->pitch, box, view_screen_w, wt->fog, wt->sky, anim_tick, flash > 0 ? wt->flash[flash] : NULL);
+        gen_sky_race_mirror_overcast(target->pixels, target->pitch, box, view_screen_w, wt->fog, wt->sky, anim_tick, flash > 0 ? wt->flash[gen_sky_flash_level(flash)] : NULL);
         drive_light_set_flash(flash);
     }
 }

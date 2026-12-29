@@ -126,10 +126,12 @@ void weather_hooks_snow_roll(const WeatherFrame *f)
     drive_audio_snow_roll(percent, pitch);
 }
 
+uint32_t weather_hooks_flash_tick(const WeatherFrame *f) { return (uint32_t)(f->race != NULL ? f->race->tick : f->anim_tick); }
+
 int weather_hooks_flash_level(const WeatherFrame *f)
 {
     if (f->weather != WEATHER_STORM || f->snow_level != SNOW_NONE) return 0;   /* port (snow_weather): a snowstorm has no lightning */
-    return weather_flash_open(weather_rain_flash((uint32_t)(f->race != NULL ? f->race->tick : f->anim_tick)), f->rain_open);   /* port (weather_zones): none inside a closed zone */
+    return weather_flash_open(weather_rain_flash(weather_hooks_flash_tick(f)), f->rain_open);   /* port (weather_zones): none inside a closed zone */
 }
 
 

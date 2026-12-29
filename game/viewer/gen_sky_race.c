@@ -236,6 +236,24 @@ static const uint8_t *covered_colour(const uint8_t fog[3], const uint8_t rain[25
     return colour;
 }
 
+static struct {
+    uint32_t tick;
+    int level;
+    GenSkyBolt bolt;   /* the last strike drawn: its place is chosen once, from the view it is first seen from */
+} lightning;
+
+void gen_sky_race_lightning(uint32_t tick, int level) { lightning.tick = tick, lightning.level = level; }
+
+static void bolt_over(const GenSkyShot *shot, uint32_t *plane, int first, int last)
+{
+    uint32_t strike = 0;
+    const int age = weather_strike_age(lightning.tick, &strike);
+    if (age < 0 || lightning.level <= 0) return;
+    if (strike != lightning.bolt.strike) lightning.bolt.strike = strike, lightning.bolt.azimuth = gen_sky_bolt_azimuth(&sky.shot, strike);
+    lightning.bolt.age = age, lightning.bolt.level = lightning.level;
+    gen_sky_bolt(shot, &lightning.bolt, plane, first, last);
+}
+
 int gen_sky_race_overcast(const uint8_t fog[3], const uint8_t rain[256], uint32_t tick)
 {
     if (sky.state <= 0 || !sky.painted) return -1;
@@ -243,6 +261,7 @@ int gen_sky_race_overcast(const uint8_t fog[3], const uint8_t rain[256], uint32_
     sky.shot.weather = port_weather(), sky.shot.deck = &deck;
     sky.covered = 1;
     paint(&sky.shot, sky.plane, 0, sky.height);
+    bolt_over(&sky.shot, sky.plane, 0, sky.height);
     halo_over(sky.palette);
     return sky.marker;
 }
@@ -304,6 +323,7 @@ void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[
     const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog, rain), gen_sky_drift(tick), port_weather(), &deck,
                               sky.focal > 0.0f ? sky.focal : (float)width * 0.714f, 0, NULL };
     paint(&shot, plane, box[1], box[3]);
+    bolt_over(&shot, plane, box[1], box[3]);
     bake(pixels, pitch, box, plane, width, (width - (box[2] - box[0])) / 2 - box[0], sky.mirror_marker, flash);
 }
 

@@ -76,6 +76,20 @@ int gen_sky_tint(GenSkyHour hour, float tint[3]);
 /* rows [first, last) of `out` (width words a row, XRGB); the same words however the rows are split */
 void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last);
 
+/* the storm's lightning, far away: a bolt from the clouds to the horizon and its glow on them. `strike` (the strike's tick) is its shape and distance (the thunder's delay), `age` the
+ * ticks since this flash began, `level` the flash's 0..15, `azimuth` its place on the compass in radians */
+typedef struct {
+    uint32_t strike;
+    int age, level;
+    float azimuth;
+} GenSkyBolt;
+/* the flash (0..15) as the generated sky takes it, weaker than the world's */
+int gen_sky_flash_level(int level);
+/* where a strike seen from `shot` falls: three in four within the view ahead */
+float gen_sky_bolt_azimuth(const GenSkyShot *shot, uint32_t strike);
+/* over the covered sky already painted in `plane`, rows [first, last), in the sky's blocks */
+void gen_sky_bolt(const GenSkyShot *shot, const GenSkyBolt *bolt, uint32_t *plane, int first, int last);
+
 /* the way to the sun (or moon) from the eye, 1 << 20 long: `azimuth` 0 toward +x and a quarter turn toward +z, `elevation` up, radians */
 void gen_sky_sun_way(float azimuth, float elevation, int32_t way[3]);
 

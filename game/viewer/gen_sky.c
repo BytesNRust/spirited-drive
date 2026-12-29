@@ -115,6 +115,11 @@ static float deck_at(const uint8_t *deck, float u, float v)
     return (a + (b - a) * tv) / 255.0f;
 }
 
+static float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
+
+/* the side of the sky's blocks: 240 rows at 1x, 480 at 2x and 3x */
+static int block_of(int height) { return height >= 960 ? height / 480 : height >= 480 ? height / 240 : 1; }
+
 static float smooth_step(float lo, float hi, float x)
 {
     const float k = x <= lo ? 0 : x >= hi ? 1 : (x - lo) / (hi - lo);
@@ -195,7 +200,7 @@ static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
     const float distance = focal / ((float)up + 0.17f * focal) * 80.0f;
     const float near_horizon = up >= s->height / 10 ? 1.0f : (float)up / (float)(s->height / 10);
     const float darkening = near_horizon * (s->deck->level * 0.44f - 0.14f - 0.20f * t);
-    const float contrast = s->weather == WEATHER_STORM ? 1.35f : 1.0f;
+    const float contrast = s->weather == WEATHER_STORM ? 1.6f : 1.0f;
     for (int x = 0; x < w; x += step) {
         const GenSkyColumn column = s->columns != NULL ? s->columns[x] : column_at(w, focal, heading, x);
         const float ca = column.ca, sa = column.sa;
@@ -205,6 +210,11 @@ static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
             light = 1.0f + tone * 0.09f * smooth_step(0.35f, 0.85f, t) + (GEN_SKY_FOG_LIGHT ? 0.0f : darkening);
         else
             light = 1.0f + near_horizon * ((s->deck->level + tone * 1.35f * contrast) * 0.44f - 0.14f - 0.20f * t);
+        if (s->weather == WEATHER_STORM) {   /* a heavy sky of large dark banks, paler along the horizon */
+            const float bank = layer(s->deck->v, ca * distance * 0.35f + s->drift * 0.35f + 137.0f, sa * distance * 0.35f + 59.0f, -ca * DECK_LOOK, -sa * DECK_LOOK) - s->deck->mean;
+            const float high = smooth_step(0.02f, 0.30f, t);
+            light *= (1.14f - 0.52f * high) * (1.0f + bank * 0.7f * high);
+        }
         float c[3];
         for (int i = 0; i < 3; i++) c[i] = (float)s->overcast[i] * light;
         if (s->weather != WEATHER_FOG && (s->hour == GEN_SKY_DAWN || s->hour == GEN_SKY_DUSK)) {   /* a touch lighter and warmer towards the horizon */
@@ -321,7 +331,7 @@ int gen_sky_body_row(int line, float focal, const int32_t way[3])
 
 void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last)
 {
-    const int step = shot->height >= 960 ? shot->height / 480 : shot->height >= 480 ? shot->height / 240 : 1;   /* 240 rows at 1x, 480 at 2x and 3x */
+    const int step = block_of(shot->height);
     const float ground[3] = { GROUND[shot->hour][0], GROUND[shot->hour][1], GROUND[shot->hour][2] };
     for (int y = first; y < last; y++) {
         uint32_t *const row = out + (size_t)y * shot->width;
@@ -404,4 +414,97 @@ int gen_sky_find(const uint8_t *pixels, int width, int height, uint8_t marker, G
 PlatformOverlay gen_sky_under(const GenSkyUnder *under)
 {
     return (PlatformOverlay){ .x = 0, .y = 0, .w = under->width, .h = under->height, .blend = blend_under, .ctx = under };
+}
+
+/* ---- the storm's lightning ---- */
+
+enum { BOLT_PIECES = 10, BOLT_TICKS = 8 };   /* a bolt is this many straight pieces, seen for the flash's first ticks */
+
+static uint32_t bolt_hash(uint32_t strike, uint32_t which)
+{
+    uint32_t h = strike * 0x9e3779b1u + which * 0x85ebca6bu + 0x165667b1u;
+    h ^= h >> 16, h *= 0x85ebca6bu, h ^= h >> 13, h *= 0xc2b2ae35u, h ^= h >> 16;
+    return h;
+}
+
+/* -1 .. 1 */
+static float bolt_side(uint32_t strike, uint32_t which) { return (float)(bolt_hash(strike, which) >> 8 & 0xffffu) / 32767.5f - 1.0f; }
+
+int gen_sky_flash_level(int level) { return (level * 2 + 4) / 5; }
+
+float gen_sky_bolt_azimuth(const GenSkyShot *shot, uint32_t strike)
+{
+    const float half = atanf((float)shot->width / 2 / shot->focal), place = bolt_side(strike, 1);
+    const float off = bolt_hash(strike, 2) % 4u != 0 ? place * 0.75f * half : place * 3.14159265f;
+    return heading_of(shot) + off;
+}
+
+typedef struct { float x, y; } BoltPoint;
+typedef struct {
+    uint32_t *plane;
+    int width, step, first, last;   /* rows [first, last) */
+} BoltCanvas;
+
+/* a piece of the bolt, `wide` blocks across, from `a` down to `b`: every row of blocks reaches from where it starts to where it ends, so the line never breaks */
+static void bolt_piece(const BoltCanvas *c, BoltPoint a, BoltPoint b, int wide)
+{
+    const int step = c->step;
+    for (int y = (int)floorf(a.y / (float)step) * step; (float)y < b.y; y += step) {
+        const float fall = b.y - a.y;
+        const float from = a.x + (b.x - a.x) * clamp01(((float)y - a.y) / fall), to = a.x + (b.x - a.x) * clamp01(((float)(y + step) - a.y) / fall);
+        const int left = (int)floorf((from < to ? from : to) / (float)step) * step;
+        const int right = (int)floorf((from < to ? to : from) / (float)step) * step + wide * step;
+        for (int row = y > c->first ? y : c->first; row < y + step && row < c->last; row++)
+            for (int x = left > 0 ? left : 0; x < right && x < c->width; x++) c->plane[(size_t)row * (size_t)c->width + (size_t)x] = 0x00EBF0FFu;
+    }
+}
+
+void gen_sky_bolt(const GenSkyShot *shot, const GenSkyBolt *bolt, uint32_t *plane, int first, int last)
+{
+    if (bolt->level <= 0) return;
+    const float off = remainderf(bolt->azimuth - heading_of(shot), 6.2831853f);
+    if (fabsf(off) > 1.4f) return;
+    const int w = shot->width, h = shot->height, step = block_of(h);
+    last = last < shot->line + 1 ? last : shot->line + 1;   /* nothing under the horizon */
+    const float foot = (float)w / 2 + shot->focal * tanf(off);
+    /* the thunder's delay is the distance */
+    const float near = clamp01((float)(WEATHER_THUNDER_MAX_TICKS - weather_thunder_delay(bolt->strike)) / (float)(WEATHER_THUNDER_MAX_TICKS - WEATHER_THUNDER_MIN_TICKS));
+    const float rise = (float)h * (0.22f + 0.28f * near), top = (float)shot->line - rise, piece = rise / BOLT_PIECES;
+
+    const float reach = (float)w * (0.15f + 0.20f * near), middle = top + 0.25f * rise, strength = 0.55f * (float)bolt->level / 15.0f;
+    static const float LIT[3] = { 200.0f, 210.0f, 235.0f };
+    for (int y = first > 0 ? first : 0; y < last; y++) {
+        const float dy = ((float)(y - y % step) - middle) / (reach * 0.6f);
+        if (dy * dy >= 1.0f) continue;
+        uint32_t *const row = plane + (size_t)y * (size_t)w;
+        for (int x = 0; x < w; x++) {
+            const float dx = ((float)(x - x % step) - foot) / reach, d = dx * dx + dy * dy;
+            if (d >= 1.0f) continue;
+            const float k = (1.0f - d) * (1.0f - d) * strength;
+            uint32_t word = 0;
+            for (int bits = 16, i = 0; bits >= 0; bits -= 8, i++) {
+                const float v = (float)(row[x] >> bits & 255u);
+                word |= (uint32_t)(v + (LIT[i] - v) * k + 0.5f) << bits;
+            }
+            row[x] = word;
+        }
+    }
+    if (bolt->age >= BOLT_TICKS || bolt_hash(bolt->strike, 3) % 4u == 0) return;   /* one strike in four lights the clouds alone */
+
+    const BoltCanvas canvas = { plane, w, step, first > 0 ? first : 0, last };
+    BoltPoint line[BOLT_PIECES + 1];
+    line[BOLT_PIECES] = (BoltPoint){ foot, (float)shot->line + 1.0f };
+    for (int i = BOLT_PIECES - 1; i >= 0; i--) line[i] = (BoltPoint){ line[i + 1].x + bolt_side(bolt->strike, 10u + (uint32_t)i) * piece * 0.9f, top + piece * (float)i };
+    const int wide = near > 0.5f ? 2 : 1;
+    for (int i = 0; i < BOLT_PIECES; i++) bolt_piece(&canvas, line[i], line[i + 1], wide);
+    const uint32_t branches = 1u + bolt_hash(bolt->strike, 4) % 2u;
+    for (uint32_t b = 0; b < branches; b++) {
+        BoltPoint at = line[2 + bolt_hash(bolt->strike, 5u + b) % 4u];
+        const float side = (bolt_hash(bolt->strike, 7u + b) & 1u) != 0 ? 1.0f : -1.0f;
+        for (uint32_t i = 0; i < 3; i++) {
+            const BoltPoint next = { at.x + side * piece * (0.9f + 0.4f * bolt_side(bolt->strike, 30u + b * 3u + i)), at.y + piece * 0.8f };
+            bolt_piece(&canvas, at, next, 1);
+            at = next;
+        }
+    }
 }
