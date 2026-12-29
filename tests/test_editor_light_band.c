@@ -3,6 +3,7 @@
  * zoom and pan over the road.
  */
 #include "light_band.h"
+#include "light_track_copy.h"
 #include "test.h"
 
 #include <string.h>
@@ -114,10 +115,61 @@ static void test_footprint_frame(void)
     CHECK_EQ_INT((int)a, 378); CHECK_EQ_INT((int)b, 383);
 }
 
+/* a tunnel's cells show what the game draws there: the row x the zone's light, in its colour, a gradient's steps between the road's and the tunnel's */
+static void tunnels(void)
+{
+    static const char TEXT[] =
+        "track CY1\n"
+        "tunnel 2 9 gradient 0\n"
+        "tunnel 12 19 gradient 0\n"
+        "tunnel 22 29 gradient 3\n"
+        "tunnel 32 35 lit\n"
+        "time B\n"
+        "  tunnel_look 70\n"
+        "  tunnel_look 12 19 150 ff0000\n"
+        "  tunnel_look 14 15 200\n"
+        "time C\n"
+        "  brightness 0 39 100\n";
+    LightTrack f;
+    char why[LT_WHY] = "";
+    CHECK(light_track_parse(TEXT, sizeof TEXT - 1, NODES, &f, why, sizeof why));
+    static LightBandTunnel t[NODES];
+    light_band_tunnels(&f, LT_TIME_B, NODES, t);
+    CHECK(!t[1].inside && !t[10].inside && !t[21].inside && !t[30].inside);
+    CHECK(!t[32].inside && !t[35].inside);   /* a lit hall with no look of its own */
+    CHECK(t[2].inside && t[9].inside);
+    CHECK_EQ_INT(light_band_lit(&t[2], 255), 179);   /* the time's default look: 255 x 70 % */
+    CHECK_EQ_INT(light_band_lit(&t[2], 100), 70);
+    CHECK_EQ_INT(light_band_lit(&t[13], 100), 150);
+    CHECK_EQ_INT(light_band_lit(&t[13], 200), 255);   /* capped */
+    CHECK(t[13].cast[0] == 1.0f && t[13].cast[1] == 0.0f && t[13].cast[2] == 0.0f);
+    CHECK_EQ_INT(light_band_lit(&t[14], 100), 200);   /* a stretch of its own inside the tunnel */
+    CHECK(t[2].cast[0] == 1.0f && t[2].cast[2] == 1.0f);
+    CHECK_EQ_INT(light_band_lit(&t[22], 200), 185);   /* a quarter of the way: 92.5 % */
+    CHECK_EQ_INT(light_band_lit(&t[23], 200), 170);
+    CHECK_EQ_INT(light_band_lit(&t[29], 200), 185);
+    CHECK_EQ_INT(light_band_lit(&t[25], 200), 140);
+    light_band_tunnels(&f, LT_TIME_C, NODES, t);
+    CHECK(t[2].inside && t[2].percent > 3.9 && t[2].percent < 3.95);   /* no tunnel_look at all: the dark default */
+
+    /* the Tunnels table's row of a node: a stretch's own row before its tunnel's */
+    LightTrackLookRow rows[2 * LT_MAX_PER_TIME];
+    const int n = light_track_look_rows(&f, rows, 2 * LT_MAX_PER_TIME);
+    int r = light_band_row_of(&f, 3);
+    CHECK(r >= 0 && r < n && rows[r].from == 2 && rows[r].to == 9);
+    r = light_band_row_of(&f, 13);
+    CHECK(r >= 0 && rows[r].from == 12 && rows[r].to == 19);
+    r = light_band_row_of(&f, 15);
+    CHECK(r >= 0 && rows[r].from == 14 && rows[r].to == 15);
+    CHECK_EQ_INT(light_band_row_of(&f, 10), -1);
+    light_track_free(&f);
+}
+
 int main(void)
 {
     test_footprint_frame();
     cells();
     view();
+    tunnels();
     return TEST_REPORT();
 }

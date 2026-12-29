@@ -53,6 +53,8 @@ typedef struct {
     unsigned copy_mark_times, copy_mark_key[3];
     char copy_note[72];          /* the line beside Save: what the last Copy to... did ("Copied to Dusk", ...) and, for its (?), copy_detail hour by hour */
     char copy_detail[320];
+    unsigned tunnel_mark;        /* the Tunnels row marked: the node + 1 a click on the light band found in a tunnel (0 none) */
+    int tunnel_goto;             /* that click has yet to open the Tunnels tab and bring the row into view */
     int tunnel_show;             /* the Tunnels table's value: 0 Light %, 1 Lamps %, 2 Reach, 3 Colour, 4 Walls % (kept while Studio runs) */
     int rows_next;               /* the Rows grid: how many nodes "Copy to the next" writes (0 = the default, until it is shown) */
     int rows_at;                 /* the Rows list: the photo's node + 1 it has put in view (0 = not shown yet: it is brought to the middle) */

@@ -22,10 +22,12 @@ namespace {
 
 constexpr const char *ROW_LABEL[LT_POINTS] = { "10", "9", "8", "7", "6", "C", "1", "2", "3", "4", "5" };
 constexpr float ROW_H = 13.0f, RULER_H = 18.0f, LABEL_W = 22.0f;
+constexpr ImU32 TUNNEL = IM_COL32(150, 110, 220, 255);
 constexpr ImU32 ROWS_EDGE = IM_COL32(255, 191, 51, 255), BRIGHT_EDGE = IM_COL32(70, 170, 255, 255), PAINT_EDGE = IM_COL32(90, 220, 110, 255);
 
 struct Cells {
     std::vector<unsigned char> out, marks;
+    std::vector<LightBandTunnel> tunnel;   // per node
     const unsigned char *made;
     unsigned serial, photo, nodes;
     int time;
@@ -65,6 +67,8 @@ const Cells &cells_of(const App *a, const unsigned char *made, unsigned nodes)
     c.out.resize(static_cast<size_t>(nodes) * LT_POINTS);
     c.marks.resize(c.out.size());
     light_band_cells(&ui.session.file, ui.time, made, nodes, c.out.data(), c.marks.data());
+    c.tunnel.resize(nodes);
+    light_band_tunnels(&ui.session.file, ui.time, nodes, c.tunnel.data());
     return c;
 }
 
@@ -86,13 +90,28 @@ void ruler(const App *a, ImDrawList *dl, ImVec2 at, float width, unsigned nodes)
     LightTrackTunnel t;
     for (int i = 0; light_track_get_tunnel(&f, i, &t); ++i) {
         const float x0 = node_x(at.x, t.from), x1 = node_x(at.x, t.to + 1.0);
-        if (x1 > at.x && x0 < at.x + width) dl->AddRectFilled(ImVec2(x0 > at.x ? x0 : at.x, base - 4), ImVec2(x1 < at.x + width ? x1 : at.x + width, base - 1), IM_COL32(150, 110, 220, 255));
+        if (x1 > at.x && x0 < at.x + width) dl->AddRectFilled(ImVec2(x0 > at.x ? x0 : at.x, base - 4), ImVec2(x1 < at.x + width ? x1 : at.x + width, base - 1), TUNNEL);
     }
     LightTrackLamp l;
     for (int i = 0; light_track_get_lamp(&f, a->light.time, i, &l); ++i) {
         const float x = node_x(at.x, l.node + 0.5);
         if (x >= at.x && x < at.x + width) dl->AddCircleFilled(ImVec2(x, base - 7), 2.5f, IM_COL32(255, 230, 90, 255));
     }
+}
+
+// what a cell shows: the row's byte, or in a tunnel the light the game gives it there, in the tunnel's colour
+int shown(const Cells &c, unsigned node, int point)
+{
+    const int v = c.out[static_cast<size_t>(node) * LT_POINTS + point];
+    return c.tunnel[node].inside ? light_band_lit(&c.tunnel[node], v) : v;
+}
+
+ImU32 cell_colour(const Cells &c, unsigned node, int point)
+{
+    const int v = shown(c, node, point);
+    const LightBandTunnel &t = c.tunnel[node];
+    if (!t.inside) return IM_COL32(v, v, v, 255);
+    return IM_COL32(static_cast<int>(v * t.cast[0] + 0.5f), static_cast<int>(v * t.cast[1] + 0.5f), static_cast<int>(v * t.cast[2] + 0.5f), 255);
 }
 
 void grid(const Cells &c, ImDrawList *dl, ImVec2 at, float width)
@@ -104,16 +123,16 @@ void grid(const Cells &c, ImDrawList *dl, ImVec2 at, float width)
         const float y0 = at.y + row * ROW_H, y1 = y0 + ROW_H;
         if (g_view.px >= 1.0) {   // a node wide enough to draw
             for (unsigned n = first; n < nodes && node_x(at.x, n) < at.x + width; ++n) {
-                const int v = c.out[static_cast<size_t>(n) * LT_POINTS + point];
                 const float x0 = node_x(at.x, n), x1 = node_x(at.x, n + 1.0);
-                dl->AddRectFilled(ImVec2(x0 > at.x ? x0 : at.x, y0), ImVec2(x1 < at.x + width ? x1 : at.x + width, y1), IM_COL32(v, v, v, 255));
+                dl->AddRectFilled(ImVec2(x0 > at.x ? x0 : at.x, y0), ImVec2(x1 < at.x + width ? x1 : at.x + width, y1), cell_colour(c, n, point));
             }
-        } else {   // several nodes a pixel: the one in the middle of each pixel, runs of one grey as one rectangle
-            int from = 0, shade = -1;
+        } else {   // several nodes a pixel: the one in the middle of each pixel, runs of one colour as one rectangle
+            int from = 0;
+            ImU32 shade = 0;   // no cell is transparent: 0 is "none yet"
             for (int x = 0; x <= static_cast<int>(width); ++x) {
-                const int v = x < static_cast<int>(width) ? c.out[static_cast<size_t>(light_band_node_at(&g_view, x + 0.5, nodes)) * LT_POINTS + point] : -1;
+                const ImU32 v = x < static_cast<int>(width) ? cell_colour(c, light_band_node_at(&g_view, x + 0.5, nodes), point) : 0;
                 if (v == shade) continue;
-                if (shade >= 0) dl->AddRectFilled(ImVec2(at.x + from, y0), ImVec2(at.x + x, y1), IM_COL32(shade, shade, shade, 255));
+                if (shade != 0) dl->AddRectFilled(ImVec2(at.x + from, y0), ImVec2(at.x + x, y1), shade);
                 from = x, shade = v;
             }
         }
@@ -129,13 +148,24 @@ void grid(const Cells &c, ImDrawList *dl, ImVec2 at, float width)
         }
         if (g_view.px < 20.0) continue;
         for (unsigned n = first; n < nodes && node_x(at.x, n) < at.x + width; ++n) {
-            const int v = c.out[static_cast<size_t>(n) * LT_POINTS + point];
+            const int v = shown(c, n, point);
+            const ImU32 bg = cell_colour(c, n, point);
+            const int lum = (77 * ((bg >> IM_COL32_R_SHIFT) & 255) + 150 * ((bg >> IM_COL32_G_SHIFT) & 255) + 29 * ((bg >> IM_COL32_B_SHIFT) & 255)) >> 8;
             char label[8];
             snprintf(label, sizeof label, "%d", v);
             const float x = node_x(at.x, n) + (static_cast<float>(g_view.px) - ImGui::GetFont()->CalcTextSizeA(10.0f, 1000.0f, 0.0f, label).x) * 0.5f;
-            if (x >= at.x) dl->AddText(ImGui::GetFont(), 10.0f, ImVec2(x, y0 + 1.5f), v > 128 ? IM_COL32(0, 0, 0, 255) : IM_COL32(255, 255, 255, 255), label);
+            if (x >= at.x) dl->AddText(ImGui::GetFont(), 10.0f, ImVec2(x, y0 + 1.5f), lum > 128 ? IM_COL32(0, 0, 0, 255) : IM_COL32(255, 255, 255, 255), label);
         }
     }
+}
+
+// a line down the whole band at each tunnel's mouths, over the cells
+void mouths(const App *a, ImDrawList *dl, ImVec2 at, float width)
+{
+    LightTrackTunnel t;
+    for (int i = 0; light_track_get_tunnel(&a->light.session.file, i, &t); ++i)
+        for (const float x : { node_x(at.x, t.from), node_x(at.x, t.to + 1.0) })
+            if (x >= at.x && x <= at.x + width) dl->AddRectFilled(ImVec2(x - 1, at.y), ImVec2(x + 1, at.y + LT_POINTS * ROW_H), TUNNEL);
 }
 
 // the dab under the mouse, and the lines of the nodes it changed
@@ -265,7 +295,9 @@ void mouse(App *a, const Cells &c, ImVec2 at, float width)
         if (row >= 0 && row < LT_POINTS) {
             const unsigned n = light_band_node_at(&g_view, x, c.nodes);
             const size_t i = static_cast<size_t>(n) * LT_POINTS + light_band_row_point[row];
-            ImGui::SetTooltip("node %u, point %s: %d (made %d)", n, ROW_LABEL[row], c.out[i], c.made[i]);
+            const LightBandTunnel &t = c.tunnel[n];
+            if (t.inside) ImGui::SetTooltip("node %u, point %s: %d (made %d)\nRow %d x tunnel %.3g%% = %d", n, ROW_LABEL[row], c.out[i], c.made[i], c.out[i], t.percent, light_band_lit(&t, c.out[i]));
+            else ImGui::SetTooltip("node %u, point %s: %d (made %d)", n, ROW_LABEL[row], c.out[i], c.made[i]);
         }
     }
     if (ImGui::IsItemActivated()) {
@@ -290,7 +322,13 @@ void mouse(App *a, const Cells &c, ImVec2 at, float width)
         light_band_pan(&g_view, io.MouseDelta.x, c.nodes, width);
         g_dragged = true;
     }
-    if (ImGui::IsItemDeactivated() && !g_dragged) app_light_set_node(a, static_cast<long>(light_band_node_at(&g_view, x, c.nodes)));
+    if (ImGui::IsItemDeactivated() && !g_dragged) {
+        const unsigned n = light_band_node_at(&g_view, x, c.nodes);
+        app_light_set_node(a, static_cast<long>(n));
+        // in a tunnel the Tunnels tab opens on its row
+        a->light.tunnel_mark = light_band_row_of(&a->light.session.file, n) >= 0 ? n + 1 : 0;
+        a->light.tunnel_goto = a->light.tunnel_mark != 0;
+    }
 }
 
 }   // namespace
@@ -320,8 +358,8 @@ void light_band_draw(App *a)
     ui_probe("light_band_whole");
     ImGui::SameLine();
     help_marker("The light of every point of the road along the track, as the track's file leaves it: the game's made rows, then the Rows, Brightness and paint lines. An orange outline is a Rows line, a "
-                "blue one a Brightness line, a green one a paint line. Tunnel looks, tones and lamps are not in the cells: the ruler shows the tunnels as bars and the lamps as dots. The wheel zooms, a drag moves along, "
-                "with no tool picked a click puts the photo there. With one, a drag paints: Lighten and Darken give a stroke "
+                "blue one a Brightness line, a green one a paint line. Inside a tunnel a cell shows what the game draws there, the row's light x the tunnel's Light % in its colour, between purple lines at its mouths; the Tunnels tab changes a whole tunnel or a stretch of it, and the band retouches single points on top. Not in the cells: walls %, the lamps (dots on the ruler), tones, headlights and the night's darkness. The wheel zooms, a drag moves along, "
+                "with no tool picked a click puts the photo there, and in a tunnel also opens Tunnels on its row. With one, a drag paints: Lighten and Darken give a stroke "
                 "its strength at the centre, Flatten takes the cells to a value, Erase takes the paint out, Smooth blurs the light along the road (a step, a tunnel's mouth) over the nodes the brush reaches; nodes and points are the brush's reach each way, Soft fades it to the edge. The right button moves "
                 "along while a tool is picked. The white frame is what a dab there would reach. Undo (Cmd+Z) takes the last stroke back, up to 32; Copy paint to... puts this moment's paint at the others. "
                 "Save keeps the paint, Revert drops it.");
@@ -336,6 +374,7 @@ void light_band_draw(App *a)
     for (int row = 0; row < LT_POINTS; ++row) dl->AddText(ImVec2(top.x, at.y + row * ROW_H), ImGui::GetColorU32(ImGuiCol_Text), ROW_LABEL[row]);
     ruler(a, dl, ImVec2(at.x, top.y), width, nodes);
     grid(c, dl, at, width);
+    mouths(a, dl, at, width);
     const float cursor = node_x(at.x, a->light.node + 0.5);
     if (cursor >= at.x && cursor < at.x + width) dl->AddLine(ImVec2(cursor, top.y), ImVec2(cursor, at.y + LT_POINTS * ROW_H), IM_COL32(255, 60, 60, 255), 1.5f);
 
