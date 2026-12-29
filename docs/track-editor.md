@@ -348,7 +348,7 @@ saved, that an installed copy starts its records anew.
 
 A **Whole track** has the step too, with the lines of the race: **Start** and **Road after the finish** (`start`, `run_off`; a circuit has neither) and the four
 **Split points** (`splits`). A box is written into the kit's `mod.ini` when you leave it, on every stage of the kit, and an empty one leaves the key out; a value the
-game refuses is said under the boxes and not kept. There is no Undo for them. A road left with no race between start and finish is refused by Build. Like the other
+game refuses is said under the boxes and not kept. Undo and Redo take them back one box at a time, as they do the Card step's fields. A road left with no race between start and finish is refused by Build. Like the other
 keys that change how the track plays, they start an installed copy's records anew.
 
 ## Edges and scenery: objects beside the road
