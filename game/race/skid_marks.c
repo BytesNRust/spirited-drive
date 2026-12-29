@@ -10,7 +10,7 @@
 #include <string.h>
 
 enum { SKID_FROM = 0x3c0000, SKID_TYRES = 3, MARK_STEP = 0xa666, MARK_SMOOTH = 0x30000, BEFORE_FIRST = 0x7d,
-       MARK_SMOOTHED = 12 };
+       MARK_SMOOTHED = 12, ONE = 1 << 16 };
 
 /* (t - s) x (p - s), 32-bit. */
 static int32_t side_of(const int32_t s[2], const int32_t t[2], int32_t x, int32_t y)
@@ -62,11 +62,26 @@ static void clip_near(int32_t behind[3], const int32_t front[3])
     for (int i = 0; i < 2; i++) behind[i] = x_add(x_div(x_mul(x_sub(behind[i], front[i]), k), span), front[i]);
 }
 
+int32_t skid_lens_zoom(int fov, int lens)
+{
+    if (lens <= 0 || fov <= 0 || lens == fov) return ONE;
+    const double half = acos(-1.0) / 360.0;
+    return (int32_t)(tan(fov * half) / tan(lens * half) * ONE);
+}
+
+void skid_tyre_side(const int32_t side[3], int32_t tyre[3])
+{
+    for (int i = 0; i < 3; i++) tyre[i] = side[i] - side[i] / 8;
+}
+
 /* z is 0x40 or more here: the original's 100 for z 0 never shows. */
 static int32_t stroke_width(const SkidView *v, int32_t z, int32_t halve)
 {
-    int32_t w = x_div(SKID_WIDTH, z);
-    if (w > SKID_WIDEST) w = SKID_WIDEST;
+    /* port (tv_cameras): the exe's width and cap as many times over as the lens enlarges the car */
+    const int64_t zoom = v->zoom > 0 ? v->zoom : ONE;
+    int32_t w = (int32_t)(SKID_WIDTH * zoom / ((int64_t)z * ONE));
+    const int32_t widest = (int32_t)(SKID_WIDEST * zoom / ONE);
+    if (w > widest) w = widest;
     if (v->high_res == 0) w /= 2;
     if (v->screen_kind != 0) w /= 2;
     if (halve != 0) w /= 2;

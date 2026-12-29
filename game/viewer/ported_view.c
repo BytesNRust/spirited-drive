@@ -70,6 +70,7 @@ void ported_view_mirror_rows_again(uint8_t behind[MIRROR_CAR_ROWS])
 /* port (tv_cameras): the frame's television lens in degrees, 0 the race's own camera */
 static int tv_on, tv_lens;
 void ported_view_set_tv(int on, int lens) { tv_on = on, tv_lens = lens; }
+int ported_view_tv_lens(void) { return tv_lens; }
 
 /* a television frame follows the watched car, a rival's too */
 const Car *followed_car(void)

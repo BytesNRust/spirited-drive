@@ -37,17 +37,17 @@ static int drawn_in_row(const QuadTarget *t, int y)
 
 /* A front tyre pair's two newest marks, running away from the camera at `depth`:
  * the pixels of both strokes across the row half way along them. */
-static int stroke_pixels(int scale, int32_t depth, int runs[4])
+static int stroke_pixels(int scale, int32_t depth, int lens, int runs[4])
 {
     static View view;
     static SkidMarks marks;
     static uint8_t remap[256];
     memset(remap, SHADED, sizeof remap);
-    view_init(&view, 0, 0, BASE_W * scale, BASE_H * scale, FOV, FOV);
+    view_init(&view, 0, 0, BASE_W * scale, BASE_H * scale, lens ? lens : FOV, lens ? lens : FOV);
     const int32_t at[3] = { 0, 0, 0 }, matrix[9] = { 0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x10000 };
     const ModelView mv = { &view, at, matrix, 0, 0 };
     const QuadTarget target = surface(scale);
-    const SkidView v = { &target, remap, &mv, 1, 0, scale };
+    const SkidView v = { &target, remap, &mv, 1, 0, scale, skid_lens_zoom(FOV, lens) };
     const SkidRing ring = { 0, 0xfff, 0x100 };
     memset(&marks, 0, sizeof marks);
     skid_reset(&marks);
@@ -84,12 +84,35 @@ static void check_strokes(const char *what, int32_t depth, int w1, const int inn
 {
     for (int scale = 1; scale <= MOST_SCALE; scale++) {
         int r[4];
-        const int got = stroke_pixels(scale, depth, r), want = 2 * (trimmed(w1 * scale) + 1);   /* each stroke covers its width and one: the rasterizer takes both edges */
+        const int got = stroke_pixels(scale, depth, 0, r), want = 2 * (trimmed(w1 * scale) + 1);   /* each stroke covers its width and one: the rasterizer takes both edges */
         check(got == want, what, scale, got, want);
         /* the inner edges stay (half a pixel of the trim of an odd width is lost in the whole pixels) */
         check(r[1] >= inner[scale - 1][0] - 1 && r[1] <= inner[scale - 1][0], "left stroke's inner edge", scale, r[1], inner[scale - 1][0]);
         check(r[2] >= inner[scale - 1][1] && r[2] <= inner[scale - 1][1] + 1, "right stroke's inner edge", scale, r[2], inner[scale - 1][1]);
     }
+}
+
+/* A television lens enlarges the marks as much as the car: at 38 degrees 3.2 times the race's 96, so the stroke of 9 pixels at this depth is 30. */
+static void check_lens(void)
+{
+    const int32_t one = 1 << 16, zoom = skid_lens_zoom(FOV, 38);
+    check(skid_lens_zoom(FOV, 0) == one, "no lens", 1, skid_lens_zoom(FOV, 0), one);
+    check(skid_lens_zoom(FOV, FOV) == one, "the race's own lens", 1, skid_lens_zoom(FOV, FOV), one);
+    check(zoom > 211000 && zoom < 212000, "the fixed shot's lens", 1, zoom, 211384);
+    for (int scale = 1; scale <= 2; scale++) {
+        int r[4];
+        const int got = stroke_pixels(scale, 1000, 38, r), want = 2 * (trimmed(30 * scale) + 1);
+        check(got >= want - 2 && got <= want + 2, "skid stroke through a lens", scale, got, want);
+    }
+}
+
+/* The marks are laid under the tyres: an eighth in from the body's sides. */
+static void check_track(void)
+{
+    const int32_t side[3] = { 800, -80, -400 };
+    int32_t out[3];
+    skid_tyre_side(side, out);
+    check(out[0] == 700 && out[1] == -70 && out[2] == -350, "the tyres' side", 1, out[0], 700);
 }
 
 typedef void (*Puff)(const PuffView *v, int32_t x, int32_t y, int32_t size);
@@ -142,6 +165,8 @@ static void check_offsets(void)
 int main(void)
 {
     check_offsets();
+    check_track();
+    check_lens();
     static const int normal[MOST_SCALE][2] = { { 146, 173 }, { 293, 347 }, { 439, 520 } };
     static const int widest[MOST_SCALE][2] = { { 149, 170 }, { 299, 341 }, { 448, 511 } };
     static const int thin[MOST_SCALE][2] = { { 142, 177 }, { 285, 355 }, { 427, 532 } };

@@ -70,7 +70,13 @@ typedef struct {
     int32_t high_res;           /* 004fa0c0: 0 halves the width */
     uint8_t screen_kind;        /* 004fb789: not 0 halves it */
     int32_t scale;              /* port: the render scale; the width in the surface's pixels (0 as 1) */
+    int32_t zoom;               /* port (tv_cameras): the frame's lens over the race's own, 16.16 (0 as 1) */
 } SkidView;
+
+/* port (tv_cameras): how many times larger a `lens` of that many degrees draws than the race's `fov`, 16.16; 1 with no lens */
+int32_t skid_lens_zoom(int fov, int lens);
+/* port: the side a mark's corners are laid from: in from the body's `side` (the whole half width, where the exe lays them) to the tyre's middle */
+void skid_tyre_side(const int32_t side[3], int32_t tyre[3]);
 
 /* 00459eb8 (watcall (index, node, row, halve; s, t), ret 8). index -999: the
  * marks about road row `row` (when rows[] has it, counted from node - 2),
