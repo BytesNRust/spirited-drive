@@ -126,7 +126,7 @@ void lt::copy_menu(App *a, int kind, int index, const char *title)
 
 namespace {
 
-const char *kind_word(int kind) { return kind == LT_BRIGHTNESS ? "brightness" : kind == LT_TONE ? "tone" : kind == LT_ROWS ? "rows" : kind == LT_PAINT ? "paint" : "lamp"; }
+const char *kind_word(int kind) { return kind == LT_COPY_RETOUCHES ? "retouches" : kind == LT_BRIGHTNESS ? "brightness" : kind == LT_TONE ? "tone" : kind == LT_ROWS ? "rows" : kind == LT_PAINT ? "paint" : "lamp"; }
 
 }   // namespace
 
@@ -146,7 +146,9 @@ void lt::copy_modal(App *a)
     for (int t = 0; t < LT_TIMES; ++t) {
         const LightTrackCopyTime &to = ui.copy_plan.to[t];
         char theirs[64];
-        if (to.action == LT_COPY_CLASH && ui.copy_plan.kind == LT_PAINT) ImGui::Text("  %s: %d node%s painted differently", light_ui_time_name(t), to.clash, to.clash == 1 ? "" : "s");
+        if (to.action == LT_COPY_CLASH && ui.copy_plan.kind == LT_COPY_RETOUCHES)
+            ImGui::Text("  %s: %d painted node%s and %d Rows line%s differ", light_ui_time_name(t), to.clash, to.clash == 1 ? "" : "s", to.overlaps, to.overlaps == 1 ? "" : "s");
+        else if (to.action == LT_COPY_CLASH && ui.copy_plan.kind == LT_PAINT) ImGui::Text("  %s: %d node%s painted differently", light_ui_time_name(t), to.clash, to.clash == 1 ? "" : "s");
         else if (to.action == LT_COPY_CLASH && light_track_copy_value_text(&file_of(a), ui.copy_plan.kind, t, to.clash, theirs, sizeof theirs))
             ImGui::Text("  %s: %s  ->  %s", light_ui_time_name(t), theirs, mine);
         else if (to.action == LT_COPY_ADD) ImGui::Text("  %s: will be added", light_ui_time_name(t));

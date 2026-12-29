@@ -124,10 +124,76 @@ static int paint_to_time(LightTrack *work, int from_time, int t, int replace, ch
     return ok;
 }
 
+// the last line of the same nodes, -1 for none: the one that counts
+static int find_rows(const LightTrack *f, int time, const LightTrackRows *v)
+{
+    LightTrackRows r;
+    int at = -1;
+    for (int i = 0; light_track_get_rows(f, time, i, &r); i++)
+        if (r.from == v->from && r.to == v->to) at = i;
+    return at;
+}
+
+// the paint and the Rows lines of `from_time` against each time's
+static int retouch_plan(const LightTrack *f, int from_time, unsigned times, LightTrackCopyPlan *plan, char *why, size_t cap)
+{
+    const int painted = light_track_count(f, from_time, LT_PAINT), lines = light_track_count(f, from_time, LT_ROWS);
+    if (painted == 0 && lines == 0) {
+        if (why != NULL && cap > 0) snprintf(why, cap, "there are no retouches at %s", TIME_NAME[from_time]);
+        return 0;
+    }
+    memset(plan, 0, sizeof *plan);
+    plan->kind = LT_COPY_RETOUCHES, plan->from_time = from_time;
+    for (int t = 0; t < LT_TIMES; t++) {
+        if (t == from_time || !((times >> t) & 1u)) continue;
+        LightTrackCopyTime *to = &plan->to[t];
+        int missing = 0;
+        LightTrackPaint mine, theirs;
+        for (int i = 0; light_track_get_paint(f, from_time, i, &mine); i++) {
+            if (!find_paint(f, t, mine.node, &theirs)) missing++;
+            else if (memcmp(mine.value, theirs.value, sizeof mine.value) != 0) to->clash++;
+        }
+        LightTrackRows row, other;
+        for (int i = 0; light_track_get_rows(f, from_time, i, &row); i++) {
+            if (find_rows(f, from_time, &row) != i) continue;   // a later line of the same nodes covers it
+            const int at = find_rows(f, t, &row);
+            if (at < 0 || !light_track_get_rows(f, t, at, &other)) missing++;
+            else if (memcmp(row.value, other.value, sizeof row.value) != 0) to->overlaps++;
+        }
+        to->action = to->clash > 0 || to->overlaps > 0 ? LT_COPY_CLASH : missing > 0 ? LT_COPY_ADD : LT_COPY_SAME;
+    }
+    return 1;
+}
+
+// The source's Rows lines written at `t` in the source's order, since a later line wins: one `t` already has stays where it is unless a line written before it would then cover it
+static int rows_to_time(LightTrack *work, int from_time, int t, int replace, char *why, size_t cap)
+{
+    LightTrackRows row, theirs;
+    int floor = 0;
+    for (int i = 0; light_track_get_rows(work, from_time, i, &row); i++) {
+        if (find_rows(work, from_time, &row) != i) continue;
+        const int at = find_rows(work, t, &row);
+        if (at >= 0 && !replace && light_track_get_rows(work, t, at, &theirs)) row = theirs;
+        if (at >= floor) {
+            if (!light_track_set_rows(work, t, at, &row, why, cap)) return 0;
+            floor = at + 1;
+        } else {
+            if (at >= 0) {
+                if (!light_track_remove(work, t, LT_ROWS, at, why, cap)) return 0;
+                floor--;
+            }
+            if (!light_track_set_rows(work, t, -1, &row, why, cap)) return 0;
+            floor = light_track_count(work, t, LT_ROWS);
+        }
+    }
+    return 1;
+}
+
 int light_track_copy_plan(const LightTrack *f, int kind, int from_time, int index, unsigned times, LightTrackCopyPlan *plan, char *why, size_t cap)
 {
     if (from_time < 0 || from_time >= LT_TIMES) return fail(why, cap, "no such time");
     if (kind == LT_PAINT) return paint_plan(f, from_time, times, plan, why, cap);
+    if (kind == LT_COPY_RETOUCHES) return retouch_plan(f, from_time, times, plan, why, cap);
     if (!kind_ok(kind)) return fail(why, cap, "only Brightness, Tone, Lamps, rows and paint lines are copied");
     Any src;
     if (!get_any(f, kind, from_time, index, &src)) return fail(why, cap, "there is no such line");
@@ -158,7 +224,7 @@ int light_track_copy_apply(LightTrack *f, const LightTrackCopyPlan *plan, int re
     LightTrackCopyResult done = { 0, 0, 0, 0 };
     Any src;
     memset(&src, 0, sizeof src);
-    const int paint = plan->kind == LT_PAINT;
+    const int retouches = plan->kind == LT_COPY_RETOUCHES, paint = plan->kind == LT_PAINT || retouches;
     if (!paint && (!kind_ok(plan->kind) || !get_any(f, plan->kind, plan->from_time, plan->index, &src))) return fail(why, cap, "there is no such line");
     LightTrack work;
     char reason[LT_WHY];
@@ -167,7 +233,9 @@ int light_track_copy_apply(LightTrack *f, const LightTrackCopyPlan *plan, int re
         const LightTrackCopyTime *to = &plan->to[t];
         int ok = 1;
         if (paint && (to->action == LT_COPY_ADD || to->action == LT_COPY_CLASH)) {
-            ok = paint_to_time(&work, plan->from_time, t, replace && to->action == LT_COPY_CLASH, reason, sizeof reason);
+            const int over = replace && to->action == LT_COPY_CLASH;
+            if (light_track_count(&work, plan->from_time, LT_PAINT) > 0) ok = paint_to_time(&work, plan->from_time, t, over, reason, sizeof reason);
+            if (ok && retouches) ok = rows_to_time(&work, plan->from_time, t, over, reason, sizeof reason);
             if (to->action == LT_COPY_ADD) done.added += ok;
             else if (replace) done.replaced += ok;
             else done.skipped++;
@@ -199,6 +267,11 @@ int light_track_copy_key_text(const LightTrack *f, int kind, int time, int index
     Any a;
     char strip[56];
     if (cap > 0) out[0] = '\0';
+    if (kind == LT_COPY_RETOUCHES) {
+        if (light_track_count(f, time, LT_PAINT) + light_track_count(f, time, LT_ROWS) == 0) return 0;
+        snprintf(out, cap, "of %s", TIME_NAME[time]);
+        return 1;
+    }
     if (kind == LT_PAINT) {
         const int n = light_track_count(f, time, LT_PAINT);
         if (n == 0) return 0;

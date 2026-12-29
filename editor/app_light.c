@@ -768,7 +768,7 @@ static int copy_do(App *a, const LightTrackCopyPlan *plan, int replace)
     if (!light_track_copy_apply(f, plan, replace, &r, why, sizeof why)) return set_error(a, why), 0;
     ui->error[0] = '\0';
     copy_words(a, plan, &r, replace);
-    if (r.added + r.replaced > 0 || (plan->kind == LT_PAINT && r.skipped > 0)) app_light_touch(a);   /* a skipped moment of paint still takes the nodes it did not have */
+    if (r.added + r.replaced > 0 || ((plan->kind == LT_PAINT || plan->kind == LT_COPY_RETOUCHES) && r.skipped > 0)) app_light_touch(a);   /* a skipped moment of paint still takes the nodes it did not have */
     ui->copy_mark_kind = plan->kind, ui->copy_mark_times = times, memcpy(ui->copy_mark_key, key, sizeof key), ui->copy_mark_edits = ui->file_edits;
     return 1;
 }

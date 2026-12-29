@@ -356,8 +356,86 @@ static void the_paint_of_a_time(void)
     light_track_free(&f);
 }
 
+/* A paints nodes 5 and 6 and has two Rows lines that overlap (the later wins); B has all of it; C paints node 5 otherwise and has the first Rows line with another value; N has nothing */
+static const char RETOUCH_TEXT[] =
+    "track CY1\n"
+    "time A\n"
+    "  rows 10 30 50 50 50 50 50 50 50 50 50 50 50\n"
+    "  rows 20 25 60 60 60 60 60 60 60 60 60 60 60\n"
+    "  paint 5 10 0 0 0 0 0 0 0 0 0 0\n"
+    "  paint 6 20 0 0 0 0 0 0 0 0 0 0\n"
+    "time B\n"
+    "  rows 10 30 50 50 50 50 50 50 50 50 50 50 50\n"
+    "  rows 20 25 60 60 60 60 60 60 60 60 60 60 60\n"
+    "  paint 5 10 0 0 0 0 0 0 0 0 0 0\n"
+    "  paint 6 20 0 0 0 0 0 0 0 0 0 0\n"
+    "time C\n"
+    "  rows 10 30 70 70 70 70 70 70 70 70 70 70 70\n"
+    "  paint 5 99 0 0 0 0 0 0 0 0 0 0\n"
+    "time N\n";
+
+static int row_at(const LightTrack *f, int time, unsigned node)   /* the first value of the last Rows line over the node, -1 for none */
+{
+    LightTrackRows r;
+    int value = -1;
+    for (int i = 0; light_track_get_rows(f, time, i, &r); i++)
+        if (node >= r.from && node <= r.to) value = (int)r.value[0];
+    return value;
+}
+
+static void the_retouches_of_a_time(void)
+{
+    LightTrack f;
+    open_file(RETOUCH_TEXT, &f);
+    LightTrackCopyPlan plan;
+    char why[LT_WHY];
+    CHECK(light_track_copy_plan(&f, LT_COPY_RETOUCHES, LT_TIME_A, 0, 0xf, &plan, why, sizeof why));
+    CHECK_EQ_INT(plan.to[LT_TIME_A].action, LT_COPY_NONE);
+    CHECK_EQ_INT(plan.to[LT_TIME_B].action, LT_COPY_SAME);
+    CHECK_EQ_INT(plan.to[LT_TIME_C].action, LT_COPY_CLASH);
+    CHECK_EQ_INT(plan.to[LT_TIME_C].clash, 1);      /* painted nodes that differ */
+    CHECK_EQ_INT(plan.to[LT_TIME_C].overlaps, 1);   /* Rows lines that differ */
+    CHECK_EQ_INT(plan.to[LT_TIME_N].action, LT_COPY_ADD);
+    LightTrackCopyResult r;
+    CHECK(light_track_copy_apply(&f, &plan, 0, &r, why, sizeof why));   /* Skip: what C has stays, what it lacks is added */
+    CHECK(offset_at(&f, LT_TIME_C, 5) == 99 && offset_at(&f, LT_TIME_C, 6) == 20);
+    CHECK(row_at(&f, LT_TIME_C, 15) == 70 && row_at(&f, LT_TIME_C, 22) == 60);
+    CHECK(row_at(&f, LT_TIME_N, 15) == 50 && row_at(&f, LT_TIME_N, 22) == 60);   /* the order of overlapping lines is kept */
+    CHECK(offset_at(&f, LT_TIME_N, 5) == 10 && offset_at(&f, LT_TIME_N, 6) == 20);
+    CHECK(r.added == 1 && r.replaced == 0 && r.same == 1 && r.skipped == 1);
+    light_track_free(&f);
+
+    open_file(RETOUCH_TEXT, &f);
+    CHECK(light_track_copy_plan(&f, LT_COPY_RETOUCHES, LT_TIME_A, 0, 1u << LT_TIME_C, &plan, why, sizeof why));
+    CHECK(light_track_copy_apply(&f, &plan, 1, &r, why, sizeof why));   /* Replace */
+    CHECK(offset_at(&f, LT_TIME_C, 5) == 10 && row_at(&f, LT_TIME_C, 15) == 50 && row_at(&f, LT_TIME_C, 22) == 60 && r.replaced == 1);
+    light_track_free(&f);
+
+    /* N has only the second of the two overlapping lines: the first is written before it, so the second still wins where they meet */
+    open_file("track CY1\ntime A\n  rows 10 30 50 50 50 50 50 50 50 50 50 50 50\n  rows 20 25 60 60 60 60 60 60 60 60 60 60 60\ntime N\n  rows 20 25 60 60 60 60 60 60 60 60 60 60 60\n", &f);
+    CHECK(light_track_copy_plan(&f, LT_COPY_RETOUCHES, LT_TIME_A, 0, 1u << LT_TIME_N, &plan, why, sizeof why));
+    CHECK(light_track_copy_apply(&f, &plan, 0, &r, why, sizeof why));
+    CHECK(row_at(&f, LT_TIME_N, 15) == 50 && row_at(&f, LT_TIME_N, 22) == 60);
+    CHECK_EQ_INT(light_track_count(&f, LT_TIME_N, LT_ROWS), 2);
+    light_track_free(&f);
+
+    /* Rows lines alone, and paint alone, are retouches too; neither is nothing to copy */
+    open_file("track CY1\ntime A\n  rows 10 30 50 50 50 50 50 50 50 50 50 50 50\ntime N\n", &f);
+    CHECK(light_track_copy_plan(&f, LT_COPY_RETOUCHES, LT_TIME_A, 0, 1u << LT_TIME_N, &plan, why, sizeof why));
+    CHECK_EQ_INT(plan.to[LT_TIME_N].action, LT_COPY_ADD);
+    CHECK(light_track_copy_apply(&f, &plan, 0, &r, why, sizeof why));
+    CHECK_EQ_INT(row_at(&f, LT_TIME_N, 15), 50);
+    light_track_free(&f);
+    open_file("track CY1\ntime A\ntime B\n", &f);
+    why[0] = '\0';
+    CHECK(!light_track_copy_plan(&f, LT_COPY_RETOUCHES, LT_TIME_A, 0, 0xf, &plan, why, sizeof why));
+    CHECK(why[0] != '\0');
+    light_track_free(&f);
+}
+
 int main(void)
 {
+    the_retouches_of_a_time();
     the_paint_of_a_time();
     brightness_plan_and_apply();
     a_time_without_a_block_and_overlaps();
