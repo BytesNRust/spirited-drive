@@ -69,6 +69,7 @@ typedef struct {
     TrackBuild build;                        /* its segments: entries; the walk: 005041b4..d0, 00504200..08 */
     TrackCacheWindow window;                 /* 005041dc..e8, 0050420c, 00504210 */
     int32_t reach;                           /* port: the segments drawn when the track is bound; 0 the exe's 0x1c */
+    int full;                                /* port (live view): build.full at every bind */
     uint32_t side_face;                      /* 00511fac */
     uint8_t quarter;                         /* 0051204c */
     MirrorBounds bounds;                     /* 00511f88 */
@@ -128,6 +129,10 @@ void track_render_build(TrackRender *r, const Tri *tri, const TrackArt *art, int
  * or any other value; the cache window keeps its two segments ahead and five behind. Taken at once, and at every later
  * bind. */
 void track_render_set_reach(TrackRender *r, int32_t segments);
+
+/* port (live view): every segment at the nearest one's level of detail, so each node has its row and its baked light however far; 0 the exe's levels by distance.
+ * Taken at once, and at every later bind. */
+void track_render_set_full(TrackRender *r, int full);
 
 /* port (port_follow_ring): the cache's ring at `records` (track_cache_set_records); when it changes the window starts again, its records being where the old size put them */
 void track_render_set_ring(TrackRender *r, int32_t records);

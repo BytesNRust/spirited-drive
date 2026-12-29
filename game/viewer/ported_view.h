@@ -47,6 +47,9 @@ typedef struct {
  * size) grow by s and the picture is the same with s times the pixels. */
 PortedViewport ported_view_scaled(const PortedViewport *v, int s);
 
+/* port (live view): every segment at the nearest one's level of detail (track_render_set_full) */
+void ported_view_set_full(int full);
+
 /* port: the segments of track drawn (track_render_set_reach): DRAW_SEGMENTS_ULTRA for port.cfg's view_ultra */
 void ported_view_set_reach(int32_t segments);
 /* port (dev, TNFS_FRAME_SKIP's test): how many of the last 64 ticks have a live drop of the followed car's rain plume (rain) and a live puff of its dust trail (dust): a trail laid with no gaps has one for each tick of its life */

@@ -103,6 +103,7 @@ static int lod_of(const TrackBuild *b, int32_t first, int32_t segment, int32_t n
     int32_t distance = x_sub(segment, first);
     /* port: "ultra" builds past 004bba64's 28 columns: the far ones take its last far LOD (27), the single row at
      * the end the column the exe gives its own (28) */
+    if (b->full) distance = 0;   /* port (live view) */
     if (b->reach > EXE_SEGMENTS && distance >= EXE_SEGMENTS) distance = distance >= b->reach ? EXE_SEGMENTS : EXE_SEGMENTS - 1;
     if (property >= TRACK_PROPERTIES || distance < 0 || distance >= TRACK_LOD_DISTANCES) return 0;  /* port guard */
     return TRACK_LOD_BY_DISTANCE[property][distance];
