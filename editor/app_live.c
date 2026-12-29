@@ -6,6 +6,7 @@
 #include "car_race.h"
 #include "game/race/view_pick_id.h"
 #include "game/sys/port_settings.h"
+#include "mask_edit.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -163,6 +164,30 @@ void app_live_pan(App *a, double dx, double dy)
 void app_live_zoom(App *a, double notches)
 {
     if (free_camera(a)) live_orbit_zoom(&a->live_orbit, notches);
+}
+
+/* whether the open road closes on itself */
+static int live_closed(const App *a)
+{
+    if (a->kind == APP_KIND_TRACK) return a->trace.closed;
+    if (app_live_retouch(a)) return strncmp(a->light.session.track, "TR", 2) == 0;   /* the CD's circuits are TR1..TR7 */
+    return app_kit_circuit(a);
+}
+
+void app_live_rail(App *a, float delta)
+{
+    const int count = a->kind != APP_KIND_TRACK ? a->live.client.nodes : a->road_made ? a->node_count : 0;
+    if (a->live.state != LIVE_VIEW_RUNNING || count < 2) return;
+    const int steps = mask_edit_wheel_steps(&a->live_rail_wheel, delta);
+    if (steps == 0) return;
+    if (a->live_free) app_live_follow(a);
+    a->live_across = a->live_turn = 0.0f;
+    int node = live_node_of(a) + steps;
+    if (live_closed(a)) node = (node % count + count) % count;
+    else node = node < 0 ? 0 : node >= count ? count - 1 : node;
+    if (a->kind == APP_KIND_TRACK) app_select_node(a, node);
+    else if (app_live_retouch(a)) app_light_set_node(a, node), a->live_along = a->light.node;
+    else a->live_along = node;
 }
 
 void app_live_camera(App *a)

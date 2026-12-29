@@ -29,6 +29,21 @@ case $closer in *" cam=free "*) ;; *) fail "the wheel: $closer" ;; esac
 case $followed in *" cam=follow "*) ;; *) fail "back to the road: $followed" ;; esac
 [ "${followed##* frames=}" != "${closer##* frames=}" ] || fail "Follow drew no new picture: $followed"
 
+# Shift and the wheel go along the road's middle, a node a notch (a Mac sends it sideways); a stage stops at its ends. From a free camera it goes back behind the node first. The wheel alone still zooms.
+step="live-wait,patience:10,live-wait,live-print"
+run "$ws/tracks/my-copy" --steps "$look,ui-wheel-shift:live_picture,1,$step,ui-wheel-mac:live_picture,2,$step,ui-wheel-shift:live_picture,-1,$step,ui-wheel-shift:live_picture,-9,$step,ui-span:live_picture,0.3,0.45,$step,ui-wheel-shift:live_picture,1,$step,ui-wheel:live_picture,1,$step,ui-click:live_stop,patience:5" ||
+    fail "Rail on a copy: $(tail -5 "$work/log")"
+sed -n 's/^live: //p' "$work/log" >"$work/live"
+{ read -r _; read -r one; read -r three; read -r two; read -r first; read -r free; read -r on; read -r zoom; } <"$work/live"
+on_road() { case $1 in *" cam=follow "*" node=$2 "*) ;; *) fail "$3: $1" ;; esac; }
+on_road "$one" 1 "Shift and the wheel up"
+on_road "$three" 3 "two notches as a Mac sends them"
+on_road "$two" 2 "Shift and the wheel down"
+on_road "$first" 0 "the start of a stage"
+case $free in *" cam=free "*) ;; *) fail "a drag turns the camera: $free" ;; esac
+on_road "$on" 1 "from the free camera"
+case $zoom in *" cam=free "*) ;; *) fail "the wheel alone zooms: $zoom" ;; esac
+
 # a right drag moves the free camera without turning it; the slider takes the car (shown) to the point with the camera still free
 run "$ws/tracks/my-copy" --steps "$look,ui-click:live_show_car,live-wait,ui-wheel:live_picture,1,live-wait,patience:10,live-wait,live-print,ui-rspan:live_picture,0.3,0.6,live-wait,patience:20,live-wait,live-print,ui-at:live_along,0.5,patience:5,live-wait,patience:20,live-wait,live-print,ui-click:live_stop,patience:5" ||
     fail "Pan on a copy: $(tail -5 "$work/log")"

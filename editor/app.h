@@ -367,6 +367,7 @@ typedef struct App {
     int live_car;                /* its car: the game's car menu's number, as drive_pick */
     LiveConditions live_conditions;  /* the time, weather, mirror and rally chosen in its window */
     int live_light_time;             /* the Track light window's time last seen, from 1, 0 none: a change of it is the Live view's too */
+    float live_rail_wheel;       /* the part of a notch Shift and the wheel have not used yet (app_live_rail) */
     float live_across, live_turn;    /* where its car stands: metres right of the road's middle, degrees from its heading */
     int32_t live_car_sent[3];        /* LIVE_CAR's node, lane and turn as the game was last told */
     int live_look_sent;          /* the two above as the game was last told (view * 2 + shown) */
@@ -641,6 +642,9 @@ void app_live_pick(App *a, int x, int y);
 void app_live_turn(App *a, double dx, double dy);
 void app_live_pan(App *a, double dx, double dy);
 void app_live_zoom(App *a, double notches);
+/* Shift and the wheel over the picture: `delta` wheel notches along the road's middle, a node a notch (parts of one add up), up forward. The camera goes back behind the node and the
+ * car to the middle, straight. A circuit goes round, a stage stops at its ends. It moves what the slider moves. */
+void app_live_rail(App *a, float delta);
 void app_live_camera(App *a);        /* the next of the Live view's cameras, behind the selected point */
 void app_live_conditions(App *a, const LiveConditions *c);   /* the time is shown at once; the rest starts the view again, at the same point */
 void app_live_car(App *a, int car);  /* another car: the view starts again with it */

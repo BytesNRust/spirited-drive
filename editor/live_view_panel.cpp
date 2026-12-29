@@ -161,9 +161,9 @@ void live_view_panel(App *a, SDL_Renderer *ren)
             }
         }
         ImGui::SameLine();
-        help_marker(app_live_retouch(a) ? "The game draws the original track here with your light, saved or not. Move along the road with the slider or click a part of it in the picture. Drag the picture to look around, right drag to move, the wheel to come closer; Follow the road goes back to the view along the road. Your painted masks are not shown here yet."
-                    : own ? "The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Drag it to look around the selected point, right drag to move, the wheel to come closer; Follow the point goes back behind it. Changes show as you make them; the light is made again when you let go."
-                        : "The game draws this track here, as it is built. Move along the road with the slider or click a part of it in the picture. Drag the picture to look around, right drag to move, the wheel to come closer; Follow the road goes back to the view along the road. Show changes builds the track again with what you edited since.");
+        help_marker(app_live_retouch(a) ? "The game draws the original track here with your light, saved or not. Move along the road with the slider or click a part of it in the picture. Drag the picture to look around, right drag to move, the wheel to come closer, Shift and the wheel to go along the middle of the road; Follow the road goes back to the view along the road. Your painted masks are not shown here yet."
+                    : own ? "The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Drag it to look around the selected point, right drag to move, the wheel to come closer, Shift and the wheel to go along the road, point by point; Follow the point goes back behind it. Changes show as you make them; the light is made again when you let go."
+                        : "The game draws this track here, as it is built. Move along the road with the slider or click a part of it in the picture. Drag the picture to look around, right drag to move, the wheel to come closer, Shift and the wheel to go along the middle of the road; Follow the road goes back to the view along the road. Show changes builds the track again with what you edited since.");
         if (up) conditions(a), camera_and_car(a), car_place(a);
         if (!own && a->live.state == LIVE_VIEW_RUNNING && a->live.client.nodes > 1) {
             ImGui::SetNextItemWidth(-1.0f);
@@ -199,7 +199,10 @@ void live_view_panel(App *a, SDL_Renderer *ren)
                 }
                 if (ImGui::IsItemHovered()) {
                     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // the wheel zooms, it does not scroll the window
-                    if (io.MouseWheel != 0) app_live_zoom(a, io.MouseWheel);
+                    ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelX);
+                    // with Shift it goes along the road; a Mac then sends the wheel as a sideways one
+                    if (io.KeyShift) app_live_rail(a, io.MouseWheel != 0 ? io.MouseWheel : io.MouseWheelH);
+                    else if (io.MouseWheel != 0) app_live_zoom(a, io.MouseWheel);
                 }
                 // a click, not a drag: what is drawn there is selected
                 if (ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Left) && io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] < CLICK_PIXELS * CLICK_PIXELS) {
