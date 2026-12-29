@@ -30,6 +30,7 @@
 
 SoundDriver driver;
 static SoundBank banks[RACE_SOUND_BANKS];
+enum { GEAR_CLICK = 0x20, CAR_CHANNELS = 0x10 };   /* the car bank's click of the dash view, and its one channel in the CD's banks */
 static uint8_t *files[RACE_SOUND_BANKS];
 static size_t file_sizes[RACE_SOUND_BANKS];
 enum { OWN_SAMPLES = 3 };   /* port (piece 2): a bank holds at most a car's own engine's two sounds and gear click */
@@ -640,6 +641,8 @@ void drive_audio_load(void *user, const char *name)
     uint8_t *file = read_bank(name, &size);
     lock();
     const int32_t slot = file != NULL ? sound_bank_register(&driver, &banks[s], file, size) : SOUND_BANK_NONE;
+    if (slot >= 0 && banks[s].has[GEAR_CLICK] != 0 && banks[s].sound[GEAR_CLICK].mask == CAR_CHANNELS)
+        banks[s].sound[GEAR_CLICK].mask = 1u << RACE_GEAR_CHANNEL;   /* port: the gear click's own channel; a race without port_gear_channel never asks for it */
     unlock();
     if (slot < 0) {  /* the original stops the game here (004c6f88) */
         port_log("drive_audio: bank %s not loaded (%d)\n", name, slot);

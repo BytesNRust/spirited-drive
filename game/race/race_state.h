@@ -28,6 +28,7 @@ enum {
     RACE_LAP_MARKS = 109,         /* what fits in a 0x1d2-byte player record before the police stop counts */
     RACE_SURFACES = 3,
     RACE_VOICES = 16,             /* 0050a4cc: 8 bytes each, up to the banks at 0050a54c */
+    RACE_GEAR_CHANNEL = 10,       /* port: the gear click's; no sound of the CD's banks takes it */
     REPLAY_CUTS = 40,             /* 00512d94..00512f74 */
     REPLAY_PICKS = 30             /* 0044d7d8: at most 30 cuts; its picks fill the last 10 rows */
 };
@@ -507,6 +508,8 @@ typedef struct RaceState {
     int32_t port_no_radar_beep;     /* port (no_radar_beep): 1 the detector's pulse (race_sound_pulse) plays at volume 0 */
     int32_t port_stop_replaced;     /* port: 1 a channel's looping voice (a horn 0x3f..0x41, a skid 0x2a) is cut when another sound takes
                                      * the channel over, 0 the exe's: the voice is left looping, its record lost (race_sound.c) */
+    int32_t port_gear_channel;      /* port: 1 the gear change's click plays on a channel of its own (RACE_GEAR_CHANNEL), 0 the exe's: channel 4,
+                                     * where a crash, a landing or a horn drops it */
     int32_t port_pad_and_keys;      /* port: 1 the followed player's keys and pad are both live (input_read.c), the device words
                                      * of config.dat (0052ad26..) not looked at; 0 the exe's: those words choose one device
                                      * per action */
