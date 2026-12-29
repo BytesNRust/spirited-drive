@@ -12,10 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#ifdef _WIN32
-#include <direct.h>
-#define mkdir(p, m) _mkdir(p)
-#endif
 
 static uint8_t PAL[768];   /* index i is the grey i, but 255 the see-through blue */
 
