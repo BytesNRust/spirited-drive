@@ -32,6 +32,25 @@ day=$(grep "^light rows:" "$work/log" | sed -n 1p)
 dawn=$(grep "^light rows:" "$work/log" | sed -n 2p)
 case $dawn in "light rows: node 0 made yes:"*) ;; *) fail "no rows for the new time: $dawn" ;; esac
 [ "$day" != "$dawn" ] || fail "the old time's rows were kept after a time change: $dawn"
+# to the night and back the game starts again by itself (the lamps' bulbs and the lit windows are painted as it loads), with the camera where it was; other changes of time do not start it
+run "$open,live-wait,patience:10,live-wait,ui-span:live_picture,0.3,0.45,patience:5,live-wait,patience:10,live-wait,live-print,ui-click:time_C,patience:5,live-wait,patience:10,live-wait,live-print,ui-click:time_N,patience:5,live-wait,patience:10,live-wait,live-print,ui-click:time_B,patience:5,live-wait,patience:10,live-wait,live-print,ui-click:live_stop,patience:5" ||
+    fail "a change to and from the night: $(tail -5 "$work/log")"
+sed -n 's/^live: //p' "$work/log" >"$work/live"
+{ read -r day; read -r dusk; read -r night; read -r back; } <"$work/live"
+[ "$(value starts "$dusk")" = "$(value starts "$day")" ] || fail "a change from Day to Dusk started the game again: $dusk"
+[ "$(value starts "$night")" != "$(value starts "$dusk")" ] || fail "a change to Night did not start the game again, its bulbs stay off: $night"
+[ "$(value starts "$back")" != "$(value starts "$night")" ] || fail "a change from Night to Day did not start the game again: $back"
+for line in "$night" "$back"; do
+    case $line in "running picture=1 "*) ;; *) fail "not running after the new start: $line" ;; esac
+    [ "$(value cam "$line") $(value yaw "$line") $(value eye "$line")" = "free $(value yaw "$day") $(value eye "$day")" ] || fail "the camera was not kept: $day / $line"
+done
+
+# the Night chosen in the Live view's own list stays, though the Track light window is at Day
+run "$open,live-wait,patience:10,live-wait,ui-click:live_time,patience:5,ui-click:live_time_3,patience:5,live-wait,patience:10,live-wait,live-print,ui-click:live_stop,patience:5" ||
+    fail "Night from the Live view's list: $(tail -5 "$work/log")"
+night=$(sed -n 's/^live: //p' "$work/log")
+[ "$(value time "$night") $(value starts "$night")" = "3 2" ] || fail "the Night of the Live view's list did not stay: $night"
+
 run "$open,print-panels"
 grep -q "Light photo" "$work/log" && fail "a track Retouch still has the Light photo: $(grep "Light photo" "$work/log")"
 [ "$failures" = 0 ] && echo "editor_live_view_retouch: ok"

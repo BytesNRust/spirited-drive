@@ -40,6 +40,15 @@ static const int GAME_TIME[LIGHT_UI_TIMES] = { LIGHT_TIME_DAWN, LIGHT_TIME_DAY, 
 
 static void live_again(App *a) { (void)app_live_start(a); }
 
+/* the Track light window's own time; another chosen there (the Light step of this track) is the view's too */
+static void take_window_time(App *a)
+{
+    if (a->light.open && a->light.time >= 0 && a->light.time < LIGHT_UI_TIMES && a->light.time + 1 != a->live_light_time) {
+        a->live_light_time = a->light.time + 1;
+        a->live_conditions.time = GAME_TIME[a->light.time];
+    }
+}
+
 /* the rows the game made for the light it has drawn: the band's and the Rows tab's values; read once for each light and time */
 static void take_rows(App *a)
 {
@@ -91,13 +100,17 @@ int app_live_start(App *a)
     if (strcmp(a->live_dir, live_project(a)) != 0) a->live_along = 0;   /* another track: from its start */
     snprintf(a->live_dir, sizeof a->live_dir, "%s", live_project(a));
     a->live_stage = stage > 0 ? stage - 1 : 0;   /* as light.stage counts */
-    a->live_light_time = 0, a->live_light_serial = a->light.edit_serial - 1, a->live_rows_key = 0;   /* the window's time and light go to the new game */
+    ++a->live_starts;
+    if (!a->live_repaint) a->live_light_time = 0;   /* a start for the night keeps the time chosen */
+    a->live_light_serial = a->light.edit_serial - 1, a->live_rows_key = 0;   /* the window's time and light go to the new game */
     a->live_road = own ? trace_hash(&a->trace) : a->kind == APP_KIND_KIT ? kit_unsaved_changes() : 0;
     a->live_node = -1;
     a->live_at_asked = -1;
     const ExportCar *const car = car_race_menu_car(a->live_car);
     a->live.car = car != NULL ? car->model : 0;   /* --live takes the car's model, not the menu's number */
+    take_window_time(a);
     a->live.conditions = a->live_conditions;
+    a->live_repaint = 0;
     a->live_look_sent = 0;
     memset(a->live_car_sent, 0, sizeof a->live_car_sent);
     return 1;
@@ -109,7 +122,7 @@ void app_live_stop(App *a)
     a->live_frames = a->live_asked = a->live_picked = 0;
     a->live_picture = 0;
     a->live_chased = 0;
-    a->live_free = 0;
+    if (!a->live_repaint) a->live_free = 0;
 }
 
 #define HEADING_RADIANS (6.28318530717958647692 / 16384.0)   /* the generator's headings are 0x4000 a turn */
@@ -256,10 +269,12 @@ int app_live_poll(App *a, double now)
         a->live_road = road;
         if (build_road_tri(&a->trace, a->live_art, a->live_art_count, &tri, &len, why, sizeof why)) live_view_road(&a->live, tri, len, now);
     }
-    /* the window's own time; another chosen in the Track light window (the Light step of this track) is taken here too */
-    if (a->light.open && a->light.time >= 0 && a->light.time < LIGHT_UI_TIMES && a->light.time + 1 != a->live_light_time) {
-        a->live_light_time = a->light.time + 1;
-        a->live_conditions.time = GAME_TIME[a->light.time];
+    take_window_time(a);
+    /* the lamps' bulbs and the lit windows are painted into the textures as the game loads: to the night or from it, it starts again */
+    if (a->live.state != LIVE_VIEW_FAILED && (a->live_conditions.time == LIGHT_TIME_NIGHT) != (a->live.conditions.time == LIGHT_TIME_NIGHT)) {
+        a->live_repaint = 1;
+        (void)app_live_start(a);
+        return 1;
     }
     live_view_time(&a->live, a->live_conditions.time);
     /* the light being edited goes to the game without a Save; a whole track's is one stage's, so only to that stage's view */

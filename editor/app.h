@@ -357,7 +357,9 @@ typedef struct App {
     unsigned live_rows_key;      /* the light and time whose rows were last read, 0 none */
     int live_auto;               /* the Retouch's Live view was started by itself */
     unsigned long long live_road;   /* the trace it was last told, hashed */
+    int live_repaint;            /* the next start is to the night or from it: the free camera and the time chosen stay */
     int live_stage;              /* of a whole track: the stage the view shows */
+    unsigned live_starts;        /* games the Live view has started (a test reads it) */
     int live_node;               /* the node its camera follows, -1 none told yet */
     int live_at_asked;           /* of a whole or imported track: the node the game was last asked where it is */
     unsigned live_frames;        /* the game's frames seen */
