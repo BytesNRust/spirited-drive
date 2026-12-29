@@ -1,5 +1,7 @@
 /* See light_band.h. */
 #include "light_band.h"
+#include "light_track_copy.h"
+#include "game/race/track_light_track.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -47,6 +49,44 @@ void light_band_cells(const LightTrack *f, int time, const unsigned char *made, 
         marks[at] |= LIGHT_BAND_PAINT;
     }
     free(paint);
+}
+
+void light_band_tunnels(const LightTrack *f, int time, unsigned nodes, LightBandTunnel *out)
+{
+    memset(out, 0, nodes * sizeof *out);
+    size_t size = 0;
+    char *text = light_track_format(f, &size);
+    TrackLightFile *file = calloc(1, sizeof *file);   /* large: its tweaks hold every lamp */
+    int bad_line = 0;
+    if (text != NULL && file != NULL && time >= 0 && time < LT_TIMES && track_light_track_parse(text, size, f->track, "ABCN"[time], nodes, file, &bad_line)) {
+        track_light_apply(&file->tweaks, &file->light, 0, 0);   /* the game's own zones and gradient steps */
+        file->light.nodes = nodes;
+        for (unsigned n = 0; n < nodes; n++) {
+            const TrackNodeLight *l = &file->light;
+            LightBandTunnel *t = &out[n];
+            if (l->tunnel == NULL || !l->tunnel[n] || (l->hall != NULL && l->hall[n])) continue;
+            t->inside = track_node_light_zone_look_blend(l, n, 0.0f, &t->percent, t->cast);
+        }
+        track_light_file_free(file);
+    }
+    free(file);
+    free(text);
+}
+
+int light_band_lit(const LightBandTunnel *t, int v)
+{
+    const double lit = v * t->percent / 100.0 + 0.5;
+    return lit >= 255.0 ? 255 : (int)lit;
+}
+
+int light_band_row_of(const LightTrack *f, unsigned node)
+{
+    LightTrackLookRow rows[2 * LT_MAX_PER_TIME];
+    const int count = light_track_look_rows(f, rows, 2 * LT_MAX_PER_TIME);
+    int best = -1;
+    for (int i = 0; i < count; i++)
+        if (node >= rows[i].from && node <= rows[i].to && (best < 0 || rows[i].to - rows[i].from < rows[best].to - rows[best].from)) best = i;
+    return best;
 }
 
 void light_band_fit(LightBandView *v, unsigned nodes, double width)

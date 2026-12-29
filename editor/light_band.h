@@ -1,5 +1,5 @@
 /* The light band of the Track light window: the light of every node's 11 points as the track's light file leaves the game's made rows (its `rows` lines, then its `brightness` lines, then its `paint` offsets, in file
- * order, as the game applies them; not the tunnel looks, tones or lamps), and the view over it: which node is at the left edge and how wide a node is. Pure C, no window. */
+ * order, as the game applies them; not the tunnel looks, tones or lamps), what the tunnels then do to them, and the view over it: which node is at the left edge and how wide a node is. Pure C, no window. */
 #ifndef TNFS_EDITOR_LIGHT_BAND_H
 #define TNFS_EDITOR_LIGHT_BAND_H
 
@@ -14,6 +14,20 @@ extern const int light_band_row_point[LT_POINTS];
 void light_band_cells(const LightTrack *f, int time, const unsigned char *made, unsigned nodes, unsigned char *out, unsigned char *marks);
 /* the same without the paint lines: what the paint is added to */
 void light_band_base(const LightTrack *f, int time, const unsigned char *made, unsigned nodes, unsigned char *out, unsigned char *marks);
+
+/* what a tunnel does to a node's cells: the look the game gives it (track_light_apply's zones and gradient steps). `inside` 0: the open road or a hall with no look of its own, drawn as it is */
+typedef struct {
+    int inside;
+    double percent;   /* of the row's light */
+    float cast[3];    /* the factor on each channel */
+} LightBandTunnel;
+
+/* `out` is `nodes` long; all 0 when the game would refuse the file */
+void light_band_tunnels(const LightTrack *f, int time, unsigned nodes, LightBandTunnel *out);
+/* a cell of value `v` as that node shows it: v x percent, rounded, at most 255 */
+int light_band_lit(const LightBandTunnel *t, int v);
+/* the Tunnels table's row (light_track_look_rows) of `node`: the shortest stretch over it; -1 outside every tunnel */
+int light_band_row_of(const LightTrack *f, unsigned node);
 
 #define LIGHT_BAND_MAX_PX 48.0   /* the widest a node is drawn */
 

@@ -12,6 +12,7 @@
 #include <imgui_internal.h>   // GetActiveID
 #include "light_strip.h"
 extern "C" {
+#include "light_band.h"
 #include "light_rows.h"
 }
 
@@ -382,6 +383,8 @@ void tunnel_rows(App *a)
         ui_probe(SHOW_PROBE[k]);
     }
     int remove_row = -1;
+    const int marked = a->light.tunnel_mark != 0 ? light_band_row_of(&f, a->light.tunnel_mark - 1) : -1;
+    float marked_y = -1.0f;
     // the table scrolls across when the panel is narrow; its height is its rows' (a scrolling table would otherwise take what is left of the window)
     const float row_h = ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().CellPadding.y;
     const float table_height = row_h * static_cast<float>(count + 2) + ImGui::GetStyle().ScrollbarSize + 2.0f;
@@ -413,6 +416,15 @@ void tunnel_rows(App *a)
             snprintf(scope, sizeof scope, "tunnel%d", r);
             ImGui::PushID(r);
             ImGui::TableNextRow();
+            if (r == marked) {
+                ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, IM_COL32(150, 110, 220, 90));
+                ImGui::TableSetColumnIndex(0);
+                const ImVec2 row_at = ImGui::GetCursorScreenPos();
+                marked_y = row_at.y;
+                char mark_probe[32];
+                snprintf(mark_probe, sizeof mark_probe, "tunnel_marked_%d", r);
+                ui_probe_rect(mark_probe, row_at.x, row_at.y, table_fit_cell(), ImGui::GetFrameHeight());
+            }
             ui_probe_scope(scope);
             ImGui::TableSetColumnIndex(0);
             if (ImGui::Button("Remove")) remove_row = r;
@@ -455,6 +467,10 @@ void tunnel_rows(App *a)
         }
         table_fit_end();
         ImGui::PopStyleVar(2);
+    }
+    if (a->light.tunnel_goto && marked_y >= 0.0f) {   // the section scrolls to the row the band's click asked for, once
+        ImGui::SetScrollFromPosY(marked_y - ImGui::GetWindowPos().y, 0.5f);
+        a->light.tunnel_goto = 0;
     }
     if (remove_row >= 0) {   // a tunnel and its looks of the four times, or a row that is only looks
         const LightTrackLookRow &r = rows[remove_row];
@@ -530,10 +546,10 @@ static void push_tab_style(void)
 }
 
 // one section under its sub-tab, scrolling below the tabs; 0 when another tab is chosen
-static bool section_tab(App *a, const char *label, const char *probe, void (*rows)(App *))
+static bool section_tab(App *a, const char *label, const char *probe, void (*rows)(App *), ImGuiTabItemFlags flags)
 {
     push_tab_style();
-    const bool open = ImGui::BeginTabItem(label);
+    const bool open = ImGui::BeginTabItem(label, nullptr, flags);
     ui_probe(probe);
     ImGui::PopStyleVar(2);
     if (!open) return false;
@@ -567,7 +583,7 @@ void light_track_rows(App *a)
             else snprintf(label, sizeof label, "%s (%d)###%s", s.name, s.count, s.id);
             snprintf(probe, sizeof probe, "tab_%s", s.id);
             ImGui::PushID(s.id);
-            const bool open = section_tab(a, label, probe, s.rows);
+            const bool open = section_tab(a, label, probe, s.rows, a->light.tunnel_goto && s.rows == tunnel_rows ? ImGuiTabItemFlags_SetSelected : 0);
             ImGui::PopID();
             if (s.rows == rows_rows) rows_open = open;
         }

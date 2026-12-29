@@ -13,7 +13,7 @@ mkdir -p "$work/light/track_light" "$work/cd/SIMDATA/MISC" "$work/tmp" "$work/u"
 "$make_tri" "$work/cd/SIMDATA/MISC/AL1.TRI" 30 || { echo "FAIL: no fake TRI" >&2; exit 1; }
 export TMPDIR="$work/tmp/"
 # node n's point p is n + p as made; nodes 0..19 doubled by a brightness line, nodes 90..119 set to 250 by a rows line
-printf '# tnfs track light 2\ntrack AL1\ntunnel 10 20\n\ntime B\n  sun 150 50 55\n  brightness 0 19 200\n  rows 90 119 250 250 250 250 250 250 250 250 250 250 250\n' > "$work/light/track_light/AL1.txt"
+printf '# tnfs track light 2\ntrack AL1\ntunnel 10 20 gradient 0\n\ntime B\n  sun 150 50 55\n  tunnel_look 70\n  tunnel_look 16 18 200 ff0000\n  brightness 0 19 200\n  rows 90 119 250 250 250 250 250 250 250 250 250 250 250\n' > "$work/light/track_light/AL1.txt"
 cat > "$work/fake_game" <<'SH'
 #!/bin/sh
 shot=
@@ -38,19 +38,42 @@ x, y, w, h = map(float, line.split()[3:7])
 rows = Image.open(f"{sys.argv[2]}/band.png").convert("RGB")._rows
 order = [10, 9, 8, 7, 6, 0, 1, 2, 3, 4, 5]
 bad = 0
-for node, point, want in ((5, 0, 10), (5, 10, 30), (30, 0, 30), (30, 5, 35), (60, 3, 63), (80, 9, 89), (100, 4, 250), (110, 0, 250)):
+for node, point, want in ((5, 0, 10), (5, 10, 30), (30, 0, 30), (30, 5, 35), (60, 3, 63), (80, 9, 89), (100, 4, 250), (110, 0, 250), (15, 0, 21), (17, 0, (68, 0, 0))):
     px = int(x + (node + 0.5) * w / 120)
     py = int(y + (order.index(point) + 0.5) * h / 11)
     got = tuple(rows[py][px * 3:px * 3 + 3])
-    if got != (want, want, want):
+    if got != (want if isinstance(want, tuple) else (want, want, want)):
         print(f"node {node} point {point}: {got}, want {want}")
         bad = 1
+for edge in (10, 21):   # the tunnel's mouths: a purple line down the whole band
+    px = int(x + edge * w / 120)
+    for row in (0, 5, 10):
+        got = tuple(rows[int(y + (row + 0.5) * h / 11)][px * 3:px * 3 + 3])
+        if got != (150, 110, 220):
+            print(f"no line at node {edge}, row {row}: {got}")
+            bad = 1
 sys.exit(bad)
 PY
 
 studio "$start,ui-at:light_band,0.5,light-idle:600,light-rows" || fail "the click: $(tail -3 "$work/log")"
 node=$(grep '^light rows:' "$work/log" | awk '{ print $4 }')
 [ "${node:-0}" -ge 59 ] && [ "${node:-0}" -le 61 ] || fail "a click in the middle of the band did not take the photo there: node $node"
+
+# a click in a tunnel with Look opens the Tunnels tab on its row, a stretch's own row first; outside a tunnel, or with a brush, it does not
+marked() {   # marked STEPS NAME: the Tunnels row marked after the steps ("" none)
+    studio "$start,$1,light-idle:600,layout-settled:30,ui-rect:$2"
+    grep -q "^ui rect: $2 " "$work/log"
+}
+marked "ui-click:tab_rows,ui-at:light_band,0.104" tunnel_marked_0 || fail "a click in the tunnel did not open Tunnels on its row: $(tail -3 "$work/log")"
+marked "ui-click:tab_rows,ui-at:light_band,0.142" tunnel_marked_1 || fail "a click on a stretch of its own did not mark that row: $(tail -3 "$work/log")"
+marked "ui-click:tab_rows,ui-at:light_band,0.5" tunnel_marked_0 && fail "a click outside every tunnel marked a row"
+marked "ui-click:tab_rows,ui-click:light_brush_lighten,ui-at:light_band,0.104" tunnel_marked_0 && fail "a brush's click left the tab it was on"
+
+# painting inside a tunnel writes what it writes outside: the row's offsets, not the tunnel's
+cp "$work/light/track_light/AL1.txt" "$work/AL1.keep"
+studio "$start,ui-click:light_brush_flatten,ui-at:light_brush_value,1.0,ui-span:light_band,0.09,0.15,light-idle:600,ui-click:save,light-idle:600" || fail "the stroke in the tunnel: $(tail -3 "$work/log")"
+grep -q '^  paint 15 225 0 0 0 0 0 0 0 0 0 0$' "$work/light/track_light/AL1.txt" || fail "node 15 in the tunnel was not taken to 255 from the row's 30: $(grep '^  paint 15 ' "$work/light/track_light/AL1.txt")"
+cp "$work/AL1.keep" "$work/light/track_light/AL1.txt"
 
 # the brush: Flatten to 255 dragged along the middle row (point C), then Save: paint lines for the nodes under the drag alone, the difference from the light that was there
 cp "$work/light/track_light/AL1.txt" "$work/AL1.before"
