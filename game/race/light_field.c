@@ -4,6 +4,10 @@
 #include "game/sys/port_log.h"
 
 static int engine = 1;
+static const LightFieldList *lamps;
+
+void light_field_set_lamps(const LightFieldList *list) { lamps = list; }
+const LightFieldList *light_field_lamps(void) { return lamps; }
 
 void light_field_select(int which)
 {

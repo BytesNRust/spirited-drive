@@ -1,6 +1,7 @@
 /* The light made for a track: the lamps of its tunnels and caverns (drive_light.c makes the rest; drive_light_private.h is what they share).
  * Split out of drive_light.c; no behaviour change. */
 #include "viewer/drive_light_private.h"
+#include "game/race/light_field.h"
 #include "game/race/track_node_light.h"
 #include "game/race/track_light_file.h"
 #include "game/race/tunnel_lamps.h"
@@ -19,9 +20,29 @@ enum { TUNNEL_LAMPS_MAX = 1024, TUNNEL_LAMP_REACH_NODES = 3 };
 #define TUNNEL_LAMP_REACH_ALONG 1.3f   /* along the road a pool reaches 1.3 nodes (8 m): the lamps hang every 2 nodes (12 m), so half way to the next a pool has 5 % of its light and the tunnel alternates light and shadow (at 1.8 round the pools overlapped into one even band; at 1.0 the pools were dim slivers); across it keeps TUNNEL_LAMP_REACH, the walls */
 /* TUNNEL_LAMP_REACH (tunnel_lamps.h): a pool reaches 1.8 nodes (11 m at 6 m a node): CY1's lamp pair hangs 6 m apart in the middle of a 19 m tunnel (strips 4 and 9 are lanes, not walls), so at 1.2 the left wall was out of reach (7 m from its lamp) and only the right one (5.8 m) caught a sliver; at 1.8 both walls and the ceiling are lit and the road still has its gaps between lamps */
 
+static TunnelLamp found[TUNNEL_LAMPS_MAX];
+static LightFieldList fixed_lights;   /* port (the new light): the race's, while engine 2 draws it */
+
+void drive_light_field_free(void)
+{
+    light_field_set_lamps(NULL);
+    light_field_list_free(&fixed_lights);
+}
+
+void drive_light_field_make(const Tri *tri, const char *track, const TrackNodeLight *made, const TrackLightTweaks *file)
+{
+    drive_light_field_free();
+    if (light_field_engine() != 2 || tri == NULL) return;
+    const LightFieldSources sources = { .nodes = tri->node_count, .ring = tri_is_circuit(tri), .lines = made->lamps, .line_count = made->lamp_n, .line_reach_nodes = made->lamp_reach_nodes,
+                                        .tunnel = found, .tunnel_count = port_tunnel_lamps() ? tunnel_lamps_find(tri, track, found, TUNNEL_LAMPS_MAX) : 0, .file = file,
+                                        .tunnel_strength = light_letter == 'N' ? TUNNEL_LAMP_STRENGTH : TUNNEL_LAMP_DAY_STRENGTH };
+    if (!light_field_list_make(&sources, &fixed_lights)) return;
+    light_field_set_lamps(&fixed_lights);
+    port_log("light field: %d fixed lights\n", fixed_lights.count);
+}
+
 void add_tunnel_lamps(const Tri *tri, const char *track, TrackNodeLight *made, const TrackLightTweaks *file)
 {
-    static TunnelLamp found[TUNNEL_LAMPS_MAX];
     if (!port_tunnel_lamps() || tri == NULL || made->nodes == 0) return;
     const size_t n = tunnel_lamps_find(tri, track, found, TUNNEL_LAMPS_MAX);
     if (n == 0) return;
