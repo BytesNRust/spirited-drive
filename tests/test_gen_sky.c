@@ -406,6 +406,40 @@ static void test_the_covered_sky_drifts_slowly_and_evenly(void)
     CHECK(gen_sky_drift(1) > 0.0f && gen_sky_drift(2) > gen_sky_drift(1));
 }
 
+/* Render Scale 2x and 3x: 480 rows of the sky (blocks of 2 and 3 pixels); 1x keeps its 240. The stars are today's, as many and where they were, small in
+ * their place and about one in ten as big as before */
+static void test_the_sky_has_480_rows_over_1x(void)
+{
+    enum { WIDE = 1024, TALL = 1440 };
+    static uint8_t cover[N], none[N];
+    static uint32_t out[TALL][WIDE];
+    gen_sky_clouds(GEN_SKY_DAY, cover);
+    for (int scale = 1; scale <= 3; scale++) {
+        const int height = 480 * scale, step = scale == 1 ? 2 : scale;
+        const GenSkyShot shot = { GEN_SKY_DAY, WIDE, height, height - 60, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, WIDE * 0.714f, 0, NULL };
+        gen_sky_paint(&shot, &out[0][0], 0, height);
+        int uneven = 0, finer = 0;
+        for (int y = 0; y + 2 * step <= height - 60; y += 2 * step) {
+            for (int k = 1; k < step; k++) uneven += memcmp(out[y], out[y + k], sizeof out[y]) != 0;
+            finer += memcmp(out[y], out[y + step], sizeof out[y]) != 0;
+        }
+        CHECK(uneven == 0 && finer > 0);
+    }
+    const GenSkyShot night = { GEN_SKY_NIGHT, WIDE, 960, 899, 0, 0, 0, 0, none, NULL, 0, 0, NULL, WIDE * 0.714f, 0, NULL };
+    gen_sky_paint(&night, &out[0][0], 0, 960);
+    int stars = 0, big = 0, odd = 0;
+    for (int y = 0; y < 800; y += 4)
+        for (int x = 0; x < WIDE; x += 4) {
+            int lit = 0;
+            for (int j = 0; j < 4; j++)
+                for (int i = 0; i < 4; i++) lit += (out[y + j][x + i] & 255) > 170;
+            stars += lit > 0, big += lit == 16, odd += lit != 0 && lit != 4 && lit != 16;
+        }
+    CHECK(odd == 0);
+    CHECK(stars > 40 && stars < 120);   /* one in 700 of 51200 cells: 73 */
+    CHECK(big * 100 > stars * 3 && big * 100 < stars * 25);
+}
+
 static void test_the_sun_and_the_stars(void)
 {
     static uint8_t cover[N];
@@ -513,6 +547,7 @@ int main(void)
     test_the_rain_at_dawn_and_dusk_is_a_warm_grey();
     test_the_rain_at_dawn_and_dusk_warms_to_the_horizon();
     test_the_columns_once_a_frame();
+    test_the_sky_has_480_rows_over_1x();
     test_the_sun_and_the_stars();
     test_the_art_is_cut_to_its_land();
     test_a_second_marker_stays_below_the_ceiling();
