@@ -68,5 +68,29 @@ int main(void)
     CHECK(cam[2] > from[2]);
     CHECK_EQ_INT(cam[1], from[1]);
 
+    /* a lift raises the eye with a drag down, at the pan's speed; the angles and the place on the ground stay */
+    live_orbit_start(&o, 0.7);
+    live_orbit_camera(&o, at, from);
+    live_orbit_lift(&o, 100);
+    live_orbit_camera(&o, at, cam);
+    CHECK(fabs((cam[1] - from[1]) / 65536.0 - 100 * o.dist * 0.002) < 0.01);
+    CHECK_EQ_INT(cam[0], from[0]);
+    CHECK_EQ_INT(cam[2], from[2]);
+    CHECK_EQ_INT(cam[3], from[3]);
+    CHECK_EQ_INT(cam[4], from[4]);
+    live_orbit_lift(&o, -100);
+    live_orbit_camera(&o, at, cam);
+    NEAR(cam[1], from[1]);
+    /* within 50 m under the road and 300 m over it; a new start is on it again */
+    live_orbit_lift(&o, 1e7);
+    live_orbit_camera(&o, at, cam);
+    CHECK(fabs((cam[1] - from[1]) / 65536.0 - 300) < 0.01);
+    live_orbit_lift(&o, -1e7);
+    live_orbit_camera(&o, at, cam);
+    CHECK(fabs((cam[1] - from[1]) / 65536.0 + 50) < 0.01);
+    live_orbit_start(&o, 0.7);
+    live_orbit_camera(&o, at, cam);
+    CHECK_EQ_INT(cam[1], from[1]);
+
     return TEST_REPORT();
 }

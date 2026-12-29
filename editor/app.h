@@ -639,9 +639,10 @@ int app_live_poll(App *a, double now);
 void app_live_stop(App *a);
 /* a click at the game's pixel (x, y): the node drawn there is selected when the game answers */
 void app_live_pick(App *a, int x, int y);
-/* the mouse on the picture: a drag of (dx, dy) pixels turns the camera around the selected point or moves it, the wheel brings it closer; app_live_follow goes back behind the point */
+/* the mouse on the picture: a drag of (dx, dy) pixels turns the camera around the selected point or moves it, the wheel brings it closer, app_live_lift raises it by a drag of dy pixels (down is up); app_live_follow goes back behind the point */
 void app_live_turn(App *a, double dx, double dy);
 void app_live_pan(App *a, double dx, double dy);
+void app_live_lift(App *a, double dy);
 void app_live_zoom(App *a, double notches);
 /* Shift and the wheel over the picture: `delta` wheel notches along the road's middle, a node a notch (parts of one add up), up forward. The camera goes back behind the node and the
  * car to the middle, straight. A circuit goes round, a stage stops at its ends. It moves what the slider moves. */

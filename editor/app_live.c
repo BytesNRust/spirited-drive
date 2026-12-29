@@ -161,6 +161,11 @@ void app_live_pan(App *a, double dx, double dy)
     if (free_camera(a)) live_orbit_pan(&a->live_orbit, sideways(a) * dx, dy);
 }
 
+void app_live_lift(App *a, double dy)
+{
+    if (free_camera(a)) live_orbit_lift(&a->live_orbit, dy);
+}
+
 void app_live_zoom(App *a, double notches)
 {
     if (free_camera(a)) live_orbit_zoom(&a->live_orbit, notches);
@@ -272,7 +277,7 @@ int app_live_poll(App *a, double now)
         }
         if (a->live_free && node_place(a, node, pos, &heading)) {
             if (node != a->live_orbit_node) {   /* another point selected: it is what the camera looks at */
-                a->live_orbit.shift_x = a->live_orbit.shift_z = 0;
+                a->live_orbit.shift_x = a->live_orbit.shift_y = a->live_orbit.shift_z = 0;
                 a->live_orbit_node = node;
             }
             int32_t cam[5];
