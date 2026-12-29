@@ -33,6 +33,10 @@ lines() { grep '^rows line:' "$work/log"; }
 studio "$start,light-rows" || fail "the flow: $(tail -3 "$work/log")"
 grep -q '^light rows: node 10 made yes: 10 11 12 13 14 15 16 17 18 19 20$' "$work/log" || fail "the made rows of the node in focus are not the game's: $(grep '^light rows' "$work/log")"
 
+# Copy to... is there for a node with no line of its own too, shaded, and says why
+studio "$start,ui-tip:rows10_copy" || fail "the shaded Copy to: $(tail -3 "$work/log")"
+grep -q '^ui tip: rows10_copy: This node has no line of its own' "$work/log" || fail "Copy to... of a node with no line does not say why: $(grep '^ui tip' "$work/log")"
+
 # a cell dragged: one line of the node, the other points the made ones; Revert takes it off
 studio "$start,ui-span:rows10_c3,0.5,2.5,light-rows,light-idle:600,ui-click:rows10_revert,light-rows" || fail "the drag flow: $(tail -3 "$work/log")"
 set -- $(lines | sed -n 1p | cut -d: -f2)

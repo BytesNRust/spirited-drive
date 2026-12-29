@@ -245,18 +245,6 @@ void clip_do(App *a, int what)
     app_light_touch_kept(a);
 }
 
-void clip_buttons(App *a)
-{
-    static const struct { const char *label, *probe; } DO[] = { { "Cut", "light_clip_cut" }, { "Copy", "light_clip_copy" }, { "Paste", "light_clip_paste" }, { "Delete", "light_clip_delete" } };
-    for (int i = 0; i < 4; i++) {
-        if (i > 0) ImGui::SameLine();
-        ImGui::BeginDisabled(!clip_can(i));
-        if (ImGui::SmallButton(DO[i].label)) clip_do(a, i);
-        ui_probe(DO[i].probe);
-        ImGui::EndDisabled();
-    }
-}
-
 // Cmd+X, C, V, Delete (a Mac's delete key is Backspace) and Esc, while the band has the focus and nothing is typed in
 void clip_keys(App *a)
 {
@@ -351,31 +339,125 @@ void footprint(const Cells &c, ImDrawList *dl, ImVec2 at, float width)
     ui_probe_rect("light_brush_footprint", a.x, a.y, b.x - a.x, b.y - a.y);
 }
 
+enum ToolIcon { ICON_LOOK, ICON_SELECT, ICON_LIGHTEN, ICON_DARKEN, ICON_FLATTEN, ICON_SMOOTH, ICON_ERASE, ICON_CUT, ICON_COPY, ICON_PASTE, ICON_DELETE };
+
+// A tool's icon in a square of side `s` at `p`, drawn with lines so that it is sharp at every UI scale
+void tool_icon(ImDrawList *d, ImVec2 p, float s, int icon, ImU32 ink)
+{
+    const auto at = [&](float x, float y) { return ImVec2(p.x + s * x, p.y + s * y); };
+    const float t = s / 14.0f;
+    const auto line = [&](float x0, float y0, float x1, float y1) { d->AddLine(at(x0, y0), at(x1, y1), ink, t); };
+    const auto box = [&](float x0, float y0, float x1, float y1) { d->AddRect(at(x0, y0), at(x1, y1), ink, t, 0, t); };
+    switch (icon) {
+    case ICON_LOOK:   // a hand
+        for (int f = 0; f < 4; f++) line(0.36f + 0.12f * f, f == 0 || f == 3 ? 0.32f : 0.22f, 0.36f + 0.12f * f, 0.58f);
+        line(0.22f, 0.48f, 0.38f, 0.66f);
+        d->AddRectFilled(at(0.34f, 0.55f), at(0.76f, 0.80f), ink, s * 0.1f);
+        break;
+    case ICON_SELECT:   // a dashed frame
+        for (int k = 0; k < 3; k++) {
+            const float a = 0.20f + 0.23f * k, b = a + 0.13f;
+            line(a, 0.22f, b, 0.22f), line(a, 0.78f, b, 0.78f), line(0.20f, a + 0.02f, 0.20f, b + 0.02f), line(0.80f, a + 0.02f, 0.80f, b + 0.02f);
+        }
+        break;
+    case ICON_LIGHTEN:
+    case ICON_DARKEN:   // a sun with a plus or a minus beside it
+        d->AddCircle(at(0.40f, 0.56f), s * 0.13f, ink, 0, t);
+        for (int k = 0; k < 8; k++) {
+            const float c = cosf(0.785398f * k), n = sinf(0.785398f * k);
+            line(0.40f + 0.20f * c, 0.56f + 0.20f * n, 0.40f + 0.29f * c, 0.56f + 0.29f * n);
+        }
+        line(0.65f, 0.24f, 0.89f, 0.24f);
+        if (icon == ICON_LIGHTEN) line(0.77f, 0.12f, 0.77f, 0.36f);
+        break;
+    case ICON_FLATTEN:   // a level line under two arrows
+        line(0.18f, 0.66f, 0.82f, 0.66f);
+        for (float x : { 0.34f, 0.66f }) line(x, 0.22f, x, 0.54f), line(x, 0.54f, x - 0.09f, 0.44f), line(x, 0.54f, x + 0.09f, 0.44f);
+        break;
+    case ICON_SMOOTH:   // a wave
+        d->AddBezierCubic(at(0.14f, 0.56f), at(0.34f, 0.08f), at(0.62f, 0.94f), at(0.86f, 0.44f), ink, t * 1.3f);
+        break;
+    case ICON_ERASE:   // an eraser
+        d->AddQuad(at(0.18f, 0.58f), at(0.52f, 0.20f), at(0.82f, 0.44f), at(0.48f, 0.80f), ink, t);
+        line(0.35f, 0.39f, 0.65f, 0.63f), line(0.30f, 0.82f, 0.82f, 0.82f);
+        break;
+    case ICON_CUT:   // scissors
+        d->AddCircle(at(0.26f, 0.72f), s * 0.10f, ink, 0, t), d->AddCircle(at(0.74f, 0.72f), s * 0.10f, ink, 0, t);
+        line(0.32f, 0.64f, 0.70f, 0.18f), line(0.68f, 0.64f, 0.30f, 0.18f);
+        break;
+    case ICON_COPY:   // two sheets
+        box(0.20f, 0.16f, 0.60f, 0.66f), box(0.40f, 0.34f, 0.80f, 0.84f);
+        break;
+    case ICON_PASTE:   // a clipboard
+        box(0.24f, 0.22f, 0.76f, 0.84f);
+        d->AddRectFilled(at(0.37f, 0.14f), at(0.63f, 0.30f), ink, t);
+        line(0.34f, 0.48f, 0.66f, 0.48f), line(0.34f, 0.64f, 0.66f, 0.64f);
+        break;
+    default:   // a bin
+        line(0.20f, 0.28f, 0.80f, 0.28f), line(0.40f, 0.18f, 0.60f, 0.18f);
+        line(0.28f, 0.28f, 0.34f, 0.84f), line(0.72f, 0.28f, 0.66f, 0.84f), line(0.34f, 0.84f, 0.66f, 0.84f);
+        line(0.44f, 0.40f, 0.45f, 0.72f), line(0.56f, 0.40f, 0.55f, 0.72f);
+    }
+}
+
+// The toolbox: one strip of square buttons, the tools first and then what acts on the selection; on hover each says what it is
+void toolbox(App *a)
+{
+    static const struct { const char *name, *hint, *probe; int tool; } TOOLS[] = {
+        { "Look", "a click takes the view there", "light_brush_look", -1 },
+        { "Select", "drag over cells, or on the ruler for every row", "light_select", -1 },
+        { "Lighten", "paint more light", "light_brush_lighten", LIGHT_BRUSH_LIGHTEN },
+        { "Darken", "paint less light", "light_brush_darken", LIGHT_BRUSH_DARKEN },
+        { "Flatten", "take the cells to a value", "light_brush_flatten", LIGHT_BRUSH_FLATTEN },
+        { "Smooth", "blur the light along the road", "light_brush_smooth", LIGHT_BRUSH_SMOOTH },
+        { "Erase", "take the paint out", "light_brush_erase", LIGHT_BRUSH_ERASE },
+        { "Cut (Cmd+X)", "copy the selection and take its retouches out", "light_clip_cut", -1 },
+        { "Copy (Cmd+C)", "copy the selected cells", "light_clip_copy", -1 },
+        { "Paste (Cmd+V)", "put the copy from the marked node on", "light_clip_paste", -1 },
+        { "Delete (Delete key)", "take the paint and the Rows values out", "light_clip_delete", -1 } };
+    const float side = floorf(ImGui::GetFrameHeight() * 1.25f);
+    ImDrawList *d = ImGui::GetWindowDrawList();
+    for (int i = 0; i < 11; i++) {
+        const int what = i - ICON_CUT;   // Cut, Copy, Paste and Delete act at once; the rest are the tool in use
+        if (i > 0) {
+            const float gap = i == ICON_LIGHTEN || i == ICON_CUT ? side * 0.4f : 2.0f;
+            if (ImGui::GetItemRectMax().x + gap + side < ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x) ImGui::SameLine(0.0f, gap);   // a narrow window takes a second line
+        }
+        const bool in_use = i == ICON_LOOK ? !g_painting_on && !g_selecting : i == ICON_SELECT ? g_selecting : what < 0 && g_painting_on && g_brush.tool == TOOLS[i].tool;
+        const bool can = what < 0 || (g_selecting && clip_can(what));
+        ImGui::BeginDisabled(!can);
+        if (in_use) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+        ImGui::PushID(i);
+        const bool hit = ImGui::Button("##tool", ImVec2(side, side));
+        ImGui::PopID();
+        if (in_use) ImGui::PopStyleColor();
+        ui_probe(TOOLS[i].probe);
+        if (ImGui::IsItemActivated()) g_band_keys = true;
+        tool_icon(d, ImGui::GetItemRectMin(), side, i, ImGui::GetColorU32(ImGuiCol_Text));
+        if (in_use) d->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), ImGui::GetColorU32(ImGuiCol_CheckMark), ImGui::GetStyle().FrameRounding, 0, 2.0f);
+        ImGui::EndDisabled();
+        char tip[160];
+        const char *const not_now = can ? "" : !g_selecting || !g_has_sel ? ". Mark cells with Select first" : ". Nothing copied yet";
+        snprintf(tip, sizeof tip, "%s: %s%s", TOOLS[i].name, TOOLS[i].hint, not_now);
+        why_disabled(tip);
+        if (!hit) continue;
+        if (what >= 0) clip_do(a, what);
+        else g_painting_on = TOOLS[i].tool >= 0, g_selecting = i == ICON_SELECT, g_brush.tool = TOOLS[i].tool >= 0 ? TOOLS[i].tool : g_brush.tool;
+    }
+    ImGui::AlignTextToFramePadding();
+    const char *name = g_selecting ? "Select" : "Look";
+    for (const auto &tool : TOOLS)
+        if (g_painting_on && tool.tool == g_brush.tool) name = tool.name;
+    ImGui::TextUnformatted(name);
+    ui_probe("light_tool_name");
+}
+
 // the tools, and the settings of the one picked
 void toolbar(App *a)
 {
-    static const struct { const char *label, *probe; } TOOLS[] = { { "Lighten", "light_brush_lighten" }, { "Darken", "light_brush_darken" }, { "Flatten", "light_brush_flatten" }, { "Erase", "light_brush_erase" }, { "Smooth", "light_brush_smooth" } };
-    if (ImGui::RadioButton("Look", !g_painting_on && !g_selecting)) g_painting_on = g_selecting = false;
-    ui_probe("light_brush_look");
+    toolbox(a);
+    if (!g_painting_on) return;
     ImGui::SameLine();
-    if (ImGui::RadioButton("Select", g_selecting)) g_selecting = true, g_painting_on = false;
-    ui_probe("light_select");
-    for (int t = 0; t < 5; t++) {
-        const ImGuiStyle &gap = ImGui::GetStyle();
-        const float next = ImGui::GetItemRectMax().x + gap.ItemSpacing.x + ImGui::GetFrameHeight() + gap.ItemInnerSpacing.x + ImGui::CalcTextSize(TOOLS[t].label).x;
-        if (next < ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x) ImGui::SameLine();   // the next one on the next line when the window is too narrow for it
-        if (ImGui::RadioButton(TOOLS[t].label, g_painting_on && g_brush.tool == t)) g_painting_on = true, g_selecting = false, g_brush.tool = t;
-        ui_probe(TOOLS[t].probe);
-    }
-    if (g_selecting) {
-        clip_buttons(a);
-        return;
-    }
-    if (!g_painting_on) {
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled("a click takes the %s there; pick a tool to paint", app_live_retouch(a) ? "view" : "photo");
-        return;
-    }
     // each slider says what it is inside itself, and they share the row: the photo's window is narrow
     const bool value = g_brush.tool != LIGHT_BRUSH_ERASE && g_brush.tool != LIGHT_BRUSH_SMOOTH, flat = g_brush.tool == LIGHT_BRUSH_FLATTEN;
     const ImGuiStyle &st = ImGui::GetStyle();
@@ -495,6 +577,8 @@ void light_band_draw(App *a)
     ImGui::SameLine();
     copy_retouches_menu(a);
 
+    // a click anywhere takes the keys from the band; the band, its ruler and its tools take them back below
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right)) g_band_keys = false;
     toolbar(a);
 
     ImDrawList *dl = ImGui::GetWindowDrawList();
