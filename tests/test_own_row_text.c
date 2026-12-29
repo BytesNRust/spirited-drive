@@ -59,7 +59,8 @@ int main(void)
     own_row_text_draw(pal, TEXT_CREAM, "HORN", X, Y, 1, 1);
     int deep = 0;
     for (int y = Y + INK_BOTTOM + 3; y < H; y++) deep += touched(y);
-    CHECK(deep > 10);   /* the soft shadow reaches past the hard edge's two pixels, rows +1 and +2 */
+    CHECK(touched(Y + INK_BOTTOM + 1) + touched(Y + INK_BOTTOM + 2) > 10);   /* the hard edge, rows +1 and +2 */
+    CHECK_EQ_INT(deep, 0);   /* the soft one is so light that under letters this thin nothing reaches further */
     static uint8_t alone[W * H];
     memcpy(alone, canvas, sizeof canvas);
 
@@ -68,11 +69,12 @@ int main(void)
     for (size_t i = 0; i < sizeof canvas; i++) lost += alone[i] != BACK && canvas[i] == BACK;
     CHECK_EQ_INT(lost, 0);   /* the row below puts no background back over this one */
 
-    /* a small explanatory line, at three quarters: the CD's small print casts the soft shadow too */
+    /* a small explanatory line, at three quarters: the same shadow as the items */
     memset(canvas, BACK, sizeof canvas);
     own_row_text_draw(pal, TEXT_CREAM, "HORN", X, Y, 3, 4);
     deep = 0;
     for (int y = Y + INK_BOTTOM * 3 / 4 + 4; y < H; y++) deep += touched(y);
-    CHECK(deep > 10);
+    CHECK(touched(Y + INK_BOTTOM * 3 / 4 + 1) + touched(Y + INK_BOTTOM * 3 / 4 + 2) > 10);
+    CHECK_EQ_INT(deep, 0);
     return TEST_REPORT();
 }

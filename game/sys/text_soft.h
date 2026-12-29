@@ -14,9 +14,10 @@ enum {
     TEXT_SOFT_ITEM_BLUR = 3,      /* ... and blurred this far round (both fitted to the CD's Game Mode items) */
     TEXT_SOFT_ITEM_REACH = TEXT_SOFT_ITEM_OFFSET + TEXT_SOFT_ITEM_BLUR,   /* how far past a letter it shows */
     TEXT_SOFT_SHADOW_LEVEL = 12,  /* of 15 from what is under it towards black */
-    /* a menu item's two shadows (fitted to the CD's Options labels, the soft one then a step lighter), of 15 towards black: the hard one in the
+    /* a menu item's two shadows (fitted to the CD's Options labels, the soft one then lighter, as the owner asked: it melts into the background), of 15 towards black: the hard one in the
      * letters' shape, and the most the soft one reaches */
-    TEXT_SOFT_ITEM_HARD_LEVEL = 14, TEXT_SOFT_ITEM_SOFT_LEVEL = 8,
+    TEXT_SOFT_ITEM_HARD_LEVEL = 14, TEXT_SOFT_ITEM_SOFT_LEVEL = 4,
+    TEXT_SOFT_ITEM_LIGHTER = 5,   /* steps taken off the blurred coverage */
     /* the big titles' shadow (Game Mode's, measured against its background): 1 px down-right about 87% darker, at
      * 2 px about 40% */
     TEXT_SOFT_TITLE_HARD_LEVEL = 13, TEXT_SOFT_TITLE_SOFT_LEVEL = 6,
