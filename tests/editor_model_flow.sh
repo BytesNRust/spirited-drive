@@ -99,6 +99,11 @@ out=$(run u7 --frames 4 "$kit" --steps psd-wait:3,ui-click:model_enlarge,psd-wai
 out=$(run u8 --render-scale 1 --soft off --frames 4 "$kit" --steps psd-wait:3,camera:1,psd-wait:3,camera:3 2>&1) || fail "studio state: $out"
 [ "$(state 1 | cut -d" " -f6-14)" = "scale 1 soft 0 studio scale 2 soft 1" ] || fail "the Model's own scale or Soft edges reached the rest of the Studio: $(state 1)"
 
+# nor does a card photo, which is drawn with the Model's choices
+out=$(run u8b --render-scale 1 --soft off --frames 4 "$kit" --steps psd-wait:3,card-view:1,0,psd-wait:3,card-photo,status,camera:3 2>&1) || fail "studio state after a card photo: $out"
+echo "$out" | grep -q '^status: card.png made' || fail "no card photo was made: $out"
+[ "$(state 1 | cut -d" " -f6-14)" = "scale 1 soft 0 studio scale 2 soft 1" ] || fail "a card photo left the Model's scale or Soft edges on the rest of the Studio: $(state 1)"
+
 # what moves is drawn on the scale 1 frame (Auto-rotate here), and the full frame when it stops
 out=$(run u9 --render-scale 2 --frames 4 "$kit" --steps psd-wait:3,ui-click:model_auto_rotate,psd-wait:6 --model-shot "$work/rot_on.png" 2>&1) || fail "auto-rotate shot: $out"
 rot_on=$(high "$out")

@@ -66,8 +66,10 @@ int use_as_card_photo(App *a)
     const CarNightState night = night_settings_state(&a->night, 0);
     char dir[APP_PATH];
     car_project_card_dir(&a->car, dir, sizeof dir);   // the kit's own card.png (the build puts it in the piece), not build/piece's
+    const int soft = shine_draw_get_soft(), scale = shine_draw_get_render_scale();   // the Studio's, put back after
     shine_draw_set_soft(g.soft), shine_draw_set_render_scale(g.render_scale);
     const int ok = card_photo_write(g.scene, &g.orbit, &night, backdrop, g.render_scale, dir, why, sizeof why);
+    shine_draw_set_soft(soft), shine_draw_set_render_scale(scale);
     if (ok) snprintf(a->status, sizeof a->status, "card.png made from the Model's view (309 x 166)");
     else snprintf(a->status, sizeof a->status, "card photo: %s", why);
     return ok;
