@@ -46,6 +46,8 @@ static const char *const PATHS[CAR_KIT_PATHS] = {
     [CAR_KIT_GEN_DASH_WIDE] = "art-generated/dash_wide",
     [CAR_KIT_SRC_TEXTURES] = "art-source/textures",
     [CAR_KIT_GEN_PREVIEW] = "art-generated/mesh-preview",
+    [CAR_KIT_SRC_SKINS] = "art-source/skins",
+    [CAR_KIT_GEN_SKINS] = "art-generated/skins",
 };
 
 const char *car_kit_path(CarKitPath which)
@@ -80,7 +82,8 @@ const char *car_kit_readme(void)
            "  photos/                 your showcase pictures, NAME.png, listed in mod.ini's photos= (and photo_small=)\n"
            "  engine.wav, engine_off.wav   optional: the car's own engine, under load and off the throttle (looped, pitched by revs)\n"
            "  shift.wav                    optional: the car's own gear change click, heard from the driver's seat (played once)\n"
-           "  skins/                  optional: skins, skins/<name>/<texture>.png, each the size of the texture it repaints\n"
+           "  art-source/skins/<name>/   optional: a skin, copies of the PSDs of textures/ (near/, far/) to paint over; a texture with no PSD there\n"
+           "                          stays the car's. Make one in Studio (New skin...) or with `tnfs-studio car skin`\n"
            "  build/                  disposable: what a build makes (the game's files and the zip). Never edit it; delete it any time.\n"
            "\n"
            "Colours. The body textures are fitted to the donor car's palette: a colour painted into them becomes the nearest the palette has.\n"

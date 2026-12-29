@@ -26,51 +26,81 @@ static struct {
     char job[sizeof ((CarProject *)0)->root];   /* the thread's own copy of the kit's folder */
 } T;
 
+/* one folder of PSDs added to `all`, `salt` telling folders apart */
+static void look_folder(const char *dir, unsigned long long salt, unsigned long long *all, time_t *newest)
+{
+    char path[1600];
+    DIR *d = opendir(dir);
+    if (d == NULL) return;
+    for (const struct dirent *e; (e = readdir(d)) != NULL;) {
+        const size_t n = strlen(e->d_name);
+        struct stat st;
+        if (n < 4 || strcasecmp(e->d_name + n - 4, ".psd") != 0) continue;
+        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        if (stat(path, &st) != 0) continue;
+        unsigned long long h = 1469598103934665603ULL ^ salt;
+        for (const char *c = e->d_name; *c != '\0'; ++c) h = (h ^ (unsigned char)*c) * 1099511628211ULL;
+        h = (h ^ (unsigned long long)st.st_size) * 1099511628211ULL;
+        h = (h ^ (unsigned long long)st.st_mtime) * 1099511628211ULL;
+        *all += h;
+        if (st.st_mtime > *newest) *newest = st.st_mtime;
+    }
+    closedir(d);
+}
+
+static const char *const LEVEL[] = { "near", "far" };
+
 /* the PSDs' names, sizes and times in one number (in no order: readdir's is not kept), and the newest of them; 0 when there is none */
 static unsigned long long look_psds(const char *kit, time_t *newest)
 {
-    static const char *const LEVEL[] = { "near", "far" };
     unsigned long long all = 0;
-    char dir[1200], path[1600];
+    char dir[1600];
     *newest = 0;
     for (int l = 0; l < 2; ++l) {
         snprintf(dir, sizeof dir, "%s/%s/%s", kit, car_kit_path(CAR_KIT_SRC_TEXTURES), LEVEL[l]);
-        DIR *d = opendir(dir);
-        if (d == NULL) continue;
-        for (const struct dirent *e; (e = readdir(d)) != NULL;) {
-            const size_t n = strlen(e->d_name);
-            struct stat st;
-            if (n < 4 || strcasecmp(e->d_name + n - 4, ".psd") != 0) continue;
-            snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
-            if (stat(path, &st) != 0) continue;
-            unsigned long long h = 1469598103934665603ULL ^ (unsigned)l;
-            for (const char *c = e->d_name; *c != '\0'; ++c) h = (h ^ (unsigned char)*c) * 1099511628211ULL;
-            h = (h ^ (unsigned long long)st.st_size) * 1099511628211ULL;
-            h = (h ^ (unsigned long long)st.st_mtime) * 1099511628211ULL;
-            all += h;
-            if (st.st_mtime > *newest) *newest = st.st_mtime;
-        }
-        closedir(d);
+        look_folder(dir, (unsigned long long)l, &all, newest);
     }
+    char names[CAR_PIECE_SKINS_MAX][CAR_PIECE_SKIN_NAME_MAX + 1];
+    const int skins = car_kit_skins(kit, names, CAR_PIECE_SKINS_MAX);
+    for (int s = 0; s < skins; ++s)
+        for (int l = 0; l < 2; ++l) {
+            snprintf(dir, sizeof dir, "%s/%s/%s/%s", kit, car_kit_path(CAR_KIT_SRC_SKINS), names[s], LEVEL[l]);
+            unsigned long long salt = (unsigned long long)(2 + 2 * s + l);
+            for (const char *c = names[s]; *c != '\0'; ++c) salt = (salt ^ (unsigned char)*c) * 1099511628211ULL;
+            look_folder(dir, salt, &all, newest);
+        }
     return all;
 }
 
-/* the newest file of the two banks */
+/* the newest file of `dir` */
+static void look_newest(const char *dir, time_t *newest)
+{
+    char path[1600];
+    DIR *d = opendir(dir);
+    if (d == NULL) return;
+    for (const struct dirent *e; (e = readdir(d)) != NULL;) {
+        struct stat st;
+        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        if (stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_mtime > *newest) *newest = st.st_mtime;
+    }
+    closedir(d);
+}
+
+/* the newest file of the two banks and of the skins made */
 static time_t newest_bank(const char *kit)
 {
     static const CarKitPath BANK[] = { CAR_KIT_NEAR_BANK, CAR_KIT_FAR_BANK };
     time_t newest = 0;
-    char dir[1200], path[1600];
+    char dir[1600];
     for (int l = 0; l < 2; ++l) {
         snprintf(dir, sizeof dir, "%s/%s", kit, car_kit_path(BANK[l]));
-        DIR *d = opendir(dir);
-        if (d == NULL) continue;
-        for (const struct dirent *e; (e = readdir(d)) != NULL;) {
-            struct stat st;
-            snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
-            if (stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_mtime > newest) newest = st.st_mtime;
-        }
-        closedir(d);
+        look_newest(dir, &newest);
+    }
+    char names[CAR_PIECE_SKINS_MAX][CAR_PIECE_SKIN_NAME_MAX + 1];
+    const int skins = car_kit_skins(kit, names, CAR_PIECE_SKINS_MAX);
+    for (int s = 0; s < skins; ++s) {
+        snprintf(dir, sizeof dir, "%s/%s/%s", kit, car_kit_path(CAR_KIT_GEN_SKINS), names[s]);
+        look_newest(dir, &newest);
     }
     return newest;
 }

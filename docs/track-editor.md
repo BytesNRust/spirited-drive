@@ -218,8 +218,9 @@ old picture or taking a new PNG. Both write the Blender files again (open them a
 The same folder on the command line opens as a track when it has a `project.ini`, as a car
 when it holds a car's `mod.ini`, else as a new track project.
 
-**Skins** (Look step of a car kit that is not a retouched original): **New skin...** asks for a name (a-z, 0-9 and `-`, up to 16) and makes `skins/<name>/` with a copy of every
-texture to paint over (`tnfs-studio car skin KIT_DIR NAME` does the same). Each skin's row shows its folder and deletes it, moved to the trash after asking. A build takes the skins into the piece.
+**Skins** (Look step of a car kit that is not a retouched original): **New skin...** asks for a name (a-z, 0-9 and `-`, up to 16) and makes `art-source/skins/<name>/` with a copy of every
+texture PSD of the car (layers `texture` and `mask`) to paint over (`tnfs-studio car skin KIT_DIR NAME` does the same). A saved PSD shows as the car's do; a texture whose PSD is
+deleted from the skin stays the car's. Each skin's row shows its folder and deletes it, moved to the trash after asking. A build takes the skins into the piece.
 
 **Edit tweak** > **Car** > **Open** (and the headless `--export-car`) makes a project from one of the game's cars, to adjust its masks, and its tweak folder (see `originals-workflow.md`). It reads the player's own
 copy of the game's files (`gamedata/` in the player folder: `--user`, else the system's) for the car files, and the game's own `data/` (the app's

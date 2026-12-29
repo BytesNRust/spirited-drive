@@ -48,7 +48,7 @@ void car_kit_lock(const char *kit);
 /* art-source/textures made again from the banks and art-generated/car_masks, over the PSDs there: for masks put into a kit that has just been made */
 int car_kit_remake_textures(const char *kit, ExchangeError *err);
 
-/* a new skin of the kit, skins/<name>/: a copy of every texture of the two banks (<tex>.png, <tex>_lo.png the far one's), to paint over. 0 with `err` filled for a
+/* a new skin of the kit, skins/<name>/: a copy of every texture PSD of the car, in art-source/skins/<name>/ (car_skins.h), to paint over. 0 with `err` filled for a
  * name that is none, a skin that is there, or one over the piece's limit. */
 int car_kit_skin_new(const char *kit, const char *name, ExchangeError *err);
 /* the names of the kit's skins, at most `max`; returns how many */
