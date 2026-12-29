@@ -2,6 +2,8 @@
  * `lamp`, `brightness`, `tone`, `rows`; a file that was not changed is written back as the same bytes; a change the game would refuse is not made. usage: test_editor_light_track [DIR]
  * (DIR: a folder of track light files, each of which must read, round-trip and have no line the game refuses; the repo's, once the converted files are in it). */
 #include "light_track.h"
+#include "light_track_copy.h"
+#include "game/race/track_light_file.h"
 #include "test.h"
 
 #ifndef _WIN32
@@ -655,6 +657,24 @@ static void snow_maps(void)
     light_track_free(&f);
 }
 
+// what an empty cell of the tunnels table shows: the default row's value of that time, else the game's own; reading it writes nothing
+static void shown_in_empty_cells(void)
+{
+    LightTrack f;
+    LightTrackShown s;
+    CHECK(parse("track CY1\ntunnel 10 20\ntime B\n  tunnel_look 40 ff0000 lamps 50 reach 3 walls 150\ntime C\n  tunnel_look 10 20 60\n", NODES, &f) && light_track_first_bad(&f) == 0);
+    char *const before = text_of(&f);
+    light_track_shown_default(&f, LT_TIME_B, &s);
+    CHECK(s.light == 40 && s.walls == 150 && s.lamps == 50 && s.reach == 3 && s.has_colour && s.rgb[0] == 1.0f && s.rgb[1] == 0.0f);
+    light_track_shown_default(&f, LT_TIME_C, &s);   /* a tunnel's own row is not the default's */
+    CHECK(s.light == TRACK_LIGHT_DEFAULT_LOOK && s.walls == TRACK_NODE_LIGHT_WALL_PERCENT && s.lamps == 100 && s.reach > 1.79 && s.reach < 1.81);
+    CHECK(!s.has_colour && s.rgb[0] == 1.0f && s.rgb[2] == 1.0f);
+    char *const after = text_of(&f);
+    CHECK(strcmp(before, after) == 0);
+    free(before), free(after);
+    light_track_free(&f);
+}
+
 // the tunnel table's cells are narrow: a percent the Studio shows has one decimal at most, or the scaled files' 23.5294 is cut mid-number
 static void cell_numbers(void)
 {
@@ -686,6 +706,7 @@ int main(int argc, char **argv)
     walls_word();
     snow_maps();
     cell_numbers();
+    shown_in_empty_cells();
 #ifndef _WIN32
     if (argc > 1) folder(argv[1]);
 #else
