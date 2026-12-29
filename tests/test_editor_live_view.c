@@ -119,14 +119,14 @@ int main(int argc, char **argv)
     quiet(&v, other, cap);
 
     /* another camera (from outside the car) shows another picture; the car hidden, another still; the first camera again, the first picture */
-    CHECK(live_client_look(&v.client, 2, 0));
+    CHECK(live_client_look(&v.client, 2, 0, 0));
     CHECK(next_frame(&v, other, cap, &w, &h));
     CHECK(memcmp(other, first, bytes) != 0);
-    CHECK(live_client_look(&v.client, 2, 1));
+    CHECK(live_client_look(&v.client, 2, 1, 0));
     CHECK(next_frame(&v, moved, cap, &w, &h));
     CHECK(memcmp(moved, other, bytes) != 0);
     memcpy(car0, moved, bytes);
-    CHECK(live_client_look(&v.client, 0, 0));
+    CHECK(live_client_look(&v.client, 0, 0, 0));
     CHECK(next_frame(&v, other, cap, &w, &h));
     CHECK_MEM(other, first, bytes);
     quiet(&v, other, cap);
@@ -199,7 +199,7 @@ int main(int argc, char **argv)
     v.car = 1;
     CHECK(next_frame(&v, other, cap, &w, &h));
     quiet(&v, other, cap);
-    CHECK(live_client_look(&v.client, 2, 1));
+    CHECK(live_client_look(&v.client, 2, 1, 0));
     CHECK(next_frame(&v, other, cap, &w, &h));
     CHECK(memcmp(other, car0, bytes) != 0);
     live_view_stop(&v);

@@ -364,13 +364,14 @@ typedef struct App {
     int live_free;               /* the Live view shows the orbit's camera, not the one behind the selected node */
     int live_orbit_node;         /* the point the orbit looks at: its pan is dropped when another is selected */
     int live_view, live_car_shown;   /* the Live view's camera (0 the race's own) and whether its car is drawn */
+    int live_headlights_off;         /* the car's headlights turned off (with no car there are none either way) */
     int live_car;                /* its car: the game's car menu's number, as drive_pick */
     LiveConditions live_conditions;  /* the time, weather, mirror and rally chosen in its window */
     int live_light_time;             /* the Track light window's time last seen, from 1, 0 none: a change of it is the Live view's too */
     float live_rail_wheel;       /* the part of a notch Shift and the wheel have not used yet (app_live_rail) */
     float live_across, live_turn;    /* where its car stands: metres right of the road's middle, degrees from its heading */
     int32_t live_car_sent[3];        /* LIVE_CAR's node, lane and turn as the game was last told */
-    int live_look_sent;          /* the two above as the game was last told (view * 2 + shown) */
+    int live_look_sent;          /* the three above as the game was last told (view * 4 + shown * 2 + off) */
     LiveOrbit live_orbit;
     int32_t live_cam[5];         /* the last sent */
     int live_picture;            /* the window shows a picture of the running game */

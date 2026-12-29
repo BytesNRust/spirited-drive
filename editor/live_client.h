@@ -61,8 +61,8 @@ int live_client_chase(LiveClient *c, int32_t node, int32_t lane);
 int live_client_at(LiveClient *c, int32_t node);   /* where the node is, in at_* */
 /* LIVE_CAR: where the car stands (the turn from the road's heading), whatever the camera */
 int live_client_car(LiveClient *c, int32_t node, int32_t lane, int32_t turn);
-/* LIVE_LOOK: the view (0..LIVE_VIEWS-1) and whether the car shows */
-int live_client_look(LiveClient *c, int view, int car_shown);
+/* LIVE_LOOK: the view (0..LIVE_VIEWS-1), whether the car shows and whether its headlights are turned off (with no car there are none either way) */
+int live_client_look(LiveClient *c, int view, int car_shown, int headlights_off);
 int live_client_cam(LiveClient *c, int32_t x, int32_t y, int32_t z, int32_t yaw, int32_t pitch);
 int live_client_tri(LiveClient *c, const void *tri, size_t size);   /* the whole TRI */
 int live_client_light(LiveClient *c, const void *text, size_t size);   /* a track_light text to light the track with; refused counts one it could not read */

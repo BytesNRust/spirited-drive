@@ -17,7 +17,7 @@ typedef enum {
     LIVE_TOD,       /* v: the time of day */
     LIVE_PICK,      /* v: x, y in the frame's pixels */
     LIVE_AT,        /* v: node; answered "live:at <node> <x> <y> <z> <heading>" (16.16 metres, the road's 0x4000 a turn), nothing drawn */
-    LIVE_LOOK,      /* v: view (0 the race's own, then others of the game's camera kinds), 1 when the car shows */
+    LIVE_LOOK,      /* v: view (0 the race's own, then others of the game's camera kinds), 1 when the car shows, 1 when its headlights are turned off */
     LIVE_QUIT,
     LIVE_CAR        /* v: node, lane offset as LIVE_CHASE's, turn from the road's heading (24-bit angle): where the car stands, the camera as it is */
 } LiveType;

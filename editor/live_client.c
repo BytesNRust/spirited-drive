@@ -173,7 +173,10 @@ int live_client_at(LiveClient *c, int32_t node) { return send_numbers(c, LIVE_AT
 
 int live_client_car(LiveClient *c, int32_t node, int32_t lane, int32_t turn) { return send_numbers(c, LIVE_CAR, (const int32_t[3]){ node, lane, turn }, 3); }
 
-int live_client_look(LiveClient *c, int view, int car_shown) { return send_numbers(c, LIVE_LOOK, (const int32_t[2]){ view, car_shown }, 2); }
+int live_client_look(LiveClient *c, int view, int car_shown, int headlights_off)
+{
+    return send_numbers(c, LIVE_LOOK, (const int32_t[3]){ view, car_shown, headlights_off }, 3);
+}
 
 int live_client_cam(LiveClient *c, int32_t x, int32_t y, int32_t z, int32_t yaw, int32_t pitch)
 {

@@ -1,5 +1,6 @@
 /* Studio's live view client (editor/live_client.h) against the game itself on a CD track: it starts, shows a frame, follows a node, names the road under
  * the aim, shows an edited track, and leaves when stopped. */
+#include "car_race.h"
 #include "formats/tri.h"
 #include "live/live_frame.h"
 #include "live_client.h"
@@ -111,6 +112,46 @@ static void car_in_the_middle(const char *game, const char *data, const char *us
     free(bytes);
 }
 
+/* the frame's brightness, all channels added up */
+static double light_of(const uint8_t *rgb, size_t bytes)
+{
+    double sum = 0;
+    for (size_t i = 0; i < bytes; i++) sum += rgb[i];
+    return sum;
+}
+
+/* at night the headlights light the road only with the car shown and its headlights not turned off: with the car hidden the picture is as dark as with them off */
+static void headlights(const char *game, const char *data, const char *user, uint8_t *rgb, size_t cap)
+{
+    const LiveClientSetup setup = { .game = game, .data = data, .user = user, .stem = "CY1" };
+    LiveClient c = { 0 };
+    char why[256] = "";
+    int w = 0, h = 0;
+    make_folder(user);
+    CHECK(car_race_user_files(user, 0, NULL, why, sizeof why) && car_race_force_max_look(user, why, sizeof why));   /* as Studio's Live view: the light effects on */
+    CHECK(live_client_start(&c, &setup, environ, why, sizeof why));
+    CHECK(until(&c, &c.frames, 1));
+    unsigned frames = c.frames;
+    CHECK(live_client_tod(&c, 3));
+    CHECK(until(&c, &c.frames, frames + 1));
+    static const int looks[4][2] = { { 0, 0 }, { 0, 1 }, { 1, 1 }, { 1, 0 } };   /* hidden; hidden, box off; shown, box off; shown */
+    double light[4] = { 0 };
+    for (int i = 0; i < 4; i++) {
+        frames = c.frames;
+        CHECK(live_client_look(&c, 0, looks[i][0], looks[i][1]));
+        CHECK(live_client_chase(&c, NODE, 0));
+        CHECK(until(&c, &c.frames, frames + 1));
+        for (int t = 0; t < 300; t += 5) live_client_poll(&c), nap(5);   /* both commands' frames in */
+        CHECK_EQ_INT(live_client_frame(&c, rgb, cap, &w, &h), 1);
+        light[i] = light_of(rgb, (size_t)w * (size_t)h * 3);
+    }
+    fprintf(stderr, "night light: hidden %.0f, hidden off %.0f, shown off %.0f, shown %.0f\n", light[0], light[1], light[2], light[3]);
+    CHECK(light[3] > light[2] * 1.02);                    /* the headlights light the road */
+    CHECK(fabs(light[0] - light[1]) < light[1] * 0.001);  /* no car, no headlights, whatever the box */
+    CHECK(light[0] < light[3] - (light[3] - light[2]) / 2);
+    live_client_stop(&c);
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 4);
@@ -194,6 +235,9 @@ int main(int argc, char **argv)
     live_client_stop(&c);
 
     car_in_the_middle(game, data, user);
+    char lit[1100];
+    snprintf(lit, sizeof lit, "%s/user_lit", work);
+    headlights(game, data, lit, rgb, cap);
 
     free(first), free(rgb), free(other), free(tri_bytes);
     return TEST_REPORT();

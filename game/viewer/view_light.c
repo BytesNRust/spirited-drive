@@ -8,6 +8,7 @@
 #include "game/race/weather.h"
 #include "game/race/light_synth.h"
 #include "game/sys/port_settings.h"
+#include "viewer/live_run.h"
 #include "viewer/drive_lamps.h"
 #include "viewer/drive_light.h"
 #include "viewer/view_light.h"
@@ -159,12 +160,24 @@ static void cone_heading(const Car *car, double *hx, double *hz)
 int32_t body_drawn_tick[RACE_CARS];
 HeadlightPool *pool_fed;   /* the pool headlights_update last fed: its tunnel flags and node table are freed with the track, so it lets go of them then */
 
+/* port (dev): TNFS_HEADLIGHTS_OFF=1, for captures and tests, or a live view with no car or its headlights turned off: no car's headlights light anything
+ * (the pools stay empty, the night stays as dark as it is without them) */
+static int headlights_off(void)
+{
+    static int off = -1;
+    if (off < 0) {
+        const char *const env = getenv("TNFS_HEADLIGHTS_OFF");
+        off = env != NULL && atoi(env) != 0;
+    }
+    return off || live_run_headlights_off();
+}
+
 /* port (reflectors): without the night's pools (dawn, dusk, a day's tunnel or shade) the player's lit lamps still shine in what a track mask marks reflective: the low light is the lamps' own
  * (drive_lamps_low, as the racers' and the traffic's halo), and the road gets no pool of light from it */
 static void reflect_low_light(void)
 {
     reflect_lamps_on = 0;
-    if (shadow_race == NULL) return;
+    if (shadow_race == NULL || headlights_off()) return;
     const Car *const car = shadow_race->cars[race_slot(shadow_race->player)];
     if (car == NULL || !drive_lamps_low(car->index)) return;
     float tint[3];
@@ -178,17 +191,6 @@ static void reflect_low_light(void)
 }
 
 static int tunnel_pool_was;   /* the tunnel pool had a car last frame: the road is lit once more when it has none */
-
-/* port (dev, env only): TNFS_HEADLIGHTS_OFF=1, for captures and tests: no car's headlights light anything (the pools stay empty, the night stays as dark as it is without them) */
-static int headlights_off(void)
-{
-    static int off = -1;
-    if (off < 0) {
-        const char *const env = getenv("TNFS_HEADLIGHTS_OFF");
-        off = env != NULL && atoi(env) != 0;
-    }
-    return off;
-}
 
 /* port (tunnel_pool): by day, dawn and dusk the player's lit lamps are the one pool, lighting only a tunnel whose lamps are at 0 % (track_node_light.c reads it for those nodes only) */
 static void feed_tunnel_pool(void)
