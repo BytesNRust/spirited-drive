@@ -52,6 +52,7 @@ typedef struct {
     int weather;                   /* covered: race/weather.h's */
     const GenSkyDeck *deck;        /* covered: gen_sky_deck's */
     float focal;                   /* the camera lens's, in pixels */
+    int cloudy;                    /* at noon: an overcast near white, broad banks under the hour's clouds (City) */
 } GenSkyShot;
 
 /* the row the sun or moon stands on: its way's (gen_sky_sun_way) height over the horizon through the lens, the same wherever the view is turned, as the

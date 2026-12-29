@@ -54,6 +54,9 @@ static int wanted(void)
     return sky.track[0] != 0 && port_settings_profile() == PROFILE_RESTOMOD && (off == NULL || off[0] != '1');
 }
 
+/* City's tracks (CY1..CY3): their noon is overcast, as on the CD */
+static int city(void) { return (sky.track[0] | 32) == 'c' && (sky.track[1] | 32) == 'y'; }
+
 void gen_sky_race_start(const char *track, int time, int mirrored)
 {
     lamp_halo_over_sky(NULL);
@@ -288,7 +291,7 @@ void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[
         size = plane != NULL ? n : 0;
     }
     if (plane == NULL) return;
-    const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog, rain), (int32_t)(tick / 8u), port_weather(), &deck, sky.focal };
+    const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog, rain), (int32_t)(tick / 8u), port_weather(), &deck, sky.focal, 0 };
     paint(&shot, plane, box[1], box[3]);
     bake(pixels, pitch, box, plane, width, (width - (box[2] - box[0])) / 2 - box[0], sky.mirror_marker, flash);
 }
@@ -307,7 +310,7 @@ void gen_sky_race_paint(int width, int height, int line, float focal, int32_t ya
     if (sky.plane == NULL || sky.rear_plane == NULL) return;
     sky.yaw = yaw, sky.line = line, sky.focal = focal, sky.rear = rear_body != NULL;
     if (sky.rear) sky.rear_body[0] = rear_body[0], sky.rear_body[1] = rear_body[1];
-    sky.shot = (GenSkyShot){ sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover, NULL, 0, 0, NULL, focal };
+    sky.shot = (GenSkyShot){ sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover, NULL, 0, 0, NULL, focal, city() };
     paint(&sky.shot, sky.plane, 0, height);
     sky.painted = 1;
     halo_over(sky.palette);
@@ -338,7 +341,7 @@ static const PlatformOverlay *behind(const uint8_t *pixels, int width, int heigh
     const int shown = box.right - box.left + 1;
     const int line = box.top + (int)((int64_t)sky.mirror_row * shown / sky.mirror_width);
     const GenSkyShot shot = { sky.hour, width, height, line, sky.yaw + (1 << 23), sky.rear, sky.rear_body[0], sky.rear_body[1] + line - sky.line,
-                              sky.cover, NULL, 0, 0, NULL, sky.focal };
+                              sky.cover, NULL, 0, 0, NULL, sky.focal, city() };
     paint(&shot, sky.rear_plane, box.top, box.bottom + 1);
     under = (GenSkyUnder){ pixels, sky.rear_plane, width, height, (uint8_t)sky.mirror_marker, next, width / 2 + box.left + shown / 2 };
     overlay = gen_sky_under(&under);
