@@ -32,7 +32,7 @@ static void make_palette(uint8_t pal[768], int lamp_flipped)
 static int tables_equal(const WeatherTables *a, const WeatherTables *b)
 {
     return memcmp(a->sky, b->sky, sizeof a->sky) == 0 && memcmp(a->levels, b->levels, sizeof a->levels) == 0 && memcmp(a->flash, b->flash, sizeof a->flash) == 0 &&
-           memcmp(a->rain4, b->rain4, sizeof a->rain4) == 0 && memcmp(a->mood, b->mood, sizeof a->mood) == 0 && memcmp(a->tail, b->tail, sizeof a->tail) == 0 &&
+           memcmp(a->rain4, b->rain4, sizeof a->rain4) == 0 && memcmp(a->rain_ramp, b->rain_ramp, sizeof a->rain_ramp) == 0 && memcmp(a->mood, b->mood, sizeof a->mood) == 0 && memcmp(a->tail, b->tail, sizeof a->tail) == 0 &&
            memcmp(a->head, b->head, sizeof a->head) == 0 && memcmp(a->lens, b->lens, sizeof a->lens) == 0;
 }
 

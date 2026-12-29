@@ -75,6 +75,46 @@ static void test_snow_flakes(void)
     CHECK(snow_pixels(SNOW_LIGHT, 16, 2, 40, a, W, H, box) > light);   /* at a render scale each flake is `scale` pixels across */
 }
 
+/* a rain picture over a flat box of 10s through a ramp that writes 100 + its step (the strongest step stays where streaks cross); returns the pixels wet */
+static int rain_pixels(uint8_t *px, int scale, int night, int storm, uint32_t tick, int *steps)
+{
+    static uint8_t ramp[MODERN_FOG_LEVELS][256];
+    for (int l = 0; l < MODERN_FOG_LEVELS; l++)
+        for (int c = 0; c < 256; c++) ramp[l][c] = (uint8_t)(l == 0 || c > 100 + l ? c : 100 + l);
+    const int w = 640 * scale, h = 480 * scale;
+    const int32_t box[4] = { 0, 0, w, h };
+    memset(px, 10, (size_t)w * (size_t)h);
+    weather_rain_draw_fx(px, w, box, scale, tick, 0, w / 2, h / 2, 500.0f * (float)scale, night, 16, ramp, storm, 1);
+    int wet = 0, seen[256] = { 0 };
+    for (int i = 0; i < w * h; i++) wet += px[i] != 10, seen[px[i]] = 1;
+    if (steps != NULL) {
+        *steps = 0;
+        for (int v = 100; v < 100 + MODERN_FOG_LEVELS; v++) *steps += seen[v];
+    }
+    return wet;
+}
+
+/* BYTES-789: 1x keeps its hard streaks of one tone; 2x and 3x have soft edges and a fading tail, no more of the picture wet than 1x has, and the rain less than the storm */
+static void test_rain_streaks(void)
+{
+    static uint8_t px[640 * 3 * 480 * 3];
+    int steps = 0;
+    int one = 0, storm_one = 0;
+    for (uint32_t tick = 0; tick < 100; tick += 10) one += rain_pixels(px, 1, 0, 0, tick, &steps), storm_one += rain_pixels(px, 1, 0, 1, tick, NULL);
+    CHECK_EQ_INT(steps, 1);
+    CHECK(one > 0 && one < storm_one);
+    for (int scale = 2; scale <= 3; scale++) {
+        int wet = 0, storm = 0;
+        for (uint32_t tick = 0; tick < 100; tick += 10) {
+            wet += rain_pixels(px, scale, 0, 0, tick, &steps);
+            CHECK(steps >= 4);
+            storm += rain_pixels(px, scale, 0, 1, tick, NULL);
+        }
+        CHECK(wet > 0 && wet < storm);
+        CHECK(wet < one * scale * scale * 3 / 2);   /* the same share of the picture as at 1x, give or take the soft edges */
+    }
+}
+
 /* the sky's fog fade through its tables equals the level of each pixel (weather_sky_level) in every row, for the camera looking up, down and level, rolled either way,
  * in the whole picture and in a box inside it: rows that are one level all across are drawn with one table, and must give the same picture */
 static void test_sky_fade_equals_the_level_of_each_pixel(void)
@@ -114,6 +154,7 @@ int main(void)
     test_mood_share_of_the_picture();
     test_mood_stays_in_its_box();
     test_snow_flakes();
+    test_rain_streaks();
     test_sky_fade_equals_the_level_of_each_pixel();
     return TEST_REPORT();
 }
