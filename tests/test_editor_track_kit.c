@@ -68,6 +68,12 @@ static void gameplay_keys(void)
     CHECK(!app_kit_card_set(&a, "splits", "50,40,60,80", why, sizeof why) && strstr(why, "splits") != NULL && card_has("\nsplits=10,30,50,90\n"), "splits that fall are not written: %s", why);
     CHECK(app_kit_card_set(&a, "start", "", why, sizeof why) && !card_has("start=") && a.kit_info.start[0] == '\0', "an empty value leaves the key out: %s", why);
 
+    /* Undo takes back one box at a time (a refused or unchanged one is no step), Redo puts it back */
+    CHECK(app_kit_card_set(&a, "start", "", why, sizeof why) && app_can_undo(&a), "the same value again: %s", why);
+    CHECK(app_undo(&a) && card_has("\nstart=40\n") && strcmp(a.kit_info.start, "40") == 0, "undo of the emptied start: %s", a.status);
+    CHECK(app_undo(&a) && !card_has("splits=") && a.kit_info.splits[0] == '\0' && card_has("\nrun_off=90\n"), "undo of the splits: %s", a.status);
+    CHECK(app_redo(&a) && card_has("\nsplits=10,30,50,90\n") && card_has("# my card\n"), "redo of the splits: %s", a.status);
+
     put("tracks/lines/mod.ini", "id=lines\nname=Lines\nversion=1\ntype=track\nstem=LINES\nkind=circuit\nsegments=1\nroad=asphalt\nedge=grass\n");
     why[0] = '\0';
     CHECK(!app_kit_card_set(&a, "start", "40", why, sizeof why) && strstr(why, "circuit") != NULL && !card_has("start="), "a circuit takes no start: %s", why);

@@ -98,6 +98,20 @@ int app_kit_into(App *a, const char *dir)
     return 1;
 }
 
+/* the card as it was and as it became, a step of the kit's Undo; without memory for it, the edit stays and there is no step */
+static void remember_card(App *a, const char *path, const uint8_t *before, size_t before_size, const char *after, size_t after_size)
+{
+    if (a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) return;
+    KitRoadStep step = { .path = strdup(path), .before = malloc(before_size ? before_size : 1), .after = malloc(after_size), .before_size = before_size, .after_size = after_size };
+    if (step.path == NULL || step.before == NULL || step.after == NULL) {
+        free(step.path), free(step.before), free(step.after);
+        return;
+    }
+    memcpy(step.before, before, before_size);
+    memcpy(step.after, after, after_size);
+    kit_road_remember(a->kit_road, step);
+}
+
 int app_kit_card_set(App *a, const char *key, const char *value, char *why, size_t why_cap)
 {
     char path[APP_PATH], text[MOD_INI_MAX_SIZE + 1];
@@ -107,7 +121,6 @@ int app_kit_card_set(App *a, const char *key, const char *value, char *why, size
     uint8_t *card = snprintf(path, sizeof path, "%s/mod.ini", a->dir) < (int)sizeof path ? fsio_read_file(path, &size, &err) : NULL;
     if (card == NULL) return snprintf(why, why_cap, "mod.ini: cannot read it"), 0;
     int ok = mod_ini_set((const char *)card, size, key, value, text, sizeof text, &len, NULL, why, why_cap);
-    free(card);
     ModInfo info;
     if (ok) ok = mod_ini_parse((const uint8_t *)text, len, &info, why, why_cap);
     if (ok) {   /* the game's own rules for a track's card */
@@ -120,6 +133,8 @@ int app_kit_card_set(App *a, const char *key, const char *value, char *why, size
     }
     if (ok && !kit_unsaved_write_atomic(path, (const uint8_t *)text, len, &err)) ok = 0, snprintf(why, why_cap, "mod.ini: %s", err.message);
     if (ok) a->kit_info = info, library_changed();
+    if (ok && (len != size || memcmp(text, card, len) != 0)) remember_card(a, path, card, size, text, len);
+    free(card);
     return ok;
 }
 
@@ -395,6 +410,7 @@ int app_kit_road_step(App *a, int redo)
     }
     snprintf(a->status, sizeof a->status, redo ? "redone" : "undone");
     a->kit_sel = -1;   /* the list changes under it: the same place can be another object */
+    read_card(a, a->dir);   /* the step may be the card's */
     plan_reread(a);
     return 1;
 }

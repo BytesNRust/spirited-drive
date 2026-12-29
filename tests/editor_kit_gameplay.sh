@@ -27,6 +27,10 @@ for l in start=40 run_off=90 splits=10,30,50,90; do
     grep -q "^$l\$" "$kit/build/piece/mod.ini" || fail "the piece's mod.ini lacks $l"
 done
 
+# Undo takes a box back (Ctrl+Z's command), Redo puts it back
+run "patience:5,ui-click:step_Gameplay,ui-click:kit_gp_run_off,key:Backspace,key:Backspace,ui-text:120,key:Return,patience:5,undo,patience:5" || fail "undo of a box: $(tail -8 "$work/log")"
+grep -q '^run_off=90$' "$kit/mod.ini" || fail "Undo did not put run_off back: $(cat "$kit/mod.ini")"
+
 # the police cars of a stage: a police=yes car of the workspace ticked is kept in the card and built into the piece
 mkdir -p "$work/ws/cars/cop-car"
 printf 'id=cop-car\nname=Cop Car\nversion=1\ntype=car\nstem=COPCAR\npolice=yes\n' > "$work/ws/cars/cop-car/mod.ini"
