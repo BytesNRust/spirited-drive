@@ -372,8 +372,14 @@ static int repaint(const char *kit)
         uint8_t *out = kit_texture_psd(texels, img.width, img.height, img.palette, 1, NULL, &len);
         write_file(psd, out, len);
         printf("%s\n", all[i].near_picture);
+        free(out);
+        free(texels);
+        png_free(img.pixels);
+        free(data);
+        free(all);
         return 0;
     }
+    free(all);
     return 1;
 }
 
