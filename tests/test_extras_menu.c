@@ -157,7 +157,7 @@ static void test_every_screen_shows_its_rows(void)
 {
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "No flip on crash", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
-        "Unlock Level", "Car Colours", "Body shine", "Particle effects", "Speed units", "No driving assists", "Mirrors", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
+        "Unlock Level", "Car Colours", "Body shine", "Particle effects", "Speed units", "No driving assists", "Dash view mirrors", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
         "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter gauge", "Pedal and steering gauges", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car", "Traffic",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "VHS replay display", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
@@ -338,7 +338,7 @@ static void test_mirrors_row_steps_through_its_four_values(void)
         r.e.mirrors = CASES[c].from;
         run(&r, keys, n);
         CHECK_EQ_INT(r.fake.saved.mirrors, CASES[c].saved);
-        CHECK(shown(&r.fake, "Mirrors"));
+        CHECK(shown(&r.fake, "Dash view mirrors"));
         CHECK(shown(&r.fake, CASES[c].word));
     }
 }

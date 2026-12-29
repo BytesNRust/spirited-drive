@@ -1,5 +1,5 @@
 #!/bin/sh
-# The door mirrors of the wide dash (door_mirror.h) in a race: the Mirrors row's four values on the Supra (the car with door-mirror art) and on the
+# The door mirrors of the wide dash (door_mirror.h) in a race: the Dash view mirrors row's four values on the Supra (the car with door-mirror art) and on the
 # Viper (a car without it), at 21:9 and the Supra at 4:3. usage: tests/door_mirrors_game.sh <tnfs binary> <original/ dir>   (from the repo's root)   Exit 77 without the CD.
 set -u
 bin=$1

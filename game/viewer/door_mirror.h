@@ -1,4 +1,4 @@
-/* port (Restomod, BYTES-505): the Mirrors row and the door mirrors of the wide dash. <art folder>/<STEM>_doors.png (1344 x 576, only the mirror's own
+/* port (Restomod, BYTES-505): the Dash view mirrors row and the door mirrors of the wide dash. <art folder>/<STEM>_doors.png (1344 x 576, only the mirror's own
  * pixels) is laid on the car's art; <STEM>_doorglass.png shapes the glass (alpha) and gives its picture without a reflection (colour). A car without
  * them keeps today's dash. */
 #ifndef DOOR_MIRROR_H
