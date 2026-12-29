@@ -3,10 +3,13 @@
 #include "app.h"
 #include "app_light.h"
 #include "build.h"
+#include "formats/track_piece.h"
 #include "car_race.h"
 #include "game/race/view_pick_id.h"
 #include "game/sys/port_settings.h"
+#include "kit_unsaved.h"
 #include "mask_edit.h"
+#include "studio/track_kit.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -89,7 +92,7 @@ int app_live_start(App *a)
     snprintf(a->live_dir, sizeof a->live_dir, "%s", live_project(a));
     a->live_stage = stage > 0 ? stage - 1 : 0;   /* as light.stage counts */
     a->live_light_time = 0, a->live_light_serial = a->light.edit_serial - 1, a->live_rows_key = 0;   /* the window's time and light go to the new game */
-    a->live_road = own ? trace_hash(&a->trace) : 0;
+    a->live_road = own ? trace_hash(&a->trace) : a->kind == APP_KIND_KIT ? kit_unsaved_changes() : 0;
     a->live_node = -1;
     a->live_at_asked = -1;
     const ExportCar *const car = car_race_menu_car(a->live_car);
@@ -221,12 +224,30 @@ void app_live_follow(App *a)
     a->live_free = 0;
 }
 
+/* a clone's road as its files are now, to the running game: the frames go on, nothing restarts. A road that does not build keeps the last one shown */
+static void kit_road_now(App *a, double now)
+{
+    a->live_road = kit_unsaved_changes();
+    uint8_t *tri = NULL;
+    size_t size = 0;
+    ExchangeError err = { { 0 } };
+    const int rally = a->live_conditions.rally && app_kit_circuit(a);   /* a circuit's rally road is its stage 2 */
+    if (!(rally && track_kit_road_built(a->dir, TRACK_PIECE_RALLY_STAGE, &tri, &size, &err)) && !track_kit_road_built(a->dir, a->live_stage + 1, &tri, &size, &err)) {
+        snprintf(a->status, sizeof a->status, "live view: %s", err.message);
+        return;
+    }
+    live_view_road(&a->live, tri, size, now);
+    a->live_at_asked = -1;                                   /* where the node is may have moved */
+    a->live_light_serial = a->light.edit_serial - 1;         /* a cut or repeat numbers the light's nodes anew */
+}
+
 int app_live_poll(App *a, double now)
 {
     if (a->live.state == LIVE_VIEW_OFF) return 0;
     const int own = a->kind == APP_KIND_TRACK;
     const int retouch = app_live_retouch(a);
     if ((!own && !retouch && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) || strcmp(a->live_dir, live_project(a)) != 0) return app_live_stop(a), 0;
+    if (a->kind == APP_KIND_KIT && kit_unsaved_changes() != a->live_road) kit_road_now(a, now);
     const unsigned long long road = own ? trace_hash(&a->trace) : a->live_road;
     if (road != a->live_road && a->road_made) {   /* a trace that makes no road keeps the last one shown */
         uint8_t *tri = NULL;

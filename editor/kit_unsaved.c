@@ -75,6 +75,8 @@ int kit_unsaved_remove_tree(const char *dir)
     return ok && fsio_remove_tree(dir);
 }
 
+unsigned kit_unsaved_changes(void) { return changes; }
+
 int kit_unsaved_pending(const char *kit)
 {
     static char of[PATH_MAX];
@@ -139,6 +141,7 @@ int kit_unsaved_discard(const char *kit)
 {
     FileSet set;
     int ok = 1;
+    ++changes;
     if (read_kept(kit, &set))
         for (size_t i = 0; i < set.count; ++i) {
             char name[PATH_MAX], path[PATH_MAX];

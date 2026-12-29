@@ -26,6 +26,9 @@ int kit_unsaved_remove(const char *path);
 /* every file under the folder `dir` kept, then the folder removed */
 int kit_unsaved_remove_tree(const char *dir);
 
+/* grows with every write through this module (and a Discard): a reader of the kit's files asks again when it moved */
+unsigned kit_unsaved_changes(void);
+
 /* kit_unsaved_any read again only after a change through this module: cheap enough to ask every frame */
 int kit_unsaved_pending(const char *kit);
 
