@@ -222,7 +222,7 @@ static uint32_t flat(const uint8_t from[3], const uint8_t to[3], float k)
 static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
 {
     const int w = s->width, h = s->height, up = s->line - y;
-    const float focal = (float)w * 0.714f;   /* 70 degrees across */
+    const float focal = s->focal;
     const int32_t turn = (int32_t)((uint32_t)s->yaw << 8) >> 8;
     const float heading = (float)turn * 6.2831853f / 16777216.0f;
     float t = (float)up / (float)(h * 9 / 16);
@@ -273,6 +273,11 @@ static void disc_row(const GenSkyShot *s, uint32_t *row, int y)
         const int cover = gen_sky_disc(x - s->body_x, dy, r);
         if (cover >= 64) row[x] = cover >= 170 ? disc : ring;
     }
+}
+
+int gen_sky_body_row(int line, float focal, const int32_t way[3])
+{
+    return line - (int)lrintf(focal * (float)way[1] / hypotf((float)way[0], (float)way[2]));
 }
 
 void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last)

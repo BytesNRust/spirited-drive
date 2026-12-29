@@ -18,9 +18,9 @@ const FshEntry *gen_sky_race_art(const FshEntry *horz, const uint8_t palette[768
 void gen_sky_race_hour_art(const FshEntry *art);
 /* the way to the frame's sun or moon (gen_sky_sun_way), where the shadows are cast from; 0 when the sky has none (rain, snow) */
 int gen_sky_race_sun(int32_t way[3]);
-/* paints the frame's sky (width x height, the horizon on `line`, the view's `yaw`); `body` (NULL: none in view) the sun's place on it, `rear_body` its
- * place for a camera turned half round */
-void gen_sky_race_paint(int width, int height, int line, int32_t yaw, const int32_t body[2], const int32_t rear_body[2]);
+/* paints the frame's sky (width x height, the horizon on `line`, the view's `yaw` and its lens's `focal`, in pixels);
+ * `body` (NULL: none in view) the sun's place on it, `rear_body` its place for a camera turned half round */
+void gen_sky_race_paint(int width, int height, int line, float focal, int32_t yaw, const int32_t body[2], const int32_t rear_body[2]);
 /* the rear-view mirror's horizon picture, cut with a marker of its own, for a mirror picture width x height; NULL when this race has no generated sky.
  * gen_sky_race_overlay finds that marker on the picture and lays the sky behind there, turned over as a mirror shows it */
 const FshEntry *gen_sky_race_mirror(const FshEntry *horz, const uint8_t palette[768], int width, int height, int covered);   /* `covered`: the mirror will paint the weather's sky */
