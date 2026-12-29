@@ -44,11 +44,16 @@ class Server(http.server.SimpleHTTPRequestHandler):
 
 
 def zips(folder):
-    """tag/tweak.zip and tag/newer.zip (the mod my-tweak, 1.0 and 2.0) and tag/junk.zip, which is no zip"""
+    """tag/tweak.zip and tag/newer.zip (the mod my-tweak, 1.0 and 2.0), tag/edition.zip (an edition that needs it), tag/lonely.zip (one that needs a mod
+    nobody has) and tag/junk.zip, which is no zip"""
     for name, version in (("tweak.zip", "1.0"), ("newer.zip", "2.0")):
         with zipfile.ZipFile(os.path.join(folder, name), "w") as z:
             z.writestr("mod.ini", "id=my-tweak\nname=My tweak\nversion=%s\n" % version)
             z.writestr("readme.txt", "hi\n")
+    for name, mod, needs in (("edition.zip", "my-edition", "my-tweak"), ("lonely.zip", "lonely", "nowhere")):
+        with zipfile.ZipFile(os.path.join(folder, name), "w") as z:
+            z.writestr("mod.ini", "id=%s\nname=My edition\nversion=1.0\ntype=edition\nneeds=%s\n" % (mod, needs))
+            z.writestr("edition.ini", "name=My edition\ncars=rx7\ntracks=city\ntweaks=%s\n" % needs)
     with open(os.path.join(folder, "junk.zip"), "w") as f:
         f.write("not a zip\n")
 

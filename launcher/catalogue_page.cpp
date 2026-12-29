@@ -5,6 +5,9 @@
 #include "text_elided.h"
 #include "manager_words.h"
 #include "ui_probe.h"
+extern "C" {
+#include "game/sys/edition_file.h"
+}
 
 #include <SDL3/SDL.h>
 
@@ -13,8 +16,8 @@ namespace {
 const float PICTURE_CHARS = 12.0f;
 const float FIELD_CHARS = 14.0f;
 
-const char *const TYPE_NAMES[] = { "Any type", "Tweak", "Car", "Track" };
-const char *const TYPE_PROBES[] = { "catalogue_type_any", "catalogue_type_tweak", "catalogue_type_car", "catalogue_type_track" };
+const char *const TYPE_NAMES[] = { "Any type", "Tweak", "Car", "Track", "Edition", "Tournament" };
+const char *const TYPE_PROBES[] = { "catalogue_type_any", "catalogue_type_tweak", "catalogue_type_car", "catalogue_type_track", "catalogue_type_edition", "catalogue_type_tournament" };
 const char *const CD_NAMES[] = { "CD: any", "Requires the CD", "No CD needed" };
 const int CD_VALUES[] = { -1, 1, 0 };
 
@@ -29,7 +32,7 @@ void filters(CatalogueRun *r)
     const bool type_open = ImGui::BeginCombo("##type", TYPE_NAMES[r->filter.type + 1]);
     ui_probe("catalogue_type");
     if (type_open) {
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < (edition_mods_on() ? 6 : 4); ++i) {
             if (ImGui::Selectable(TYPE_NAMES[i], r->filter.type == i - 1)) r->filter.type = i - 1;
             ui_probe(TYPE_PROBES[i]);
         }

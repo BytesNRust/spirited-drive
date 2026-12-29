@@ -3,6 +3,7 @@
  *
  *   test_catalogue_model BASE SERVE PLAYER */
 #include "catalogue_model.h"
+#include "edition_file.h"
 #include "formats/sha256.h"
 #include "mod_store.h"
 #include "platform/platform.h"
@@ -127,7 +128,7 @@ static CatalogueInstall install(const CatalogueEntry *e, int replace)
 {
     const CatalogueSource s = { player, NULL, 0, base, 5, NULL };
     char why[300] = "";
-    const CatalogueInstall r = catalogue_model_install(&s, e, 0, replace, why, sizeof why);
+    const CatalogueInstall r = catalogue_model_install(&s, NULL, e, 0, replace, why, sizeof why);
     CHECK(r != CATALOGUE_REFUSED || why[0] != '\0');
     int left = 0;
     char path[1024];
@@ -181,6 +182,71 @@ static void install_checks(void)
     CHECK(strcmp(installed_version(), "2.0") == 0);
 }
 
+/* port (BYTES-685): an edition mod from the catalogue brings the mods it needs that the player lacks, and nothing when one cannot be had */
+static CatalogueEntry recipe(const char *file, const char *id)
+{
+    CatalogueEntry e = offered(file, "1.0");
+    SDL_strlcpy(e.id, id, sizeof e.id);
+    e.type = MOD_TYPE_EDITION;
+    return e;
+}
+
+static int installed_count(void)
+{
+    static ModStoreEntry list[8];
+    return mod_store_list(list, 8);
+}
+
+static CatalogueInstall install_from(const Catalogue *c, const CatalogueEntry *e, char *why, size_t cap)
+{
+    const CatalogueSource s = { player, NULL, 0, base, 5, NULL };
+    why[0] = '\0';
+    return catalogue_model_install(&s, c, e, 0, 0, why, cap);
+}
+
+static void recipe_checks(void)
+{
+    char why[300];
+    edition_mods_set(1);
+    CHECK(mod_store_uninstall("my-tweak", why, sizeof why));
+    CHECK_EQ_INT(installed_count(), 0);
+
+    CatalogueEntry listed[2] = { offered("tweak.zip", "1.0"), recipe("edition.zip", "my-edition") };
+    CatalogueWithdrawn down = { "my-tweak", { 0 }, "breaks saves" };
+    memcpy(down.sha256, listed[0].sha256, sizeof down.sha256);
+    Catalogue c = { 0 };
+    c.entry = listed;
+
+    c.entries = 0;   /* the needed mod is not in the catalogue */
+    CHECK_EQ_INT(install_from(&c, &listed[1], why, sizeof why), CATALOGUE_REFUSED);
+    CHECK(strstr(why, "my-tweak") != NULL);
+    c.entries = 2, c.withdrawn = &down, c.withdrawals = 1;   /* or it was taken down */
+    CHECK_EQ_INT(install_from(&c, &listed[1], why, sizeof why), CATALOGUE_REFUSED);
+    CHECK_EQ_INT(installed_count(), 0);
+    const CatalogueEntry lonely = recipe("lonely.zip", "lonely");
+    CHECK_EQ_INT(install_from(&c, &lonely, why, sizeof why), CATALOGUE_REFUSED);
+    CHECK(strstr(why, "nowhere") != NULL);
+
+    c.withdrawals = 0;
+    CHECK_EQ_INT(install_from(&c, &listed[1], why, sizeof why), CATALOGUE_INSTALLED);
+    CHECK_EQ_INT(installed_count(), 2);
+    CatalogueRecord r;
+    CHECK(catalogue_model_record(player, "my-tweak", &r) && catalogue_model_record(player, "my-edition", &r));
+
+    /* a needed mod that is there, however it came, is not fetched again */
+    CHECK(mod_store_uninstall("my-edition", why, sizeof why));
+    c.entries = 0;
+    CHECK_EQ_INT(install_from(&c, &listed[1], why, sizeof why), CATALOGUE_INSTALLED);
+
+    /* with editions off they are not listed */
+    CatalogueFilter f = { -1, -1, "", "" };
+    int out[4];
+    c.entries = 2;
+    CHECK_EQ_INT(catalogue_model_list(&c, &f, out, 4), 2);
+    edition_mods_set(0);
+    CHECK_EQ_INT(catalogue_model_list(&c, &f, out, 4), 1);
+}
+
 int main(int argc, char **argv)
 {
     CHECK_EQ_INT(argc, 4);
@@ -194,5 +260,6 @@ int main(int argc, char **argv)
     old_checks();
     status_checks();
     install_checks();
+    recipe_checks();
     return TEST_REPORT();
 }

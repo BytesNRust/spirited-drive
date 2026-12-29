@@ -212,6 +212,8 @@ static int set(const Field *f, void *record, const char *v, const char *address)
         if (strcmp(v, "tweak") == 0) n = MOD_TYPE_TWEAK;
         else if (strcmp(v, "car") == 0) n = MOD_TYPE_CAR;
         else if (strcmp(v, "track") == 0) n = MOD_TYPE_TRACK;
+        else if (strcmp(v, "edition") == 0) n = MOD_TYPE_EDITION;   /* port (BYTES-685): recipes of other mods */
+        else if (strcmp(v, "tournament") == 0) n = MOD_TYPE_TOURNAMENT;
         else return 0;
         break;
     case KIND_YESNO:

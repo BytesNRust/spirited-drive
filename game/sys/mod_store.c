@@ -292,12 +292,46 @@ int mod_store_check(const char *zip_path, ModInfo *info_out, char *why, size_t w
     return 1;
 }
 
+int mod_store_missing_needs(const char *zip_path, ModNeeds *missing, char *why, size_t why_cap)
+{
+    missing->count = 0;
+    size_t size = 0;
+    uint8_t *zip = NULL;
+    ModCheck c;
+    if (!checked(zip_path, &zip, &size, &c, why, why_cap)) return 0;
+    int ok = 1;
+    ZipArchive z;
+    if (zip_open(zip, size, &z) != ZIP_OK) ok = refuse(why, why_cap, "the zip cannot be read");
+    else {
+        for (size_t i = 0; ok && i < c.entry_count; i++) {
+            if (strcasecmp(c.entries[i].path, "mod.ini") != 0) continue;
+            uint8_t *card = NULL;
+            size_t n = 0;
+            const ZipResult r = zip_extract(&z, c.entries[i].index, &card, &n);
+            static ModNeeds needs;
+            if (r != ZIP_OK) ok = refuse(why, why_cap, "%s: %s", c.entries[i].path, zip_result_text(r));
+            else mod_ini_needs(card, n, &needs);
+            for (int k = 0; ok && k < needs.count; k++) {
+                char rel[REL_MAX];
+                snprintf(rel, sizeof rel, "mods/%s", needs.id[k]);
+                ModInfo there;
+                if (!platform_user_is_dir(rel) || !card_at(rel, &there)) memcpy(missing->id[missing->count++], needs.id[k], sizeof missing->id[0]);
+            }
+            free(card);
+        }
+        zip_close(&z);
+    }
+    mod_check_free(&c);
+    free(zip);
+    return ok;
+}
+
 int mod_store_check_no_cd(const char *zip_path, ModInfo *info_out, size_t *cd_files, char *why, size_t why_cap)
 {
     size_t size = 0;
     uint8_t *zip = read_zip(zip_path, &size, why, why_cap);
     if (zip == NULL) return 0;
-    const int ok = mod_check_no_cd(zip, size, CD_FILES, CD_FILES_COUNT, info_out, cd_files, why, why_cap) && installable(info_out->type, why, why_cap);
+    const int ok = mod_check_no_cd(zip, size, CD_FILES, CD_FILES_COUNT, info_out, cd_files, why, why_cap);   /* nothing is installed: the catalogue checks recipes too */
     free(zip);
     return ok;
 }

@@ -312,6 +312,8 @@ static void test_an_edition_mod_is_not_installed_yet(void)
     CHECK(!mod_store_install(path, &got, old, sizeof old, why, sizeof why));
     CHECK(strstr(why, "does not install editions") != NULL);
     CHECK(!exists("mods/night") && !exists("mods_backup"));
+    size_t cd_files = 9;   /* the catalogue's check of a submission installs nothing: it takes the recipe all the same */
+    CHECK(mod_store_check_no_cd(path, &got, &cd_files, why, sizeof why) && got.type == MOD_TYPE_EDITION && cd_files == 0);
 }
 
 #ifdef _WIN32

@@ -50,7 +50,9 @@ typedef enum {
 
 /* Downloads the entry's zip, checks it is the mod listed (id, version), installs it (mod_store) and records it. The player folder of `s` must
  * be the one mod_store works in (platform_set_user_dir), and the CD set (mod_store_set_cd) when cd_set. */
-CatalogueInstall catalogue_model_install(const CatalogueSource *s, const CatalogueEntry *e, int cd_set, int replace, char *why, size_t why_cap);
+/* An Edition or tournament mod also brings the mods it needs that are not installed, from `c` (NULL: none to bring them from): when one is not
+ * to be had there, nothing is installed and `why` names it. */
+CatalogueInstall catalogue_model_install(const CatalogueSource *s, const Catalogue *c, const CatalogueEntry *e, int cd_set, int replace, char *why, size_t why_cap);
 
 #ifdef __cplusplus
 }

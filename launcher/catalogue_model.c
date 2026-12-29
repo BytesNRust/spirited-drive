@@ -3,6 +3,7 @@
 #include "catalogue_model.h"
 
 #include "formats/mod_ini.h"
+#include "game/sys/edition_file.h"
 #include "mod_store.h"
 
 #include <SDL3/SDL.h>
@@ -11,9 +12,12 @@
 
 enum { PATH_CAP = 1100, RECORDS_MAX = 1 << 20 };
 
+static int recipe_type(int type) { return type == MOD_TYPE_EDITION || type == MOD_TYPE_TOURNAMENT; }
+
 static int matches(const CatalogueEntry *e, const CatalogueFilter *f)
 {
     if (f->type >= 0 && e->type != f->type) return 0;
+    if (recipe_type(e->type) && !edition_mods_on()) return 0;   /* port (BYTES-685): not offered by a build that cannot install them */
     if (f->requires_cd >= 0 && e->requires_cd != f->requires_cd) return 0;
     if (f->licence[0] != '\0' && strcmp(e->licence, f->licence) != 0) return 0;
     return f->search[0] == '\0' || SDL_strcasestr(e->name, f->search) != NULL || SDL_strcasestr(e->id, f->search) != NULL
@@ -157,7 +161,42 @@ static int installed_by_hand(const char *player, const char *id)
     return by_hand;
 }
 
-CatalogueInstall catalogue_model_install(const CatalogueSource *s, const CatalogueEntry *e, int cd_set, int replace, char *why, size_t why_cap)
+/* the entry that brings the needed mod `id`, or NULL: a car, track or tweak, not taken down, installable here */
+static const CatalogueEntry *bringing(const Catalogue *c, const char *id, int cd_set)
+{
+    for (size_t i = 0; c != NULL && i < c->entries; i++) {
+        const CatalogueEntry *e = &c->entry[i];
+        if (strcmp(e->id, id) != 0 || recipe_type(e->type) || catalogue_model_block(e, cd_set) != CATALOGUE_CAN_INSTALL) continue;
+        for (size_t k = 0; k < c->withdrawals; k++)
+            if (strcmp(c->withdrawn[k].id, id) == 0 && memcmp(c->withdrawn[k].sha256, e->sha256, sizeof e->sha256) == 0) return NULL;
+        return e;
+    }
+    return NULL;
+}
+
+/* every missing need of the recipe at `zip` installed from `c`: all are looked up before the first download */
+static int bring_needs(const CatalogueSource *s, const Catalogue *c, const char *zip, const char *name, int cd_set, char *why, size_t why_cap)
+{
+    ModNeeds *const missing = SDL_malloc(sizeof *missing);
+    if (missing == NULL || !mod_store_missing_needs(zip, missing, why, why_cap)) {
+        SDL_free(missing);
+        return 0;
+    }
+    char absent[200] = "";
+    for (int i = 0; i < missing->count; i++)
+        if (bringing(c, missing->id[i], cd_set) == NULL) {
+            if (absent[0] != '\0') SDL_strlcat(absent, ", ", sizeof absent);
+            SDL_strlcat(absent, missing->id[i], sizeof absent);
+        }
+    int ok = absent[0] == '\0';
+    if (!ok) SDL_snprintf(why, why_cap, "%s needs what the catalogue does not offer: %s", name, absent);
+    for (int i = 0; ok && i < missing->count; i++)
+        ok = catalogue_model_install(s, c, bringing(c, missing->id[i], cd_set), cd_set, 0, why, why_cap) == CATALOGUE_INSTALLED;
+    SDL_free(missing);
+    return ok;
+}
+
+CatalogueInstall catalogue_model_install(const CatalogueSource *s, const Catalogue *c, const CatalogueEntry *e, int cd_set, int replace, char *why, size_t why_cap)
 {
     switch (catalogue_model_block(e, cd_set)) {
     case CATALOGUE_NEEDS_NEWER_GAME: SDL_snprintf(why, why_cap, "%s needs a newer game", e->name); return CATALOGUE_REFUSED;
@@ -173,7 +212,8 @@ CatalogueInstall catalogue_model_install(const CatalogueSource *s, const Catalog
     if (mod_store_check(zip, &info, why, why_cap)) {
         if (strcmp(info.id, e->id) != 0 || strcmp(info.version, e->version) != 0)
             SDL_snprintf(why, why_cap, "the download is %s %s, not the %s %s the catalogue lists", info.id, info.version, e->id, e->version);
-        else if (mod_store_install(zip, NULL, NULL, 0, why, why_cap)) {
+        else if ((!recipe_type(info.type) || bring_needs(s, c, zip, e->name, cd_set, why, why_cap))
+                 && mod_store_install(zip, NULL, NULL, 0, why, why_cap)) {
             if (record_keep(s->player, e->id, e->version, e->sha256))
                 result = CATALOGUE_INSTALLED;
             else

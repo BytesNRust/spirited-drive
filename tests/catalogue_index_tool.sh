@@ -60,6 +60,13 @@ zip_of zips/c-bare.zip 'id=c-ed\nname=Ed\nversion=1.0\ntype=edition\nauthor=Some
 "$tool" "$work/zips" "$address" --date 2027-01-05 --out "$work/none.txt" > "$work/log" 2>&1 && fail "an edition mod was taken"
 grep -q 'c-bare.zip.*edition' "$work/log" || fail "the refusal of an edition does not say so: $(cat "$work/log")"
 [ ! -e "$work/none.txt" ] || fail "an index was written over an edition mod"
+# with --editions they are listed, and a need the index does not list is named
+zip_of zips/c-bare.zip 'id=c-ed\nname=Ed\nversion=1.0\ntype=edition\nauthor=Someone\nlicence=CC0-1.0\nneeds=a-tweak,nowhere\n'
+"$tool" "$work/zips" "$address" --editions --date 2027-01-05 --out "$work/editions.txt" > "$work/log" 2>&1 || fail "--editions did not take an edition: $(cat "$work/log")"
+grep -q '^type=edition$' "$work/editions.txt" || fail "no edition entry: $(cat "$work/editions.txt")"
+grep -q 'needs: c-ed needs nowhere' "$work/log" || fail "a need not listed is not named: $(cat "$work/log")"
+! grep -q 'needs a-tweak' "$work/log" || fail "a listed need is named as missing"
+! grep -q 'c-bare.zip is format 1' "$work/log" || fail "an edition is warned about CD files"
 rm -f "${work:?}/zips/c-bare.zip"
 
 # the pictures
