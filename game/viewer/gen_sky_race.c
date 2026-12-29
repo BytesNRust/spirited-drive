@@ -191,6 +191,15 @@ const FshEntry *gen_sky_race_mirror(const FshEntry *horz, const uint8_t palette[
 static void paint(const GenSkyShot *shot, uint32_t *plane, int first, int last)
 {
     PaintJob job = { *shot, plane, first, last };
+    static GenSkyColumn *columns;   /* the frame's, for every band; without the memory the rows work them out */
+    static int room;
+    if (shot->width > room) {
+        free(columns);
+        columns = malloc((size_t)shot->width * sizeof *columns);
+        room = columns != NULL ? shot->width : 0;
+    }
+    if (columns != NULL) gen_sky_columns(&job.shot, columns);
+    job.shot.columns = columns;
     platform_parallel_for((last - first + BAND_ROWS - 1) / BAND_ROWS, paint_band, &job, platform_cpu_count());
 }
 
@@ -291,7 +300,7 @@ void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[
         size = plane != NULL ? n : 0;
     }
     if (plane == NULL) return;
-    const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog, rain), (int32_t)(tick / 8u), port_weather(), &deck, sky.focal, 0 };
+    const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog, rain), (int32_t)(tick / 8u), port_weather(), &deck, sky.focal, 0, NULL };
     paint(&shot, plane, box[1], box[3]);
     bake(pixels, pitch, box, plane, width, (width - (box[2] - box[0])) / 2 - box[0], sky.mirror_marker, flash);
 }
@@ -310,7 +319,7 @@ void gen_sky_race_paint(int width, int height, int line, float focal, int32_t ya
     if (sky.plane == NULL || sky.rear_plane == NULL) return;
     sky.yaw = yaw, sky.line = line, sky.focal = focal, sky.rear = rear_body != NULL;
     if (sky.rear) sky.rear_body[0] = rear_body[0], sky.rear_body[1] = rear_body[1];
-    sky.shot = (GenSkyShot){ sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover, NULL, 0, 0, NULL, focal, city() };
+    sky.shot = (GenSkyShot){ sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover, NULL, 0, 0, NULL, focal, city(), NULL };
     paint(&sky.shot, sky.plane, 0, height);
     sky.painted = 1;
     halo_over(sky.palette);
@@ -341,7 +350,7 @@ static const PlatformOverlay *behind(const uint8_t *pixels, int width, int heigh
     const int shown = box.right - box.left + 1;
     const int line = box.top + (int)((int64_t)sky.mirror_row * shown / sky.mirror_width);
     const GenSkyShot shot = { sky.hour, width, height, line, sky.yaw + (1 << 23), sky.rear, sky.rear_body[0], sky.rear_body[1] + line - sky.line,
-                              sky.cover, NULL, 0, 0, NULL, sky.focal, city() };
+                              sky.cover, NULL, 0, 0, NULL, sky.focal, city(), NULL };
     paint(&shot, sky.rear_plane, box.top, box.bottom + 1);
     under = (GenSkyUnder){ pixels, sky.rear_plane, width, height, (uint8_t)sky.mirror_marker, next, width / 2 + box.left + shown / 2 };
     overlay = gen_sky_under(&under);

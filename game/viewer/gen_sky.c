@@ -167,13 +167,32 @@ void gen_sky_deck(GenSkyDeck *deck, const uint8_t *cover)
     deck->mean = (float)(tone / count), deck->level = (float)(level / count / 255.0);
 }
 
+/* the covered sky keeps a lens of its own */
+static float lens(const GenSkyShot *s) { return s->overcast != NULL ? (float)s->width * 0.714f : s->focal; }
+
+static float heading_of(const GenSkyShot *s)
+{
+    const int32_t turn = (int32_t)((uint32_t)s->yaw << 8) >> 8;
+    return (float)turn * 6.2831853f / 16777216.0f;
+}
+
+static GenSkyColumn column_at(int width, float focal, float heading, int x)
+{
+    const float angle = atanf(((float)x - (float)width / 2) / focal) + heading;
+    return (GenSkyColumn){ cosf(angle), sinf(angle) };
+}
+
+void gen_sky_columns(const GenSkyShot *shot, GenSkyColumn *out)
+{
+    const float focal = lens(shot), heading = heading_of(shot);
+    for (int x = 0; x < shot->width; x++) out[x] = column_at(shot->width, focal, heading, x);
+}
+
 /* rain, snow, storm and fog: the weather's colour at the horizon, no sun, no stars; drifting clouds over it, the storm's heavier, the fog's sky almost plain */
 static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
 {
     const int w = s->width, up = s->line - y;
-    const float focal = (float)w * 0.714f;
-    const int32_t turn = (int32_t)((uint32_t)s->yaw << 8) >> 8;
-    const float heading = (float)turn * 6.2831853f / 16777216.0f;
+    const float focal = lens(s), heading = heading_of(s);
     float t = (float)up / (float)(s->height * 9 / 16);
     t = t > 1.0f ? 1.0f : t;
     const float distance = focal / ((float)up + 0.17f * focal) * 80.0f;
@@ -181,8 +200,8 @@ static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
     const float darkening = near_horizon * (s->deck->level * 0.44f - 0.14f - 0.20f * t);
     const float contrast = s->weather == WEATHER_STORM ? 1.35f : 1.0f;
     for (int x = 0; x < w; x += step) {
-        const float angle = atanf(((float)x - (float)w / 2) / focal) + heading;
-        const float ca = cosf(angle), sa = sinf(angle);
+        const GenSkyColumn column = s->columns != NULL ? s->columns[x] : column_at(w, focal, heading, x);
+        const float ca = column.ca, sa = column.sa;
         const float tone = layer(s->deck->v, ca * distance + (float)s->drift, sa * distance, -ca * DECK_LOOK, -sa * DECK_LOOK) - s->deck->mean;
         float light;
         if (s->weather == WEATHER_FOG)
@@ -227,7 +246,7 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
     const int w = s->width, h = s->height, up = s->line - y;
     const float focal = s->focal;
     const int32_t turn = (int32_t)((uint32_t)s->yaw << 8) >> 8;
-    const float heading = (float)turn * 6.2831853f / 16777216.0f;
+    const float heading = heading_of(s);
     float t = (float)up / (float)(h * 9 / 16);
     t = t > 1.0f ? 1.0f : t;
     t = sqrtf(t) * 0.5f + t * 0.5f;
@@ -251,8 +270,8 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
     const float distance = focal / ((float)up + 0.035f * focal) * 64.0f;   /* the cloud layer's on this row */
     const float fade = (up >= h / 14 ? 0.85f : 0.85f * (float)up / (float)(h / 14)) / 255.0f;
     for (int x = 0; x < w; x += step) {
-        const float angle = atanf(((float)x - (float)w / 2) / focal) + heading;
-        const int u = (int)(cosf(angle) * distance) & (GEN_SKY_CLOUD_SIDE - 1), v = (int)(sinf(angle) * distance) & (GEN_SKY_CLOUD_SIDE - 1);
+        const GenSkyColumn column = s->columns != NULL ? s->columns[x] : column_at(w, focal, heading, x);
+        const int u = (int)(column.ca * distance) & (GEN_SKY_CLOUD_SIDE - 1), v = (int)(column.sa * distance) & (GEN_SKY_CLOUD_SIDE - 1);
         float a = (float)s->cover[(size_t)v * GEN_SKY_CLOUD_SIDE + u] * fade;
         if (city) {   /* broader banks under the layer's own clouds */
             const int bu = (u / 3 + 40) & (GEN_SKY_CLOUD_SIDE - 1), bv = (v / 3 + 170) & (GEN_SKY_CLOUD_SIDE - 1);
