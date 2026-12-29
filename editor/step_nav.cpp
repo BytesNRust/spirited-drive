@@ -63,7 +63,7 @@ void steps_of(const App *a, Steps *out)
         out->step[out->count - 1].front = "Viewport";
         out->add("Edges and scenery", 1, 1, { "Viewport", PANEL_SCENERY, PANEL_ROAD_KEY });
         out->step[out->count - 1].front = PANEL_ROAD_KEY;   // the step that sets the road profile
-        out->add("Look", 3, 1, { "Viewport", PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS });
+        out->add("Look", 4, 1, { "Viewport", PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_LIVE, PANEL_TRACK_MASKS });
         out->step[out->count - 1].front = PANEL_KIT_ART;
         out->add("Light", 2, 1, { "Viewport", PANEL_LIVE, PANEL_LIGHT });
         out->step[out->count - 1].front = PANEL_LIVE;
@@ -95,7 +95,7 @@ void steps_of(const App *a, Steps *out)
         out->step[out->count - 1].front = "Viewport";
         out->add("Edges and scenery", 2, 1, { PANEL_KIT, PANEL_LIVE, PANEL_SCENERY });
         out->step[out->count - 1].front = PANEL_KIT;
-        out->add("Look", 3, 0, { PANEL_KIT_ART, PANEL_TRACK_MASKS, PANEL_KIT_SKY });
+        out->add("Look", 4, 0, { PANEL_KIT_ART, PANEL_TRACK_MASKS, PANEL_KIT_SKY, PANEL_LIVE });
         out->add("Light", 1, 1, { PANEL_LIVE, PANEL_LIGHT });
         out->step[out->count - 1].front = PANEL_LIVE;
         out->add("Gameplay", 1, 0, { PANEL_GAMEPLAY });
@@ -103,7 +103,7 @@ void steps_of(const App *a, Steps *out)
         out->kind = "light";
         out->add("Card", 1, 0, { PANEL_TWEAK });
         out->add_off("Layout", "A tweak keeps the original track's road.");
-        out->add("Look", 1, 0, { PANEL_TRACK_MASKS });
+        out->add("Look", 2, 0, { PANEL_TRACK_MASKS, PANEL_LIVE });
         out->add("Light", 1, 1, { PANEL_LIVE, PANEL_LIGHT, PANEL_LIGHT_COMPARE, PANEL_DRIVE });
         out->step[out->count - 1].front = PANEL_LIVE;
     }

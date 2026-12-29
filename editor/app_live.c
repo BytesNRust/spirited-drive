@@ -1,6 +1,7 @@
 /* The Live view of the open track (app.h): the session (live_view.h) fed with what the person edits. */
 #include "live/live_wire.h"
 #include "app.h"
+#include "app_kit_track_psd.h"
 #include "app_light.h"
 #include "build.h"
 #include "formats/track_piece.h"
@@ -37,6 +38,8 @@ static unsigned long long trace_hash(const Trace *t)
 }
 
 static const int GAME_TIME[LIGHT_UI_TIMES] = { LIGHT_TIME_DAWN, LIGHT_TIME_DAY, LIGHT_TIME_DUSK, LIGHT_TIME_NIGHT };
+
+#define LIVE_ART_QUIET 1.0   /* seconds without a change before the view starts again */
 
 static void live_again(App *a) { (void)app_live_start(a); }
 
@@ -120,9 +123,26 @@ void app_live_stop(App *a)
 {
     live_view_stop(&a->live);
     a->live_frames = a->live_asked = a->live_picked = 0;
-    a->live_picture = 0;
     a->live_chased = 0;
+    a->live_art_dirty = 0;
+    a->live_restart_at = 0;
+    if (!a->live_keep) a->live_picture = 0;
     if (!a->live_repaint) a->live_free = 0;
+}
+
+void app_live_art_changed(App *a)
+{
+    if (a->live.state != LIVE_VIEW_OFF) a->live_art_dirty = 1;
+}
+
+/* the view again with the pictures as they are now: the old one stays up while the track is built, and on a build that refuses */
+static void live_restart(App *a)
+{
+    if (a->live.state == LIVE_VIEW_OFF) return;
+    if (!app_live_retouch(a) && app_build_async(a, live_restart) != APP_BUILT) return;
+    a->live_keep = a->live_repaint = 1;
+    app_live_start(a);
+    a->live_keep = a->live_repaint = 0;
 }
 
 #define HEADING_RADIANS (6.28318530717958647692 / 16384.0)   /* the generator's headings are 0x4000 a turn */
@@ -260,6 +280,12 @@ int app_live_poll(App *a, double now)
     const int own = a->kind == APP_KIND_TRACK;
     const int retouch = app_live_retouch(a);
     if ((!own && !retouch && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) || strcmp(a->live_dir, live_project(a)) != 0) return app_live_stop(a), 0;
+    if (a->live_art_dirty) a->live_art_dirty = 0, a->live_restart_at = now + LIVE_ART_QUIET;   /* several saves in a row: one start */
+    if (a->live_restart_at > 0 && now >= a->live_restart_at && a->build_again == NULL && !a->tmasks_making && !app_kit_track_psd_working()) {
+        a->live_restart_at = 0;
+        live_restart(a);
+        return 1;
+    }
     if (a->kind == APP_KIND_KIT && kit_unsaved_changes() != a->live_road) kit_road_now(a, now);
     const unsigned long long road = own ? trace_hash(&a->trace) : a->live_road;
     if (road != a->live_road && a->road_made) {   /* a trace that makes no road keeps the last one shown */
@@ -329,5 +355,5 @@ int app_live_poll(App *a, double now)
     }
     const int fresh = a->live.client.frames != frames || a->live.client.frames != a->live_frames;
     a->live_frames = a->live.client.frames;
-    return a->live.state == LIVE_VIEW_INSTALLING || a->live.waiting || live_view_light_pending(&a->live) || a->live.stale || a->live_asked != a->live_picked || fresh;
+    return a->live.state == LIVE_VIEW_INSTALLING || a->live.waiting || live_view_light_pending(&a->live) || a->live.stale || a->live_restart_at > 0 || a->live_asked != a->live_picked || fresh;
 }

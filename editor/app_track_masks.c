@@ -114,11 +114,11 @@ static const char *root_of(const App *a)
 /* what shows the masks is made again with them as they are now: the comparison's photos, and a Retouch's Live view */
 static void photos_again(App *a)
 {
+    app_live_art_changed(a);   /* the game reads the masks as it loads the track */
     if (a->kind != APP_KIND_LIGHT) return;
     ++a->light.edit_serial;
     a->light.edit_at = a->light.now;
     memset(a->light.compare.shown, 0, sizeof a->light.compare.shown);
-    if (app_live_retouch(a) && a->live.state != LIVE_VIEW_OFF) (void)app_live_start(a);   /* the game reads the masks as it loads the track */
 }
 
 /* the PNGs of the track against the game repo's data/track_masks (read once per scan, never per frame): the list the panel shows. Nothing when the repo's data/ is not set. */

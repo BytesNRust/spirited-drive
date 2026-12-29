@@ -360,6 +360,8 @@ typedef struct App {
     int live_repaint;            /* the next start is to the night or from it: the free camera and the time chosen stay */
     int live_stage;              /* of a whole track: the stage the view shows */
     unsigned live_starts;        /* games the Live view has started (a test reads it) */
+    int live_art_dirty, live_keep;   /* the track's pictures changed; the picture outlasts a start */
+    double live_restart_at;          /* when the view starts again for them, 0 none */
     int live_node;               /* the node its camera follows, -1 none told yet */
     int live_at_asked;           /* of a whole or imported track: the node the game was last asked where it is */
     unsigned live_frames;        /* the game's frames seen */
@@ -640,6 +642,8 @@ int app_live_retouch(const App *a);   /* a track Retouch: the Live view draws th
 void app_live_auto(App *a);
 int app_live_poll(App *a, double now);
 void app_live_stop(App *a);
+/* a texture, mask or sky of the track changed: a running view starts again by itself, once for changes that follow each other */
+void app_live_art_changed(App *a);
 /* a click at the game's pixel (x, y): the node drawn there is selected when the game answers */
 void app_live_pick(App *a, int x, int y);
 /* the mouse on the picture: a drag of (dx, dy) pixels turns the camera around the selected point or moves it, the wheel brings it closer, app_live_lift raises it by a drag of dy pixels (down is up); app_live_follow goes back behind the point */
