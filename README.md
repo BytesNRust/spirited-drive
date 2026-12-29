@@ -4,8 +4,8 @@
 
 <p align="center">
   <em>The Need for Speed</em> Special Edition (1996) on a new open-source engine.<br/>
-  Play it as it was, on a modern screen, or restomodded.<br/>
-  Improved all over, and every frame is still 256-colour dithered art: the patina stays.
+  Keep it stock as it played in 1996, play it restored for a modern screen, or go full restomod.<br/>
+  Whichever you pick, every frame is still 256-colour dithered art: the patina stays.
 </p>
 
 <p align="center">
