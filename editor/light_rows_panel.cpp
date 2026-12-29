@@ -102,14 +102,19 @@ void rows_copy(App *a, unsigned node, const unsigned char *made)
     LightTrack &f = file_of(a);
     const int time = time_of(a);
     const int line = light_rows_line(&f, time, node);
-    if (line >= 0) {
-        char scope[24];
-        snprintf(scope, sizeof scope, "rows%u", node);
-        ui_probe_scope(scope);
-        copy_menu(a, LT_ROWS, line);
-        ui_probe_scope("");
-        ImGui::SameLine();
+    char scope[24];
+    snprintf(scope, sizeof scope, "rows%u", node);
+    ui_probe_scope(scope);
+    if (line >= 0) copy_menu(a, LT_ROWS, line);
+    else {
+        ImGui::BeginDisabled();
+        ImGui::SmallButton("Copy to...");
+        ui_probe("copy");
+        ImGui::EndDisabled();
+        why_disabled("This node has no line of its own");
     }
+    ui_probe_scope("");
+    ImGui::SameLine();
     const unsigned last = last_node(a);
     if (a->light.rows_next < 1) a->light.rows_next = ROWS_NEXT;
     ImGui::BeginDisabled(node >= last);

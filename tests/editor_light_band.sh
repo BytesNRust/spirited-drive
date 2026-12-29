@@ -173,5 +173,20 @@ cp "$work/AL1.before" "$file"
 studio "$start,ui-click:light_select,ui-span:light_ruler,0.754,0.846,light-idle:600,key:Escape,light-idle:600,key:Delete,light-idle:600,ui-click:save,light-idle:600" || fail "Esc: $(tail -3 "$work/log")"
 cmp -s "$file" "$work/AL1.before" || fail "Delete after Esc changed the file"
 
+# the toolbox: one strip of square icon buttons in this order, the clip ones too (shaded without a selection), each saying on hover what it is
+tools="light_brush_look light_select light_brush_lighten light_brush_darken light_brush_flatten light_brush_smooth light_brush_erase light_clip_cut light_clip_copy light_clip_paste light_clip_delete"
+steps=$start; for t in $tools; do steps="$steps,ui-rect:$t"; done
+studio "$steps" || fail "the toolbox: $(tail -3 "$work/log")"
+awk -v tools="$tools" 'BEGIN { n = split(tools, want, " ") } $1 == "ui" && $2 == "rect:" { x[$3] = $4; y[$3] = $5; w[$3] = $6; h[$3] = $7 }
+     END { for (i = 1; i <= n; i++) { t = want[i]; if (!(t in x) || w[t] != h[t] || w[t] != w[want[1]] || y[t] != y[want[1]] || (i > 1 && x[t] < x[want[i - 1]] + w[t])) exit 1 } }' "$work/log" || fail "the tools are not one strip of square buttons in order: $(grep '^ui rect' "$work/log")"
+for t in "light_brush_look:Look" "light_select:Select" "light_brush_lighten:Lighten" "light_brush_smooth:Smooth" "light_clip_copy:Copy (Cmd+C)" "light_clip_paste:Paste (Cmd+V)"; do
+    studio "$start,ui-tip:${t%%:*}" || fail "hover ${t%%:*}: $(tail -3 "$work/log")"
+    grep -qF "ui tip: ${t%%:*}: ${t#*:}" "$work/log" || fail "${t%%:*} does not say what it is: $(grep '^ui tip' "$work/log")"
+done
+# a click elsewhere in the window takes the keys from the band: Delete then does nothing
+cp "$work/AL1.before" "$file"
+studio "$start,ui-click:light_select,ui-span:light_ruler,0.754,0.846,light-idle:600,ui-click:light_tool_name,light-idle:600,key:Delete,light-idle:600,ui-click:save,light-idle:600" || fail "keys away from the band: $(tail -3 "$work/log")"
+cmp -s "$file" "$work/AL1.before" || fail "Delete after a click outside the band changed the file"
+
 [ "$failures" -eq 0 ] && echo "editor_light_band_window: ok"
 exit "$failures"
