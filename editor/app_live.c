@@ -285,7 +285,9 @@ int app_live_poll(App *a, double now)
     }
     if (retouch) a->live_along = a->light.node;   /* the band and the view look at one node */
     const unsigned frames = a->live.client.frames;
+    const unsigned road_sent = a->live.sent + a->live.settled;
     live_view_poll(&a->live, now);
+    if (a->live.sent + a->live.settled != road_sent) a->live_chased = a->live.client.frames;   /* live-wait: the edit is seen only in a later picture */
     if (retouch) take_rows(a);
     if (a->live.state == LIVE_VIEW_RUNNING) {
         if (a->live.client.picks != a->live_picked) {   /* the answer to a click: the road, a fence or an object, all on a node; sky and ground past them select nothing */
