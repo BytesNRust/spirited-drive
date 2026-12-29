@@ -48,6 +48,16 @@ colours = {pixels[i:i + 3] for y in range(200, 265) for i in range(3 * (y * widt
 if not 2 <= len(colours) <= 16:
     sys.exit('restomod: the clear sky has %d colours' % len(colours))
 PY
+# City's noon is overcast, near white like the CD's: the same box, on average
+python3 -I - "$work/sky.ppm" <<'PY'
+import sys
+_, size, _, pixels = open(sys.argv[1], 'rb').read().split(b'\n', 3)
+width = int(size.split()[0])
+box = b''.join(pixels[3 * (y * width + 480):3 * (y * width + 590)] for y in range(200, 265))
+mean = [sum(box[c::3]) / (len(box) // 3) for c in range(3)]
+if min(mean) < 180 or max(mean) - min(mean) > 50:
+    sys.exit("restomod: City's noon sky is not the overcast one (mean %s)" % [round(m) for m in mean])
+PY
 # and no line of the CD's grey sky stays between the painted sky and the sea: CL1's horizon, where sky and water are both blue
 track=CL1
 view=2

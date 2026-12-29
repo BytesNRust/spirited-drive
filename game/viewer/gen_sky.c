@@ -219,6 +219,9 @@ static uint32_t flat(const uint8_t from[3], const uint8_t to[3], float k)
     return word;
 }
 
+/* City's noon after the CD's covered sky: the gradient's foot and top, the thin cloud and the thick one */
+static const uint8_t CITY[4][3] = { { 240, 240, 228 }, { 168, 204, 232 }, { 196, 196, 198 }, { 228, 222, 216 } };
+
 static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
 {
     const int w = s->width, h = s->height, up = s->line - y;
@@ -238,14 +241,25 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
         gradient[i] = flat(rgb, rgb, 0.0f);
     }
     gen_sky_colour(s->hour, 0.5f, middle);
-    const uint32_t cloud[2] = { flat(middle, CLOUD[s->hour], 0.45f), flat(middle, CLOUD[s->hour], 0.85f) };
+    uint32_t cloud[2] = { flat(middle, CLOUD[s->hour], 0.45f), flat(middle, CLOUD[s->hour], 0.85f) };
+    const int city = s->cloudy && s->hour == GEN_SKY_DAY;
+    if (city) {
+        for (int i = 0; i < 2; i++) gradient[i] = flat(CITY[0], CITY[1], ((float)(low + i) + 0.5f) / (float)BANDS);
+        for (int i = 0; i < 2; i++) cloud[i] = flat(CITY[2 + i], CITY[2 + i], 0.0f);
+    }
     const uint32_t star = flat(STAR, STAR, 0.0f);
     const float distance = focal / ((float)up + 0.035f * focal) * 64.0f;   /* the cloud layer's on this row */
     const float fade = (up >= h / 14 ? 0.85f : 0.85f * (float)up / (float)(h / 14)) / 255.0f;
     for (int x = 0; x < w; x += step) {
         const float angle = atanf(((float)x - (float)w / 2) / focal) + heading;
         const int u = (int)(cosf(angle) * distance) & (GEN_SKY_CLOUD_SIDE - 1), v = (int)(sinf(angle) * distance) & (GEN_SKY_CLOUD_SIDE - 1);
-        const float a = (float)s->cover[(size_t)v * GEN_SKY_CLOUD_SIDE + u] * fade;
+        float a = (float)s->cover[(size_t)v * GEN_SKY_CLOUD_SIDE + u] * fade;
+        if (city) {   /* broader banks under the layer's own clouds */
+            const int bu = (u / 3 + 40) & (GEN_SKY_CLOUD_SIDE - 1), bv = (v / 3 + 170) & (GEN_SKY_CLOUD_SIDE - 1);
+            const float bank = (float)s->cover[(size_t)bv * GEN_SKY_CLOUD_SIDE + bu] * fade;
+            a = (a > bank ? a : bank) * 1.3f + 0.3f;
+            a = a > 0.85f ? 0.85f : a;
+        }
         const float dot = ((float)DOTS[(y / step) & 3][(x / step) & 3] + 0.5f) / 16.0f;
         const float level = a / 0.425f;   /* none, the half tone, the full one */
         const int thick = (int)level + (level - (float)(int)level > dot);

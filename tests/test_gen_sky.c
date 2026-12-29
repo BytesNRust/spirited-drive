@@ -95,7 +95,7 @@ static void test_the_frame_is_painted_by_the_horizon(void)
 {
     static uint8_t cover[N];
     static uint32_t out[H][W];
-    GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f };
+    GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, 0 };
     gen_sky_paint(&shot, &out[0][0], 0, H);
     uint8_t top[3], low[3], ground[3], cloud[3];
     gen_sky_colour(GEN_SKY_DUSK, 10.5f / 11, top), gen_sky_colour(GEN_SKY_DUSK, 0.5f / 11, low),   /* the first and last of the 11 flat colours */ gen_sky_ground_colour(GEN_SKY_DUSK, ground);
@@ -112,7 +112,7 @@ static void test_the_frame_is_painted_by_the_horizon(void)
 static int clear_colours(GenSkyHour hour, const uint8_t *cover, uint32_t *seen, int most)
 {
     static uint32_t out[H][W];
-    const GenSkyShot shot = { hour, W, H, LINE, 0, 1, 100, 50, cover, NULL, 0, 0, NULL, W * 0.714f };
+    const GenSkyShot shot = { hour, W, H, LINE, 0, 1, 100, 50, cover, NULL, 0, 0, NULL, W * 0.714f, 0 };
     gen_sky_paint(&shot, &out[0][0], 0, H);
     int n = 0;
     for (int y = 0; y <= LINE; y++)
@@ -141,7 +141,7 @@ static void test_the_gradient_is_dithered(void)
 {
     static uint8_t cover[N];
     static uint32_t out[H][W];
-    const GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f };
+    const GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, 0 };
     gen_sky_paint(&shot, &out[0][0], 0, H);
     int mixed = 0;
     for (int y = 0; y <= LINE; y++) {
@@ -159,6 +159,28 @@ static void test_the_gradient_is_dithered(void)
     CHECK(mixed > LINE / 4);
 }
 
+/* City's noon: the CD's is a covered, near white sky; a cloudy shot's banks leave no clear blue, whatever the hour's cover */
+static void test_a_cloudy_noon_is_near_white(void)
+{
+    static uint8_t cover[N];
+    static uint32_t clear[H][W], cloudy[H][W];
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, 0 };
+    gen_sky_paint(&shot, &clear[0][0], 0, H);
+    shot.cloudy = 1;
+    gen_sky_paint(&shot, &cloudy[0][0], 0, H);
+    for (int y = 0; y <= LINE; y++)
+        for (int x = 0; x < W; x++) {
+            const int r = (int)(cloudy[y][x] >> 16 & 255), g = (int)(cloudy[y][x] >> 8 & 255), b = (int)(cloudy[y][x] & 255);
+            CHECK(r >= 160 && g >= 190 && b >= 190 && b - r <= 70);
+        }
+    CHECK(clear[0][0] != cloudy[0][0]);
+    shot.hour = GEN_SKY_DUSK;
+    gen_sky_paint(&shot, &cloudy[0][0], 0, H);
+    shot.cloudy = 0;
+    gen_sky_paint(&shot, &clear[0][0], 0, H);
+    CHECK(memcmp(clear, cloudy, sizeof clear) == 0);   /* noon only */
+}
+
 /* rain and snow: a covered sky of the weather's own colour, which it is at the horizon; no sun, and it drifts */
 static void test_the_overcast_takes_the_weathers_colour(void)
 {
@@ -168,7 +190,7 @@ static void test_the_overcast_takes_the_weathers_colour(void)
     gen_sky_clouds(GEN_SKY_DAY, cover);
     static GenSkyDeck deck;
     gen_sky_deck(&deck, cover);
-    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 1, 100, 50, cover, FOG, 0, WEATHER_RAIN, &deck, W * 0.714f };
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 1, 100, 50, cover, FOG, 0, WEATHER_RAIN, &deck, W * 0.714f, 0 };
     gen_sky_paint(&shot, &out[0][0], 0, H);
     uint8_t sun[3];
     gen_sky_sun_colour(GEN_SKY_DAY, sun);
@@ -204,7 +226,7 @@ static void paint_covered(int weather, uint32_t out[H][W])
     static const uint8_t FOG[3] = { 150, 150, 150 };
     gen_sky_clouds(GEN_SKY_DAY, cover);
     gen_sky_deck(&deck, cover);
-    const GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, FOG, 0, weather, &deck, W * 0.714f };
+    const GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, FOG, 0, weather, &deck, W * 0.714f, 0 };
     gen_sky_paint(&shot, &out[0][0], 0, H);
 }
 
@@ -275,7 +297,7 @@ static void test_the_rain_at_dawn_and_dusk_warms_to_the_horizon(void)
     gen_sky_clouds(GEN_SKY_DAY, cover);
     static GenSkyDeck deck;
     gen_sky_deck(&deck, cover);
-    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, GREY, 0, WEATHER_RAIN, &deck, W * 0.714f };
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, GREY, 0, WEATHER_RAIN, &deck, W * 0.714f, 0 };
     gen_sky_paint(&shot, &plain[0][0], 0, H);
     for (int h = 0; h < 2; h++) {
         shot.hour = h ? GEN_SKY_DUSK : GEN_SKY_DAWN;
@@ -293,7 +315,7 @@ static void test_the_clouds_turn_with_the_view(void)
     static uint8_t cover[N];
     static uint32_t ahead[H][W], turned[H][W], around[H][W], halves[H][W];
     gen_sky_clouds(GEN_SKY_DAY, cover);
-    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f };
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, 0 };
     gen_sky_paint(&shot, &ahead[0][0], 0, H);
     gen_sky_paint(&shot, &halves[0][0], 0, 37), gen_sky_paint(&shot, &halves[0][0], 37, H);
     CHECK(memcmp(ahead, halves, sizeof ahead) == 0);
@@ -313,7 +335,7 @@ static void test_the_sky_turns_as_the_lens_sees(void)
     static uint32_t ahead[H][W], turned[H][W];
     gen_sky_clouds(GEN_SKY_DAY, cover);
     const float focal = (float)W * 0.34f;   /* 112 degrees across: 21:9 with a wider view */
-    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, focal };
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, focal, 0 };
     gen_sky_paint(&shot, &ahead[0][0], 0, H);
     const int across = (int)focal & ~3;   /* a whole number of dot patterns, near 45 degrees */
     shot.yaw = (int32_t)(atanf((float)across / focal) * (16777216.0f / 6.2831853f));
@@ -331,7 +353,7 @@ static void test_the_sun_and_the_stars(void)
 {
     static uint8_t cover[N];
     static uint32_t out[H][W];
-    GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 1, 100, 50, cover, NULL, 0, 0, NULL, W * 0.714f };
+    GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 1, 100, 50, cover, NULL, 0, 0, NULL, W * 0.714f, 0 };
     gen_sky_paint(&shot, &out[0][0], 0, H);
     uint8_t sun[3];
     gen_sky_sun_colour(GEN_SKY_DUSK, sun);
@@ -424,6 +446,7 @@ int main(void)
     test_the_sky_turns_as_the_lens_sees();
     test_the_clear_sky_is_a_few_flat_colours();
     test_the_gradient_is_dithered();
+    test_a_cloudy_noon_is_near_white();
     test_the_overcast_takes_the_weathers_colour();
     test_the_storms_clouds_are_heavier_than_the_rains();
     test_fog_is_an_almost_plain_sky();
