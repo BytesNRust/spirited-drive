@@ -3,6 +3,7 @@
 
 #include "game/platform/frame_stats.h"
 #include "game/race/headlight_pool.h"
+#include "game/race/light_field.h"
 #include "game/race/reflector.h"
 #include "game/race/track_mask.h"
 #include "game/sys/port_log.h"
@@ -388,7 +389,7 @@ static int lamp_polygon_in(int tunnel, float heat[4], const uint8_t (**top)[256]
 {
     if (light_effects == NULL || light_effects->lamp_n <= 0 || !track_light_xz_ok || ((track_light_tunnel & 7) == 1) != (tunnel != 0) || !tables_made) return 0;
     int idx[LAMP_NEAR];
-    int n = track_node_light_lamps_near(light_effects, track_light_node, idx, LAMP_NEAR);
+    int n = light_field_lamps_near(light_effects, track_light_node, idx, LAMP_NEAR);
     if (tunnel) {   /* port (tunnel_lamps): a tunnel's polygons take the tunnel's lamps only (the street lamps' light stays out of it) */
         int kept = 0;
         for (int i = 0; i < n; i++)
@@ -398,7 +399,7 @@ static int lamp_polygon_in(int tunnel, float heat[4], const uint8_t (**top)[256]
     if (n == 0) return 0;
     float rgb[4][3], strongest = 0.0f, mean[3] = { 0, 0, 0 };
     for (int k = 0; k < 4; k++) {
-        heat[k] = track_node_light_lamp_at(light_effects, idx, n, track_light_xz[k][0], track_light_xz[k][1], rgb[k]);
+        heat[k] = light_field_lamp_at(light_effects, idx, n, track_light_xz[k][0], track_light_xz[k][1], rgb[k]);
         strongest = heat[k] > strongest ? heat[k] : strongest;
         for (int c = 0; c < 3; c++) mean[c] += rgb[k][c] * heat[k];
     }

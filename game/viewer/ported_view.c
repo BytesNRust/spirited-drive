@@ -1,3 +1,4 @@
+#include "game/race/light_field.h"
 #include "game/sys/bands.h"
 #include "game/race/light_tint.h"
 #include "game/gfx/raster_record.h"
@@ -447,7 +448,7 @@ float ported_view_wiper_fraction(void)
 uint8_t ported_view_light_at(uint32_t node, int point, uint8_t *tunnel)
 {
     *tunnel = (uint8_t)track_node_light_tunnel(light_effects, node);
-    return track_node_light_at(light_effects, node, point);
+    return light_field_at(light_effects, node, point);
 }
 
 /* port (the baked light in the rear mirror's follow pass): the same sinks the main pass draws with, and the hook set for the pass, from the tables

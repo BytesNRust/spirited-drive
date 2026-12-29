@@ -685,6 +685,7 @@ add_library(tnfs_game_logic STATIC
     game/race/car_shine.c
     game/race/car_envmap.c
     game/race/track_node_light.c
+    game/race/light_field.c
     game/race/light_synth.c
     game/race/track_light_file.c
     game/race/track_light_find.c
@@ -4801,6 +4802,9 @@ if(NOT EMSCRIPTEN)
         # the generated sky in a race: Restomod with a mask for the track
         add_test(NAME gen_sky_race COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gen_sky_race.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/gen_sky_race sky)
         add_test(NAME gen_sky_race_tracks COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gen_sky_race.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/gen_sky_race_tracks tracks)
+        # the new light engine's seam: asked for, it draws a race, with the old light's picture; never in Stock
+        add_test(NAME light_engine COMMAND sh ${CMAKE_SOURCE_DIR}/tests/light_engine.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/light_engine)
+        set_tests_properties(light_engine PROPERTIES TIMEOUT 300)
         # the light editor: saving the light file mid-race must not overrun the lines it draws
         add_test(NAME light_edit_reload COMMAND bash ${CMAKE_SOURCE_DIR}/tests/light_edit_reload.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/light_edit_reload)
         set_tests_properties(light_edit_reload PROPERTIES TIMEOUT 120)

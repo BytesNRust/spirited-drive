@@ -267,6 +267,14 @@ int port_light_edit(void)
     return port_settings_load().light_edit;
 }
 
+int port_light_engine(void)
+{
+    if (port_settings_profile() != PROFILE_RESTOMOD) return 1;
+    const char *v = getenv("TNFS_LIGHT_ENGINE");
+    if (v != NULL && (v[0] == '1' || v[0] == '2') && v[1] == '\0') return v[0] - '0';
+    return port_settings_load().light_engine;
+}
+
 int port_tunnel_lamps(void)
 {
     const char *v = getenv("TNFS_TUNNEL_LAMPS");

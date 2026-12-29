@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include "game/race/light_field.h"
 #include "game/race/track_render.h"
 
 #include "game/race/race_detail.h"
@@ -132,11 +133,11 @@ void track_render_relight(TrackRender *r)
     for (int32_t i = 0; i < count; i++) {
         if (pool->cone) {   /* port (headlight_cone): each vertex lit by the cones at its own place */
             const double at[2] = { r->build.world[i][0] / 65536.0, r->build.world[i][2] / 65536.0 };
-            r->light_vertex[i] = track_node_light_at_xz(r->node_light, r->vertex_node[i], r->vertex_point[i], at);
+            r->light_vertex[i] = light_field_at_xz(r->node_light, r->vertex_node[i], r->vertex_point[i], at);
         } else {
-            r->light_vertex[i] = track_node_light_at(r->node_light, r->vertex_node[i], r->vertex_point[i]);
+            r->light_vertex[i] = light_field_at(r->node_light, r->vertex_node[i], r->vertex_point[i]);
         }
-        r->tunnel_vertex[i] = (uint8_t)track_node_light_vertex_class(r->node_light, r->vertex_node[i], r->vertex_point[i]);
+        r->tunnel_vertex[i] = (uint8_t)light_field_vertex_class(r->node_light, r->vertex_node[i], r->vertex_point[i]);
     }
 }
 
@@ -504,11 +505,11 @@ static void object_light_on(const Glue *g, int32_t resource)
         const char *env = getenv("TNFS_PORTAL_LIGHT");
         open_road = env == NULL || atoi(env) != 0;
     }
-    uint8_t v = open_road ? track_node_light_object_node(g->r->node_light, node, cone ? at : NULL)   /* the node's terrain, but a tunnel's mouth (the portal) takes the open road's light */
-                          : cone ? track_node_light_node_xz(g->r->node_light, node, at) : track_node_light_node(g->r->node_light, node);
+    uint8_t v = open_road ? light_field_object_node(g->r->node_light, node, cone ? at : NULL)   /* the node's terrain, but a tunnel's mouth (the portal) takes the open road's light */
+                          : cone ? light_field_node_xz(g->r->node_light, node, at) : light_field_node(g->r->node_light, node);
     if (g->r->node_light->object_floor > v) v = g->r->node_light->object_floor;   /* port (vegas_objects): the buildings stay lit while the road is dark */
     if (g->r->node_light->lamp_n > 0 && track_port_object_at != NULL)   /* port (`lamp`): the object at its own place in the lamps' pools, the rows' bake only reaching its terrain's points */
-        v = track_node_light_object_lamp(g->r->node_light, node, track_port_object_at[0] / 65536.0, track_port_object_at[2] / 65536.0, v);
+        v = light_field_object_lamp(g->r->node_light, node, track_port_object_at[0] / 65536.0, track_port_object_at[2] / 65536.0, v);
     v = finish_gate_light_level(g->r->node_light->gate_board, resource, v);   /* port (finish_gate_light): the stage gate keeps its light */
     const uint8_t corners[4] = { v, v, v, v };
     track_light_hook(corners);
