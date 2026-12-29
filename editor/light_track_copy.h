@@ -61,6 +61,9 @@ typedef struct {
 
 /* The rows: the facts in the file's order, then the other looks' nodes in the order the times (Dawn to Night) have them. Returns how many rows (at most `cap`). */
 int light_track_look_rows(const LightTrack *f, LightTrackLookRow *rows, int cap);
+/* What an empty cell of the tunnels table stands for at `time`: the default row's value, else the game's own. `rgb` is the default row's colour, white with none (`has_colour` 0). */
+typedef struct { double light, lamps, reach, walls; int has_colour; float rgb[3]; } LightTrackShown;
+void light_track_shown_default(const LightTrack *f, int time, LightTrackShown *out);
 /* The default row (a look with no nodes): its index in each time, -1 for none. */
 void light_track_default_looks(const LightTrack *f, int look[LT_TIMES]);
 /* The tunnel `i` with new nodes or kind, and the looks over its old nodes at all four times moved with it: all or nothing (`why`: the game's rule that refused). */

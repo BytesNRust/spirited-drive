@@ -244,32 +244,36 @@ void put_look(App *a, int time, int index, const LightTrackLook &v)
 
 // a cell of the Tunnels table: the look's value `which` (0 Light %, 1 Lamps %, 2 Reach, 3 Colour, 4 Walls %) at one time; true when it changed. A hall takes no Light % or Colour.
 // `inherited`: the colour a look with none of its own shows (the default row's at this time, as factors; white when it has none either); `xname` names the reset button for the tests
-bool value_cell(LightTrackLook &v, int which, bool hall, bool open_time, const float inherited[3], double lamps, const char *xname)
+bool value_cell(LightTrackLook &v, int which, bool hall, bool open_time, const LightTrackShown &shown, const char *xname)
 {
     if (open_time) ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, IM_COL32(60, 90, 140, 80));
     if (hall && (which == 0 || which == 3 || which == 4)) {
         ImGui::TextDisabled("--");
         return false;
     }
-    if (which == 0) return optional_number("##value", &v.has_light, &v.light, light_track_cell_format(v.light), table_fit_cell());
-    if (which == 1) {   // an empty cell: the default row's lamps, else 100, shown grey
+    if (which != 3) {   // an empty cell shows, grey, what the game uses there: the default row's value, else its own
+        int *const has = which == 0 ? &v.has_light : which == 1 ? &v.has_lamps : which == 2 ? &v.has_reach : &v.has_walls;
+        double *const value = which == 0 ? &v.light : which == 1 ? &v.lamps : which == 2 ? &v.reach : &v.walls;
+        const double used = which == 0 ? shown.light : which == 1 ? shown.lamps : which == 2 ? shown.reach : shown.walls;
         char hint[24];
-        snprintf(hint, sizeof hint, light_track_cell_format(lamps), lamps);
-        return optional_number("##value", &v.has_lamps, &v.lamps, light_track_cell_format(v.lamps), table_fit_cell(), hint);
+        snprintf(hint, sizeof hint, which == 2 ? "%.2g" : light_track_cell_format(used), used);
+        return optional_number("##value", has, value, which == 2 ? "%g" : light_track_cell_format(*value), table_fit_cell(), hint);
     }
-    if (which == 2) return optional_number("##value", &v.has_reach, &v.reach, "%g", table_fit_cell());
-    if (which == 4) return optional_number("##value", &v.has_walls, &v.walls, light_track_cell_format(v.walls), table_fit_cell());
     bool changed = false;
-    float rgb[3] = { inherited[0], inherited[1], inherited[2] };
+    float rgb[3] = { shown.rgb[0], shown.rgb[1], shown.rgb[2] };
     if (v.has_colour) light_track_colour_rgb(v.colour, rgb);   // its own, whatever form the file wrote (RRGGBB or r/g/b, with a strength)
-    if (ImGui::ColorEdit3("##value", rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_PickerHueWheel)) {
+    const bool taken = !v.has_colour;   // the default row's, not its own: shaded
+    if (taken) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.45f);
+    const bool picked = ImGui::ColorEdit3("##value", rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_PickerHueWheel);
+    if (taken) ImGui::PopStyleVar();
+    if (picked) {
         char hex[8];
         rgb_to_hex(rgb, hex, sizeof hex);
         v.has_colour = 1, snprintf(v.colour, sizeof v.colour, "%s", hex), changed = true;
     }
     if (!v.has_colour && ImGui::IsItemHovered()) {
         char hex[8];
-        rgb_to_hex(inherited, hex, sizeof hex);
+        rgb_to_hex(shown.rgb, hex, sizeof hex);
         ImGui::SetTooltip("Default colour (%s): this tunnel takes the default row's. Pick one to give it its own.", hex);
     }
     if (v.has_colour) {
@@ -299,15 +303,10 @@ void value_cells(App *a, const int look[LT_TIMES], bool nodes, unsigned from, un
     static const char *const CELL[LT_TIMES] = { "dawn", "day", "dusk", "night" };
     static const char *const XCELL[LT_TIMES] = { "dawn_x", "day_x", "dusk_x", "night_x" };
     LightTrack &f = file_of(a);
-    float inherited[LT_TIMES][3];   // the default row's colour of each moment: what a tunnel with none of its own looks like
-    double lamps[LT_TIMES];
-    int dflt[LT_TIMES];
-    light_track_default_looks(&f, dflt);
+    LightTrackShown shown[LT_TIMES];
     for (int t = 0; t < LT_TIMES; ++t) {
-        LightTrackLook d;
-        lamps[t] = dflt[t] >= 0 && light_track_get_look(&f, t, dflt[t], &d) && d.has_lamps ? d.lamps : 100.0;
-        inherited[t][0] = inherited[t][1] = inherited[t][2] = 1.0f;
-        if (nodes && dflt[t] >= 0 && light_track_get_look(&f, t, dflt[t], &d) && d.has_colour) light_track_colour_rgb(d.colour, inherited[t]);
+        light_track_shown_default(&f, t, &shown[t]);
+        if (!nodes) shown[t].rgb[0] = shown[t].rgb[1] = shown[t].rgb[2] = 1.0f;   // the default row's own box, with no colour
     }
     const bool inert = cell_inert(a, a->light.tunnel_show, nodes, from, to, hall);
     for (int t = 0; t < LT_TIMES; ++t) {
@@ -318,7 +317,7 @@ void value_cells(App *a, const int look[LT_TIMES], bool nodes, unsigned from, un
         ImGui::TableSetColumnIndex(first_column + t);
         ImGui::PushID(t);
         ImGui::BeginDisabled(inert);
-        const bool changed = value_cell(v, a->light.tunnel_show, hall, t == time_of(a), inherited[t], lamps[t], XCELL[t]);
+        const bool changed = value_cell(v, a->light.tunnel_show, hall, t == time_of(a), shown[t], XCELL[t]);
         ui_probe(CELL[t]);
         ImGui::EndDisabled();
         ImGui::PopID();
@@ -367,8 +366,8 @@ void tunnel_rows(App *a)
     LightTrack &f = file_of(a);
     char why[LT_WHY];
     help_marker("The track's tunnels: where each is (nodes) and what it is (a tunnel, or a hall: a roofed straight lit by its own lamps) are the same at every time. The four columns are Dawn, Day, Dusk and Night: "
-                "the value chosen above (Light %: percent of full light inside; Lamps %: the lamps' strength as a percent of the time's, 100 when empty (shown grey), 0 a tunnel with no lighting, the car does not blink going through it, and at night the dark in it is the open night's times Light %, outside what the headlights reach; "
-                "Reach: the lamp pools' reach, in nodes; Colour: the only tint inside at dawn, day and dusk (the time's own orange is taken back there; the night's stays); Walls %: the walls' light as a percent of the road's, 50 to 400, 128 when no row says) of that tunnel at that time. An empty cell takes the default row's. A hall takes only Lamps and Reach. Gradient (nodes, 0 to 8) is where the light falls inside each mouth: it is the tunnel's own, one for all four times. To copy a value to another time, "
+                "the value chosen above (Light %: percent of full light inside; Lamps %: the lamps' strength as a percent of the time's, 0 a tunnel with no lighting, the car does not blink going through it, and at night the dark in it is the open night's times Light %, outside what the headlights reach; "
+                "Reach: the lamp pools' reach, in nodes; Colour: the only tint inside at dawn, day and dusk (the time's own orange is taken back there; the night's stays); Walls %: the walls' light as a percent of the road's, 50 to 400, 128 when no row says) of that tunnel at that time. An empty cell takes the default row's, else the game's own, and shows that value in grey (a shaded colour box). A hall takes only Lamps and Reach. Gradient (nodes, 0 to 8) is where the light falls inside each mouth: it is the tunnel's own, one for all four times. To copy a value to another time, "
                 "type it there. The time that is open is tinted. A tunnel moved or removed takes its looks of all four times with it.");
     LightTrackLookRow rows[2 * LT_MAX_PER_TIME];
     const int count = light_track_look_rows(&f, rows, 2 * LT_MAX_PER_TIME);

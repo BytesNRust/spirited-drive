@@ -1,4 +1,7 @@
 /* See light_track_copy.h. */
+#include "game/race/tunnel_lamps.h"
+#include "game/race/track_node_light.h"
+#include "game/race/track_light_file.h"
 #include "light_track_copy.h"
 #include "light_strip.h"
 
@@ -301,6 +304,20 @@ void light_track_default_looks(const LightTrack *f, int look[LT_TIMES])
             if (light_track_get_look(f, time, j, &v) && !v.has_nodes) look[time] = j;
         }
     }
+}
+
+void light_track_shown_default(const LightTrack *f, int time, LightTrackShown *out)
+{
+    *out = (LightTrackShown){ .light = TRACK_LIGHT_DEFAULT_LOOK, .lamps = 100.0, .reach = TUNNEL_LAMP_REACH, .walls = TRACK_NODE_LIGHT_WALL_PERCENT, .rgb = { 1.0f, 1.0f, 1.0f } };
+    int row[LT_TIMES];
+    light_track_default_looks(f, row);
+    LightTrackLook d;
+    if (row[time] < 0 || !light_track_get_look(f, time, row[time], &d)) return;
+    if (d.has_light) out->light = d.light;
+    if (d.has_lamps) out->lamps = d.lamps;
+    if (d.has_reach) out->reach = d.reach;
+    if (d.has_walls) out->walls = d.walls;
+    if (d.has_colour) out->has_colour = light_track_colour_rgb(d.colour, out->rgb);
 }
 
 // the looks over [from, to] of every time, moved to [nf, nt]; 0 with `why` when one is refused

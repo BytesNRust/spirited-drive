@@ -18,6 +18,8 @@ typedef struct {
     float along[2];  /* the road's direction there (x, z; a unit vector): the pool is shorter along it than across */
 } TunnelLamp;
 
+#define TUNNEL_LAMP_REACH 1.8f   /* nodes: how far a tunnel lamp's pool reaches across the road (drive_light_tunnel_lamps.c says why); Studio shows it in an empty Reach cell */
+
 enum { TUNNEL_LAMP_EVERY = 2 };   /* one lamp a TUNNEL_LAMP_EVERY nodes (the even ones, where the lamp textures hang and the car's lamp alternation puts its light) */
 
 /* The lamps of one segment (its 4 nodes, `segment` * 4 ..): `next_row` the first row of the segment after it (the last band's far row). For each of the segment's even nodes, when a strip's texture byte is one of `slots` (`slot_count`), one lamp for each side of the road that has such strips, at the mean of that side's strips' middles (the lamp textures hang in the strips at the walls: a lamp each side). Up to `max` in `out`; returns how many. */
