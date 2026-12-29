@@ -101,6 +101,15 @@ rm -f "$kit/stage1/redraw.tsv"
 run "$draw,patience:5,ui-click:kit_redraw_apply,patience:5,ui-click:kit_redraw_ok,patience:5,ui-click:kit_redraw_remove,status" || fail "taking the drawing away: $(tail -5 "$work/log")"
 grep -q '^redraw ' "$kit/stage1/redraw.tsv" 2>/dev/null && fail "the drawing stayed: $(cat "$kit/stage1/redraw.tsv")"
 
+# the Distance strip on a clone's Layout step: the road's height along it, a point's mark dragged up sets its height when let go
+rm -f "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv"
+run "$layout,ui-vspan:kit_profile_handle,0.5,-3,patience:5,status" || fail "profile drag: $(tail -5 "$work/log")"
+grep -q '^16	32	48	0	0	[1-9]' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "the profile's drag raised no point: $(cat "$kit/stage1/reshape.tsv" 2>&1) $(tail -3 "$work/log")"
+grep -q '^status: point 2 changed' "$work/log" || fail "the status does not say what was done: $(grep '^status' "$work/log")"
+rm -f "$kit/stage1/reshape.tsv"
+run "$layout,ui-vspan:kit_profile_handle,0.5,-3,patience:5,undo,status" || fail "profile drag and Undo: $(tail -5 "$work/log")"
+grep -q '^16	32	48	' "$kit/stage1/reshape.tsv" 2>/dev/null && fail "Undo did not take the height back: $(cat "$kit/stage1/reshape.tsv")"
+
 # Save means what it means on a track made from scratch: a change is unsaved until Save, and Discard puts the file back
 rm -rf "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv" "$kit/stage1/redraw.tsv" "$kit/.unsaved"
 run "$layout,ui-span:kit_point_handle,0.5,1.75,patience:5,ui-click:to_library,patience:5,ui-click:confirm_discard,patience:5" || fail "drag, then Discard: $(tail -5 "$work/log")"
