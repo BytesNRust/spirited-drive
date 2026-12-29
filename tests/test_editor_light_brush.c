@@ -3,6 +3,7 @@
  */
 #include "light_brush.h"
 #include "light_band.h"
+#include "light_clip.h"
 #include "test.h"
 
 #include <stdlib.h>
@@ -360,8 +361,106 @@ static void undo_gives_the_file_back(void)
     light_track_free(&f);
 }
 
+/* ---- the band's selection (editor/light_clip.c) ---- */
+enum { R_ALL = LT_POINTS - 1 };
+
+/* node n's point p is made as 2 n + p: a made light that changes along the road */
+static void made_slope(void)
+{
+    for (unsigned n = 0; n < NODES; n++)
+        for (int p = 0; p < LT_POINTS; p++) made[n * LT_POINTS + p] = (unsigned char)(2 * n + (unsigned)p);
+}
+
+/* the light the file leaves at a node's point */
+static int cell(const LightTrack *f, int time, unsigned node, int point)
+{
+    static unsigned char out[NODES * LT_POINTS], marks[NODES * LT_POINTS];
+    light_band_cells(f, time, made, NODES, out, marks);
+    return out[node * LT_POINTS + (unsigned)point];
+}
+
+static void pasted_cells_equal_the_copied_ones(void)   /* from cells nobody painted too: the owner's case */
+{
+    LightTrack f;
+    char why[LT_WHY] = "";
+    parse(&f, "track CY1\ntime B\n  brightness 0 9 50\n  rows 4 6 200 200 200 200 200 200 200 200 200 200 200\ntime A\n");
+    made_slope();
+    const LightSel s = { 3, 7, ROW_CITY, ROW_C };
+    LightClip c = { 0 };
+    CHECK(light_clip_copy(&c, &f, LT_TIME_B, made, NODES, &s));
+    CHECK_EQ_INT(c.nodes, 5);
+    CHECK(light_clip_paste(&f, LT_TIME_A, made, NODES, &c, 20, 0, why, sizeof why));
+    for (unsigned k = 0; k < 5; k++)
+        for (int r = ROW_CITY; r <= ROW_C; r++) CHECK_EQ_INT(cell(&f, LT_TIME_A, 20 + k, light_band_row_point[r]), cell(&f, LT_TIME_B, 3 + k, light_band_row_point[r]));
+    CHECK_EQ_INT(cell(&f, LT_TIME_A, 20, light_band_row_point[0]), 2 * 20 + light_band_row_point[0]);   /* a row not copied */
+    CHECK_EQ_INT(cell(&f, LT_TIME_A, 25, 0), 50);   /* past the stretch */
+    light_clip_free(&c);
+    light_track_free(&f);
+}
+
+static void paste_goes_on_across_node_0_or_stops_at_the_end(void)
+{
+    LightTrack f;
+    char why[LT_WHY] = "";
+    parse(&f, "track CY1\ntime B\n  rows 0 3 9 9 9 9 9 9 9 9 9 9 9\n");
+    made_slope();
+    const LightSel s = { 0, 3, 0, R_ALL };
+    LightClip c = { 0 };
+    CHECK(light_clip_copy(&c, &f, LT_TIME_B, made, NODES, &s));
+    CHECK_EQ_INT(light_clip_lands(&c, NODES - 2, NODES, 0), 2);
+    CHECK_EQ_INT(light_clip_lands(&c, NODES - 2, NODES, 1), 4);
+    CHECK(light_clip_paste(&f, LT_TIME_B, made, NODES, &c, NODES - 2, 0, why, sizeof why));
+    CHECK_EQ_INT(cell(&f, LT_TIME_B, NODES - 1, 0), 9);
+    CHECK_EQ_INT(cell(&f, LT_TIME_B, 4, 0), 8);
+    light_track_free(&f);
+    parse(&f, "track TR1\ntime B\n");
+    CHECK(light_clip_paste(&f, LT_TIME_B, made, NODES, &c, NODES - 2, 1, why, sizeof why));
+    CHECK_EQ_INT(cell(&f, LT_TIME_B, NODES - 2, 0), 9);
+    CHECK_EQ_INT(cell(&f, LT_TIME_B, 1, 0), 9);
+    CHECK_EQ_INT(cell(&f, LT_TIME_B, 2, 0), 4);
+    light_clip_free(&c);
+    light_track_free(&f);
+}
+
+static void delete_brings_the_light_back_without_the_retouches(void)
+{
+    LightTrack f;
+    char why[LT_WHY] = "";
+    parse(&f, "track CY1\ntime B\n  brightness 0 39 50\n  rows 4 20 200 200 200 200 200 200 200 200 200 200 200\n  rows 8 9 60 60 60 60 60 60 60 60 60 60 60\n  paint 11 7 0 0 0 0 0 0 0 0 0 0\n");
+    made_slope();
+    const LightSel s = { 8, 12, 0, R_ALL };
+    CHECK(light_clip_delete(&f, LT_TIME_B, made, NODES, &s, why, sizeof why));
+    for (unsigned n = 8; n <= 12; n++) CHECK_EQ_INT(cell(&f, LT_TIME_B, n, 0), (2 * n + 1) / 2);   /* made under its brightness */
+    CHECK_EQ_INT(cell(&f, LT_TIME_B, 7, 0), 100);
+    CHECK_EQ_INT(cell(&f, LT_TIME_B, 13, 0), 100);
+    CHECK_EQ_INT(light_track_count(&f, LT_TIME_B, LT_PAINT), 0);
+    CHECK_EQ_INT(light_track_count(&f, LT_TIME_B, LT_ROWS), 2);   /* 4..7 and 13..20; the second line was inside */
+    CHECK_EQ_INT(light_track_count(&f, LT_TIME_B, LT_BRIGHTNESS), 1);
+    light_track_free(&f);
+}
+
+static void delete_of_some_points_keeps_the_others(void)
+{
+    LightTrack f;
+    char why[LT_WHY] = "";
+    parse(&f, "track CY1\ntime B\n  rows 4 20 200 200 200 200 200 200 200 200 200 200 200\n  rows 9 9 60 60 60 60 60 60 60 60 60 60 60\n");
+    made_slope();
+    const LightSel s = { 8, 10, ROW_C, ROW_C };
+    CHECK(light_clip_delete(&f, LT_TIME_B, made, NODES, &s, why, sizeof why));
+    for (unsigned n = 8; n <= 10; n++) CHECK_EQ_INT(cell(&f, LT_TIME_B, n, 0), 2 * n);
+    CHECK_EQ_INT(cell(&f, LT_TIME_B, 8, 1), 200);
+    CHECK_EQ_INT(cell(&f, LT_TIME_B, 9, 1), 60);   /* the later line still wins */
+    CHECK_EQ_INT(cell(&f, LT_TIME_B, 10, 1), 200);
+    CHECK_EQ_INT(cell(&f, LT_TIME_B, 11, 0), 200);
+    light_track_free(&f);
+}
+
 int main(void)
 {
+    pasted_cells_equal_the_copied_ones();
+    paste_goes_on_across_node_0_or_stops_at_the_end();
+    delete_brings_the_light_back_without_the_retouches();
+    delete_of_some_points_keeps_the_others();
     footprint_is_what_a_dab_reaches();
     undo_gives_the_file_back();
     redo_in_the_order_made();
