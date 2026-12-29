@@ -810,6 +810,7 @@ int app_kit_circuit(const App *a);   /* 1 when the open whole track is a circuit
 
 /* One key of the open whole track's mod.ini set (an empty value leaves it out), when the game takes the card with it: written at once, a->kit_info follows.
  * 0 with why and the card as it was. */
+int app_kit_version_set(App *a, const char *version);   /* the card's version= line, for a Zip with a new version; 0 with the status */
 int app_kit_card_set(App *a, const char *key, const char *value, char *why, size_t why_cap);
 
 /* An imported track (aw6_import.h): opened to look at, built, driven and installed; its road is not edited. */

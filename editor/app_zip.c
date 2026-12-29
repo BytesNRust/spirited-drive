@@ -89,46 +89,10 @@ static void offered_version(App *a)
     }
 }
 
-/* 1 for the card's version line, spaced as a hand may have written it */
-static int is_version_line(const char *p, const char *end)
-{
-    while (p < end && (*p == ' ' || *p == '\t')) ++p;
-    if (end - p < 7 || memcmp(p, "version", 7) != 0) return 0;
-    for (p += 7; p < end && (*p == ' ' || *p == '\t'); ++p) {}
-    return p < end && *p == '=';
-}
-
-/* a whole track's mod.ini with its version= line saying a->zip_version */
-static int keep_kit_version(App *a)
-{
-    char path[2 * APP_PATH], text[MOD_INI_MAX_SIZE], why[160];
-    ExchangeError err;
-    memset(&err, 0, sizeof err);
-    snprintf(path, sizeof path, "%s/mod.ini", a->dir);
-    size_t size = 0, n = 0;
-    uint8_t *card = fsio_read_file(path, &size, &err);
-    if (card == NULL) return snprintf(a->status, sizeof a->status, "mod.ini: %s", err.message), 0;
-    for (const char *p = (const char *)card, *const end = p + size; p < end && n < sizeof text;) {
-        const char *eol = memchr(p, '\n', (size_t)(end - p));
-        const char *next = eol != NULL ? eol + 1 : end;
-        if (is_version_line(p, next)) n += (size_t)snprintf(text + n, sizeof text - n, "version=%s\n", a->zip_version);
-        else n += (size_t)snprintf(text + n, sizeof text - n, "%.*s", (int)(next - p), p);
-        p = next;
-    }
-    free(card);
-    ModInfo info;
-    if (n >= sizeof text || !mod_ini_parse((const uint8_t *)text, n, &info, why, sizeof why))
-        return snprintf(a->status, sizeof a->status, "mod.ini: %s", n >= sizeof text ? "the card does not fit" : why), 0;
-    if (strcmp(info.version, a->zip_version) != 0) return snprintf(a->status, sizeof a->status, "mod.ini: it has no version= line to write %s in", a->zip_version), 0;
-    if (!fsio_write_atomic(path, (const uint8_t *)text, n, &err)) return snprintf(a->status, sizeof a->status, "mod.ini: %s", err.message), 0;
-    a->kit_info = info;
-    return 1;
-}
-
 /* the dialog's version into the card, which the package of Install takes too: 0 with the card as it was and why in the status */
 static int keep_version(App *a)
 {
-    if (a->kind == APP_KIND_KIT) return strcmp(a->zip_version, a->kit_info.version) == 0 || keep_kit_version(a);
+    if (a->kind == APP_KIND_KIT) return strcmp(a->zip_version, a->kit_info.version) == 0 || app_kit_version_set(a, a->zip_version);
     if (a->kind == APP_KIND_IMPORT) {
         char why[APP_MSG];
         if (strcmp(a->zip_version, a->kit_info.version) == 0) return 1;

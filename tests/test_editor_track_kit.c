@@ -74,6 +74,11 @@ static void gameplay_keys(void)
     CHECK(app_undo(&a) && !card_has("splits=") && a.kit_info.splits[0] == '\0' && card_has("\nrun_off=90\n"), "undo of the splits: %s", a.status);
     CHECK(app_redo(&a) && card_has("\nsplits=10,30,50,90\n") && card_has("# my card\n"), "redo of the splits: %s", a.status);
 
+    /* a Zip with a new version writes the card too: the steps before it can still be taken back, the version staying */
+    CHECK(app_kit_version_set(&a, "2") && card_has("\nversion=2\n"), "the new version: %s", a.status);
+    CHECK(app_undo(&a) && !card_has("splits=") && card_has("\nversion=2\n") && strcmp(a.kit_info.version, "2") == 0, "undo after a new version: %s", a.status);
+    CHECK(app_redo(&a) && card_has("\nsplits=10,30,50,90\n") && card_has("\nversion=2\n"), "redo after a new version: %s", a.status);
+
     put("tracks/lines/mod.ini", "id=lines\nname=Lines\nversion=1\ntype=track\nstem=LINES\nkind=circuit\nsegments=1\nroad=asphalt\nedge=grass\n");
     why[0] = '\0';
     CHECK(!app_kit_card_set(&a, "start", "40", why, sizeof why) && strstr(why, "circuit") != NULL && !card_has("start="), "a circuit takes no start: %s", why);
