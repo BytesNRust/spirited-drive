@@ -5,14 +5,23 @@
 set -u
 editor=$1
 studio=$2
-unit=$3
+unit_bin=$3
 psds=$4
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/tmp" && export TMPDIR="$work/tmp/"
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy
 failures=0
-fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+# a failure also says why in the public log (tests/gate_note.sh): which check and the last run's steps; the unit program's own failed checks by their line
+. "$(dirname "$0")/gate_note.sh"
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); gate_note editor_kit_art "$1" 1 "$work/log"; }
+unit_run() {
+    "$unit_bin" "$@" 2>"$work/unit.err"; unit_status=$?
+    cat "$work/unit.err" >&2
+    [ "$unit_status" = 0 ] || LC_ALL=C grep -E '[.]c:[0-9]+:|runtime error|Sanitizer' "$work/unit.err" | head -5 | LC_ALL=C sed 's#[^ "(=]*[/\\]##g; s/^/GATE-LOG: editor_kit_art: /' >&2
+    return "$unit_status"
+}
+unit=unit_run
 KIT_SCENERY="1 2"   # the stage has two scenery textures, a bank each
 . "$(dirname "$0")/track_kit_fixture.sh"
 
@@ -31,7 +40,7 @@ made=$("$unit" --keep-road "$work/road-kit" "$work/red.png") || fail "keeping a 
 "$studio" track build "$work/road-kit" >"$work/log" 2>&1 || fail "build with an added road texture: $(cat "$work/log")"
 "$unit" --size "$work/road-kit/build/piece/SIMDATA/ETRACKFM"/*1_001.FAM "c0/c11/$made" >/dev/null || fail "the built track has no c0/c11/$made"
 
-run() { "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 --steps "$1" >"$work/log" 2>&1; }
+run() { gate_start; "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 --steps "$1" >"$work/log" 2>&1; }
 picture=$(cd "$kit/stage1/art/day-english" && find . -name '*.png' | sed 's|^\./||' | LC_ALL=C sort | head -1)
 [ -n "$picture" ] || fail "the fixture kit has no picture"
 file="$kit/stage1/art/day-english/$picture"
