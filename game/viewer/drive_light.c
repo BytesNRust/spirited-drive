@@ -192,6 +192,7 @@ static void reset_for_load(int enabled, int time, const char *track)
     ported_view_set_dark_fog(0);
     sky_art_draw_free(&sky_draw);
     track_node_light_free(&light);
+    drive_light_field_free();
     synth_on = 0;
     tint[0] = tint[1] = tint[2] = 1.0f;
 }
@@ -666,6 +667,7 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
     }
     apply_rules_file(track, &made);
     add_tunnel_lamps(tri, track, &made, have ? &file.tweaks : NULL);   /* the file's tunnel_lamp lines (the tunnels' lamps: strength, colour, reach) */
+    drive_light_field_make(tri, track, &made, have ? &file.tweaks : NULL);
     if (!authored && port_light_effects()) terrain_light_forest_apply(&made, track_look_of(track));   /* port (forest_dark): the made light's forest, here so the hash below holds it; a track file says its forest in its own lines */
     if (have) made.car_row = 1;   /* port (cars read the row): a track's file carries the car's darkening in its rows (canyon, parking, cavern), so the cars read them by lane */
     const char *const print = getenv("TNFS_LIGHT_FINGERPRINT");   /* a hash of the light made, appended to this file (tests/track_light_fingerprint.sh) */

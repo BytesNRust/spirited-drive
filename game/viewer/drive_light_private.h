@@ -72,6 +72,9 @@ extern int window_board_count;
 extern const float NIGHT_SKY_RAMP[3];
 extern int headlights_on;
 void add_tunnel_lamps(const Tri *tri, const char *track, TrackNodeLight *made, const TrackLightTweaks *file);   /* drive_light_tunnel_lamps.c */
+/* The new light's list of fixed lights for the light just made (engine 2 only; drive_light_tunnel_lamps.c), and its end. */
+void drive_light_field_make(const Tri *tri, const char *track, const TrackNodeLight *made, const TrackLightTweaks *file);
+void drive_light_field_free(void);
 
 extern const WindowDark *dark_boards;
 extern int dusk_look;
