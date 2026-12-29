@@ -167,9 +167,9 @@ void live_view_panel(App *a, SDL_Renderer *ren)
             }
         }
         ImGui::SameLine();
-        help_marker(app_live_retouch(a) ? "The game draws the original track here with your light, saved or not. Move along the road with the slider or click a part of it in the picture. Drag the picture to look around, right drag to move, the wheel to come closer, Shift and the wheel to go along the middle of the road; Follow the road goes back to the view along the road. Your painted masks are not shown here yet. With the car shown, Headlights turns its lights on and off; with no car there are none."
-                    : own ? "The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Drag it to look around the selected point, right drag to move, the wheel to come closer, Shift and the wheel to go along the road, point by point; Follow the point goes back behind it. Changes show as you make them; the light is made again when you let go. With the car shown, Headlights turns its lights on and off; with no car there are none."
-                        : "The game draws this track here, as it is built. Move along the road with the slider or click a part of it in the picture. Drag the picture to look around, right drag to move, the wheel to come closer, Shift and the wheel to go along the middle of the road; Follow the road goes back to the view along the road. Show changes builds the track again with what you edited since. With the car shown, Headlights turns its lights on and off; with no car there are none.");
+        help_marker(app_live_retouch(a) ? "The game draws the original track here with your light, saved or not. Move along the road with the slider or click a part of it in the picture. Drag the picture to look around, right drag to move, Shift and a right drag to raise or lower the camera, the wheel to come closer, Shift and the wheel to go along the middle of the road; Follow the road goes back to the view along the road. Your painted masks are not shown here yet. With the car shown, Headlights turns its lights on and off; with no car there are none."
+                    : own ? "The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Drag it to look around the selected point, right drag to move, Shift and a right drag to raise or lower the camera, the wheel to come closer, Shift and the wheel to go along the road, point by point; Follow the point goes back behind it. Changes show as you make them; the light is made again when you let go. With the car shown, Headlights turns its lights on and off; with no car there are none."
+                        : "The game draws this track here, as it is built. Move along the road with the slider or click a part of it in the picture. Drag the picture to look around, right drag to move, Shift and a right drag to raise or lower the camera, the wheel to come closer, Shift and the wheel to go along the middle of the road; Follow the road goes back to the view along the road. Show changes builds the track again with what you edited since. With the car shown, Headlights turns its lights on and off; with no car there are none.");
         if (up) conditions(a), camera_and_car(a), car_place(a);
         if (!own && a->live.state == LIVE_VIEW_RUNNING && a->live.client.nodes > 1) {
             ImGui::SetNextItemWidth(-1.0f);
@@ -195,13 +195,16 @@ void live_view_panel(App *a, SDL_Renderer *ren)
                 const float fit_w = room.x / (float)texture_w, fit_h = room.y / (float)texture_h, scale = fit_w < fit_h ? fit_w : fit_h;
                 ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2((float)texture_w * scale, (float)texture_h * scale));
                 ui_probe("live_picture");
-                // the camera: a drag turns it around the selected point, a right or middle drag moves it, the wheel brings it closer
+                // the camera: a drag turns it around the selected point, a right or middle drag moves it (with Shift only up and down), the wheel brings it closer
                 ImGui::SetCursorScreenPos(ImGui::GetItemRectMin());
                 ImGui::InvisibleButton("##live_camera", ImVec2((float)texture_w * scale, (float)texture_h * scale), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
                 const ImGuiIO &io = ImGui::GetIO();
                 if (ImGui::IsItemActive() && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0)) {
                     if (ImGui::IsMouseDragging(ImGuiMouseButton_Left, CLICK_PIXELS)) app_live_turn(a, io.MouseDelta.x, io.MouseDelta.y);
-                    else if (ImGui::IsMouseDragging(ImGuiMouseButton_Right, CLICK_PIXELS) || ImGui::IsMouseDragging(ImGuiMouseButton_Middle, CLICK_PIXELS)) app_live_pan(a, io.MouseDelta.x, io.MouseDelta.y);
+                    else if (ImGui::IsMouseDragging(ImGuiMouseButton_Right, CLICK_PIXELS) || ImGui::IsMouseDragging(ImGuiMouseButton_Middle, CLICK_PIXELS)) {
+                        if (io.KeyShift) app_live_lift(a, io.MouseDelta.y);
+                        else app_live_pan(a, io.MouseDelta.x, io.MouseDelta.y);
+                    }
                 }
                 if (ImGui::IsItemHovered()) {
                     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // the wheel zooms, it does not scroll the window
