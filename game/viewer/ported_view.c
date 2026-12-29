@@ -194,6 +194,11 @@ void ported_view_set_reach(int32_t segments)
     track_render_set_reach(&render, segments);
 }
 
+void ported_view_set_full(int full)
+{
+    track_render_set_full(&render, full);
+}
+
 int32_t ported_view_draw_segments(void) { return render.draw_segments; }
 
 const TrackRender *ported_view_stream(const Tri *tri, const TrackArt *art, int32_t camera_node)

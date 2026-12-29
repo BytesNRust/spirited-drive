@@ -48,7 +48,7 @@ void track_near_draw(const TrackFarOps *far_ops, const TrackNearOps *ops, const 
     const int32_t near = segments > TRACK_NEAR_SEGMENTS ? TRACK_NEAR_SEGMENTS : segments;
     mirror_bounds(in->layout, in->bounds);
     if (in->alternate == 0) track_far_draw(far_ops, f, segments, node, near);
-    int32_t first = x_sub(x_sub(f->vertex_count, ROW_POINTS), x_mul(x_sub(segments, near), ROW_POINTS));
+    int32_t first = in->near_end != 0 ? in->near_end : x_sub(x_sub(f->vertex_count, ROW_POINTS), x_mul(x_sub(segments, near), ROW_POINTS));
     int32_t band = x_add(x_sub(x_sub(x_shl(near, 2), 1), node & 3), 4);
     int level = near_level(band);
     int32_t segment = (int32_t)((uint32_t)x_sub(x_add(node / 4, near), 1) & f->segment_mask);

@@ -88,13 +88,22 @@ static void bind_track(TrackRender *r, const Tri *tri, const TrackArt *art)
                        { r->descriptors, r->records, (int32_t)count, 0, 0, 0, 0, 0, -1, 0, circuit,
                          circuit ? tri->ring_nodes - 1u : 0xFFFFFFFFu, 0, kinds },
                        0, -1, 0, r->node_light != NULL ? r->light_vertex : NULL, r->node_light, r->node_light != NULL ? r->tunnel_vertex : NULL,
-                       r->vertex_node, r->vertex_point };
+                       r->vertex_node, r->vertex_point, 0 };
     r->draw_segments = TRACK_DRAW_SEGMENTS;
     r->window = (TrackCacheWindow){ WINDOW_HEAD, 0, WINDOW_BEHIND, WINDOW_AHEAD,
                                     circuit ? (int32_t)tri->ring_segments : STAGE_RING,
                                     circuit ? (int32_t)tri->ring_segments - 1 : -1 };
+    b->full = r->full;
     if (r->reach != 0) track_render_set_reach(r, r->reach);
     b->walk.max_objects = object_limit(r);
+}
+
+void track_render_set_full(TrackRender *r, int full)
+{
+    r->full = full;
+    if (full == r->build.full) return;
+    r->build.full = full;
+    r->build.first_node = -1;   /* built again at the next frame */
 }
 
 void track_render_set_ring(TrackRender *r, int32_t records)
@@ -257,6 +266,13 @@ int32_t track_render_near(const DrawContext *ctx)
     return plane >> ctx->world_shift;
 }
 
+/* port (live view): where the near segments' points end. The exe subtracts a row for each far segment from the total (its far segments have one); with every row kept
+ * the entry of the first far segment says it */
+static int32_t near_end(const TrackRender *r, int32_t node)
+{
+    return r->entries[(uint32_t)(node / 4 + TRACK_NEAR_SEGMENTS) & r->build.segment_mask].first;
+}
+
 /* 0044aa94 */
 void track_render_transform(TrackRender *r, const TrackCamera *cam, DrawContext *ctx)
 {
@@ -278,7 +294,7 @@ void track_render_transform(TrackRender *r, const TrackCamera *cam, DrawContext 
     memcpy(r->clamped, r->camera, (size_t)r->vertex_count * sizeof r->camera[0]);
     const int32_t near = track_render_near(ctx);
     ctx->near = near;  /* the camera record's +4 */
-    const int near_count = r->vertex_count - (r->draw_segments - 3) * ROW_POINTS;
+    const int near_count = r->build.full ? near_end(r, cam->node) : r->vertex_count - (r->draw_segments - 3) * ROW_POINTS;
     for (int i = 0; i < r->vertex_count; i++) {
         int32_t *v = r->clamped[i];
         if (i < near_count) {
@@ -674,7 +690,7 @@ void track_render_draw(TrackRender *r, const TrackCamera *cam, const DrawContext
     /* 00449f50 reads the camera's layout; the clip holds its edges */
     const ViewLayout layout = { 0, 0, 0, 0, 0, 0, ctx->clip.x0, ctx->clip.y0, x_sub(ctx->clip.x1, ctx->clip.x0),
                                 x_sub(ctx->clip.y1, ctx->clip.y0) };
-    const TrackNearInputs near = { &far, &layout, 0, &r->bounds };
+    const TrackNearInputs near = { &far, &layout, 0, &r->bounds, r->build.full ? near_end(r, cam->node) : 0 };
     track_near_draw(&far_ops, &near_ops, &near, r->draw_segments, cam->node);
     r->side_face = objects.side_face;
 }

@@ -29,6 +29,7 @@ typedef struct {
     const ViewLayout *layout;    /* *(00511fe8) +0x1c */
     int32_t alternate;           /* 00511fbc */
     MirrorBounds *bounds;        /* 00511f88..00511f94 */
+    int32_t near_end;            /* port (live view): the point where the near segments end, when the far ones keep their rows; 0 the exe's, one row each */
 } TrackNearInputs;
 
 /* 0044b510 (watcall segments, node): near = segments, at most 4; the

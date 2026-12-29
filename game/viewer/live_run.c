@@ -319,6 +319,7 @@ int live_run(Track *t, uint8_t *pixels)
     _setmode(0, _O_BINARY);
 #endif
     car_hidden = 1;
+    ported_view_set_full(1);   /* every node has its row and light, whatever the camera is at: what is edited is what is seen */
     Live live = { .t = t, .pixels = pixels, .frame = shm.data, .node = -1 };
     drive_wide_picture_only(LIVE_FRAME_W, LIVE_FRAME_H);   /* the picture is of the track: no HUD over it, the whole frame drawn, at a scale the shared block holds */
     drive_wide_size(port_screen_width(SCREEN_16_9));   /* the picture is 16:9, whatever the player's format */
@@ -344,5 +345,6 @@ int live_run(Track *t, uint8_t *pixels)
     live_stream_free(&stream);
     live_shm_close(&shm);
     free(live.tri_bytes);
+    ported_view_set_full(0);
     return state >= 0;
 }

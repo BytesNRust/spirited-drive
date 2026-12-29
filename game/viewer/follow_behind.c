@@ -83,7 +83,7 @@ static int build_range(const TrackRender *r, int32_t first, int32_t last, int32_
     TrackBuild *b = &B.build;
     memset(b, 0, sizeof *b);
     b->cache = r->cache, b->nodes = r->nodes, b->knocked = r->knocked, b->segment_mask = r->build.segment_mask;
-    b->world = B.world, b->world_capacity = WORLD_CAPACITY, b->segments = B.entries, b->reach = r->build.reach;
+    b->world = B.world, b->world_capacity = WORLD_CAPACITY, b->segments = B.entries, b->reach = r->build.reach, b->full = r->build.full;
     b->object_world = B.object_world, b->object_capacity = OBJECT_CAPACITY;
     b->walk = r->build.walk;
     B.lit = r->node_light != NULL;
