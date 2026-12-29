@@ -394,7 +394,7 @@ static void masks_project_facts(const App *a)
     ImGui::Text("project %s   masks car_masks/%s", c.kit, c.folder);
     ImGui::SameLine();
     help_marker("There is no card to edit and nothing to Save here: the masks are the PNG files in car_masks/.\n"
-                "Adjust them in your picture editor; Show PSD folder (in Masks) finds them.");
+                "Adjust them in your picture editor; Open PSD folder (in Masks) finds them.");
     muted_wrapped("%s", c.root);
     ImGui::Spacing();
     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.78f, 0.35f, 1.0f));
@@ -661,11 +661,11 @@ void masks_panel(App *a, ImTextureID tex)
         if (kit) {
             ImGui::SameLine();
             help_marker("These PNGs are made from the PSDs: do not edit them, a conversion replaces them.\n"
-                        "The PSDs are what you edit; Show PSD folder shows them (art-source/masks).");
+                        "The PSDs are what you edit; Open PSD folder shows them (art-source/masks).");
         }
         if (c.has_masks_dir || kit) {
             ImGui::SameLine();
-            if (ImGui::Button("Show PSD folder")) app_reveal_masks(a);
+            if (ImGui::Button("Open PSD folder")) app_reveal_masks(a);
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("%s", kit ? "Show art-source/masks in the Finder: the PSDs you edit.\nart-generated/car_masks is made from them and is not edited."
                                             : "Show the folder in the Finder");

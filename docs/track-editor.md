@@ -235,7 +235,7 @@ nothing, and a folder that is already there is refused (a second export of the s
   opens with the Car window (read only: what it is) and the Masks window only; there is no card and no Save.
 
 The masks are the game's `data/car_masks/<folder>/` copied as they are (same names, same bytes, so the same 8-bit grey PNGs and sizes; the old `*.before-*_mask.png`
-copies, which the game does not read, are left out). The Masks window's **Show PSD folder** shows the folder in the Finder, and says what it maps to in the
+copies, which the game does not read, are left out). The Masks window's **Open PSD folder** shows the folder in the Finder, and says what it maps to in the
 game's source tree (`data/car_masks/<folder>/`): the way to change a game mask is to copy the files there. Everything made this way says "Made from the game's
 files: for your own use, do not share". `--export-car FOLDER --into PARENT` does it before the first frame (headless).
 
@@ -282,7 +282,7 @@ mask PSDs; headless, `--steps add-originals` or `tweak-open-row:<TRACK>`; an old
 your mask PSDs, copied, never moved; backups with a second dot in the name are skipped) and `art-generated/track_masks/`. Nothing that is already there is overwritten. The **Track** tab of **Retouch an original** lists all 16.
 
 An original track opens in the Track light window on its own `light/` folder with the track fixed (its time of day still changes), and a **Track masks** panel beside the comparison: a row for each texture with a mask, its
-size, the texels it marks and its state, and the picked mask over the game's texture (read from the game's files; without them the mask is shown alone). Above the list: **Show PSD folder** and **Show masks folder** (in the Finder), **Update masks from PSD** (makes again the PNGs of the PSDs newer than them) and **Re-scan** (reads the folders again). Below it, **Changes from the game's masks** lists the PNGs that differ from the game repo's `data/track_masks` (when the repo's data/ is set), with **Copy list of changed files to clipboard**. The PSDs make the PNGs the game reads, in C (the rule of
+size, the texels it marks and its state, and the picked mask over the game's texture (read from the game's files; without them the mask is shown alone). Above the list: **Open PSD folder** (in the Finder), **Update masks from PSD** (makes again the PNGs of the PSDs newer than them) and **Re-scan** (reads the folders again). Below it, **Changes from the game's masks** lists the PNGs that differ from the game repo's `data/track_masks` (when the repo's data/ is set), with **Copy list of changed files to clipboard**. The PSDs make the PNGs the game reads, in C (the rule of
 `tools/track_mask_from_psd.py`: the layer named `mask`, alpha 128 or more and not black is reflective, yellow is a lamp's mark; grey PNG without lamps, RGBA with), when the track opens and when a PSD is saved
 again. States: **ok**, **new**, **stale**, **painted in the PNG** (the PNGs are read-only; one somebody painted all the same is carried into the PSD's `mask` layer and made again, the PSD as it was kept as `NAME.before-masks.psd`; a PNG with no PSD gets one), **PNG is the source** (a PNG with no PSD), **no mask painted in the PSD** (an empty mask layer is never a source: a PNG made before the PNGs were read-only is kept, and one painted later is carried into the layer; **Deliver > Game repo...** removes the game repo's PNG of a PSD emptied on purpose, so the game keeps no mask there), **unreadable PSD**.
 

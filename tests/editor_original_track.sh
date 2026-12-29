@@ -273,9 +273,9 @@ open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(
 PY
 out=$(run --frames 4 --steps open-original:0,masks-print 2>&1) || fail "painted again: $out"
 echo "$out" | grep -q '^mask scenery_00: ok, 4x1, 1 reflective' || fail "what was painted is in the PSD: $out"
-out=$(run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask_show_psd,ui-click:tmask_show_png" 2>&1) || fail "show folders: $out"
-echo "$out" | grep -qxF "reveal: $work/ws/tracks/AL1/art-source/masks" || fail "Show PSD folder asks for the track's art-source/masks: $out"
-echo "$out" | grep -qxF "reveal: $work/ws/tracks/AL1/art-generated/track_masks" || fail "Show masks folder asks for the track's art-generated/track_masks: $out"
+out=$(run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask_show_psd" 2>&1) || fail "show folders: $out"
+echo "$out" | grep -qxF "reveal: $work/ws/tracks/AL1/art-source/masks" || fail "Open PSD folder asks for the track's art-source/masks: $out"
+run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask_show_png" >/dev/null 2>&1 && fail "the masks folder still has a button of its own"
 out=$(run --frames 4 --steps "open-original:0,ui-focus:Track masks,ui-click:tmask_rescan,status" 2>&1) || fail "re-scan: $out"
 echo "$out" | grep -q '^status: masks: scanned again (3 textures)$' || fail "Re-scan says it scanned the folder again: $out"
 out=$(run --frames 4 --steps "open-original:0,masks-changes" 2>&1) || fail "changes: $out"

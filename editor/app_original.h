@@ -82,11 +82,11 @@ void app_track_masks_making_poll(App *a);
 int app_track_masks_reads(void);
 int app_track_masks_fam_opens(void);
 int app_track_masks_refresh(App *a);
-/* The Masks window's buttons. reveal: asks the window to show the PSD folder (art-source/masks, psd 1) or the PNG folder (art-generated/track_masks) in the Finder; 1, or 0 with the reason in tmask_note
+/* The Masks window's buttons. reveal: asks the window to show the PSD folder (art-source/masks) in the Finder; 1, or 0 with the reason in tmask_note
  * when the folder is not there. update: makes the PNGs of the PSDs newer than them (the ones the poll would make), and carries the painted ones into theirs; 1, or 0 with the reason in tmask_note.
  * rescan: scans the folder again (also the light photos) after an editor wrote a file. changes_text: the changes against the game repo
  * as the dialog's lines; 0 when the repo's data/ is not set. */
-int app_track_masks_reveal(App *a, int psd);
+int app_track_masks_reveal(App *a);
 int app_track_masks_update(App *a);
 int app_track_masks_rescan(App *a);
 void app_track_masks_stage(App *a, int stage);   /* a whole track's: shows stage `stage` (0 for stage 1), scanned at the next frame */
