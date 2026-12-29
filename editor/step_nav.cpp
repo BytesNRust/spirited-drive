@@ -252,8 +252,39 @@ const char *node_read(const char *p, ImGuiID node)
     return p;
 }
 
+// The step's panels as a view ends with them, "^|name|name|": a saved view without one of the step's panels in it was made before the step had that panel
+std::string step_panels_text(const Step &st)
+{
+    std::string out = "^|";
+    for (int i = 0; i < PANELS_MAX && st.panels[i] != nullptr; ++i) out += std::string(st.panels[i]) + "|";
+    return out;
+}
+
+// a panel the step got after the view was saved: opened where the step's default puts it, as a tab beside one of its group (middle, side column, bottom row)
+void panel_add(const Step &st, int index, ImGuiID dock)
+{
+    const int first = index < st.main_n ? 0 : index < st.main_n + st.side_n ? st.main_n : st.main_n + st.side_n;
+    const int last = index < st.main_n ? st.main_n : index < st.main_n + st.side_n ? st.main_n + st.side_n : PANELS_MAX;
+    const auto node_of = [dock](const char *panel) -> ImGuiID {
+        ImGuiDockNode *node = ImGui::DockBuilderGetNode(dock_of(panel));
+        return node != nullptr && ui_panel_is_open(panel) && ImGui::DockNodeGetRootNode(node)->ID == dock ? node->ID : 0;
+    };
+    ImGuiID target = 0;
+    for (int i = first; target == 0 && i < last && st.panels[i] != nullptr; ++i)
+        if (i != index) target = node_of(st.panels[i]);
+    if (target == 0 && first >= st.main_n + st.side_n) target = node_of(PANEL_PROBLEMS);
+    ImGuiDockNode *central = ImGui::DockBuilderGetCentralNode(dock);
+    if (target == 0 && central != nullptr) {
+        ImGuiID middle = central->ID;
+        if (first == 0) target = middle;
+        else target = ImGui::DockBuilderSplitNode(middle, first == st.main_n ? ImGuiDir_Right : ImGuiDir_Down, first == st.main_n ? 0.35f : 0.28f, nullptr, &middle);
+    }
+    ui_panel_set_open(st.panels[index], 1);
+    if (target != 0) ImGui::DockBuilderDockWindow(st.panels[index], target);
+}
+
 // the dock as the step left it: every panel of the mode closed, then the ones the view names opened where they were
-void view_restore(const App *a, ImGuiID dock, const std::string &view)
+void view_restore(const App *a, const Step &st, ImGuiID dock, const std::string &view)
 {
     const char *panels[UI_PANELS_MAX];
     const int n = ui_mode_panels(a, panels, UI_PANELS_MAX);
@@ -263,6 +294,13 @@ void view_restore(const App *a, ImGuiID dock, const std::string &view)
     ImGui::DockBuilderSetNodeSize(dock, ImGui::GetMainViewport()->WorkSize);   // the dock space's own size: with the window's, the sides beside the central node would grow a little at each restore
     const char *p = node_read(view.c_str(), dock);
     if (*p == '~') leaf_read(p + 1, 0, nullptr);
+    const size_t mark = view.find('^');
+    const std::string known = mark == std::string::npos ? "" : view.substr(mark);
+    for (int i = 0; !view.empty() && i < PANELS_MAX && st.panels[i] != nullptr; ++i) {
+        bool listed = false;
+        for (int k = 0; !listed && k < n; ++k) listed = strcmp(panels[k], st.panels[i]) == 0;
+        if (listed && !ui_panel_is_open(st.panels[i]) && known.find("|" + std::string(st.panels[i]) + "|") == std::string::npos) panel_add(st, i, dock);
+    }
     ImGui::DockBuilderFinish(dock);
 }
 
@@ -464,7 +502,7 @@ void step_nav_layout(const App *a, unsigned int dock)
     const auto kept_view = views.find(key);
     if (kept_view != views.end()) {
         front_in = 0;
-        view_restore(a, dock, kept_view->second);
+        view_restore(a, *st, dock, kept_view->second);
         return;
     }
     front_panel = st->front;
@@ -503,7 +541,9 @@ static void view_keep(const App *a)
     char key[64];
     snprintf(key, sizeof key, "%s-%08X:%s", steps.kind, shown_dock, active_of(steps));
     if (root == nullptr || root->LastFrameAlive != ImGui::GetFrameCount() || shown_key != key) return;   // another project's dock is up
-    const std::string now = view_text(a, shown_dock);
+    std::string now = view_text(a, shown_dock);
+    for (int i = 0; !now.empty() && i < steps.count; ++i)
+        if (strcmp(steps.step[i].name, active_of(steps)) == 0) now += step_panels_text(steps.step[i]);
     if (now.empty() || views[shown_key] == now) return;
     views[shown_key] = now;
     ImGui::MarkIniSettingsDirty();

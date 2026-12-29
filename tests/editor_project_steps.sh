@@ -109,6 +109,18 @@ sed -i.bak 's/^\(View=track-[0-9A-F]*:Card\)=.*/\1=/' "$work/um2/track-editor.in
 "$editor" "$work/p" --user "$work/um2" --window 1440x900 --frames 14 >"$work/log" 2>&1 || fail "an emptied View line: $(cat "$work/log")"
 grep '^DockSpace' "$work/um2/track-editor.ini" | grep -q 'Split=' && fail "an emptied View line split the dock: $(grep -A4 '^DockSpace' "$work/um2/track-editor.ini")"
 
+# a layout saved before a panel came into its step gets that panel once, docked; closed after that, it stays closed
+old() { "$editor" "$work/p" --user "$work/um3" --window 1440x900 --frames 8 --steps "$1" 2>&1; }
+old "ui-click:step_Layout,layout-settled:30" >/dev/null || fail "old layout: the first run"
+line=$(grep '^View=track-[0-9A-F]*:Layout=' "$work/um3/track-editor.ini") || fail "old layout: no View line for Layout"
+sed -i.bak "s/^\(View=track-[0-9A-F]*:Layout\)=.*/\1=[*Viewport]/" "$work/um3/track-editor.ini"   # as an older Studio wrote it: no list of the step's panels
+out=$(old "layout-settled:30,print-panels")
+echo "$out" | grep -q '^panel [0-9]*: Live view: open, .*docked' || fail "an older layout did not get the step's Live view: $(echo "$out" | grep ': Live view:')"
+live=$(echo "$out" | sed -n 's/^panel \([0-9]*\): Live view: .*/\1/p' | head -1)
+old "layout-settled:30,panel:$live,poll-wait:0.5" >/dev/null || fail "old layout: closing Live view"
+out=$(old "layout-settled:30,print-panels")
+echo "$out" | grep -q '^panel [0-9]*: Live view: closed' || fail "a Live view closed by hand came back: $(echo "$out" | grep ': Live view:')"
+
 # a panel of another step opened from the Window menu comes docked, as a tab, never floating, and the step keeps it
 idx=$(step "ui-click:step_Card,print-panels" | sed -n 's/^panel \([0-9]*\): Points: .*/\1/p' | head -1)
 [ -n "$idx" ] || fail "no Points panel listed"
