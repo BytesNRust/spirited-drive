@@ -25,6 +25,7 @@ static int refuse(TournamentsModel *m, const char *why)
 /* the shown tournament read; one that cannot be read has no race */
 static void show(TournamentsModel *m)
 {
+    m->made[0] = '\0';
     char why[TOURNAMENTS_WHY_MAX];
     if (!tournament_load(m->list[m->selected].id, &m->tournament, why, sizeof why)) refuse(m, why);
 }
@@ -161,6 +162,14 @@ uint8_t *tournaments_model_picture(const TournamentsModel *m, size_t *size)
     uint8_t *const out = n <= CARD_ART_MAX ? copy_of(file, n, size) : NULL;
     platform_free_file(file);
     return out;
+}
+
+int tournaments_model_export(TournamentsModel *m, const char *id, const char *version, const char *author)
+{
+    m->why[0] = '\0', m->made[0] = '\0';
+    if (m->selected >= m->count || m->list[m->selected].ours) return refuse(m, "The game's own tournaments are the game's: duplicate it first");
+    const ModExportCard card = { id, version, author };
+    return mod_export(MOD_TYPE_TOURNAMENT, m->list[m->selected].id, &card, m->made, m->why, sizeof m->why);
 }
 
 int tournaments_model_duplicate(TournamentsModel *m)

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "launcher/export_popup.h"
 #include "editions_page.h"
 
 #include "help_marker.h"
@@ -81,8 +82,11 @@ void edition_list(EditionsModel *m)
         ImGui::OpenPopup("Rename edition");
     }
     if (button("Delete...", "ed_delete", own, "The standard edition cannot be deleted.")) ImGui::OpenPopup("Delete edition");
+    if (button("Make a mod...", "ed_mod", own, "The standard edition is the game itself: duplicate it first.")) export_popup_open(m->list[m->selected].id);
     rename_popup(m);
     delete_popup(m);
+    const char *id, *version, *author;
+    if (export_popup(&id, &version, &author)) editions_model_export(m, id, version, author);
     ImGui::EndChild();
 }
 
@@ -189,6 +193,7 @@ void edition_content(EditionsModel *m, char *picked, const char *shown, float ri
         ImGui::EndTabBar();
         m->open_tab = 0;   /* SetSelected takes effect on the next frame */
     }
+    export_popup_done(m->made);
     if (m->why[0] != '\0') ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.45f, 1.0f), "%s", m->why);
     ImGui::EndChild();
 }

@@ -158,6 +158,18 @@ static void test_picture(void)
     CHECK_EQ_INT(tournaments_model_delete(&m), 1);
 }
 
+/* port (BYTES-685): the player's tournament made into a mod; the game's own are not */
+static void test_a_tournament_is_made_into_a_mod(void)
+{
+    tournaments_model_load(&m);
+    tournaments_model_select(&m, 0);
+    CHECK_EQ_INT(tournaments_model_export(&m, "mine", "1.0", ""), 0);
+    CHECK(m.why[0] != '\0' && m.made[0] == '\0');
+    CHECK_EQ_INT(tournaments_model_new(&m), 1);
+    CHECK_EQ_INT(tournaments_model_export(&m, "mine", "1.0", ""), 1);
+    CHECK(strcmp(m.made, "exports/mine-1.0.zip") == 0);
+}
+
 int main(void)
 {
     snprintf(base, sizeof base, "%s/tnfs_tournaments_model_test_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
@@ -169,6 +181,7 @@ int main(void)
     test_new_duplicate_rename_delete();
     test_cars_races_and_rules();
     test_picture();
+    test_a_tournament_is_made_into_a_mod();
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);

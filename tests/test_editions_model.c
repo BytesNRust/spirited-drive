@@ -175,6 +175,23 @@ static void test_the_tournaments_are_chosen_and_saved(void)
     CHECK(row_of("my-cup") != NULL && row_of("my-cup")->kind == CONTENT_ROW_MISSING);
 }
 
+/* port (BYTES-685): the edition shown made into a mod; the standard one is not */
+static void test_an_edition_is_made_into_a_mod(void)
+{
+    editions_model_load(&m);
+    editions_model_select(&m, 0);
+    CHECK_EQ_INT(editions_model_export(&m, "mine", "1.0", ""), 0);
+    CHECK(m.why[0] != '\0' && m.made[0] == '\0');
+    CHECK_EQ_INT(editions_model_new(&m), 1);
+    CHECK_EQ_INT(editions_model_export(&m, "mine", "1.0", "Ann"), 1);
+    CHECK(strcmp(m.made, "exports/mine-1.0.zip") == 0 && m.why[0] == '\0');
+    CHECK_EQ_INT(editions_model_export(&m, "Not An Id", "1.0", ""), 0);
+    CHECK(m.why[0] != '\0' && m.made[0] == '\0');
+    CHECK_EQ_INT(editions_model_export(&m, "mine", "1.0", ""), 1);
+    editions_model_select(&m, 0);
+    CHECK(m.made[0] == '\0');
+}
+
 int main(void)
 {
     snprintf(base, sizeof base, "%s/tnfs_editions_model_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
@@ -188,6 +205,7 @@ int main(void)
     test_one_car_and_one_track_stay();
     test_a_mod_is_added_to_an_edition();
     test_the_tournaments_are_chosen_and_saved();
+    test_an_edition_is_made_into_a_mod();
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);

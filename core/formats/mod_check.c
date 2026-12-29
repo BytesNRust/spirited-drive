@@ -550,39 +550,37 @@ static int piece_ok(const ZipArchive *z, const ModCheck *c, char (*rels)[ZIP_NAM
     return ok;
 }
 
-/* port (BYTES-685): `id`, which `file` names, is the game's own or in the card's needs */
-static int needed(const ModNeeds *needs, const char *id, int stock, const char *file, char *why, size_t cap)
+/* port (BYTES-685): `id` into `out` once, unless it is the game's own */
+static void need(ModNeeds *out, const char *id, int stock)
 {
-    if (stock) return 1;
-    for (int i = 0; i < needs->count; i++)
-        if (strcmp(needs->id[i], id) == 0) return 1;
-    return refuse(why, cap, "mod.ini: needs lacks %s, which %s names", id, file);
+    if (stock) return;
+    for (int i = 0; i < out->count; i++)
+        if (strcmp(out->id[i], id) == 0) return;
+    if (out->count < MOD_INI_NEEDS_MAX) snprintf(out->id[out->count++], sizeof out->id[0], "%s", id);
 }
 
-static int edition_needs_ok(const uint8_t *data, size_t size, const ModNeeds *needs, char *why, size_t cap)
+int mod_recipe_needs(int type, const uint8_t *data, size_t size, ModNeeds *out, char *why, size_t cap)
 {
-    Edition *e = malloc(sizeof *e);
+    const int edition = type == MOD_TYPE_EDITION;
+    void *recipe = malloc(edition ? sizeof(Edition) : sizeof(TournamentIni));
     char reason[160];
-    if (e == NULL) return refuse(why, cap, "out of memory");
-    int ok = edition_parse(data, size, e, reason, sizeof reason) ? 1 : refuse(why, cap, "edition.ini: %s", reason);
-    for (int i = 0; ok && i < e->cars; i++) ok = needed(needs, e->car[i], stock_car_of_id(e->car[i]) >= 0, "edition.ini", why, cap);
-    for (int i = 0; ok && i < e->tracks; i++) ok = needed(needs, e->track[i], stock_track_of_id(e->track[i]) >= 0, "edition.ini", why, cap);
-    for (int i = 0; ok && i < e->tweaks; i++) ok = needed(needs, e->tweak[i], 0, "edition.ini", why, cap);
-    free(e);
-    return ok;
-}
-
-static int tournament_needs_ok(const uint8_t *data, size_t size, const ModNeeds *needs, char *why, size_t cap)
-{
-    TournamentIni *t = malloc(sizeof *t);
-    char reason[160];
-    if (t == NULL) return refuse(why, cap, "out of memory");
-    int ok = tournament_ini_parse(data, size, t, reason, sizeof reason) ? 1 : refuse(why, cap, "tournament.ini: %s", reason);
-    for (int i = 0; ok && i < t->cars; i++) ok = needed(needs, t->car[i], stock_car_of_id(t->car[i]) >= 0, "tournament.ini", why, cap);
-    for (int i = 0; ok && i < t->races; i++)
-        ok = needed(needs, t->race[i].track, stock_track_of_id(t->race[i].track) >= 0, "tournament.ini", why, cap);
-    free(t);
-    return ok;
+    out->count = 0;
+    if (recipe == NULL) return refuse(why, cap, "out of memory");
+    int ok;
+    if (edition) {
+        const Edition *e = recipe;
+        ok = edition_parse(data, size, recipe, reason, sizeof reason);
+        for (int i = 0; ok && i < e->cars; i++) need(out, e->car[i], stock_car_of_id(e->car[i]) >= 0);
+        for (int i = 0; ok && i < e->tracks; i++) need(out, e->track[i], stock_track_of_id(e->track[i]) >= 0);
+        for (int i = 0; ok && i < e->tweaks; i++) need(out, e->tweak[i], 0);
+    } else {
+        const TournamentIni *t = recipe;
+        ok = tournament_ini_parse(data, size, recipe, reason, sizeof reason);
+        for (int i = 0; ok && i < t->cars; i++) need(out, t->car[i], stock_car_of_id(t->car[i]) >= 0);
+        for (int i = 0; ok && i < t->races; i++) need(out, t->race[i].track, stock_track_of_id(t->race[i].track) >= 0);
+    }
+    free(recipe);
+    return ok ? 1 : refuse(why, cap, "%s: %s", recipe_name(type), reason);
 }
 
 /* port (BYTES-685): an edition or a tournament has its recipe, and every piece it names that is not the game's own is in the card's needs */
@@ -605,10 +603,15 @@ static int recipe_ok(const ZipArchive *z, const ModCheck *c, char (*rels)[ZIP_NA
         for (int i = 0; ok && i < needs->count; i++)
             if (strcmp(needs->id[i], c->info.id) == 0) ok = refuse(why, cap, "mod.ini: needs names the mod itself");
     }
-    if (ok)
-        ok = type == MOD_TYPE_EDITION ? edition_needs_ok(recipe, recipe_size, needs, why, cap)
-                                      : tournament_needs_ok(recipe, recipe_size, needs, why, cap);
-    free(needs), free(card), free(recipe);
+    ModNeeds *named = ok ? malloc(sizeof *named) : NULL;
+    if (ok && named == NULL) ok = refuse(why, cap, "out of memory");
+    ok = ok && mod_recipe_needs(type, recipe, recipe_size, named, why, cap);
+    for (int i = 0; ok && i < named->count; i++) {
+        int in = 0;
+        for (int k = 0; k < needs->count && !in; k++) in = strcmp(needs->id[k], named->id[i]) == 0;
+        if (!in) ok = refuse(why, cap, "mod.ini: needs lacks %s, which %s names", named->id[i], recipe_name(type));
+    }
+    free(named), free(needs), free(card), free(recipe);
     return ok;
 }
 

@@ -55,6 +55,7 @@ static void read_tournaments(EditionsModel *m, const Edition *e)
 static void show(EditionsModel *m)
 {
     char why[EDITIONS_WHY_MAX];
+    m->made[0] = '\0';
     if (m->selected > 0 && !edition_load(m->list[m->selected].id, &m->edition, why, sizeof why)) m->selected = 0, refuse(m, why);
     const Edition *const e = m->selected > 0 ? &m->edition : NULL;
     if (m->tab == CONTENT_TOURNAMENTS) read_tournaments(m, e);
@@ -161,6 +162,14 @@ int editions_model_delete(EditionsModel *m)
     if (!edition_store_delete(m->list[m->selected].id, m->why, sizeof m->why)) return 0;
     read_list(m, "");
     return 1;
+}
+
+int editions_model_export(EditionsModel *m, const char *id, const char *version, const char *author)
+{
+    m->why[0] = '\0', m->made[0] = '\0';
+    if (m->selected == 0) return refuse(m, "The standard edition is the game itself: duplicate it first");
+    const ModExportCard card = { id, version, author };
+    return mod_export(MOD_TYPE_EDITION, m->list[m->selected].id, &card, m->made, m->why, sizeof m->why);
 }
 
 /* the changed edition written, unless it would be left with nothing to race */

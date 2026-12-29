@@ -70,4 +70,8 @@ open --click tourn0 --click "drop:$picture"
 grep -q "^why: " "$work/out" || fail "one of ours took a picture"
 open --click tourn0 --click tn_duplicate
 [ "$(ls "$dir"/*.png | wc -l | tr -d ' ')" = 1 ] || fail "the copy of one of ours has no picture"
+# Make a mod (BYTES-685): the player's tournament as a zip in exports/
+open --click tourn3 --click tn_mod --click mod_ok
+[ "$(ls "$work/player/exports" | grep -c '\.zip$')" = 1 ] || fail "Make a mod wrote no zip"
+
 echo OK

@@ -104,5 +104,8 @@ int mod_check_zip(const uint8_t *zip, size_t size, ModCheck *out, char *why, siz
  * out. */
 int mod_check_zip_part(const uint8_t *zip, size_t size, ModCheck *out, char *why, size_t why_cap);
 void mod_check_free(ModCheck *c);
+/* port (BYTES-685): every car, track and tweak the edition.ini or tournament.ini at `data` (by `type`) names that is not the game's own, each
+ * once, into `out`: 1; 0 with the reason in `why` (its reader's) */
+int mod_recipe_needs(int type, const uint8_t *data, size_t size, ModNeeds *out, char *why, size_t why_cap);
 
 #endif
