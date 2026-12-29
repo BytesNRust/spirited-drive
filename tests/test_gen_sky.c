@@ -440,7 +440,7 @@ static void test_the_sky_has_480_rows_over_1x(void)
     CHECK(big * 100 > stars * 3 && big * 100 < stars * 25);
 }
 
-enum { BOLT = 0xEBF0FF };
+enum { BOLT = 0xEBF0FF, GROWN = 9 };   /* a flash's tick by which the bolt is whole */
 
 typedef struct { int pixels, top, bottom, left, right; } Core;
 
@@ -483,10 +483,11 @@ static uint32_t strike_with_a_bolt(const GenSkyShot *shot, int lo, int hi)
     for (uint32_t strike = 1000; strike < 9000; strike++) {
         const int delay = weather_thunder_delay(strike);
         if (delay < lo || delay > hi) continue;
-        const GenSkyBolt bolt = { strike, 0, 15, 0.0f };
+        const GenSkyBolt bolt = { strike, GROWN, 15, 0.0f };
         memset(out, 0, sizeof out);
         gen_sky_bolt(shot, &bolt, &out[0][0], 0, H);
-        if (core_of(out).pixels > 0) return strike;
+        const Core c = core_of(out);
+        if (c.pixels > 0 && c.bottom >= LINE - 2) return strike;
     }
     return 0;
 }
@@ -514,22 +515,22 @@ static void test_a_bolt_falls_to_the_horizon(void)
     GenSkyShot shot;
     storm_shot(&shot);
     gen_sky_paint(&shot, &sky[0][0], 0, H);
-    GenSkyBolt bolt = { strike_with_a_bolt(&shot, 30, 240), 0, 15, 0.0f };
+    GenSkyBolt bolt = { strike_with_a_bolt(&shot, 30, 240), GROWN, 15, 0.0f };
     memcpy(lit, sky, sizeof sky);
     gen_sky_bolt(&shot, &bolt, &lit[0][0], 0, H);
     const Core c = core_of(lit);
-    CHECK(c.pixels > 0 && c.bottom >= LINE - 2 && c.bottom <= LINE && c.top < LINE - H / 6);
+    CHECK(c.pixels > 0 && c.bottom >= LINE - 2 && c.bottom <= LINE && c.top < LINE - H / 10);
     CHECK(c.left < W / 2 + W / 5 && c.right > W / 2 - W / 5);   /* straight ahead */
     CHECK(changed(lit, sky, LINE + 1, H) == 0);
     memcpy(split, sky, sizeof sky);
     gen_sky_bolt(&shot, &bolt, &split[0][0], 0, 37);
     gen_sky_bolt(&shot, &bolt, &split[0][0], 37, H);
     CHECK(memcmp(split, lit, sizeof lit) == 0);
-    bolt.age = 10;   /* the bolt is gone before the flash is: the clouds still glow */
+    bolt.age = 15;   /* the bolt is gone before the flash is: the clouds still glow */
     memcpy(lit, sky, sizeof sky);
     gen_sky_bolt(&shot, &bolt, &lit[0][0], 0, H);
     CHECK(core_of(lit).pixels == 0 && changed(lit, sky, 0, H) > 0);
-    bolt.age = 0, bolt.level = 0;
+    bolt.age = GROWN, bolt.level = 0;
     memcpy(lit, sky, sizeof sky);
     gen_sky_bolt(&shot, &bolt, &lit[0][0], 0, H);
     CHECK(changed(lit, sky, 0, H) == 0);
@@ -540,7 +541,7 @@ static void test_a_bolt_keeps_to_the_compass(void)
     static uint32_t ahead[H][W], turned[H][W];
     GenSkyShot shot;
     storm_shot(&shot);
-    const GenSkyBolt bolt = { strike_with_a_bolt(&shot, 30, 240), 0, 15, 0.0f };
+    const GenSkyBolt bolt = { strike_with_a_bolt(&shot, 30, 240), GROWN, 15, 0.0f };
     gen_sky_bolt(&shot, &bolt, &ahead[0][0], 0, H);
     shot.yaw = (int32_t)(atanf(64.0f / shot.focal) * (16777216.0f / 6.2831853f));
     gen_sky_bolt(&shot, &bolt, &turned[0][0], 0, H);
@@ -552,18 +553,72 @@ static void test_a_bolt_keeps_to_the_compass(void)
     CHECK(core_of(turned).pixels == 0);
 }
 
-/* the thunder's delay is the distance */
+/* the thunder's delay is the distance: over many strikes, the near ones stand taller and draw more */
 static void test_a_near_bolt_is_larger(void)
 {
-    static uint32_t near[H][W], far[H][W];
+    static uint32_t out[H][W];
     GenSkyShot shot;
     storm_shot(&shot);
-    const GenSkyBolt close = { strike_with_a_bolt(&shot, 30, 60), 0, 15, 0.0f }, distant = { strike_with_a_bolt(&shot, 210, 240), 0, 15, 0.0f };
-    gen_sky_bolt(&shot, &close, &near[0][0], 0, H);
-    gen_sky_bolt(&shot, &distant, &far[0][0], 0, H);
-    const Core a = core_of(near), b = core_of(far);
-    CHECK(a.top + H / 12 < b.top);
-    CHECK(a.pixels > b.pixels);
+    long tall[2] = { 0, 0 }, drawn[2] = { 0, 0 }, count[2] = { 0, 0 };
+    for (uint32_t strike = 1000; strike < 9000; strike++) {
+        const int delay = weather_thunder_delay(strike), far = delay >= 210;
+        if (delay > 60 && !far) continue;
+        if (count[far] >= 20) continue;
+        const GenSkyBolt bolt = { strike, GROWN, 15, 0.0f };
+        memset(out, 0, sizeof out);
+        gen_sky_bolt(&shot, &bolt, &out[0][0], 0, H);
+        const Core c = core_of(out);
+        if (c.pixels == 0) continue;
+        tall[far] += LINE - c.top, drawn[far] += c.pixels, count[far]++;
+    }
+    CHECK(count[0] == 20 && count[1] == 20);
+    CHECK(tall[0] > tall[1] + 20 * (H / 24));
+    CHECK(drawn[0] > drawn[1]);
+}
+
+/* born small under the cloud, it grows downwards, its branches with it, and is gone at once */
+static void test_a_bolt_grows(void)
+{
+    static uint32_t out[H][W];
+    GenSkyShot shot;
+    storm_shot(&shot);
+    GenSkyBolt bolt = { strike_with_a_bolt(&shot, 30, 90), 0, 15, 0.0f };
+    Core at[4];
+    static const int AGES[4] = { 0, 4, GROWN, 14 };
+    for (int i = 0; i < 4; i++) {
+        bolt.age = AGES[i];
+        memset(out, 0, sizeof out);
+        gen_sky_bolt(&shot, &bolt, &out[0][0], 0, H);
+        at[i] = core_of(out);
+    }
+    CHECK(at[0].pixels > 0 && at[0].pixels * 3 < at[2].pixels && at[0].pixels < at[1].pixels && at[1].pixels < at[2].pixels);
+    CHECK(at[0].bottom < at[1].bottom && at[1].bottom < at[2].bottom);
+    CHECK(at[0].top == at[2].top);
+    CHECK(at[3].pixels == 0);
+}
+
+/* no two alike: narrow forks and wide trees; most fall to the ground at the horizon, some stop in the air */
+static void test_the_bolts_differ(void)
+{
+    static uint32_t out[H][W];
+    GenSkyShot shot;
+    storm_shot(&shot);
+    int ground = 0, air = 0, drawn = 0, narrow = 0, wide = 0;
+    for (uint32_t strike = 1000; strike < 1200; strike++) {
+        const GenSkyBolt bolt = { strike, GROWN, 15, 0.0f };
+        memset(out, 0, sizeof out);
+        gen_sky_bolt(&shot, &bolt, &out[0][0], 0, H);
+        const Core c = core_of(out);
+        if (c.pixels == 0) continue;
+        drawn++;
+        ground += c.bottom >= LINE - 2;
+        air += c.bottom < LINE - H / 40;
+        const int across = c.right - c.left + 1, down = c.bottom - c.top + 1;
+        narrow += across * 2 < down;
+        wide += across > down;
+    }
+    CHECK(ground > drawn / 2 && air > drawn / 8 && ground + air <= drawn);
+    CHECK(narrow > drawn / 10 && wide > drawn / 10);
 }
 
 static void test_the_strikes_are_mostly_ahead_and_some_only_glow(void)
@@ -697,6 +752,8 @@ int main(void)
     test_a_bolt_falls_to_the_horizon();
     test_a_bolt_keeps_to_the_compass();
     test_a_near_bolt_is_larger();
+    test_a_bolt_grows();
+    test_the_bolts_differ();
     test_the_strikes_are_mostly_ahead_and_some_only_glow();
     test_the_flash_leaves_the_bolt_seen();
     test_the_gradient_is_dithered();
