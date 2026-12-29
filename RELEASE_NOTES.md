@@ -17,18 +17,40 @@ On the first start, Spirited Drive Manager asks for your CD (a folder with its f
 
 ## New in 0.22.0
 
-### VHS replay
+The new things here are in Restomod. Several of the fixes are for all three modes.
 
-Restomod has a new option, VHS replay, in Customize Spirited Drive, Miscellaneous: watch your replays with the look and sound of a video tape, Soft or Full. It starts off.
+### New skies
+
+The sixteen original tracks have a new sky for dawn, day, dusk and night, with sun, moon, clouds and stars. It turns with the road, the sun stands where the shadows are cast from and has a light lens flare (under Particle effects), and dawn and dusk colour the world to match. Mountains, city and sea stay in front of it. Rain, snow and fog have a covered sky of their own.
+
+### Door mirrors
+
+A new Mirrors setting in Customize Spirited Drive, Race screen, lets you choose Inside only, Hidden, No reflection or All. On wide screens the Supra now has a working left door mirror, and it is the first car to have one.
+
+### Replays
+
+- **VHS replay.** Watch your replays with the look and sound of a video tape, Soft or Full, in Customize Spirited Drive, Miscellaneous. The on-screen display can stay or fade. It starts off.
+- **Helicopter shots that breathe.** The replay's helicopter cameras now go from close shots of the car to wide ones full of scenery, and back.
 
 ### Also new
 
 - A tournament of your own has its own card, with your picture if you put one beside its file.
+- The Rev counter row is now called Rev counter gauge.
 
 ### Fixed
 
+- **Network races with a high ping** no longer drift apart between the players' screens. Every player needs 0.22.0 for this.
 - **Windows:** at dawn, dusk and night the whole dashboard takes the light of the time of day, not only part of it.
-- Imported High Stakes tracks show more of their red and white kerbs.
+- **Windows:** the background behind the credits no longer has specks on it.
+- **Replays:** the pad or wheel no longer shakes while you watch, also after rewinding. In Restomod the picture moves while you hold rewind or forward, not only when you let go.
+- **Gear changes** are no longer silent while a crash or a horn sounds.
+- **Skid marks** are laid under the tyres, and keep their width in the television replay cameras.
+- **Night racing:** street lamps no longer leave part of the road black or turn the ground green or brown in places. Two dark buildings, on Alpine 1 and in Transtropolis, have lit windows.
+- **Tunnels:** your headlights work inside by day too, the pale band some tunnel entrances showed at dawn and dusk is gone, and City's tunnels take one even orange at those hours, without patches.
+- **Mirror:** the horizon no longer sits too high in the bumper view or in Restomod, and at night it no longer shows a light grey sky.
+- **Night and cars:** bright speckles no longer appear over the rev counter and other instruments, exhaust vapour is no longer near white, and the lamps of a car close to you keep their glow.
+- **Rain** no longer falls towards the road on some uphill stretches.
+- **Menus:** the soft shadow under the menu items is lighter, with the original's two-part shadow, and the In-race hotkeys heading is no longer hidden under the page title.
 
 ## Always in the workshop
 
