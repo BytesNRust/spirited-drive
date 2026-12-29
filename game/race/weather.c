@@ -169,6 +169,12 @@ float weather_rain_slope(int32_t vx, int32_t vy, int32_t vz, int32_t fx, int32_t
     return clampf(slope, -WEATHER_RAIN_SLOPE_MAX, WEATHER_RAIN_SLOPE_MAX);
 }
 
+float weather_rain_slope_of_car(int32_t yaw, int32_t vx, int32_t vy, int32_t vz)
+{
+    const int32_t angle = (yaw >> 8) & 0xffff;
+    return weather_rain_slope(-vx, vy, vz, fx_sin16(angle), fx_cos16(angle));
+}
+
 float weather_rain_slope_eased(int known, float eased, float slope)
 {
     return known != 0 ? eased + (slope - eased) * (float)WEATHER_RAIN_SLOPE_EASE_PERCENT / 100.0f : slope;

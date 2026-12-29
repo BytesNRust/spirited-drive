@@ -61,6 +61,18 @@ static void test_rain_slope_does_not_flip_when_sliding(void)
     CHECK(weather_rain_slope(0, 10 * m, 40 * m, 0, m) > 0.24f && weather_rain_slope(0, 10 * m, -40 * m, 0, m) < -0.24f);   /* straight on, or backwards: as before */
 }
 
+/* the race's own frame: a car's velocity has its x the other way round from its heading (its position moves by -velocity_x), so a climb heading east or west must not read as a descent, which
+ * took the rain's centre down into the road (the numbers are a car's on an Alpine 1 climb, its nose 82 degrees round) */
+static void test_rain_slope_of_a_car_climbing_across_the_track(void)
+{
+    const int32_t m = 1 << 16;
+    CHECK(weather_rain_slope_of_car(3803500, -1849529, 321288, 272720) > 0.15f);
+    CHECK(weather_rain_slope_of_car(0, 0, 10 * m, 40 * m) > 0.24f);      /* heading 0: straight up the hill */
+    CHECK(weather_rain_slope_of_car(0, 0, 10 * m, -40 * m) < -0.24f);    /* reversing up it */
+    CHECK(weather_rain_slope_of_car(0x400000, -40 * m, 10 * m, 0) > 0.24f);   /* a quarter turn round: the velocity's x is negative */
+    CHECK(weather_rain_slope_of_car(0xc00000, 40 * m, 10 * m, 0) > 0.24f);    /* and the other quarter */
+}
+
 static void test_rain_slope_eases(void)
 {
     CHECK(weather_rain_slope_eased(0, 0.0f, 0.3f) == 0.3f);   /* the first frame takes the slope as it is */
@@ -498,6 +510,7 @@ int main(void)
     test_rain_spokes_follow_the_speed();
     test_rain_slope_follows_the_climb();
     test_rain_slope_does_not_flip_when_sliding();
+    test_rain_slope_of_a_car_climbing_across_the_track();
     test_rain_slope_eases();
     test_rain_keeps_its_side_and_fills_a_wide_view();
     test_lens_drops();
