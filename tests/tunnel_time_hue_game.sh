@@ -11,7 +11,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_hue.XXXXXX")
 mkdir -p "$work/user" "$work/mods/track_light"
 printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
 cp "$work/user/port.cfg" "$work/mods/port.cfg"
-sed 's|1/0.68/0.28|ffffff|' "$root/data/track_light/CY1.txt" > "$work/mods/track_light/CY1.txt"
+sed -E 's|^( *tunnel_look .*)[[:space:]][0-9.]+/[0-9.]+/[0-9.]+|\1 ffffff|' "$root/data/track_light/CY1.txt" > "$work/mods/track_light/CY1.txt"
 for t in dawn day dusk; do
   env TNFS_LIGHT_EDIT=1 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_MIDDAY=1 TNFS_NO_HUD=1 TNFS_VIEW=1 TNFS_WEATHER=clear TNFS_LIGHT_TIME=$t TNFS_START_NODE=1110 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy \
     timeout -k 5 200 "$bin" --data "$original" --user "$work/user" --mods "$work/mods" --drive CY1 --node 4 --screenshot "$work/$t.ppm" > "$work/$t.log" 2>&1 || { echo "FAIL: the game did not run ($t): $(tail -3 "$work/$t.log")"; exit 1; }
