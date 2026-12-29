@@ -418,7 +418,7 @@ PlatformOverlay gen_sky_under(const GenSkyUnder *under)
 
 /* ---- the storm's lightning ---- */
 
-enum { BOLT_PIECES = 10, BOLT_TICKS = 8 };   /* a bolt is this many straight pieces, seen for the flash's first ticks */
+enum { BOLT_PIECES = 16, BOLT_GROWING = 9, BOLT_TICKS = 14 };   /* a trunk is at most this many straight pieces; the bolt grows downwards in a flash's first ticks and is soon gone */
 
 static uint32_t bolt_hash(uint32_t strike, uint32_t which)
 {
@@ -459,26 +459,16 @@ static void bolt_piece(const BoltCanvas *c, BoltPoint a, BoltPoint b, int wide)
     }
 }
 
-void gen_sky_bolt(const GenSkyShot *shot, const GenSkyBolt *bolt, uint32_t *plane, int first, int last)
+/* light on the clouds: a round patch `reach` wide and 0.6 as high about (cx, cy), `strength` of the way to the bolt's light at its middle */
+static void bolt_glow(const BoltCanvas *c, float cx, float cy, float reach, float strength)
 {
-    if (bolt->level <= 0) return;
-    const float off = remainderf(bolt->azimuth - heading_of(shot), 6.2831853f);
-    if (fabsf(off) > 1.4f) return;
-    const int w = shot->width, h = shot->height, step = block_of(h);
-    last = last < shot->line + 1 ? last : shot->line + 1;   /* nothing under the horizon */
-    const float foot = (float)w / 2 + shot->focal * tanf(off);
-    /* the thunder's delay is the distance */
-    const float near = clamp01((float)(WEATHER_THUNDER_MAX_TICKS - weather_thunder_delay(bolt->strike)) / (float)(WEATHER_THUNDER_MAX_TICKS - WEATHER_THUNDER_MIN_TICKS));
-    const float rise = (float)h * (0.22f + 0.28f * near), top = (float)shot->line - rise, piece = rise / BOLT_PIECES;
-
-    const float reach = (float)w * (0.15f + 0.20f * near), middle = top + 0.25f * rise, strength = 0.55f * (float)bolt->level / 15.0f;
     static const float LIT[3] = { 200.0f, 210.0f, 235.0f };
-    for (int y = first > 0 ? first : 0; y < last; y++) {
-        const float dy = ((float)(y - y % step) - middle) / (reach * 0.6f);
+    for (int y = c->first; y < c->last; y++) {
+        const float dy = ((float)(y - y % c->step) - cy) / (reach * 0.6f);
         if (dy * dy >= 1.0f) continue;
-        uint32_t *const row = plane + (size_t)y * (size_t)w;
-        for (int x = 0; x < w; x++) {
-            const float dx = ((float)(x - x % step) - foot) / reach, d = dx * dx + dy * dy;
+        uint32_t *const row = c->plane + (size_t)y * (size_t)c->width;
+        for (int x = 0; x < c->width; x++) {
+            const float dx = ((float)(x - x % c->step) - cx) / reach, d = dx * dx + dy * dy;
             if (d >= 1.0f) continue;
             const float k = (1.0f - d) * (1.0f - d) * strength;
             uint32_t word = 0;
@@ -489,22 +479,66 @@ void gen_sky_bolt(const GenSkyShot *shot, const GenSkyBolt *bolt, uint32_t *plan
             row[x] = word;
         }
     }
-    if (bolt->age >= BOLT_TICKS || bolt_hash(bolt->strike, 3) % 4u == 0) return;   /* one strike in four lights the clouds alone */
+}
 
-    const BoltCanvas canvas = { plane, w, step, first > 0 ? first : 0, last };
-    BoltPoint line[BOLT_PIECES + 1];
-    line[BOLT_PIECES] = (BoltPoint){ foot, (float)shot->line + 1.0f };
-    for (int i = BOLT_PIECES - 1; i >= 0; i--) line[i] = (BoltPoint){ line[i + 1].x + bolt_side(bolt->strike, 10u + (uint32_t)i) * piece * 0.9f, top + piece * (float)i };
+/* a jagged run of `pieces` from `at`, each `dx` across on average (give or take `jitter`) and `dy` down, `wide` blocks thick */
+static BoltPoint bolt_run(const BoltCanvas *c, uint32_t strike, uint32_t which, BoltPoint at, int pieces, float dx, float dy, float jitter, int wide)
+{
+    for (int i = 0; i < pieces; i++) {
+        const BoltPoint next = { at.x + dx + jitter * bolt_side(strike, which + (uint32_t)i), at.y + dy };
+        bolt_piece(c, at, next, wide);
+        at = next;
+    }
+    return at;
+}
+
+void gen_sky_bolt(const GenSkyShot *shot, const GenSkyBolt *bolt, uint32_t *plane, int first, int last)
+{
+    if (bolt->level <= 0) return;
+    const float off = remainderf(bolt->azimuth - heading_of(shot), 6.2831853f);
+    if (fabsf(off) > 1.4f) return;
+    const uint32_t strike = bolt->strike;
+    const int w = shot->width, h = shot->height, step = block_of(h);
+    last = last < shot->line + 1 ? last : shot->line + 1;   /* nothing under the horizon */
+    const float foot = (float)w / 2 + shot->focal * tanf(off);
+    /* the thunder's delay is the distance */
+    const float near = clamp01((float)(WEATHER_THUNDER_MAX_TICKS - weather_thunder_delay(strike)) / (float)(WEATHER_THUNDER_MAX_TICKS - WEATHER_THUNDER_MIN_TICKS));
+    const float rise = (float)h * (0.15f + 0.14f * near) * (1.0f + 0.1f * bolt_side(strike, 8)), top = (float)shot->line - rise;
+    const int ground = bolt_hash(strike, 9) % 3u != 0;   /* two in three fall to the ground, the others stop in the air */
+    const float end = ground ? (float)shot->line + 1.0f : top + rise * (0.6f + 0.15f * bolt_side(strike, 11));
+    BoltCanvas canvas = { plane, w, step, first > 0 ? first : 0, last };
+
+    const float strength = (float)bolt->level / 15.0f;
+    bolt_glow(&canvas, foot, top + 0.25f * rise, (float)w * (0.15f + 0.20f * near), 0.55f * strength);
+    if (bolt->age >= BOLT_TICKS || bolt_hash(strike, 3) % 4u == 0) return;   /* one strike in four lights the clouds alone */
+    if (ground && bolt->age >= BOLT_GROWING - 1) bolt_glow(&canvas, foot, (float)shot->line, rise * 0.35f, 0.7f * strength);
+
+    /* it grows downwards: only what the tip has reached is drawn, the branches with it */
+    const int tip = (int)(top + (end - top) * clamp01((float)(bolt->age + 1) / BOLT_GROWING)) + 1;
+    canvas.last = tip < canvas.last ? tip : canvas.last;
+
+    /* three shapes: a lone trunk, a tree of many branches, a fork of two trunks */
+    const uint32_t shape = bolt_hash(strike, 12) % 3u;
+    const int pieces = shape == 0 ? 12 + (int)(bolt_hash(strike, 13) % 5u) : 8 + (int)(bolt_hash(strike, 13) % 4u);
+    const float piece = (end - top) / (float)pieces, lean = bolt_side(strike, 14) * (shape == 0 ? 0.3f : 0.6f) * piece;
+    const float jitter = piece * (shape == 0 ? 0.7f : shape == 1 ? 1.2f : 0.9f);
     const int wide = near > 0.5f ? 2 : 1;
-    for (int i = 0; i < BOLT_PIECES; i++) bolt_piece(&canvas, line[i], line[i + 1], wide);
-    const uint32_t branches = 1u + bolt_hash(bolt->strike, 4) % 2u;
+    BoltPoint line[BOLT_PIECES + 1];
+    line[pieces] = (BoltPoint){ foot, end };   /* from the foot upwards, so it lands where it is meant to */
+    for (int i = pieces - 1; i >= 0; i--) line[i] = (BoltPoint){ line[i + 1].x - lean + bolt_side(strike, 40u + (uint32_t)i) * jitter, top + piece * (float)i };
+    const int fork = shape == 2 ? pieces / 4 + (int)(bolt_hash(strike, 15) % (uint32_t)(pieces / 4 + 1)) : pieces;
+    for (int i = 0; i < pieces; i++) bolt_piece(&canvas, line[i], line[i + 1], wide);
+    if (shape == 2) {   /* the second trunk, away from the first, down to the same height */
+        const float side = line[pieces].x > line[fork].x ? -1.0f : 1.0f;
+        bolt_run(&canvas, strike, 70, line[fork], pieces - fork, side * piece * 0.9f, piece, jitter, wide);
+    }
+    const uint32_t branches = shape == 0 ? bolt_hash(strike, 4) % 2u : shape == 1 ? 4u + bolt_hash(strike, 4) % 3u : 2u;
     for (uint32_t b = 0; b < branches; b++) {
-        BoltPoint at = line[2 + bolt_hash(bolt->strike, 5u + b) % 4u];
-        const float side = (bolt_hash(bolt->strike, 7u + b) & 1u) != 0 ? 1.0f : -1.0f;
-        for (uint32_t i = 0; i < 3; i++) {
-            const BoltPoint next = { at.x + side * piece * (0.9f + 0.4f * bolt_side(bolt->strike, 30u + b * 3u + i)), at.y + piece * 0.8f };
-            bolt_piece(&canvas, at, next, 1);
-            at = next;
-        }
+        const BoltPoint from = line[1u + bolt_hash(strike, 5u + 100u * b) % (uint32_t)(pieces - 2)];
+        const float side = (bolt_hash(strike, 7u + 100u * b) & 1u) != 0 ? 1.0f : -1.0f;
+        const int reach = shape == 1 ? 3 + (int)(bolt_hash(strike, 16u + 100u * b) % 4u) : 2 + (int)(bolt_hash(strike, 16u + 100u * b) % 3u);
+        const float spread = side * piece * (shape == 1 ? 1.5f : 0.8f);
+        const BoltPoint tail = bolt_run(&canvas, strike, 100u + 10u * b, from, reach, spread, piece * 0.6f, piece * 0.5f, 1);
+        if (shape == 1 && (bolt_hash(strike, 17u + 100u * b) & 1u) != 0) bolt_run(&canvas, strike, 200u + 10u * b, tail, 2, -spread * 0.3f, piece * 0.7f, piece * 0.4f, 1);
     }
 }
