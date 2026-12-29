@@ -322,6 +322,37 @@ void tone_lamp_tables_patch(const uint8_t rows[256])
     modern_tables_rows_only(NULL);
 }
 
+/* a node with tunnel on both sides of it (a mouth's own node is not one: its road polygons are the open road's) */
+static int inside_tunnel(uint32_t n)
+{
+    const uint32_t nodes = light_effects->nodes;
+    const uint8_t *const t = light_effects->tunnel;
+    return t != NULL && t[n] && t[(n + 1) % nodes] && t[(n + nodes - 1) % nodes];
+}
+
+/* an open lamp beside a mouth also lights the gradient's steps outside it, whose tables are over the step's tone: those too, for every tone of the open road the lamp stands by. Up to the strength of two
+ * such lamps on one polygon; more is made when asked */
+static void prime_stepped_lamp(const TrackNodeLightLamp *l, int steps)
+{
+    float top = l->rgb[0] > l->rgb[1] ? l->rgb[0] : l->rgb[1];
+    top = top > l->rgb[2] ? top : l->rgb[2];
+    if (top <= 0.0f || light_effects->tone_id == NULL || light_effects->nodes == 0) return;
+    const float mean[3] = { l->rgb[0] / top, l->rgb[1] / top, l->rgb[2] / top };
+    const uint32_t nodes = light_effects->nodes;
+    uint32_t seen = 0;   /* a bit a tone */
+    const int reach = (int)light_effects->lamp_reach_nodes + 2;   /* as far as lamps_near takes the lamp */
+    for (int d = -reach; d <= reach; d++) {
+        const uint32_t n = (l->node + nodes + (uint32_t)d) % nodes;
+        const int id = light_effects->tone_id[n];
+        if (id <= 0 || id > light_effects->tone_count || (seen >> id & 1) || light_effects->tone[id - 1].look == 1 || inside_tunnel(n)) continue;
+        seen |= 1u << id;
+        for (int b = 0; b < LAMP_BUCKETS && lamp_cache_used < LAMP_CACHE; b++) {
+            (void)lamp_add_get(mean, b, steps, 0, id);
+            if (LAMP_BUCKET[b] >= 2.0f * top) break;
+        }
+    }
+}
+
 /* at race load (light_tables_prime): the tables the first frames ask for, made now so no frame pays for them. The same builders with the same inputs as the lazy path, so the pictures are the same:
  * every tone's road, tunnel and unlit sets, and each lamp colour (as a polygon under only that lamp reads it) at every strength bucket, as many steps as `steps` */
 void tone_lamp_tables_prime(int steps)
@@ -346,6 +377,8 @@ void tone_lamp_tables_prime(int steps)
             if (l->tunnel) tunnel_done++; else open_done++;
         }
     }
+    for (int i = 0; i < light_effects->lamp_n; i++)
+        if (!light_effects->lamps[i].tunnel) prime_stepped_lamp(&light_effects->lamps[i], steps);
 }
 
 /* port (`lamp`): the heat of the lamps at the polygon being drawn's four corners (the sum of their falloffs at each corner's place in the world, 0 none; a bucket's share of 1), and the step tables of the lamps'
