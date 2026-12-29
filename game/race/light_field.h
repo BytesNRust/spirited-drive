@@ -3,6 +3,7 @@
 #ifndef TNFS_LIGHT_FIELD_H
 #define TNFS_LIGHT_FIELD_H
 
+#include "game/race/light_field_list.h"
 #include "game/race/track_node_light.h"
 
 /* The engine the next race draws with: 2 the new light, anything else the old one. Logged. */
@@ -12,6 +13,10 @@ int light_field_engine(void);
 /* The light the tunnel's colour tables are made from. Engine 2 with a light file holds a tunnel's fill and the sky coming in at its mouths in the points' light, so its tables are the whole light's (100 percent, or the
  * file's when over), one look from mouth to mouth: a copy of `light` saying so, good until the next call (its arrays are `light`'s). Otherwise `light` itself. */
 const TrackNodeLight *light_field_table_view(const TrackNodeLight *light);
+
+/* The race's fixed point lights (engine 2's; the caller keeps the list until it sets another), NULL none. */
+void light_field_set_lamps(const LightFieldList *list);
+const LightFieldList *light_field_lamps(void);
 
 uint8_t light_field_byte(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at(const TrackNodeLight *light, uint32_t node, int point);

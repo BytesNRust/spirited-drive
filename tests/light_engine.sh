@@ -18,5 +18,10 @@ frame() {   # frame <name> <port.cfg's lines> <engine the log must name> [TNFS_L
 
 frame old 'profile=restomod\n' 1
 frame new 'profile=restomod\nlight_engine=2\n' 2
+# phase 2: engine 2 makes the list of the fixed lights (CY2's tunnel lamps) for the race; engine 1 makes none
+grep -qh "light field: [1-9][0-9]* fixed lights" "$work"/user/logs/spirited-drive*.log || { echo "engine 2: no list of the fixed lights"; exit 1; }
+frame old 'profile=restomod\n' 1
+if grep -qh "light field: .* fixed lights" "$work"/user/logs/spirited-drive*.log; then echo "engine 1 makes a list of lights"; exit 1; fi
+frame new 'profile=restomod\nlight_engine=2\n' 2
 cmp "$work/old.ppm" "$work/new.ppm" || { echo "engine 2 changes the picture"; exit 1; }
 frame stock 'profile=stock\nlight_engine=2\n' 1 2
