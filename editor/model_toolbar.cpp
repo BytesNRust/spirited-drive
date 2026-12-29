@@ -66,7 +66,8 @@ int use_as_card_photo(App *a)
     const CarNightState night = night_settings_state(&a->night, 0);
     char dir[APP_PATH];
     car_project_card_dir(&a->car, dir, sizeof dir);   // the kit's own card.png (the build puts it in the piece), not build/piece's
-    const int ok = card_photo_write(g.scene, &g.orbit, &night, backdrop, dir, why, sizeof why);
+    shine_draw_set_soft(g.soft), shine_draw_set_render_scale(g.render_scale);
+    const int ok = card_photo_write(g.scene, &g.orbit, &night, backdrop, g.render_scale, dir, why, sizeof why);
     if (ok) snprintf(a->status, sizeof a->status, "card.png made from the Model's view (309 x 166)");
     else snprintf(a->status, sizeof a->status, "card photo: %s", why);
     return ok;
@@ -87,24 +88,74 @@ void central_palette_of(const App *a)
 // the View: the car on its own, over the card's backdrop at the card's proportions (what Use as card photo saves), or in Control Central's palette as the game draws the card
 void view_controls(const App *a)
 {
-    central_palette_of(a);
-    ModelView view = model_view_of(g.card_view, g.as_card);
-    for (int v = 0; v < MODEL_VIEWS; ++v) {
-        if (v > 0) ImGui::SameLine();
-        const bool unusable = v == MODEL_VIEW_GAME && !g.cpal_ok;
-        ImGui::BeginDisabled(unusable);
-        if (ImGui::RadioButton(model_view_name(static_cast<ModelView>(v)), view == v)) {
-            int card = 0, as_card = 0;
-            model_view_flags(static_cast<ModelView>(v), &card, &as_card);
-            g.card_view = card != 0, g.as_card = as_card != 0, g.dirty = true;
-        }
-        ImGui::EndDisabled();
-        if (unusable && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", g.cpal_why);
+    (void)a;
+    for (int v = MODEL_VIEW_MODEL; v <= MODEL_VIEW_CARD; ++v) {
+        if (v > MODEL_VIEW_MODEL) ImGui::SameLine();
+        if (ImGui::RadioButton(model_view_name(static_cast<ModelView>(v)), g.card_view == (v == MODEL_VIEW_CARD))) g.card_view = v == MODEL_VIEW_CARD, g.dirty = true;
     }
     ImGui::SameLine();
     help_marker("Model: the car on its own.\n"
-                "Card: the picture at the card's 309 x 166 proportions over the card's backdrop, what Use as card photo saves. The shaded corner is where Control Central writes the car's name.\n"
-                "As the game draws it: the card picture in Control Central's palette, dithered as the game does it.");
+                "Card: the picture at the card's 309 x 166 proportions over the card's backdrop, what Use as card photo saves. The shaded corner is where Control Central writes the car's name.");
+}
+
+// the card as it is made, or in Control Central's palette as the game draws it
+void palette_control()
+{
+    static const char *const PALETTES[] = { "Full colour", "Menu" };
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Palette");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(120);
+    ImGui::BeginDisabled(!g.cpal_ok);
+    if (ImGui::BeginCombo("##palette", PALETTES[g.as_card && g.cpal_ok])) {
+        for (int i = 0; i < 2; ++i) {
+            if (ImGui::Selectable(PALETTES[i], g.as_card == (i == 1))) g.as_card = i == 1, g.dirty = true;
+            ui_probe(i == 1 ? "palette_menu" : "palette_full");
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    ui_probe("model_palette");
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", g.cpal_ok ? "Menu: the card picture in Control Central's palette, dithered as the game does it." : g.cpal_why);
+}
+
+// the look (Stock, Restored, Restomod) and the Shine; only Restomod has body shine, so the others show it Off and shaded
+void look_controls()
+{
+    static const char *const LOOKS[] = { "Stock", "Restored", "Restomod" };
+    static const char *const LOOK_PROBES[] = { "look_stock", "look_restored", "look_restomod" };
+    static const char *const SHINES[] = { "Off", "Soft", "Full" };
+    static const char *const SHINE_PROBES[] = { "shine_off", "shine_soft", "shine_full" };
+    ImGui::SetNextItemWidth(ImGui::CalcTextSize("Restomod").x + ImGui::GetFrameHeight() + ImGui::GetStyle().FramePadding.x * 2.0f);
+    if (ImGui::BeginCombo("##look", LOOKS[g.look])) {
+        for (int i = 0; i < 3; ++i) {
+            if (ImGui::Selectable(LOOKS[i], g.look == i)) set_look(i);
+            ui_probe(LOOK_PROBES[i]);
+        }
+        ImGui::EndCombo();
+    }
+    ui_probe("model_look");
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("The look this picture is shown in: Restomod has the body shine and soft mask edges, Stock and Restored neither.\nOnly for this window: it never writes your options.");
+    ImGui::SameLine();
+    ImGui::TextUnformatted("Shine");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(g.look != LOOK_RESTOMOD);
+    ImGui::SetNextItemWidth(ImGui::CalcTextSize("Full").x + ImGui::GetFrameHeight() + ImGui::GetStyle().FramePadding.x * 2.0f);
+    if (ImGui::BeginCombo("##shine", SHINES[shine_level()])) {
+        for (int i = 0; i < 3; ++i) {
+            if (ImGui::Selectable(SHINES[i], g.shine == i)) g.shine = i, g.shine_asked = true;
+            ui_probe(SHINE_PROBES[i]);
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    ui_probe("model_shine");
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("The body's shine as the race draws it (the game's Body shine), where the masks say paint or shine (matte texels stay as they are).\n"
+                          "Its tones are taken from the car's own colours; in a race, from the screen's.%s",
+                          g.envmap[0] != '\0' ? "\nThe project's car_envmap.png is the sky it reflects." : "");
 }
 
 void backdrop_controls(App *a)
@@ -119,6 +170,7 @@ void backdrop_controls(App *a)
             if (ImGui::Selectable(KINDS[i], g.backdrop.kind == i)) g.backdrop.kind = i, g.back_dirty = true;
         ImGui::EndCombo();
     }
+    ui_probe("card_backdrop");
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("What the card photo stands in front of");
     float top[3] = { g.backdrop.top[0] / 255.0f, g.backdrop.top[1] / 255.0f, g.backdrop.top[2] / 255.0f };
     float bottom[3] = { g.backdrop.bottom[0] / 255.0f, g.backdrop.bottom[1] / 255.0f, g.backdrop.bottom[2] / 255.0f };
@@ -289,7 +341,7 @@ void toolbar(App *a)
     ui_probe("model_auto_rotate");
     a->model_auto_rotate = g.auto_rotate ? 1 : 0;
     ImGui::SameLine();
-    help_marker(g.shine && g.shines ? "Drag to turn, wheel to zoom; keys F, S, R, T and Home for the views.\n"
+    help_marker(shine_level() && g.shines ? "Drag to turn, wheel to zoom; keys F, S, R, T and Home for the views.\n"
                                       "Shine: its tones come from the car's own colours (a race takes them from the screen's)."
                                     : "Drag to turn, wheel to zoom; keys F, S, R, T and Home for the views.");
     pipes_toggle(a);
@@ -300,11 +352,7 @@ void toolbar(App *a)
     }
 
     row_label("Look");
-    if (ImGui::Checkbox("Shine", &g.shine)) g.shine_asked = true;
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("The body's shine as the race draws it, where the masks say paint or shine (matte texels stay as they are).\n"
-                          "Its tones are taken from the car's own colours; in a race, from the screen's.%s",
-                          g.envmap[0] != '\0' ? "\nThe project's car_envmap.png is the sky it reflects." : "");
+    look_controls();
     ImGui::SameLine();
     static const char *const WHEELS[] = { "Still", "Slow", "Fast" };
     ImGui::TextUnformatted("Wheels");
@@ -328,23 +376,9 @@ void toolbar(App *a)
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip(floating ? "Put the Model window back in the layout where it was." : "Float the Model window at nearly the size of the Studio, to see the car larger (its camera stays). Drag its edges to resize.");
     ImGui::SameLine();
-    {   // the soft mask edges of the shine: a checkbox as Shine is, right by Enlarge (the game's shine_soft setting is where it starts; this is for this window only)
-        const bool inactive = g.render_scale <= 1;   // at render scale 1 the edges are a straight cut whatever the box says
-        bool on = g.soft != 0;
-        ImGui::BeginDisabled(inactive);
-        if (ImGui::Checkbox("Soft edges", &on)) g.soft = on ? 1 : 0, g.dirty = true;
-        ImGui::EndDisabled();
-        ui_probe("model_soft");
-        ImGui::SameLine();
-        help_marker("Where the body's shine meets matte paint or glass, the border is mixed by how much of each is near (an ordered dither of the game's own two tables), not cut at the texel's edge.\n"
-                    "Only with Render scale 2 or 3: at 1 the edge is a straight cut, as the game draws it (this box is then grey).\n"
-                    "Starts as the game's shine_soft setting (Restomod '26 on, Stock and Restored off); this box is only for this window and never writes your options. Best seen enlarged.");
-    }
-    ImGui::SameLine();
     ImGui::TextUnformatted("Render scale");
     ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::CalcTextSize("3").x + ImGui::GetFrameHeight() + ImGui::GetStyle().FramePadding.x * 2.0f);
-    ImGui::BeginDisabled(g.card_view);   // the card's picture is 309 x 166 whatever
     char current[8];
     snprintf(current, sizeof current, "%d", g.render_scale);
     if (ImGui::BeginCombo("##render_scale", current)) {
@@ -355,11 +389,10 @@ void toolbar(App *a)
         }
         ImGui::EndCombo();
     }
-    ImGui::EndDisabled();
     ui_probe("model_render_scale");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
         ImGui::SetTooltip("The game's render scale (its option, 1 to 3): the car is drawn on a frame 480 lines tall at 1, 960 at 2, 1440 at 3, and shown stretched to the window, as coarse as the game's picture.\n"
-                          "It starts as your option; changing it here is for this window only. Whatever the panel's size the car is drawn on that frame and fitted to the panel: Enlarge to see its pixels.%s", g.card_view ? "\nNot in the Card views: their picture is 309 x 166." : "");
+                          "It starts as your option; changing it here is for this window only. Whatever the panel's size the car is drawn on that frame and fitted to the panel: Enlarge to see its pixels.\nIn the Card view it is how finely the 309 x 166 picture is made before it is brought to that size.");
 
     row_label("View");
     view_controls(a);
@@ -370,16 +403,14 @@ void toolbar(App *a)
         wheels_row(a);
     }
 
-    row_label("Card");   // the backdrop and the card photo are the card's: with the View on the Model they are there, greyed, and say why
-    const bool model_only = !g.card_view;
-    ImGui::BeginDisabled(model_only);
-    backdrop_controls(a);
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    card_photo_button(a, model_only);
-    if (model_only) {
+    if (g.card_view) {   // the backdrop, the menu's palette and the card photo are the card's
+        central_palette_of(a);
+        row_label("Card");
+        backdrop_controls(a);
         ImGui::SameLine();
-        help_marker("Pick View: Card to see the backdrop and to make the card photo.");
+        palette_control();
+        ImGui::SameLine();
+        card_photo_button(a, false);
     }
 }
 

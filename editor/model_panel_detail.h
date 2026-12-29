@@ -38,6 +38,7 @@ extern "C" int shine_draw_get_render_scale(void);   // core/raster/shine_draw.h,
 
 namespace model_panel_detail {
 
+enum { LOOK_STOCK, LOOK_RESTORED, LOOK_RESTOMOD };
 enum { MAX_W = 3072,  /* the Model picture's width at most (a very wide panel gets the same shape made smaller; the software renderer used by the headless tests draws a texture wider than 2048 wrong on screen, the buffer is right) */ FIT_SIDE = 240, FRAME_PERCENT = 80, AUTO_DEG_PER_SECOND = 24, GAME_TICKS_PER_SECOND = 30 /* the race calls its wheels 30 times a second (game/race/race_sim.h; the Studio links only the core) */ };
 
 struct Model {
@@ -74,8 +75,9 @@ struct Model {
     ImGuiDir split_dir = ImGuiDir_Up; // the side of that node the window was on
     float split_ratio = 0.4f;     // and its share of it
     int render_scale = 0;         // the game's render_scale for this window (1..3): 0 until the player's own is read; changing it never writes their options (model_view_render_size)
-    int soft = -1;                // the shine's soft mask edges: -1 until the player's own choice is read (shine_soft), then 0 or 1
-    bool shine = true;            // the body shine, on: we check the shine and matte masks with it
+    int look = LOOK_RESTOMOD;     // the look this preview is shown in (Stock, Restored, Restomod): soft mask edges and body shine are Restomod's; it never writes the player's options
+    int soft = 1;                 // the shine's soft mask edges, set by the look (--soft overrides it)
+    int shine = 2;                // Shine Off 0, Soft 1, Full 2: on by default, we check the shine and matte masks with it
     bool shines = false;          // the car has texels the shine reaches
     bool shine_asked = false;     // the box (or the command line) changed it: set when the window is next drawn
     char envmap[APP_PATH] = "";   // the kit's own car_envmap.png, when it has one
@@ -92,6 +94,7 @@ struct Model {
     int key_phase = -1;
     SDL_Texture *tex = nullptr;
     int tw = 0, th = 0;
+    int tk = 1;   // the picture averaged by tk x tk blocks into the texture (model_view_average): 1 as it is
     uint8_t *rgba = nullptr;
     size_t capacity = 0;
 };
@@ -108,6 +111,10 @@ inline Model g;   // the one Model window
 // in model_panel.cpp, used by the controls
 const uint8_t *backdrop_pixels();
 void source_of(App *a, const uint8_t *rgb, Source *s);
+int shine_level();   // the Shine in force: the choice, Off on a look with no body shine
+void set_look(int look);
+void look_controls();
+void palette_control();
 void set_shine(App *a, const uint8_t *rgb);
 
 // in model_toolbar.cpp, used by the window

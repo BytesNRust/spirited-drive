@@ -336,6 +336,14 @@ static void test_the_body_shine(void)
     CHECK(shine.hash != plain.hash);           /* the paint takes the envmap's light */
     CHECK_EQ_INT(neutral.hash, plain.hash);    /* the kit's own image is the one used: all neutral, no change */
     CHECK(lifted.light > plain.light);         /* all sky: lifted toward white */
+    /* Shine Soft (the game's Body shine Soft): the paint moves part of the way, between Off and Full */
+    CHECK(model_scene_shine(m, 1, &in, bright));
+    model_scene_paint_shine(m, 0);
+    const Picture soft = picture(m, &o, &s, NULL);
+    CHECK(soft.light > plain.light && soft.light < lifted.light);
+    model_scene_paint_shine(m, 1);
+    CHECK_EQ_INT(picture(m, &o, &s, NULL).hash, lifted.hash);
+    CHECK_EQ_INT(model_scene_shine(m, 0, &in, NULL), 0);
     CHECK_EQ_INT(off_again.hash, plain.hash);
     s.night = 1, s.lit = 1, s.light[0] = s.light[1] = s.light[2] = 0.4f;
     CHECK(model_scene_shine(m, 0, &in, NULL) == 0);
@@ -851,7 +859,13 @@ static void test_the_card_photo(void)
     static uint8_t backdrop[CARD_PHOTO_W * CARD_PHOTO_H * 4];
     CHECK(card_backdrop_fill(&plain, CARD_PHOTO_W, CARD_PHOTO_H, backdrop, why, sizeof why));
     const uint8_t *back = plain.top;
-    CHECK(card_photo_write(m, &o, NULL, backdrop, dir, why, sizeof why));
+    /* the render scale supersamples the card: the same size, the edges mixed with the backdrop */
+    static uint8_t one[CARD_PHOTO_W * CARD_PHOTO_H * 4], three[CARD_PHOTO_W * CARD_PHOTO_H * 4];
+    CHECK(card_photo_render(m, &o, NULL, backdrop, 1, one));
+    CHECK(card_photo_render(m, &o, NULL, backdrop, 3, three));
+    CHECK(memcmp(one, three, sizeof one) != 0);
+    CHECK(three[0] == back[0] && three[3] == 255);
+    CHECK(card_photo_write(m, &o, NULL, backdrop, 1, dir, why, sizeof why));
     CHECK(card_photo_exists(dir));
     FILE *f = fopen(card, "rb");
     CHECK(f != NULL);
@@ -878,8 +892,8 @@ static void test_the_card_photo(void)
     CHECK(access(tmp, F_OK) != 0);   /* staged, then renamed */
     char nowhere[500];
     snprintf(nowhere, sizeof nowhere, "%s/no-such-folder", base);
-    CHECK(!card_photo_write(m, &o, NULL, backdrop, nowhere, why, sizeof why) && why[0] != '\0');
-    CHECK(!card_photo_write(NULL, &o, NULL, backdrop, dir, why, sizeof why));
+    CHECK(!card_photo_write(m, &o, NULL, backdrop, 1, nowhere, why, sizeof why) && why[0] != '\0');
+    CHECK(!card_photo_write(NULL, &o, NULL, backdrop, 1, dir, why, sizeof why));
     model_scene_close(m);
 }
 

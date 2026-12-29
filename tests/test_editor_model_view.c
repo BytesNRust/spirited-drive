@@ -115,6 +115,25 @@ static void test_colour_drag(void)
     CHECK(model_colour_rebuild_due(5000, 0));
 }
 
+/* a frame larger than the panel is averaged down by whole blocks: the render scale's finer pixels show, instead of being thrown away */
+static void test_average(void)
+{
+    CHECK_EQ_INT(model_view_average_factor(2346, 782), 3);
+    CHECK_EQ_INT(model_view_average_factor(1565, 782), 2);
+    CHECK_EQ_INT(model_view_average_factor(1500, 782), 1);   /* under twice the panel: left to the screen's own filter */
+    CHECK_EQ_INT(model_view_average_factor(400, 782), 1);
+    CHECK_EQ_INT(model_view_average_factor(400, 0), 1);
+    /* 2 x 2 blocks of a 5 x 2 picture: the odd column is left out; a transparent texel gives no colour, only less alpha */
+    const uint8_t src[40] = {
+        10, 0, 0, 255,   30, 0, 0, 255,   0, 0, 0, 0,     0, 200, 0, 255,   9, 9, 9, 255,
+        20, 0, 0, 255,   40, 0, 0, 255,   0, 0, 0, 0,     0, 100, 0, 255,   9, 9, 9, 255,
+    };
+    uint8_t dst[8] = { 0 };
+    model_view_average(src, 5, 2, 2, dst);
+    CHECK(dst[0] == 25 && dst[1] == 0 && dst[2] == 0 && dst[3] == 255);
+    CHECK(dst[4] == 0 && dst[5] == 150 && dst[6] == 0 && dst[7] == 128);
+}
+
 int main(void)
 {
     test_colour_drag();
@@ -122,5 +141,6 @@ int main(void)
     test_paint_caption();
     test_render_size();
     test_fit();
+    test_average();
     return TEST_REPORT();
 }

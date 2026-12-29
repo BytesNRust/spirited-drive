@@ -311,9 +311,14 @@ void ui_model_soft(int on)
     model_panel_soft(on != 0);
 }
 
-void ui_model_shine(int on)
+void ui_model_look_state(int *look, int *shine)
 {
-    model_panel_shine(on != 0);
+    model_panel_look_state(look, shine);
+}
+
+void ui_model_shine(int level)
+{
+    model_panel_shine(level);
 }
 
 void ui_window_default(int w, int h)

@@ -37,6 +37,28 @@ int model_view_frame_size(int scale, int area_w, int area_h, int max_w, int *w, 
     return 1;
 }
 
+int model_view_average_factor(int w, int panel_w)
+{
+    return panel_w > 0 && w / panel_w > 1 ? w / panel_w : 1;
+}
+
+void model_view_average(const uint8_t *src, int w, int h, int k, uint8_t *dst)
+{
+    for (int y = 0; y < h / k; y++)
+        for (int x = 0; x < w / k; x++, dst += 4) {
+            unsigned sum[3] = { 0 }, alpha = 0;
+            for (int j = 0; j < k; j++) {
+                const uint8_t *p = src + 4 * ((size_t)(y * k + j) * (size_t)w + (size_t)(x * k));
+                for (int i = 0; i < k; i++, p += 4) {
+                    for (int c = 0; c < 3; c++) sum[c] += (unsigned)p[c] * p[3];
+                    alpha += p[3];
+                }
+            }
+            for (int c = 0; c < 3; c++) dst[c] = alpha != 0 ? (uint8_t)((sum[c] + alpha / 2) / alpha) : 0;
+            dst[3] = (uint8_t)((alpha + (unsigned)(k * k) / 2) / (unsigned)(k * k));
+        }
+}
+
 void model_view_centre_shift(int w, int h, const int box[4], int *sx, int *sy)
 {
     *sx = *sy = 0;

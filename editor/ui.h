@@ -70,7 +70,8 @@ void ui_model_orbit(double yaw, double pitch, int dist);
 void ui_model_big(int on);
 void ui_model_render_scale(int scale);
 void ui_model_soft(int on);
-void ui_model_shine(int on);
+void ui_model_shine(int level);
+void ui_model_look_state(int *look, int *shine);
 
 /* 1 when a menu or a popup is open: Escape then closes it and is not the window's own. */
 int ui_popup_open(void);

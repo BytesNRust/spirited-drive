@@ -1,6 +1,6 @@
 #!/bin/sh
-# The Model window's controls clicked as a person does (ui_probe names the widgets, the steps ui-click send the mouse): Enlarge floats it and Dock back puts it where it was, the camera kept; the Soft edges
-# switch is on screen and toggles; at render scale 1 the switch is grey (a click changes nothing) and at the player's own scale it works. Needs the player's game files (original/): skipped (exit 77) without them.
+# The Model window's controls clicked as a person does (ui_probe names the widgets, the steps ui-click send the mouse): Enlarge floats it and Dock back puts it where it was, the camera kept; the Look selector
+# (soft edges and Shine are Restomod's), the Shine and Render scale combos; the Card row, only in the Card view. Needs the player's game files (original/): skipped (exit 77) without them.
 # usage: editor_model_flow.sh EDITOR REPO [PART]
 # PART a..d runs one quarter of the flows, all runs the four: ctest runs a..d side by side (the whole took six minutes alone in a sanitizer build). Each part has its own scratch folder and makes its own kit.
 . "$(dirname "$0")/editor_headless_common.sh"
@@ -33,19 +33,25 @@ echo "$out" | grep -q "^psd: settled" || fail "the new car's Convert PSD did not
 cams=$(echo "$out" | grep '^camera: ')
 [ "$(echo "$cams" | sed -n 1p)" = "$(echo "$cams" | sed -n 2p)" ] || fail "the camera changed through Enlarge and Dock back: $cams"
 
-# the Soft edges switch is on screen, starts as the player's setting (Restomod's on) and toggles; the Render scale combo is on screen
-out=$(run u2 --frames 4 "$kit" --steps psd-wait:3,camera:3,ui-click:model_soft,psd-wait:3,camera:3,ui-click:model_soft,psd-wait:3,camera:3 2>&1) || fail "soft flow: $out"
-echo "$out" | grep -q 'no such widget' && fail "the Soft edges switch was not on screen: $out"
-[ "$(state 1 | cut -d' ' -f6-9)" = "scale 2 soft 1" ] || fail "the Model did not start at the player's render scale 2 with Soft edges on: $(state 1)"
-[ "$(state 2 | cut -d' ' -f8-9)" = "soft 0" ] || fail "the switch did not turn Soft edges off: $(state 2)"
-[ "$(state 3 | cut -d' ' -f8-9)" = "soft 1" ] || fail "the switch did not turn Soft edges on again: $(state 3)"
+# the Look selector is on screen and starts on Restomod (soft edges on, Shine at Full); Stock turns both off and shades Shine (a click on it opens nothing); back to Restomod gives Shine back as it was. The Render scale combo is on screen
+look() { echo "$1" | awk '{print $(NF-2), $NF}'; }   # soft edges' and shine's fields are at the end of the state line: "look L shine S"
+out=$(run u2 --frames 4 "$kit" --steps psd-wait:3,camera:3,ui-click:model_look,psd-wait:3,ui-click:look_stock,psd-wait:3,camera:3,ui-click:model_shine,psd-wait:3,ui-absent:shine_full,ui-click:model_look,psd-wait:3,ui-click:look_restomod,psd-wait:3,camera:3 2>&1) || fail "look flow: $out"
+echo "$out" | grep -q 'no such widget' && fail "a look widget was not on screen: $out"
+[ "$(state 1 | cut -d' ' -f6-9)" = "scale 2 soft 1" ] || fail "the Model did not start at the player's render scale 2 with soft edges on: $(state 1)"
+[ "$(state 1 | sed 's/.* look /look /')" = "look 2 shine 2" ] || fail "the Model did not start as Restomod with Shine Full: $(state 1)"
+[ "$(state 2 | cut -d' ' -f8-9)" = "soft 0" ] || fail "Stock did not turn the soft edges off: $(state 2)"
+[ "$(state 2 | sed 's/.* look /look /')" = "look 0 shine 0" ] || fail "Stock did not put Shine at Off: $(state 2)"
+[ "$(state 3 | sed 's/.* look /look /')" = "look 2 shine 2" ] || fail "Restomod did not give Shine back: $(state 3)"
+out=$(run u2 --frames 4 "$kit" --steps psd-wait:3,ui-click:model_shine,psd-wait:3,ui-click:shine_soft,psd-wait:3,camera:3 2>&1) || fail "shine combo: $out"
+[ "$(state 1 | sed 's/.* look /look /')" = "look 2 shine 1" ] || fail "Shine Soft was not taken: $(state 1)"
 out=$(run u2 --frames 4 "$kit" --steps psd-wait:3,ui-click:model_render_scale,psd-wait:3 2>&1) || fail "render scale combo: $out"
 echo "$out" | grep -q 'no such widget' && fail "the Render scale combo was not on screen: $out"
 
-# render scale 1: the switch is grey, a click changes nothing
-out=$(run u3 --render-scale 1 --frames 4 "$kit" --steps psd-wait:3,camera:3,ui-click:model_soft,psd-wait:3,camera:3 2>&1) || fail "scale 1 flow: $out"
+# the Card row is the Card view's alone, with the menu's palette as a control of it
+out=$(run u3 --frames 4 "$kit" --steps psd-wait:3,ui-absent:model_palette,ui-absent:card_backdrop,card-view:1,0,psd-wait:3,ui-click:model_palette,psd-wait:3,ui-click:palette_menu,psd-wait:3 2>&1) || fail "card row: $out"
+echo "$out" | grep -q 'no such widget' && fail "a card control was not on screen in the Card view: $out"
+out=$(run u3 --render-scale 1 --frames 4 "$kit" --steps psd-wait:3,camera:3 2>&1) || fail "scale 1: $out"
 [ "$(state 1 | cut -d' ' -f6-9)" = "scale 1 soft 1" ] || fail "--render-scale 1 did not set the scale: $(state 1)"
-[ "$(state 2 | cut -d' ' -f8-9)" = "soft 1" ] || fail "a click on the grey switch changed it: $(state 2)"
 
 # the player's own render scale: restomod.cfg's
 mkdir -p "$work/u4"
@@ -58,13 +64,14 @@ fi
 if runs b; then
 # the picture is as high as the game's frame at the render scale (480 times it) and as wide as the panel's shape says (read from the buffer, not the screen's copy: the software renderer cannot show it), and the soft edges are in it
 # from scale 2 and not at 1
+# the distance is given: a user's first run fits the car while the layout settles, so two pictures would differ by that alone
 for sc in 1 2; do
     for sw in on off; do
-        out=$(run u5 --render-scale $sc --soft $sw --shine on --paint 1 --frames 4 "$kit" --steps psd-wait:3 --model-shot "$work/pic_${sc}_$sw.png" 2>&1) || fail "model shot scale $sc soft $sw: $out"
+        out=$(run u5 --render-scale $sc --soft $sw --shine on --orbit 215,18,470 --paint 1 --frames 4 "$kit" --steps psd-wait:3 --model-shot "$work/pic_${sc}_$sw.png" 2>&1) || fail "model shot scale $sc soft $sw: $out"
     done
 done
 [ "$(high "$out")" -gt 480 ] 2>/dev/null || fail "the scale 2 picture is not higher than the scale 1 frame's 480, with a car in it: $out"
-out1=$(run u5 --render-scale 1 --soft on --shine on --paint 1 --frames 4 "$kit" --steps psd-wait:3 --model-shot "$work/pic_1_on2.png" 2>&1)
+out1=$(run u5 --render-scale 1 --soft on --shine on --orbit 215,18,470 --paint 1 --frames 4 "$kit" --steps psd-wait:3 --model-shot "$work/pic_1_on2.png" 2>&1)
 echo "$out1" | grep -q '^model picture: [0-9]* x [0-9]*, [1-9][0-9]* drawn$' || fail "the scale 1 picture has no car in it: $out1"
 [ "$(high "$out1")" -lt "$(high "$out")" ] 2>/dev/null || fail "the scale 1 picture is not smaller than the scale 2 one: $(high "$out1") and $(high "$out")"
 cmp -s "$work/pic_1_on.png" "$work/pic_1_off.png" || fail "at render scale 1 the soft edges changed the picture"
@@ -88,7 +95,7 @@ out=$(run u7 --frames 4 "$kit" --steps psd-wait:3,ui-click:model_enlarge,psd-wai
 [ "$(state 2 | cut -d' ' -f2-5)" = "big 0 docked 1" ] || fail "Reset layout left the Model enlarged or floating: $(state 2)"
 [ "$(state 3 | cut -d' ' -f2-5)" = "big 1 docked 0" ] || fail "Enlarge did not work after Reset layout: $(state 3)"
 
-# the soft edges and render scale are the process's (the Preview, the card photos and the captures read them): the Model's own choices (scale 1, Soft edges off, a hand moving the camera) leave them as they were
+# the soft edges and render scale are the process's (the Preview, the card photos and the captures read them): the Model's own choices (scale 1, soft edges off, a hand moving the camera) leave them as they were
 out=$(run u8 --render-scale 1 --soft off --frames 4 "$kit" --steps psd-wait:3,camera:1,psd-wait:3,camera:3 2>&1) || fail "studio state: $out"
 [ "$(state 1 | cut -d" " -f6-14)" = "scale 1 soft 0 studio scale 2 soft 1" ] || fail "the Model's own scale or Soft edges reached the rest of the Studio: $(state 1)"
 

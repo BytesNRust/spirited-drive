@@ -262,10 +262,12 @@ int steps_at_once(App *a, const char *name, const double *arg)
         int yaw, pitch, dist;
         if (arg[0] == 1) return ui_camera_nudge(), 1;
         if (arg[0] == 2) return 2;   /* by_frames */
-        if (arg[0] == 3) {   /* camera:3 the Model window's state: floating enlarged or not, docked or not, its render scale, its Soft edges switch */
+        if (arg[0] == 3) {   /* camera:3 the Model window's state: floating enlarged or not, docked or not, its render scale, its soft edges, look and Shine */
             int big, docked, scale, soft;
             ui_model_state(&big, &docked, &scale, &soft);
-            return fprintf(stdout, "model: big %d docked %d scale %d soft %d studio scale %d soft %d\n", big, docked, scale, soft, shine_draw_get_render_scale(), shine_draw_get_soft()), 1;   /* the last two are the process's own, which the Model must leave as the Preview has them */
+            int look, shine;
+            ui_model_look_state(&look, &shine);
+            return fprintf(stdout, "model: big %d docked %d scale %d soft %d studio scale %d soft %d look %d shine %d\n", big, docked, scale, soft, shine_draw_get_render_scale(), shine_draw_get_soft(), look, shine), 1;   /* the last two are the process's own, which the Model must leave as the Preview has them */
         }
         if (arg[0] == 4) return fprintf(stdout, "model rebuilds: %d\n", ui_model_rebuilds()), 1;   /* camera:4 the scenes made again for a colour changed */
         ui_camera(&yaw, &pitch, &dist);

@@ -12,13 +12,13 @@ enum { CARD_PHOTO_W = 309, CARD_PHOTO_H = 166 };   /* CAR_PIECE_CARD_W / H (form
 
 /* The card picture itself: the scene as `o` sees it (in the light `night` says, NULL: day) at 309 x 166 over `backdrop` (309 x 166 RGBA, opaque: card_backdrop_fill),
  * into `rgba` (309 x 166, all opaque). 1, or 0 when the car cannot be drawn at that size. */
-int card_photo_render(ModelScene *scene, const Orbit *o, const CarNightState *night, const uint8_t *backdrop, uint8_t *rgba);
+int card_photo_render(ModelScene *scene, const Orbit *o, const CarNightState *night, const uint8_t *backdrop, int scale, uint8_t *rgba);
 
 /* 1 when <piece>/card.png is there (a file): the panel asks before it is replaced */
 int card_photo_exists(const char *piece);
 
 /* The scene as `o` sees it (in the light `night` says, NULL: day) over `backdrop` (309 x 166 RGBA), written to <piece>/card.png: staged as card.png.tmp and renamed, so the
  * card is the old one or the new one, never half. 1, or 0 with `why` (English, for the person; nothing is left behind). */
-int card_photo_write(ModelScene *scene, const Orbit *o, const CarNightState *night, const uint8_t *backdrop, const char *piece, char *why, size_t why_cap);
+int card_photo_write(ModelScene *scene, const Orbit *o, const CarNightState *night, const uint8_t *backdrop, int scale, const char *piece, char *why, size_t why_cap);
 
 #endif

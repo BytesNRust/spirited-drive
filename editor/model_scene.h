@@ -55,6 +55,8 @@ int model_scene_lamp_pixels(const ModelScene *m);
  * (raster/car_tones.h), and the textures are drawn with their near colours merged to make room. The masks' draft is read the first time it is on, from `in` (the one the
  * scene was opened with): a car looked at with the shine off never reads it. Returns 1 when the car shines (a painted scene whose masks mark body texels). */
 int model_scene_shine(ModelScene *m, int on, const PreviewIn *in, const char *envmap);
+/* The game's Body shine (port_extras.h paint_shine) while the shine is on: `full` 1 Full (the default), 0 Soft (the paint and glass move half the way from neutral). */
+void model_scene_paint_shine(ModelScene *m, int full);
 /* the high bank's textures the shine knows (a class map each), 0 for none (or none drafted yet) */
 int model_scene_shine_textures(const ModelScene *m);
 
