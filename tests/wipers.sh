@@ -24,11 +24,15 @@ shot() {   # the setting's value ("" = unset), the weather, the name
     local rc=$?
     [ -s "$WORK/$3.ppm" ] || { echo "FAIL: no frame for '$1' in $2"; gate_note wipers "no frame $3" "$rc" "$WORK/$3.log"; exit 1; }
 }
-fail() {   # the check's words, then the two frames it compared
+fail() {   # the check's words, then the two frames it compared (or none)
     echo "FAIL: $1"
-    echo "GATE-LOG: wipers: $1, $2 and $3 differ in $(cmp -l "$WORK/$2.ppm" "$WORK/$3.ppm" | wc -l | tr -d ' ') bytes"
-    gate_note wipers "$2" 0 "$WORK/$2.log"
-    gate_note wipers "$3" 0 "$WORK/$3.log"
+    if [ $# -ge 3 ]; then
+        echo "GATE-LOG: wipers: $1, $2 and $3 differ in $(cmp -l "$WORK/$2.ppm" "$WORK/$3.ppm" | wc -l | tr -d ' ') bytes"
+        gate_note wipers "$2" 0 "$WORK/$2.log"
+        gate_note wipers "$3" 0 "$WORK/$3.log"
+    else
+        echo "GATE-LOG: wipers: $1"
+    fi
     exit 1
 }
 
@@ -60,13 +64,13 @@ own_drawings() {   # the user folder that gets them
 }
 own_drawings "$UW"
 shot 1 rain rain_drawn; shot 1 clear dry_drawn; shot 0 clear dry_drawn_off
-cmp -s "$WORK/rain_on.ppm" "$WORK/rain_drawn.ppm" && fail "the car's own wiper drawings change nothing in rain"
-cmp -s "$WORK/dry_off.ppm" "$WORK/dry_drawn.ppm" && fail "the car's own wiper drawings are not parked on the screen in the dry"
-cmp -s "$WORK/dry_off.ppm" "$WORK/dry_drawn_off.ppm" || fail "the setting at 0 changes the frame in the dry, drawings or not"
+cmp -s "$WORK/rain_on.ppm" "$WORK/rain_drawn.ppm" && fail "the car's own wiper drawings change nothing in rain" rain_on rain_drawn
+cmp -s "$WORK/dry_off.ppm" "$WORK/dry_drawn.ppm" && fail "the car's own wiper drawings are not parked on the screen in the dry" dry_off dry_drawn
+cmp -s "$WORK/dry_off.ppm" "$WORK/dry_drawn_off.ppm" || fail "the setting at 0 changes the frame in the dry, drawings or not" dry_off dry_drawn_off
 own_drawings "$WORK/user_narrow"
 UW=$WORK/user_narrow
 shot 0 clear n_dry_off; shot 1 clear n_dry_drawn
-cmp -s "$WORK/n_dry_off.ppm" "$WORK/n_dry_drawn.ppm" && fail "640x480: the drawings are not parked on the screen in the dry"
+cmp -s "$WORK/n_dry_off.ppm" "$WORK/n_dry_drawn.ppm" && fail "640x480: the drawings are not parked on the screen in the dry" n_dry_off n_dry_drawn
 # the same drawings shipped by a mod (BYTES-482 step 2): as the player's folder, with none there
 mkdir -p "$WORK/user_mod"
 cp "$WORK/user/port.cfg" "$WORK/user_mod/port.cfg"
@@ -75,6 +79,6 @@ mkdir -p "$WORK/wipe/dash_wide" && mv "$WORK/mod.ini" "$WORK/wipe/"
 own_drawings "$WORK/wipe"
 UW=$WORK/user_mod; MODS=$WORK/wipe
 shot 1 clear mod_dry
-cmp -s "$WORK/dry_drawn.ppm" "$WORK/mod_dry.ppm" || fail "a mod's drawings are not drawn as the player's own are"
+cmp -s "$WORK/dry_drawn.ppm" "$WORK/mod_dry.ppm" || fail "a mod's drawings are not drawn as the player's own are" dry_drawn mod_dry
 grep -q 'wipers:\|left out' "$WORK/mod_dry.log" && { grep 'wipers:\|left out' "$WORK/mod_dry.log"; fail "the mod's files are refused"; }
 echo PASS
