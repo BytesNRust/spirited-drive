@@ -99,6 +99,17 @@ sent() { echo "$1" | sed -n 's/.* lights=\([0-9]*\) .*/\1/p'; }
 [ "$(sent "$first")" = 1 ] || fail "the working light was not sent at the start: $first"
 [ "$(sent "$edited")" = 2 ] || fail "an edit of the light was not sent: $edited"
 
+# an edit of the road goes to the running view at once: no Show changes, no restart (the frames go on counting)
+run "$ws/tracks/my-copy" --steps "$look,ui-click:step_Edges and scenery,patience:5,ui-click:kit_road_edges,patience:5,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:kit_road_to,ui-text:20,key:Return,ui-click:kit_road_left_wall,ui-text:9.5,key:Return,patience:5,ui-focus:Live view,patience:10,live-wait,patience:10,live-wait,live-print,undo,patience:10,live-wait,patience:10,live-wait,live-print,ui-click:live_stop,patience:5" ||
+    fail "A road edit: $(tail -5 "$work/log")"
+sed -n 's/^live: //p' "$work/log" >"$work/live"
+{ read -r first; read -r walled; read -r undone; } <"$work/live"
+sent() { echo "$1" | sed -n 's/.* sent=\([0-9]*\) .*/\1/p'; }
+case $walled in "running picture=1 "*) ;; *) fail "after a wall: $walled" ;; esac
+[ "$(sent "$walled")" -gt "$(sent "$first")" ] || fail "the edited road was not sent: $first -> $walled"
+[ "$(sent "$undone")" -gt "$(sent "$walled")" ] || fail "Undo's road was not sent: $walled -> $undone"
+[ "${walled##* frames=}" -gt "${first##* frames=}" ] || fail "the game started again for the edit: $first -> $walled"
+
 mkdir "$work/disc"
 "$import" --make "$work/disc" "$repo" >"$work/dir" 2>"$work/log" || fail "import: $(cat "$work/log")"
 run "$(tr -d '\r' <"$work/dir")" --steps "$look,ui-wheel:live_picture,1,live-wait,patience:10,live-wait,live-print,ui-rspan:live_picture,0.3,0.6,live-wait,patience:20,live-wait,live-print,ui-click:live_stop" || fail "Live view of an import: $(tail -5 "$work/log")"

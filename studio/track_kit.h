@@ -19,6 +19,10 @@
 int track_kit_build_dir(const char *kit, ExchangeError *err);
 
 /* The TRI the build makes of stage `stage`'s road tables, for the caller to free. 0 with `err` filled. */
+/* The road the build makes of stage `stage`: track_kit_road's with the stage's reshape, cut, repeat and redraw lists applied (what the game drives), and
+ * without the art or the package. 1 with `*tri` (the caller frees it), 0 with `err`. */
+int track_kit_road_built(const char *kit, int stage, uint8_t **tri, size_t *size, ExchangeError *err);
+
 int track_kit_road(const char *kit, int stage, uint8_t **tri, size_t *size, ExchangeError *err);
 
 /* argv[0] is "track", argv[1] "kit" or "build". 0 with `err` filled on failure. */
