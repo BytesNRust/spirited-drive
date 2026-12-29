@@ -6,6 +6,7 @@
 #include "app_wide_dash.h"
 #include "car_new_kit.h"
 #include "formats/psd_write.h"
+#include "studio/car_kit.h"
 #include "test.h"
 
 #include <dirent.h>
@@ -135,6 +136,31 @@ static void writers_wait(App *a, const char *psd, double *now)
     }
 }
 
+/* a skin (BYTES-683): made with the car's PSDs, its PNGs made again when one of them is saved, its mask its own */
+static void skin_follows_its_psd(App *a, double *now)
+{
+    ExchangeError err = { { 0 } };
+    CHECK(car_kit_skin_new(a->car.root, "night", &err));
+    char psd[1300], png[1300], car_png[1300], mask[1300], car_mask[1300];
+    CHECK(find("art-source/skins/night/near", "_frnt.psd", psd, sizeof psd));
+    CHECK(find("art-generated/skins/night", "rnt.png", png, sizeof png));
+    CHECK(find("art-generated/model/near/bank", "_frnt.png", car_png, sizeof car_png));
+    CHECK(find("art-generated/car_masks", "rnt_mask.png", car_mask, sizeof car_mask));
+    CHECK(find("art-generated/skins/night", "rnt_mask.png", mask, sizeof mask));
+    CHECK(hash(mask) == hash(car_mask));
+    frames(a, now);
+    const unsigned long long was = hash(png), car_was = hash(car_png), car_mask_was = hash(car_mask);
+
+    a->status[0] = '\0';
+    CHECK(paint(psd, 60));   /* one layer "texture": no mask on this texture any more */
+    frames(a, now);
+    CHECK(hash(png) != 0 && hash(png) != was);
+    CHECK(strstr(a->status, "PSD") != NULL);
+    CHECK(hash(mask) != car_mask_was);
+    CHECK(find("art-generated/skins/night", "_mask.png", mask, sizeof mask));   /* with none at all the game would use the car's */
+    CHECK(hash(car_png) == car_was && hash(car_mask) == car_mask_was);
+}
+
 int main(void)
 {
     snprintf(root, sizeof root, "%s/kit_textures_XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
@@ -164,6 +190,11 @@ int main(void)
         CHECK(strcmp(app_mask_state(a, i), "in sync") == 0);
     }
     CHECK(listed);
+    static uint8_t made[1 << 20];   /* the PSD as the kit was made, with its mask */
+    FILE *first = fopen(psd, "rb");
+    const size_t made_len = first != NULL ? fread(made, 1, sizeof made, first) : 0;
+    if (first != NULL) fclose(first);
+    CHECK(made_len > 26 && made_len < sizeof made);
     double now = 0;
     frames(a, &now);
     const unsigned long long was = hash(png);
@@ -191,6 +222,9 @@ int main(void)
     frames(a, &now);
     mask_view_stays(a, psd, &now);
     writers_wait(a, psd, &now);
+    CHECK(save(psd, made, made_len, 45));   /* the car's mask back */
+    frames(a, &now);
+    skin_follows_its_psd(a, &now);
 
     app_kit_textures_stop(a);
     app_free(a);

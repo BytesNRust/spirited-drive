@@ -10,6 +10,7 @@
 #include "formats/png.h"
 #include "formats/shpi_exchange.h"
 #include "studio/car_import.h"
+#include "studio/car_skins.h"
 #include "studio/fsio.h"
 #include "studio/mod_pack.h"
 
@@ -161,8 +162,6 @@ static int piece_extras(const char *piece, const ModInfo *info, FileSet *out, Ex
     ok = ok && add_file(piece, CAR_PIECE_ENGINE_WAV, out, CAR_PIECE_ENGINE_WAV, 0, err) &&   /* port (piece 2): its own engine, at the kit's top */
          add_file(piece, CAR_PIECE_ENGINE_OFF_WAV, out, CAR_PIECE_ENGINE_OFF_WAV, 0, err) &&
          add_file(piece, CAR_PIECE_SHIFT_WAV, out, CAR_PIECE_SHIFT_WAV, 0, err);   /* and its gear click */
-    snprintf(prefix, sizeof prefix, "%s/", car_kit_path(CAR_KIT_SKINS));
-    ok = ok && add_tree(piece, "skins", out, prefix, err);
     const char *readme = car_kit_readme();
     return ok && fileset_add(out, car_kit_path(CAR_KIT_README), (const uint8_t *)readme, strlen(readme));
 }
@@ -184,6 +183,11 @@ static int textures_into(const char *piece, const ModInfo *info, const CarKitFla
              fileset_move_prefixed(out, &textures, prefix);
         fileset_free(&textures);
     }
+    FileSet skins, psds;
+    fileset_init(&skins), fileset_init(&psds);
+    snprintf(prefix, sizeof prefix, "%s/", car_kit_path(CAR_KIT_SRC_SKINS));
+    ok = ok && add_tree(piece, "skins", &skins, "", err) && car_skins_psds(&skins, flat->bank, &masks, &psds, err) && fileset_move_prefixed(out, &psds, prefix);
+    fileset_free(&skins), fileset_free(&psds);
     fileset_free(&masks);
     return ok;
 }
@@ -204,6 +208,9 @@ static int make_kit(const char *piece, const char *kit, ExchangeError *err)
     ok = ok && textures_into(piece, &info, &flat, &out, err);   /* before flat_into takes the banks away */
     if (ok && !flat_into(&flat, &out)) exchange_fail(err, "cannot lay the model out"), ok = 0;
     ok = ok && piece_extras(piece, &info, &out, err) && fsio_write_tree(kit, &out, 0, err);
+    char skins[PATH_MAX];
+    joined(skins, sizeof skins, kit, car_kit_path(CAR_KIT_SRC_SKINS));
+    if (ok && fsio_exists(skins)) ok = car_kit_apply_textures(kit, err);   /* what the piece's skins build to */
     if (ok) printf("kit %s: %zu files; build it with tnfs-studio car build %s\n", kit, out.count, kit);
     car_kit_flat_free(&flat);
     fileset_free(&bin), fileset_free(&out);
@@ -260,69 +267,12 @@ int car_kit_from_piece(const char *piece, const char *kit, ExchangeError *err)
     return 1;
 }
 
-int car_kit_skin_new(const char *kit, const char *name, ExchangeError *err)
-{
-    if (!car_piece_skin_name_ok(name, strlen(name))) { exchange_fail(err, "'%s' is not a skin's name: 1 to %d of a-z, 0-9 and '-'", name, CAR_PIECE_SKIN_NAME_MAX); return 0; }
-    char skins[PATH_MAX], rel[PATH_MAX], dir[PATH_MAX];
-    joined(skins, sizeof skins, kit, car_kit_path(CAR_KIT_SKINS));
-    joined(dir, sizeof dir, skins, name);
-    if (fsio_exists(dir)) { exchange_fail(err, "there is a skin '%s' already", name); return 0; }
-    char names[CAR_PIECE_SKINS_MAX][CAR_PIECE_SKIN_NAME_MAX + 1];
-    if (car_kit_skins(kit, names, CAR_PIECE_SKINS_MAX) >= CAR_PIECE_SKINS_MAX) { exchange_fail(err, "a car holds %d skins", CAR_PIECE_SKINS_MAX); return 0; }
-    static const CarKitPath BANK[CAR_KIT_LEVELS] = { CAR_KIT_NEAR_BANK, CAR_KIT_FAR_BANK };
-    FileSet out;
-    fileset_init(&out);
-    int ok = 1;
-    for (int l = 0; ok && l < CAR_KIT_LEVELS; ++l) {
-        FileSet bank;
-        fileset_init(&bank);
-        joined(rel, sizeof rel, kit, car_kit_path(BANK[l]));
-        ok = fsio_read_tree(rel, &bank, err);
-        for (size_t i = 0; ok && i < bank.count; ++i) {
-            const char *file = bank.file[i].name, *ext = strrchr(file, '.');
-            if (strchr(file, '/') != NULL || ext == NULL || strcmp(ext, ".png") != 0) continue;
-            const char *tex = file + strspn(file, "0123456789");   /* the bank's NNNN_ order is not part of a texture's name */
-            if (*tex == '_') ++tex;
-            snprintf(rel, sizeof rel, "%.*s%s.png", (int)(ext - tex), tex, l == 1 ? "_lo" : "");
-            ok = fileset_add(&out, rel, bank.file[i].data, bank.file[i].size);
-        }
-        fileset_free(&bank);
-    }
-    if (ok && out.count == 0) exchange_fail(err, "%s: the kit has no textures", kit), ok = 0;
-    ok = ok && fsio_write_tree(dir, &out, 0, err);
-    fileset_free(&out);
-    return ok;
-}
-
-int car_kit_skins(const char *kit, char (*names)[CAR_PIECE_SKIN_NAME_MAX + 1], int max)
-{
-    char skins[PATH_MAX];
-    joined(skins, sizeof skins, kit, car_kit_path(CAR_KIT_SKINS));
-    if (!fsio_exists(skins)) return 0;
-    ExchangeError err = { 0 };
-    FileSet set;
-    fileset_init(&set);
-    int n = 0;
-    if (fsio_read_tree(skins, &set, &err))
-        for (size_t i = 0; i < set.count && n < max; ++i) {
-            const char *slash = strchr(set.file[i].name, '/');
-            if (slash == NULL || !car_piece_skin_name_ok(set.file[i].name, (size_t)(slash - set.file[i].name))) continue;
-            char name[CAR_PIECE_SKIN_NAME_MAX + 1];
-            snprintf(name, sizeof name, "%.*s", (int)(slash - set.file[i].name), set.file[i].name);
-            int seen = 0;
-            for (int k = 0; k < n; ++k) seen |= strcmp(names[k], name) == 0;
-            if (!seen) memcpy(names[n++], name, sizeof name);
-        }
-    fileset_free(&set);
-    return n;
-}
-
 int car_kit_command(int argc, char **argv, ExchangeError *err)
 {
     if (argc >= 2 && strcmp(argv[1], "skin") == 0) {
         if (argc != 4) { exchange_fail(err, "usage: tnfs-studio car skin KIT_DIR NAME"); return 0; }
         if (!car_kit_skin_new(argv[2], argv[3], err)) return 0;
-        printf("skin '%s': paint its textures in %s/%s/%s\n", argv[3], argv[2], car_kit_path(CAR_KIT_SKINS), argv[3]);
+        printf("skin '%s': paint its textures in %s/%s/%s\n", argv[3], argv[2], car_kit_path(CAR_KIT_SRC_SKINS), argv[3]);
         return 1;
     }
     if (argc != 4) { exchange_fail(err, "usage: tnfs-studio car kit PIECE_DIR KIT_DIR"); return 0; }
@@ -467,15 +417,16 @@ int car_kit_apply_textures(const char *kit, ExchangeError *err)
 {
     static const CarKitPath BANK[CAR_KIT_LEVELS] = { CAR_KIT_NEAR_BANK, CAR_KIT_FAR_BANK };
     char dir[PATH_MAX];
-    int ok = 1;
+    FileSet bank[CAR_KIT_LEVELS];
+    int ok = car_skins_bring_over(kit, err);
+    for (int l = 0; l < CAR_KIT_LEVELS; ++l) fileset_init(&bank[l]);
     for (int l = 0; ok && l < CAR_KIT_LEVELS; ++l) {
-        FileSet bank;
-        fileset_init(&bank);
         joined(dir, sizeof dir, kit, car_kit_path(BANK[l]));
-        ok = fsio_read_tree(dir, &bank, err) && convert_level(kit, l, &bank, 1, NULL, err);
-        fileset_free(&bank);
+        ok = fsio_read_tree(dir, &bank[l], err) && convert_level(kit, l, &bank[l], 1, NULL, err);
     }
-    if (ok) car_kit_lock(kit);
+    ok = ok && car_skins_make(kit, bank, err);
+    for (int l = 0; l < CAR_KIT_LEVELS; ++l) fileset_free(&bank[l]);
+    car_kit_lock(kit);
     return ok;
 }
 
@@ -601,6 +552,7 @@ static int read_flat(const char *kit, CarKitFlat *flat, int write, uint32_t *mov
         joined(dir, sizeof dir, kit, car_kit_path(BANK[l]));
         if (!fsio_read_tree(dir, &flat->bank[l], err) || !convert_level(kit, l, &flat->bank[l], write, moved, err)) return 0;
     }
+    if (write && !car_skins_make(kit, flat->bank, err)) return 0;
     return add_file(kit, car_kit_path(CAR_KIT_SPECS), &flat->specs, "specs.tsv", 0, err) && add_file(kit, car_kit_path(CAR_KIT_PDN), &flat->pdn, "pdn.tsv", 0, err);
 }
 
@@ -625,7 +577,7 @@ static int piece_files(const char *kit, const ModInfo *info, const CarKitBuilt *
          add_file(kit, CAR_PIECE_ENGINE_OFF_WAV, out, CAR_PIECE_ENGINE_OFF_WAV, 0, err) &&
          add_file(kit, CAR_PIECE_SHIFT_WAV, out, CAR_PIECE_SHIFT_WAV, 0, err);
     snprintf(prefix, sizeof prefix, "%s/", car_kit_path(CAR_KIT_SKINS));
-    return ok && add_tree(kit, car_kit_path(CAR_KIT_PHOTOS), out, "", err) && add_tree(kit, car_kit_path(CAR_KIT_SKINS), out, prefix, err);
+    return ok && add_tree(kit, car_kit_path(CAR_KIT_PHOTOS), out, "", err) && add_tree(kit, car_kit_path(CAR_KIT_GEN_SKINS), out, prefix, err);
 }
 
 /* build/piece/ written again from `files` and zipped as build/<id>.zip (mod pack: validated, the installation's own check); for an original's stem only build/piece/ */
@@ -670,7 +622,7 @@ static int build_dir(const char *kit, int pack_it, int verbose, uint32_t *moved,
     memset(&built, 0, sizeof built);
     FileSet files;
     fileset_init(&files);
-    int ok = read_flat(kit, &flat, 1, &nearest, err) && car_kit_build(&flat, &built, err) && piece_files(kit, &info, &built, &files, err) && write_build(kit, &info, &files, pack_it, verbose, err);
+    int ok = car_skins_bring_over(kit, err) && read_flat(kit, &flat, 1, &nearest, err) && car_kit_build(&flat, &built, err) && piece_files(kit, &info, &built, &files, err) && write_build(kit, &info, &files, pack_it, verbose, err);
     car_kit_lock(kit);
     if (ok && verbose && nearest > 0) printf("%u pixels of the textures moved to the nearest palette colour\n", nearest);
     if (ok && moved != NULL) *moved = nearest;

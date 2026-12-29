@@ -111,25 +111,48 @@ python3 -B "$(dirname "$0")/psd_paint.py" "$(ls "$work/repainted/art-source/text
 locked "$work/repainted" "car build of a repainted kit"
 ! cmp -s "$k/art-generated/mesh-preview/far.frnt.png" "$work/repainted/art-generated/mesh-preview/far.frnt.png" || fail "far.frnt.png, Blender's copy, is not repainted"
 
-# 2b. the piece's skins (skins/<name>/<texture>.png) go into the kit and back into the build
-tex=$(cd "$k/art-generated/model/near/bank" && ls *.png | head -1)
+# 2b. the piece's skins (skins/<name>/<texture>.png) go into the kit as PSDs (BYTES-683) and come back out of the build
+tex=$(cd "$k/art-generated/model/near/bank" && ls *frnt.png)
 bank=$tex
+stem=${bank%.png}
 tex=${tex#*_}   # the bank's NNNN_ order is not part of a texture's name
+pixels() { python3 -B "$(dirname "$0")/../tools/png_diff.py" "$1" "$2" "$work/diff.png" >/dev/null 2>&1; }
 mkdir -p "$p/skins/red" && cp "$k/art-generated/model/near/bank/$bank" "$p/skins/red/$tex"
 "$studio" car kit "$p" "$work/skinned" >"$work/log" 2>&1 || fail "car kit of a skinned piece: $(cat "$work/log")"
-cmp -s "$p/skins/red/$tex" "$work/skinned/skins/red/$tex" || fail "the kit has not the piece's skin"
+[ -f "$work/skinned/art-source/skins/red/near/$stem.psd" ] || fail "the kit has no PSD of the piece's skin"
+[ ! -e "$work/skinned/skins" ] || fail "the kit keeps a PNG skin at its top"
 "$studio" car build "$work/skinned" >"$work/log" 2>&1 || fail "car build of a skinned kit: $(cat "$work/log")"
-cmp -s "$p/skins/red/$tex" "$work/skinned/build/piece/skins/red/$tex" || fail "the build has not the kit's skin"
+pixels "$p/skins/red/$tex" "$work/skinned/build/piece/skins/red/$tex" || fail "the build has not the piece's skin"
+[ -f "$work/skinned/build/piece/skins/red/frnt_mask.png" ] || fail "a skin with no mask of its own lost the car's"
+locked "$work/skinned" "car build of a skinned kit"
 rm -r "${p:?}/skins"
 
-# 2c. car skin KIT NAME: a new skin with a copy of every texture of the two banks, to paint over; the build takes it and validate finds nothing
+# 2c. car skin KIT NAME: a new skin with a copy of every texture PSD of the two banks, to paint over; the build makes its PNGs with the full set of masks
 "$studio" car skin "$work/skinned" night >"$work/log" 2>&1 || fail "car skin: $(cat "$work/log")"
-near=$(cd "$k/art-generated/model/near/bank" && ls *.png | wc -l)
-far=$(cd "$k/art-generated/model/far/bank" && ls *.png | wc -l)
-[ "$(ls "$work/skinned/skins/night" | wc -l)" -eq $((near + far)) ] || fail "the new skin has not every texture: $(ls "$work/skinned/skins/night")"
-cmp -s "$k/art-generated/model/near/bank/$bank" "$work/skinned/skins/night/$tex" || fail "a skin's texture is not the bank's"
-ls "$work/skinned/skins/night" | grep -q '_lo\.png$' || fail "the far bank's textures are not named _lo"
+for l in near far; do
+    [ "$(cd "$work/skinned/art-source/textures/$l" && ls)" = "$(cd "$work/skinned/art-source/skins/night/$l" && ls)" ] || fail "the new skin has not every $l texture"
+done
+cmp -s "$work/skinned/art-source/textures/near/$stem.psd" "$work/skinned/art-source/skins/night/near/$stem.psd" || fail "a skin's PSD is not the car's"
 "$studio" car build "$work/skinned" >"$work/log" 2>&1 || fail "car build with a new skin: $(cat "$work/log")"
+night="$work/skinned/build/piece/skins/night"
+pixels "$k/art-generated/model/near/bank/$bank" "$night/$tex" || fail "a new skin's texture is not the car's"
+ls "$night" | grep -q '_lo\.png$' || fail "the far bank's textures are not named _lo"
+[ -f "$night/frnt_mask.png" ] || fail "the new skin has not the car's mask"   # made from the skin's PSD, so at the texture's size
+python3 -B "$(dirname "$0")/psd_paint.py" "$work/skinned/art-source/skins/night/near/$stem.psd" 250 10 10
+"$studio" car build "$work/skinned" >"$work/log" 2>&1 || fail "car build of a painted skin: $(cat "$work/log")"
+! pixels "$k/art-generated/model/near/bank/$bank" "$night/$tex" || fail "a painted skin is not in the build"
+pixels "$k/art-generated/model/near/bank/$bank" "$work/skinned/art-generated/model/near/bank/$bank" || fail "painting a skin repainted the car"
+rm "$work/skinned/art-source/skins/night/near/$stem.psd"   # a texture whose PSD is not in the skin stays the car's, its mask too
+"$studio" car build "$work/skinned" >"$work/log" 2>&1 || fail "car build of a skin without a PSD: $(cat "$work/log")"
+[ ! -e "$night/$tex" ] || fail "a skin keeps a texture it has no PSD of"
+cmp -s "$work/skinned/art-generated/car_masks/frnt_mask.png" "$night/frnt_mask.png" || fail "the car's mask is not in the skin without that PSD"
+
+# 2d. a kit with a PNG skin at its top (before BYTES-683): the build brings it over, the PNGs kept aside
+mkdir -p "$work/skinned/skins/old" && cp "$k/art-generated/model/near/bank/$bank" "$work/skinned/skins/old/$tex"
+"$studio" car build "$work/skinned" >"$work/log" 2>&1 || fail "car build of a kit with a PNG skin: $(cat "$work/log")"
+[ -f "$work/skinned/art-source/skins/old/near/$stem.psd" ] || fail "the PNG skin was not brought over to a PSD"
+[ ! -e "$work/skinned/skins" ] && [ -f "$work/skinned/skins.before-psd/old/$tex" ] || fail "the PNG skin was not kept aside"
+pixels "$k/art-generated/model/near/bank/$bank" "$work/skinned/build/piece/skins/old/$tex" || fail "the brought-over skin is not in the build"
 for bad in night 'Bad Name' ../up; do
     "$studio" car skin "$work/skinned" "$bad" >"$work/log" 2>&1 && fail "car skin took '$bad'"
 done

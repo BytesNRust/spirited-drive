@@ -6,6 +6,7 @@
 
 extern "C" {
 #include "studio/car_kit.h"
+#include "studio/car_skins.h"
 #include "formats/car_kit_paths.h"
 #include "trash.h"
 }
@@ -309,7 +310,7 @@ void skins_section(App *a)
         snprintf(probe, sizeof probe, "skin_row_%s", names[i]);
         ui_probe(probe);
         ImGui::SameLine(ImGui::GetFontSize() * 12.0f);
-        if (ImGui::SmallButton("Show folder")) snprintf(a->reveal, sizeof a->reveal, "%s/%s/%s", a->car.root, car_kit_path(CAR_KIT_SKINS), names[i]);
+        if (ImGui::SmallButton("Show folder")) snprintf(a->reveal, sizeof a->reveal, "%s/%s/%s", a->car.root, car_kit_path(CAR_KIT_SRC_SKINS), names[i]);
         snprintf(probe, sizeof probe, "skin_folder_%s", names[i]);
         ui_probe(probe);
         ImGui::SameLine();
@@ -346,8 +347,9 @@ void skins_section(App *a)
         ImGui::Text("Move the skin \"%s\" to the trash?", doomed);
         if (why[0] != '\0') ImGui::TextWrapped("%s", why);
         if (ImGui::Button("Move to trash")) {
-            snprintf(dir, sizeof dir, "%s/%s/%s", a->car.root, car_kit_path(CAR_KIT_SKINS), doomed);
+            snprintf(dir, sizeof dir, "%s/%s/%s", a->car.root, car_kit_path(CAR_KIT_SRC_SKINS), doomed);
             if (trash_move(dir, why, sizeof why)) {
+                car_skins_forget(a->car.root, doomed);
                 again = true;
                 ImGui::CloseCurrentPopup();
             }
@@ -360,6 +362,8 @@ void skins_section(App *a)
     }
     if (again) {
         snprintf(kit, sizeof kit, "%s", a->car.root);
+        ExchangeError err = {};
+        if (!car_skins_bring_over(kit, &err)) snprintf(a->status, sizeof a->status, "%s", err.message);   /* PNG skins of an older kit */
         count = car_kit_skins(kit, names, CAR_PIECE_SKINS_MAX);
     }
 }

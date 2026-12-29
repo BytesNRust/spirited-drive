@@ -40,7 +40,7 @@ typedef enum {
     CAR_KIT_GEN_CAR_MASKS,  /* art-generated/car_masks: flat, <tex>_mask.png; what the build and the editor read */
     CAR_KIT_GEN_DASH_MASKS, /* art-generated/dash_masks: flat, dash_mask.png and dash_color.png */
     CAR_KIT_PHOTOS,
-    CAR_KIT_SKINS,          /* skins/<name>/<texture>.png, as a piece has them */
+    CAR_KIT_SKINS,          /* skins/ at the top, PNGs as a piece has them: kits before BYTES-683, brought over to CAR_KIT_SRC_SKINS */
     CAR_KIT_BUILD,
     CAR_KIT_BUILD_PIECE,
     CAR_KIT_README,
@@ -52,6 +52,8 @@ typedef enum {
     CAR_KIT_GEN_DASH_WIDE,  /* art-generated/dash_wide: <STEM>.png and what goes with it; the build's dash_wide/ */
     CAR_KIT_SRC_TEXTURES,   /* art-source/textures: near/NAME.psd and far/NAME.psd, a PSD a texture (kit_textures.h), with NAME.base.png where needed */
     CAR_KIT_GEN_PREVIEW,    /* art-generated/mesh-preview: <near|far>.<label>.png, the copies Blender previews */
+    CAR_KIT_SRC_SKINS,      /* art-source/skins: <name>/near|far/NAME.psd, a skin's PSDs (car_skins.h) */
+    CAR_KIT_GEN_SKINS,      /* art-generated/skins: <name>/, what the piece's skins/<name>/ gets */
     CAR_KIT_PATHS
 } CarKitPath;
 
