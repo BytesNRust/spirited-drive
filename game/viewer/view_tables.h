@@ -17,6 +17,7 @@ enum { STREET_BOARDS = 3 };
 void tone_lamp_tables_prime(int steps);
 void tone_lamp_tables_patch(const uint8_t rows[256]);   /* the rows of the tone and lamp tables made so far again (a palette entry the searches cannot pick moved) */
 extern const uint8_t *beam_open_light;   /* set by the caller of tunnel_beam for a mouth's outside step: the open road's own light at its corners; NULL otherwise */
+int lamp_takes(const uint8_t (*tables)[256]);   /* 1 when the street lamps' light goes over these tables */
 int lamp_polygon(float heat[4], const uint8_t (**top)[256]);
 int lamp_polygon_tunnel(float heat[4], const uint8_t (**top)[256]);   /* port (tunnel_lamps) */
 void tunnel_polygon(const int32_t *const cam[4]);   /* the polygon tunnel_beam is called for next, or its pieces: its corners in camera space */

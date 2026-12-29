@@ -135,6 +135,19 @@ static float step_gain(const TrackNodeLightTone *slot)
     return (1.0f + (look - 1.0f) * (float)slot->blend / 100.0f) * (slot->look == 2 ? track_node_light_wall_gain(light_effects) : 1.0f);
 }
 
+/* the tint of a gradient step's polygon that is not in the tunnel: the open road's, the tunnel's colour in by the step's blend and, on a file's tunnel, its light (step_gain) */
+static void step_lit(const TrackNodeLightTone *slot, float lit[3])
+{
+    const float f = (float)slot->blend / 100.0f;
+    float cast[3];
+    memcpy(cast, slot->cast, sizeof cast);
+    track_node_light_hue_back(1.0f, cast);
+    for (int k = 0; k < 3; k++) lit[k] = tone_lit_tint[k] * (1.0f + (cast[k] - 1.0f) * f);
+    const float y = lit[0] + lit[1] + lit[2], y0 = tone_lit_tint[0] + tone_lit_tint[1] + tone_lit_tint[2];   /* the mean of the channels, as a picture's mean brightness reads it */
+    if (y > 0.01f) for (int k = 0; k < 3; k++) lit[k] *= y0 / y;   /* the hue comes in, not a darkening: the road's light is the step's own (and the pool's) */
+    for (int k = 0; k < 3; k++) lit[k] *= step_gain(slot);   /* a file's tunnel: its gradient interpolates the look only, the open road's row and no cap */
+}
+
 static uint8_t (*tone_get(int id, int in_tunnel))[256]
 {
     if (light_effects == NULL || id < 0 || id >= light_effects->tone_count) return NULL;
@@ -142,14 +155,8 @@ static uint8_t (*tone_get(int id, int in_tunnel))[256]
     if (slot->look >= 2 && !in_tunnel) {   /* a gradient step's open-ended polygon (the open road's outside step, the half-open piece at the first node): the road's tables with the tunnel's colour in by the step's blend, so there is no edge of hue where the tunnel starts */
         uint8_t (*o)[256] = tone_tables[id][0];
         if (tone_made[id][0]) return o;
-        const float f = (float)slot->blend / 100.0f;
-        float lit[3], cast[3];
-        memcpy(cast, slot->cast, sizeof cast);
-        track_node_light_hue_back(1.0f, cast);
-        for (int k = 0; k < 3; k++) lit[k] = tone_lit_tint[k] * (1.0f + (cast[k] - 1.0f) * f);
-        const float y = lit[0] + lit[1] + lit[2], y0 = tone_lit_tint[0] + tone_lit_tint[1] + tone_lit_tint[2];   /* the mean of the channels, as a picture's mean brightness reads it */
-        if (y > 0.01f) for (int k = 0; k < 3; k++) lit[k] *= y0 / y;   /* the hue comes in, not a darkening: the road's light is the step's own (and the pool's) */
-        for (int k = 0; k < 3; k++) lit[k] *= step_gain(slot);   /* a file's tunnel: its gradient interpolates the look only, the open road's row and no cap */
+        float lit[3];
+        step_lit(slot, lit);
         const uint64_t t0 = frame_stats_tables_now_ns();
         modern_light_tables(tone_palette, lit, o);
         frame_stats_tables_note(TABLES_TONE, t0);
@@ -252,6 +259,15 @@ static void lamp_step_make(LampSlot *slot, int s, int tunnel)
         float grey[3], cast[3];
         zone_look(&light_effects->tone[tone - 1], grey, cast);
         (hue ? modern_tunnel_tables_add_hue : modern_tunnel_tables_add)(tone_palette, grey, cast, 0.0f, add, slot->tables[s - 1]);
+    } else if (!tunnel && tone != 0) {   /* an open polygon with a tone of its own (a mouth's gradient step, a `tone` line): the lamp's light over that */
+        const TrackNodeLightTone *const over = &light_effects->tone[tone - 1];
+        float lit[3], grade[3];
+        if (over->look >= 2) step_lit(over, lit);
+        else {
+            tone_tint_of(over, grade);
+            for (int k = 0; k < 3; k++) lit[k] = tone_lit_tint[k] * grade[k];
+        }
+        (hue ? modern_light_tables_add_hue : modern_light_tables_add)(tone_palette, lit, add, slot->tables[s - 1]);
     } else if (tunnel && tone_have_cast) (hue ? modern_tunnel_tables_add_hue : modern_tunnel_tables_add)(tone_palette, tone_tunnel_tint, tone_cast, tone_min_light, add, slot->tables[s - 1]);
     else (hue ? modern_light_tables_add_hue : modern_light_tables_add)(tone_palette, tone_lit_tint, add, slot->tables[s - 1]);
 }
@@ -366,7 +382,9 @@ static int lamp_polygon_in(int tunnel, float heat[4], const uint8_t (**top)[256]
     }
     const int steps = (int)(hottest * LAMP_STEPS + 0.5f);
     if (steps < 1) return 0;   /* under half a step everywhere: the lit tables, as the pixels would take them */
-    *top = lamp_add_get(mean, bucket, steps, tunnel, tunnel ? own_look_tone(track_light_tunnel >> 3) | (beam_full ? LAMP_FULL : 0) : 0);
+    const int open_tone = track_light_tunnel >> 3;   /* a zone's look (look 1) is a tunnel's only: the open road under it has the lit tables */
+    const int over = open_tone > 0 && open_tone <= light_effects->tone_count && light_effects->tone[open_tone - 1].look != 1 ? open_tone : 0;
+    *top = lamp_add_get(mean, bucket, steps, tunnel, tunnel ? own_look_tone(open_tone) | (beam_full ? LAMP_FULL : 0) : over);
     return 1;
 }
 
@@ -457,6 +475,14 @@ void tunnel_beam(const uint8_t (**tables)[256], float dark[4])
 }
 
 int lamp_polygon(float heat[4], const uint8_t (**top)[256]) { return lamp_polygon_in(0, heat, top); }
+
+/* the street lamps' light goes over `tables`: the plain lit ones, or the tone's of an open polygon that has one (not a texture's own, not a lamp pool's) */
+int lamp_takes(const uint8_t (*tables)[256])
+{
+    const int tone = track_light_tunnel >> 3;
+    if (tables == (const uint8_t (*)[256])lit_tables) return 1;
+    return (track_light_tunnel & 7) == 0 && tone > 0 && tables == (const uint8_t (*)[256])tone_get(tone - 1, 0);
+}
 
 /* port (tunnel_lamps): the same for a polygon of a tunnel (track_light_tunnel 1, no scene tone): the tunnel's lamps' pools, ADDED over the tunnel's own light */
 int lamp_polygon_tunnel(float heat[4], const uint8_t (**top)[256]) { return lamp_polygon_in(1, heat, top); }

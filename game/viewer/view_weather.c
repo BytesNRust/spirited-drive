@@ -125,8 +125,8 @@ static void draw_camera_base(void *user, const View *view, const FshEntry *textu
         const uint8_t (*tables)[256] = lit_tables_for(texture);
         float lamp_heat[4];
         const uint8_t (*lamp_top)[256] = NULL;
-        if (tables == lit_tables && lamp_polygon(lamp_heat, &lamp_top)) {   /* port (`lamp`): the street lamps' light, radial and per pixel: the lit tables and the lamps' graded by the heat at each corner */
-            modern_road_cell_lit_warm(user, view, texture, uv, cam, transparent(texture), lit_tables, dark, lamp_top, lamp_heat, LAMP_STEPS);
+        if (lamp_takes(tables) && lamp_polygon(lamp_heat, &lamp_top)) {   /* port (`lamp`): the street lamps' light, radial and per pixel: the lit tables and the lamps' graded by the heat at each corner */
+            modern_road_cell_lit_warm(user, view, texture, uv, cam, transparent(texture), tables, dark, lamp_top, lamp_heat, LAMP_STEPS);
             return;
         }
         if ((track_light_tunnel & 7) == 1 && tunnel_cells_draw(user, view, texture, uv, cam, transparent(texture), tables, dark)) return;   /* port (tunnel_lamps, any tunnel polygon, a scene tone's or a zone look's tables too: the ceiling took none of the lamps' light): a polygon of a tunnel with lamps near, in pieces a node long, each graded by the lamps' heat at its own corners */
