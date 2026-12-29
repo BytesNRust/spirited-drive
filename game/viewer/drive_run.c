@@ -308,6 +308,7 @@ static void run_queue_prime(void *ctx, InputQueue *q)
     if (drive_link_on) r->w->replay_due = clock_frames(r->w->replay_due);
     storm_flash_prime(&r->t->art);   /* a storm's 16 flash levels of the sky: the first flashes searched them */
     light_tables_prime(&r->t->art);   /* the first frames' light tables now (the palette is final: the grey entry is written), not inside the first frame */
+    if (frame_stats_tables_enabled()) { FrameTables primed; frame_stats_tables_take(&primed); }   /* TNFS_RUN counts what the race makes after this */
 }
 /* 00410250: a local game has no links and sends nothing, a link race through the link; 004fbb0c taken as 1 in a
  * local game, as drive_input does */
@@ -826,6 +827,11 @@ int drive_run_screenshot(const Track *t, uint8_t *pixels, uint32_t ticks, const 
     }
     drive_replay.pace = drive_replay.timer = drive_replay.due = drive_replay.done = NULL;
     render_drive(t, pixels);
+    if (frame_stats_tables_enabled()) {   /* dev (TNFS_FRAME_STATS=1): the lamps' tables the race made itself, after the ones its load primed */
+        FrameTables made;
+        frame_stats_tables_take(&made);
+        printf("lamp tables after the prime: %u\n", made.built[TABLES_LAMP]);
+    }
     int width;
     const uint8_t *shown = drive_output(pixels, &width);
     return write_drive_ppm(screenshot, shown, width, t->art.palette);
