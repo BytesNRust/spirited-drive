@@ -49,14 +49,16 @@ int light_rows_revert(LightTrack *f, int time, unsigned node, char *why, size_t 
     return removed;
 }
 
-int light_rows_read_dump(const char *path, unsigned nodes, unsigned char *out)
+int light_rows_read_dump(const char *path, unsigned nodes, char letter, unsigned char *out)
 {
     FILE *const in = fopen(path, "rb");
     if (in == NULL) return 0;
     unsigned next = 0;
     unsigned node, v[LT_POINTS];
     int tunnel;
-    while (next < nodes &&
+    char time = letter;
+    if (fscanf(in, " time %c", &time) != 1) rewind(in);
+    while (time == letter && next < nodes &&
            fscanf(in, " node %u %u %u %u %u %u %u %u %u %u %u %u %d", &node, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10], &tunnel) == 2 + LT_POINTS &&
            node == next) {
         for (int p = 0; p < LT_POINTS; p++) out[(size_t)next * LT_POINTS + (size_t)p] = (unsigned char)(v[p] > 255 ? 255 : v[p]);

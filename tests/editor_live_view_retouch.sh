@@ -25,6 +25,13 @@ case $first in "running picture=1 "*) ;; *) fail "started: $first" ;; esac
 [ "$(value lights "$moved")" = 2 ] || fail "moving along the road sent the light again: $moved"
 
 grep -q "^light rows: node 0 made yes:" "$work/log" || fail "the Live view did not give the rows the game made: $(grep "^light rows" "$work/log")"
+# after a change of the time of day the rows are the new time's, never the one before's (no edit needed)
+run "$open,live-wait,patience:10,live-wait,light-rows,ui-click:time_A,patience:5,live-wait,patience:10,live-wait,light-rows,ui-click:live_stop,patience:5" ||
+    fail "rows after a time change: $(tail -5 "$work/log")"
+day=$(grep "^light rows:" "$work/log" | sed -n 1p)
+dawn=$(grep "^light rows:" "$work/log" | sed -n 2p)
+case $dawn in "light rows: node 0 made yes:"*) ;; *) fail "no rows for the new time: $dawn" ;; esac
+[ "$day" != "$dawn" ] || fail "the old time's rows were kept after a time change: $dawn"
 run "$open,print-panels"
 grep -q "Light photo" "$work/log" && fail "a track Retouch still has the Light photo: $(grep "Light photo" "$work/log")"
 [ "$failures" = 0 ] && echo "editor_live_view_retouch: ok"

@@ -86,7 +86,11 @@ static void installing(LiveView *v)
 
 static int live_view_light_in_flight(const LiveView *v) { return v->light_flying && v->client.frames == v->light_frame && v->client.refused == v->light_refused; }
 
-int live_view_light_pending(const LiveView *v) { return v->state != LIVE_VIEW_OFF && v->state != LIVE_VIEW_FAILED && (v->light_waiting || live_view_light_in_flight(v)); }
+int live_view_light_pending(const LiveView *v)
+{
+    if (v->state == LIVE_VIEW_OFF || v->state == LIVE_VIEW_FAILED) return 0;
+    return v->light_waiting || live_view_light_in_flight(v) || (v->tod_flying && v->client.frames == v->tod_frame);
+}
 
 static void running(LiveView *v, double now)
 {
@@ -97,7 +101,7 @@ static void running(LiveView *v, double now)
         return;
     }
     if (live_client_busy(&v->client)) return;
-    if (v->time != v->sent_time && live_client_tod(&v->client, v->time)) v->sent_time = v->time;
+    if (v->time != v->sent_time && live_client_tod(&v->client, v->time)) v->sent_time = v->time, v->tod_frame = v->client.frames, v->tod_flying = 1;
     if (v->light_waiting && v->client.frames > 0 && !live_view_light_in_flight(v)) {   /* the track is loaded and the last light is drawn */
         v->light_frame = v->client.frames, v->light_refused = v->client.refused;
         if (live_client_light(&v->client, v->light, v->light_len)) v->light_waiting = 0, v->light_flying = 1, ++v->lights;

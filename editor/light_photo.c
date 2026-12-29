@@ -129,7 +129,7 @@ int light_photo_keep_rows(LightPhotoJob *job, const char *track, char letter, un
     const int t = time_index(letter);
     if (t < 0 || nodes == 0) return 0;
     unsigned char *const rows = malloc((size_t)nodes * LT_POINTS);
-    if (rows == NULL || !light_rows_read_dump(path, nodes, rows)) {
+    if (rows == NULL || !light_rows_read_dump(path, nodes, letter, rows)) {
         free(rows);
         return 0;
     }

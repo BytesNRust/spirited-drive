@@ -125,11 +125,20 @@ static void dump(const char *dir)
     fputs("node 0 1 2 3 4 5 6 7 8 9 10 11 0\nnode 1 21 22 23 24 25 26 27 28 29 30 31 1\n", out);
     fclose(out);
     unsigned char rows[2 * LT_POINTS] = { 0 };
-    CHECK(light_rows_read_dump(path, 2, rows) && rows[0] == 1 && rows[LT_POINTS] == 21 && rows[2 * LT_POINTS - 1] == 31);
+    CHECK(light_rows_read_dump(path, 2, 'B', rows) && rows[0] == 1 && rows[LT_POINTS] == 21 && rows[2 * LT_POINTS - 1] == 31);
     unsigned char three[3 * LT_POINTS];
-    CHECK(!light_rows_read_dump(path, 3, three));   /* a node is missing */
+    CHECK(!light_rows_read_dump(path, 3, 'B', three));   /* a node is missing */
+    /* a dump that says its time of day is that time's only: the game may not have made the light again yet */
+    out = fopen(path, "wb");
+    CHECK(out != NULL);
+    if (out == NULL) return;
+    fputs("time B\nnode 0 1 2 3 4 5 6 7 8 9 10 11 0\nnode 1 21 22 23 24 25 26 27 28 29 30 31 1\n", out);
+    fclose(out);
+    memset(rows, 0, sizeof rows);
+    CHECK(light_rows_read_dump(path, 2, 'B', rows) && rows[0] == 1 && rows[2 * LT_POINTS - 1] == 31);
+    CHECK(!light_rows_read_dump(path, 2, 'A', rows));
     remove(path);
-    CHECK(!light_rows_read_dump(path, 2, rows));
+    CHECK(!light_rows_read_dump(path, 2, 'B', rows));
 }
 
 int main(int argc, char **argv)

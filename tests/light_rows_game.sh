@@ -16,6 +16,7 @@ points() {   # file node: its eleven values
   awk -v n="$2" '$1 == "node" && $2 == n { for (i = 3; i <= 13; i++) printf "%s%s", $i, (i < 13 ? " " : "\n") }' "$work/$1" 2> /dev/null
 }
 status=0
+[ "$(head -1 "$work/before" 2> /dev/null)" = "time C" ] || { echo "FAIL: the dump of the made rows does not say its time of day: $(head -1 "$work/before" 2> /dev/null)"; status=1; }
 for n in 1590 1592 1595; do
   after=$(points after $n); before=$(points before $n)
   [ -n "$after" ] && [ -n "$before" ] || { echo "FAIL: node $n is not in both dumps"; status=1; continue; }
@@ -27,8 +28,9 @@ for n in 1596 1600 1605; do case " $(points before $n) " in *" 0 "*) dark=1 ;; e
 [ "$(points after 1600)" = "255 255 255 255 255 255 255 255 255 255 255" ] || { echo "FAIL: node 1600's paint did not reach the light: $(points after 1600) (made: $(points before 1600))"; status=1; }
 [ $dark = 1 ] || { echo "FAIL: the made rows of the underpass are not dark anywhere: is this the right place?"; status=1; }
 # made in code with no track light file: the underpass stays dark beyond the wall foot (the floor for steep faces must not lift a tunnel's walls)
-TNFS_TRACK_LIGHT_FILE=0 TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_LIGHT_ROWS_DUMP="$work/code" TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
+TNFS_TRACK_LIGHT_FILE=0 TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_LIGHT_ROWS_BEFORE="$work/code_before" TNFS_LIGHT_ROWS_DUMP="$work/code" TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
   timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive AL1 --node 30 --screenshot "$work/s.ppm" > /dev/null 2>&1
+[ "$(head -1 "$work/code_before" 2> /dev/null)" = "time B" ] && [ -n "$(points code_before 1600)" ] || { echo "FAIL: a light with no file gave Studio no made rows: $(head -2 "$work/code_before" 2> /dev/null)"; status=1; }
 for n in 1596 1600; do
   set -- $(points code $n)
   [ "${4:-}" = 0 ] || { echo "FAIL: node $n of the made underpass is lit beyond the wall foot: $(points code $n)"; status=1; }
