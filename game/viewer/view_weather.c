@@ -1,6 +1,7 @@
 /* port (weather, the horizon's filter, the wide boards): the weather's tables and its frame, the rain's mood bands, the mirror's weather and sky, and the full-box draws of the wide boards, taken out of ported_view.c.
  * ported_view.c makes the weather tables and calls these; what this file takes of the view is in view_shared.h. */
 
+#include "game/race/light_field.h"
 #include "game/race/weather_snow.h"
 #include "game/sys/port_log.h"
 #include "game/sys/port_settings.h"
@@ -142,7 +143,7 @@ static void draw_camera_base(void *user, const View *view, const FshEntry *textu
              * darkness is: the warmth fades along the road with the lamp's classes, no polygon with a table of its own */
             float heat[4];
             for (int k = 0; k < 4; k++) {
-                const int cls = track_node_light_tunnel_class(light_effects, track_light_node[k]);
+                const int cls = light_field_tunnel_class(light_effects, track_light_node[k]);
                 heat[k] = cls >= 2 ? (float)(cls - 1) / POOL_CLASSES : 0.0f;
             }
             if (heat[0] > 0 || heat[1] > 0 || heat[2] > 0 || heat[3] > 0) {   /* a polygon that only reaches into the pool (its weakest corner is out of it) grades into it too */

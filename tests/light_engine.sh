@@ -1,0 +1,22 @@
+#!/bin/sh
+# usage: light_engine.sh <tnfs> <repository> <scratch dir>
+# The new light engine's seam in a race: port.cfg's light_engine=2 is what the race draws with, its frame is the old light's (so far), and
+# Stock keeps the old one whatever is asked.
+set -eu
+tnfs=$1 repo=$2 work=$3
+rm -rf "${work:?}"
+mkdir -p "$work/user" "$work/pref"
+
+frame() {   # frame <name> <port.cfg's lines> <engine the log must name> [TNFS_LIGHT_ENGINE]
+    rm -rf "${work:?}"/user/*.cfg "${work:?}/user/logs"
+    printf '%b' "$2" > "$work/user/port.cfg"
+    env TNFS_LIGHT_ENGINE="${4:-}" TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
+        TNFS_FRAMES=1 TNFS_LIGHT_TIME=day "$tnfs" --data "$repo/original" --user "$work/user" --drive CY2 --node 70 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
+    test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
+    grep -qh "light engine: $3" "$work"/user/logs/spirited-drive*.log || { echo "$1: the race does not draw with engine $3"; exit 1; }
+}
+
+frame old 'profile=restomod\n' 1
+frame new 'profile=restomod\nlight_engine=2\n' 2
+cmp "$work/old.ppm" "$work/new.ppm" || { echo "engine 2 changes the picture"; exit 1; }
+frame stock 'profile=stock\nlight_engine=2\n' 1 2

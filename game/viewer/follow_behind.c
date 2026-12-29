@@ -1,4 +1,5 @@
 /* The road behind the camera's node (follow_behind.h). */
+#include "game/race/light_field.h"
 #include "game/viewer/follow_behind.h"
 
 #include "game/gfx/x86_int.h"
@@ -116,7 +117,7 @@ static int build_range(const TrackRender *r, int32_t first, int32_t last, int32_
     if (!off && B.lit && r->node_light->pool != NULL && r->node_light->pool->cone) {   /* port (headlight_cone): each point lit by the cones at its own place, as the main pass's track_render_relight */
         int32_t count = b->world_next;
         if (count > WORLD_CAPACITY) count = WORLD_CAPACITY;
-        track_node_light_relight_xz(r->node_light, (const int32_t (*)[3])B.world, B.vertex_node, B.vertex_point, count, B.light_vertex);
+        light_field_relight_xz(r->node_light, (const int32_t (*)[3])B.world, B.vertex_node, B.vertex_point, count, B.light_vertex);
     }
     return b->vertex_count <= WORLD_CAPACITY && w->vertex_total <= OBJECT_CAPACITY;
 }

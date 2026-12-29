@@ -82,7 +82,7 @@ int port_settings_mode_key(const char *key)
     return 0;
 }
 
-/* port.cfg's lines a save keeps (i192): the ones a player put there by hand, light_edit and keys the game does not know, not the two it writes nor a mode's setting */
+/* port.cfg's lines a save keeps (i192): the ones a player put there by hand, light_edit, light_engine and keys the game does not know, not the two it writes nor a mode's setting */
 static bool kept_line(const char *line, size_t len)
 {
     if (len == 0 || line_is(line, len, "profile") || line_is(line, len, "psx_dir")) return false;
@@ -133,7 +133,9 @@ PortSettings port_mode_values(int p, const char *psx_dir)
 {
     PortSettings s = port_profile_settings((Profile)p, port_settings_defaults());
     s.profile = p;
-    s.light_edit = machine_load().light_edit;   /* the machine's, in every mode */
+    const PortSettings machine = machine_load();
+    s.light_edit = machine.light_edit;   /* the machine's, in every mode */
+    s.light_engine = machine.light_engine;
     snprintf(s.psx_dir, sizeof s.psx_dir, "%s", psx_dir);
     return s;
 }

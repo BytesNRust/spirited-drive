@@ -3,6 +3,7 @@
 
 #include "game/race/light_cache.h"
 #include "game/race/lamp_emissive.h"
+#include "game/race/light_field.h"
 #include "game/race/light_tint.h"
 #include "game/race/police_lights.h"
 #include "game/race/weather.h"
@@ -303,7 +304,7 @@ static float car_lane_light(int32_t node, const double *xz)
             }
         }
     }
-    return track_node_light_lane(light_effects, light_tint_ring_node(node, light_effects->nodes), side, left, right);
+    return light_field_lane(light_effects, light_tint_ring_node(node, light_effects->nodes), side, left, right);
 }
 
 /* xz: the car's own place on the ground in metres, or NULL (the node's) */
@@ -329,7 +330,7 @@ static int ratio_at_xz(int32_t node, const double *xz, int car, float out[3])
         g = headlight_pool_car_night_lift(g, port_light_effects());   /* port (car_night_lift) */
         const float gain = (float)g / 256.0f;
         for (int k = 0; k < 3; k++) out[k] *= gain;
-        if (port_light_effects()) (void)track_node_light_car_pool(light_effects, at, out);   /* port (lamp_car_shade): and the street lamp's pool lights it */
+        if (port_light_effects()) (void)light_field_car_pool(light_effects, at, out);   /* port (lamp_car_shade): and the street lamp's pool lights it */
     }
     if (!found && light_effects != NULL && light_effects->car_pool != NULL && port_light_effects()) {   /* port (lamp_car_shade): a made light with no tunnels gives the car no ratio, so the lamps' pools had nothing to lift: the car's own is neutral, the pool's warm gain on it */
         static int mode = -1;
@@ -344,15 +345,15 @@ static int ratio_at_xz(int32_t node, const double *xz, int car, float out[3])
                 uint8_t keep = 2;
                 steady.car_pool = &keep;
                 steady.nodes = 1;
-                return track_node_light_car_pool(&steady, 0, out);
+                return light_field_car_pool(&steady, 0, out);
             }
             return 0;
         }
-        return track_node_light_car_pool(light_effects, at, out);
+        return light_field_car_pool(light_effects, at, out);
     }
     if (light_effects != NULL && light_effects->lamp_n > 0 && xz != NULL) {   /* port (`lamp`): the street lamps add their light to the car by its distance to each */
         float lit[3] = { found ? out[0] : lane, found ? out[1] : lane, found ? out[2] : lane };
-        if (track_node_light_lamp_car(light_effects, light_tint_ring_node(node, light_effects->nodes), xz[0], xz[1], lit)) {
+        if (light_field_lamp_car(light_effects, light_tint_ring_node(node, light_effects->nodes), xz[0], xz[1], lit)) {
             memcpy(out, lit, sizeof lit);
             return 1;
         }
@@ -389,7 +390,7 @@ static int ratio_of(int32_t node, float out[3])
     const int32_t at = (int32_t)light_tint_ring_node(node, ambient_nodes);
     /* the script's blocks are of the file's direction: a reversed track asks them at the node's old place */
     light_tint_car_ratio(&ambient, ambient_nodes, (int32_t)track_node_light_old_node(light_effects, (uint32_t)at),
-                      track_node_light_byte(light_effects, (uint32_t)at, 0), AMBIENT_STEP, out);
+                      light_field_byte(light_effects, (uint32_t)at, 0), AMBIENT_STEP, out);
     return 1;
 }
 

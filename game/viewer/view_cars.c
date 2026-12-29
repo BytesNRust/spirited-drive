@@ -1,6 +1,7 @@
 /* port (the cars on the road): how a car is drawn in the view, taken out of ported_view.c: the soft shadow and the lamp lights on the car, the name tags, the body's parts, the lamps and flares, each row's cars.
  * ported_view.c sets the cars up and calls row_prepare, row_draw and draw_cars; what this file takes of the view is in view_shared.h. */
 
+#include "game/race/light_field.h"
 #include "game/sys/port_log.h"
 #include "game/race/police_lights.h"
 #include "game/race/popup_lamps.h"
@@ -58,7 +59,7 @@ static int lamp_on_car(const Car *car)
 {
     if (light_effects == NULL || light_effects->lamp_n <= 0) return 0;
     float lit[3] = { 1.0f, 1.0f, 1.0f };
-    return track_node_light_lamp_car(light_effects, light_tint_ring_node(car->node, light_effects->nodes), car->x / 65536.0, car->z / 65536.0, lit);
+    return light_field_lamp_car(light_effects, light_tint_ring_node(car->node, light_effects->nodes), car->x / 65536.0, car->z / 65536.0, lit);
 }
 
 /* port (tunnel look): the car stands in a tunnel whose look lights the road (a file's tunnel_tone): its road's indexes are the shown palette's bright ones too, so the half-way remap is made in the shown palette as lamp_shadow's is
@@ -79,7 +80,7 @@ void row_prepare(void *ctx, Car *car, int pass)
     if (soft_shadow_on && shadow_remap != NULL && object_pixels.palette != NULL) {   /* port: the quad's corners, the shade not drawn (remap NULL) */
         const CarShadowOps cut = { NULL, shadow_contact, shadow_followed, follow_arm_clip_quad, 1 };   /* and the quad cut at the near plane, not lost */
         if (car_prepare(&cut, car, &model_view, pass, car == followed_car(), object_pixels.target, NULL, screen))
-            soft_shadow_draw(object_pixels.target, shadow_remap, lamp_on_car(car) || look_tunnel_on_car(car) ? soft_half_shown() : soft_half(), soft_shadow_level(track_node_light_node(light_effects, (uint32_t)car->node)), screen);
+            soft_shadow_draw(object_pixels.target, shadow_remap, lamp_on_car(car) || look_tunnel_on_car(car) ? soft_half_shown() : soft_half(), soft_shadow_level(light_field_node(light_effects, (uint32_t)car->node)), screen);
         return;
     }
     car_prepare(&ops, car, &model_view, pass, car == followed_car(), object_pixels.target, shadow_remap, screen);

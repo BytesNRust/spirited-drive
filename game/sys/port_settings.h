@@ -94,6 +94,7 @@ typedef struct PortSettings {
     int ghost;          /* 0..1 (Restomod '26): the time trial's ghost car is drawn (drive_ghost.h; G in a race); the rival's times are the ghost's either way */
     int wrong_way;      /* 0..1: a centred blinking WRONG WAY (FALSCHE RICHTUNG in German) when the player's car drives forwards with its nose more than a quarter turn from the road, above 30 km/h, for 1.5 s (wrong_way.h); reversing never; 0 the exe's: none */
     int light_edit;     /* 0..1, the machine's (port.cfg, as profile and psx_dir; no mode file holds it): the live light editor in a race (light_edit.h); 0 off in every mode */
+    int light_engine;   /* 1..2, the machine's: the light engine a race draws with (light_field.h); 1 the old light, always that in Stock and Restored */
     int tunnel_lamps;   /* 1 (day and night; an older file's 2 reads as 1): the lamps of the tunnels and caverns (tunnel_lamp_textures.c's table: CY1/2/3, TR3, TR4) light the walls and the road in a pool under each, ADDED over the tunnel's own light (tunnel_tone), so a dark tunnel still has bright pools; 0 the exe's */
     int wipers;        /* 1: in the dash view in rain and snow a wiper blade sweeps the glass (the pace follows what falls), clears the lens drops and snow marks it crosses and hides the blades some dash art draws (a red dash mask colour); 0 as before */
     int snow_fx;    /* 1: with snow_weather, the falling snow has more depth: flakes less regular and soft, leaning with the car's speed (a smaller angle than the rain's), a snowstorm whose wind swings from side to side, and white marks on the lens (fewer than the rain's drops); 0 as before */
@@ -292,10 +293,12 @@ int port_settings_own_profile(void);
 bool port_settings_profile_chosen(void);
 /* Makes `p` (a Profile) the mode in use, its own changes coming back with it: only the mode's name is written. False when the file does not take it. */
 bool port_profile_select(int p);
-/* 1 when `key` is one of the modes' settings or extras (a key the mode files hold), 0 for the machine's (profile, psx_dir, light_edit) and a key the game does not know */
+/* 1 when `key` is one of the modes' settings or extras (a key the mode files hold), 0 for the machine's (profile, psx_dir, light_edit, light_engine) and a key the game does not know */
 int port_settings_mode_key(const char *key);
 /* 0..1 light_edit: TNFS_LIGHT_EDIT (anything but "" or 0 is on) when set, else port.cfg's. */
 int port_light_edit(void);
+/* 1 or 2: TNFS_LIGHT_ENGINE when set to one of them, else port.cfg's light_engine; 1 outside Restomod. */
+int port_light_engine(void);
 /* Back to mode `p`'s values: its file emptied. False when the file does not take it. */
 bool port_profile_reset(int p);
 /* Where the display's size comes from (the program sets platform_desktop_size; without one, or when it cannot tell, port_screen_width takes 854). */

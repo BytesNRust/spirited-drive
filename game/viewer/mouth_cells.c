@@ -1,3 +1,4 @@
+#include "game/race/light_field.h"
 #include "game/viewer/mouth_cells.h"
 
 #include "game/race/track_fence.h"
@@ -15,7 +16,7 @@
 static int strip_point(const TrackNodeLight *light, uint32_t na, uint32_t nb, uint8_t a, uint8_t b)
 {
     for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++)
-        if (track_node_light_at(light, na, p) == a && track_node_light_at(light, nb, p) == b) return p;
+        if (light_field_at(light, na, p) == a && light_field_at(light, nb, p) == b) return p;
     return -1;
 }
 
@@ -84,7 +85,7 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
         for (int k = 0; k < 4; k++) {
             const uint32_t at = S[along][k] ? to : from;
             const int point = T[along][k] ? pq : pp;
-            int light_here = track_node_light_at_xz(light, at, point, piece.xz[k]);   /* at the corner's own place: the headlight pool's lift is in it (the polygon's corners carry it) */
+            int light_here = light_field_at_xz(light, at, point, piece.xz[k]);   /* at the corner's own place: the headlight pool's lift is in it (the polygon's corners carry it) */
             /* a piece with an open end has the open road's surface, and a corner of it on the tunnel's first node must meet the tunnel's own surface there */
             if (!in_tunnel && track_node_light_tunnel(light, at)) {
                 if (point == 0 || point == 1 || point == 6) {

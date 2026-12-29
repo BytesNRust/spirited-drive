@@ -1,6 +1,7 @@
 #include "viewer/mouth_ratio.h"
 #include "formats/night_tone.h"
 #include "viewer/drive_light.h"
+#include "game/race/light_field.h"
 #include "game/viewer/drive_light_edit_text.h"
 #include "viewer/drive_light_private.h"
 #include "viewer/class_overlay.h"
@@ -249,6 +250,7 @@ static void light_adopt(const TrackNodeLight *parsed, const char *track, const c
 void drive_light_load(int enabled, int time, const char *psx_dir, const char *track, uint32_t ring_nodes)
 {
     track = track_look_of(track);   /* port (studio clones): all here is picked by the name, a clone's is its CD track's */
+    light_field_select(port_light_engine());
     reset_for_load(enabled, time, track);
     if (!enabled) return;
     const int have_dir = psx_dir != NULL && psx_dir[0] != '\0';   /* port: with no PS1 disc the light's own effects (pools, lamps, windows, the made light, fallback tints) still run */
