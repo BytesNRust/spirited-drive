@@ -356,6 +356,48 @@ static void test_reflection_weight(void)
     }
 }
 
+/* BYTES-789: the same rain at every render scale (the count goes by the view's own pixels, not the buffer's), and always less of it than of the storm */
+static void test_rain_is_the_same_at_every_scale(void)
+{
+    for (int v2 = 0; v2 < 2; v2++) {
+        const int one = weather_rain_drops(960, 480, 1, 0, v2), storm = weather_rain_drops(960, 480, 1, 1, v2);
+        CHECK(one > 0 && one < storm);
+        for (int scale = 2; scale <= 3; scale++) {
+            CHECK_EQ_INT(weather_rain_drops(960 * scale, 480 * scale, scale, 0, v2), one);
+            CHECK_EQ_INT(weather_rain_drops(960 * scale, 480 * scale, scale, 1, v2), storm);
+        }
+    }
+    CHECK_EQ_INT(weather_rain_drops(960, 480, 0, 0, 0), weather_rain_drops(960, 480, 1, 0, 0));
+    CHECK_EQ_INT(weather_lens_drops(1920, 960, 2), weather_lens_count(960, 480));
+}
+
+/* BYTES-789: at 2x and 3x each drop has a depth of its own: many thin, faint, short ones and a few thick, bright, long ones */
+static void test_rain_drops_have_a_depth(void)
+{
+    for (int scale = 2; scale <= 3; scale++) {
+        int thin = 0, thick = 0;
+        for (int drop = 0; drop < 300; drop++) {
+            float w, l, a, w2, l2, a2;
+            weather_rain_drop_look(drop, scale, &w, &l, &a);
+            weather_rain_drop_look(drop, scale, &w2, &l2, &a2);
+            CHECK(w == w2 && l == l2 && a == a2);
+            CHECK(w >= 0.75f * (float)scale && w <= 1.75f * (float)scale);
+            CHECK(l >= 0.6f && l <= 1.5f && a >= 1.6f && a <= 2.4f);
+            if (w < (float)scale) thin++;
+            if (w > 1.5f * (float)scale) thick++;
+        }
+        CHECK(thin > 120 && thick > 15 && thick < 80);
+    }
+}
+
+/* BYTES-789: at night a drop outside the headlights' cone is almost gone; the lit ones and the day's are as before */
+static void test_rain_unlit_at_night(void)
+{
+    CHECK_EQ_INT(weather_rain_drop_fog(0, 1), 1);
+    for (int level = 1; level < WEATHER_RAIN_LEVELS; level++) CHECK_EQ_INT(weather_rain_drop_fog(level, 1), weather_rain_level_fog(level));
+    CHECK_EQ_INT(weather_rain_drop_fog(WEATHER_RAIN_DAY_LEVEL, 0), weather_rain_level_fog(WEATHER_RAIN_DAY_LEVEL));
+}
+
 static void test_rain_v2(void)
 {
     /* the counts: v2 0 as before (rain x1, storm x3), v2 1 half and a quarter over the old rain */
@@ -522,5 +564,8 @@ int main(void)
     test_rain_bounds_and_scale();
     test_sky_meets_the_fog_at_the_horizon();
     test_rain_v2();
+    test_rain_is_the_same_at_every_scale();
+    test_rain_drops_have_a_depth();
+    test_rain_unlit_at_night();
     return TEST_REPORT();
 }

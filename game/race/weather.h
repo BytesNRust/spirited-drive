@@ -71,6 +71,18 @@ enum {
 int weather_rain_count_fx(int32_t box_w, int32_t box_h);
 int weather_rain_width(int scale);   /* pixels across */
 
+/* BYTES-789: the same rain at every render scale. The box is in the buffer's pixels, `scale` times the view's each way, so the streaks (and the lens's drops) are counted by
+ * the view's own pixels: at x2 and x3 their length and width grow with the scale, their number does not. */
+int weather_rain_drops(int32_t box_w, int32_t box_h, int scale, int storm, int v2);
+int weather_lens_drops(int32_t box_w, int32_t box_h, int scale);
+
+/* BYTES-789: a drop's own depth at x2 and x3, the same for its whole life: `*width` in pixels (three quarters to one and three quarters of the scale), `*length` and `*alpha` as shares of the
+ * streak's length and tone. Most drops are far (thin, short, faint), few near (thick, long, bright). */
+void weather_rain_drop_look(int drop, int scale, float *width, float *length, float *alpha);
+
+/* BYTES-789: the fog level (of the 16) a drop of brightness `level` is drawn at: weather_rain_level_fog, but at night the unlit drop (level 0) is almost gone. */
+int weather_rain_drop_fog(int level, int night);
+
 /* port (rain_fx): the streaks follow the car. A drop's streak at `tick` for a car at `speed` (16.16 metres a second, signed) in a box_w x box_h box whose vanishing point
  * is (vx, vy) (box pixels) and whose lens has `focal` pixels: a standing car's is a falling streak; as the car goes faster it turns to a spoke that leaves the
  * vanishing point outward (all the way at WEATHER_SPOKE_FULL metres a second), longer the faster and the nearer the edge. `out` is tail (x0, y0) .. head (x1, y1)

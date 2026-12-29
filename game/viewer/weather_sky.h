@@ -24,6 +24,7 @@ typedef struct {
     float tint[3];       /* the time of day's tint the fog colour was made for */
     uint8_t flash[WEATHER_FLASH_PEAK + 1][256];   /* port (WEATHER_STORM): the picture lifted toward the lightning's colour, by the flash's brightness (0 none .. WEATHER_FLASH_PEAK all) */
     uint8_t rain4[WEATHER_RAIN_LEVELS][256];   /* port (rain_fx): and its four brightness levels, dark to white */
+    uint8_t rain_ramp[MODERN_FOG_LEVELS][256];   /* BYTES-789: all the steps toward the rain's colour, for the streaks' soft edges and fading tails */
     uint8_t mood[256];   /* port (rain v4): the whole picture moved toward a dark grey: rain's desaturated, lower contrast light */
     uint8_t tail[256];   /* port (rain v4): a road pixel under a tail light, moved toward its red */
     uint8_t head[256];   /* port (rain_fx): a road pixel under a lit headlight, moved toward its warm white */

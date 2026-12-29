@@ -128,46 +128,90 @@ void weather_snow_lens_draw(uint8_t *pixels, int32_t pitch, const int32_t box[4]
     }
 }
 
+/* 0 kept by the dither near the vanishing point: the streaks thin out toward it (`turned` 0..1 how much they are spokes) instead of beginning at a radius */
+static int rain_thinned(int32_t x, int32_t y, int32_t vx, int32_t vy, float turned, float fade_r)
+{
+    static const int BAYER[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
+    if (turned <= 0.0f) return 0;
+    const float d = hypotf((float)(x - vx), (float)(y - vy)) / fade_r;
+    const float keep = 1.0f - turned * (d >= 1.0f ? 0.0f : 1.0f - d);
+    return keep * 16.0f <= (float)BAYER[y & 3][x & 3];
+}
+
+typedef struct {
+    uint8_t *pixels;
+    int32_t pitch, left, top, w, h, vx, vy;
+    float turned, fade_r;
+    const uint8_t (*ramp)[256];
+} RainPass;
+
+/* x1: a hard line `width` pixels across, of one tone */
+static void rain_line(const RainPass *r, const int32_t s[4], int32_t steps, int width, const uint8_t table[256])
+{
+    for (int32_t k = 0; k <= steps; k++) {
+        const int32_t x = s[0] + (int32_t)((int64_t)(s[2] - s[0]) * k / steps), y = s[1] + (int32_t)((int64_t)(s[3] - s[1]) * k / steps);
+        if (y < 0 || y >= r->h || rain_thinned(x, y, r->vx, r->vy, r->turned, r->fade_r)) continue;
+        for (int j = 0; j < width; j++) {
+            const int32_t px = x + j;
+            if (px < 0 || px >= r->w) continue;
+            uint8_t *p = r->pixels + (size_t)(r->top + y) * (size_t)r->pitch + (size_t)(r->left + px);
+            *p = table[*p];
+        }
+    }
+}
+
+/* BYTES-789, x2 and x3: `width` pixels across the streak, each edge pixel by how much of it is covered, the tone `tone` (a ramp step) at the head fading out toward the tail */
+static void rain_soft(const RainPass *r, const int32_t s[4], int32_t steps, float width, float tone)
+{
+    const int steep = abs(s[3] - s[1]) >= abs(s[2] - s[0]);   /* the width runs across the streak's main direction */
+    const float du = (float)(s[2] - s[0]) / (float)steps, dv = (float)(s[3] - s[1]) / (float)steps;
+    for (int32_t k = 0; k <= steps; k++) {
+        const float fx = (float)s[0] + du * (float)k, fy = (float)s[1] + dv * (float)k;
+        const int32_t along = (int32_t)floorf((steep ? fy : fx) + 0.5f);
+        const float centre = (steep ? fx : fy) + 0.5f * width, low = centre - 0.5f * width, high = centre + 0.5f * width;
+        const float fade = tone * (0.25f + 0.75f * (float)k / (float)steps);
+        for (int32_t c = (int32_t)floorf(low); (float)c < high; c++) {
+            const int32_t x = steep ? c : along, y = steep ? along : c;
+            if (x < 0 || x >= r->w || y < 0 || y >= r->h) continue;
+            const int step = (int)(fade * (fminf((float)(c + 1), high) - fmaxf((float)c, low)) + 0.5f);
+            if (step <= 0 || rain_thinned(x, y, r->vx, r->vy, r->turned, r->fade_r)) continue;
+            uint8_t *p = r->pixels + (size_t)(r->top + y) * (size_t)r->pitch + (size_t)(r->left + x);
+            *p = r->ramp[step < MODERN_FOG_LEVELS ? step : MODERN_FOG_LEVELS - 1][*p];
+        }
+    }
+}
+
 void weather_rain_draw_fx(uint8_t *pixels, int32_t pitch, const int32_t box[4], int scale, uint32_t tick, int32_t speed, int32_t vx, int32_t vy, float focal, int night,
-                          int open, const uint8_t tables[][256], int storm, int v2)
+                          int open, const uint8_t ramp[][256], int storm, int v2)
 {
     const int32_t w = box[2] - box[0], h = box[3] - box[1];
-    const int width = weather_rain_width(scale);
-    const int drops = weather_rain_scaled(weather_rain_count_fx(w, h), storm, v2);
-    static const int BAYER[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
-    const float turned = weather_rain_blend(speed), fade_r = 0.12f * (float)h;   /* a spoke is faded in over the first 12 % of the box's height from the vanishing point */
+    const int drops = weather_rain_drops(w, h, scale, storm, v2);
+    const RainPass pass = { pixels, pitch, box[0], box[1], w, h, vx, vy, weather_rain_blend(speed), 0.12f * (float)h, ramp };   /* a spoke is faded in over the first 12 % of the box's height from the vanishing point */
     for (int i = 0; i < drops; i++) {
         int32_t s[4];
         int level;
         if (open < 16 && (int)((uint32_t)i * 2654435761u >> 12 & 15u) >= open) continue;   /* a tunnel: no rain, thinning out at the mouths */
         weather_rain_spoke(i, tick, speed, w, h, vx, vy, focal, night, s, &level);
         if (level < 0) continue;   /* a drop of the wedge straight down that has gone */
+        const int fog = weather_rain_drop_fog(level, night);
+        float width = 1.0f, length = 1.0f, alpha = 1.0f;
+        if (scale > 1) {
+            weather_rain_drop_look(i, scale, &width, &length, &alpha);
+            s[0] = s[2] - (int32_t)((float)(s[2] - s[0]) * length), s[1] = s[3] - (int32_t)((float)(s[3] - s[1]) * length);
+        }
         const int32_t steps = abs(s[2] - s[0]) > abs(s[3] - s[1]) ? abs(s[2] - s[0]) : abs(s[3] - s[1]);
         if (steps <= 0) continue;
-        for (int32_t k = 0; k <= steps; k++) {
-            const int32_t x = s[0] + (int32_t)((int64_t)(s[2] - s[0]) * k / steps), y = s[1] + (int32_t)((int64_t)(s[3] - s[1]) * k / steps);
-            if (y < 0 || y >= h) continue;
-            if (turned > 0.0f) {   /* no empty disc at the vanishing point: the streaks thin out toward it, by a dither, instead of beginning at a radius */
-                const float d = hypotf((float)(x - vx), (float)(y - vy)) / fade_r;
-                const float keep = 1.0f - turned * (d >= 1.0f ? 0.0f : 1.0f - d);
-                if (keep * 16.0f <= (float)BAYER[y & 3][x & 3]) continue;
-            }
-            for (int j = 0; j < width; j++) {
-                const int32_t px = x + j;
-                if (px < 0 || px >= w) continue;
-                uint8_t *p = pixels + (size_t)(box[1] + y) * (size_t)pitch + (size_t)(box[0] + px);
-                *p = tables[level][*p];
-            }
-        }
+        if (scale > 1) rain_soft(&pass, s, steps, width, (float)fog * alpha);
+        else rain_line(&pass, s, steps, weather_rain_width(scale), ramp[fog]);
     }
 }
 
-void weather_lens_draw(uint8_t *pixels, int32_t pitch, const int32_t box[4], uint32_t tick, int32_t speed, int32_t vx, int32_t vy, int edge, const uint8_t tables[][256],
+void weather_lens_draw(uint8_t *pixels, int32_t pitch, const int32_t box[4], int scale, uint32_t tick, int32_t speed, int32_t vx, int32_t vy, int edge, const uint8_t tables[][256],
                        const uint8_t body[256], int open, const struct WiperPass *wipers)
 {
     static const int BAYER[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
     const int32_t w = box[2] - box[0], h = box[3] - box[1];
-    const int drops = weather_lens_count(w, h);
+    const int drops = weather_lens_drops(w, h, scale);
     enum { SIDE_MAX = 2 * 16 + 3 };
     uint8_t copy[SIDE_MAX][SIDE_MAX];
     for (int i = 0; i < drops; i++) {

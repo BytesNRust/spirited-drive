@@ -140,6 +140,26 @@ int weather_rain_width(int scale)
     return scale < 1 ? 1 : scale;
 }
 
+static int view_scale(int scale) { return scale < 1 ? 1 : scale; }
+
+int weather_rain_drops(int32_t box_w, int32_t box_h, int scale, int storm, int v2)
+{
+    return weather_rain_scaled(weather_rain_count_fx(box_w / view_scale(scale), box_h / view_scale(scale)), storm, v2);
+}
+
+int weather_lens_drops(int32_t box_w, int32_t box_h, int scale)
+{
+    return weather_lens_count(box_w / view_scale(scale), box_h / view_scale(scale));
+}
+
+void weather_rain_drop_look(int drop, int scale, float *width, float *length, float *alpha)
+{
+    const float r = (float)(hash((uint32_t)drop, 10) & 0xffff) / 65536.0f, near = r * r;   /* few near ones */
+    *width = (float)view_scale(scale) * (0.75f + near);
+    *length = 0.6f + 0.9f * near;
+    *alpha = 1.6f + 0.8f * near;
+}
+
 /* ---- rain_fx: streaks by speed and light ---- */
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -156,6 +176,12 @@ int weather_rain_level_fog(int level)
 {
     static const int FOG[WEATHER_RAIN_LEVELS] = { 3, 5, 7, 10 };
     return FOG[level < 0 ? 0 : level >= WEATHER_RAIN_LEVELS ? WEATHER_RAIN_LEVELS - 1 : level];
+}
+
+int weather_rain_drop_fog(int level, int night)
+{
+    enum { UNLIT_FOG = 1 };
+    return night && level <= 0 ? UNLIT_FOG : weather_rain_level_fog(level);
 }
 
 float weather_rain_slope(int32_t vx, int32_t vy, int32_t vz, int32_t fx, int32_t fz)
