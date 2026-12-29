@@ -30,13 +30,14 @@ def rows(path):   # light_sheet.write_png's own PNG: 8-bit RGB, filter 0
     raw = zlib.decompress(idat)
     return w, h, [raw[y * (w * 3 + 1) + 1:(y + 1) * (w * 3 + 1)] for y in range(h)]
 w, h, day = rows(out + "/CY1_70_B.png")
-blue = orange = 0
+bright = orange = 0
 for y in range(h // 12, h // 5):   # the sky, above the mountains
     for x in range(w):
         r, g, b = day[y][3 * x:3 * x + 3]
-        blue += b > r + 20
+        bright += min(r, g, b) > 150
         orange += r > b + 20
-print("day sky: %d blue, %d orange" % (blue, orange))
-assert blue > 4 * orange, "the Day picture's sky is not the day's"
+print("day sky: %d bright, %d orange" % (bright, orange))
+# City's noon is overcast, near white: the other three times' skies are dim, orange or dark
+assert bright > w * (h // 5 - h // 12) // 4 and bright > 8 * orange, "the Day picture's sky is not the day's"
 print("light_photo_run: ok")
 PY
