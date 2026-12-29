@@ -14,22 +14,32 @@ UW=$WORK/user
 printf 'profile=restomod\nlight_effects=1\n' > "$WORK/user/port.cfg"
 
 MODS=$WORK/mods
+# the Gate's log is public and prints no test output: a failure says which check, how far apart the two frames are and what the runs' logs say, in GATE-LOG lines (tests/gate_note.sh)
+. "$REPO/tests/gate_note.sh"
 shot() {   # the setting's value ("" = unset), the weather, the name
     local e=(); [ -n "$1" ] && e=(TNFS_WIPERS=$1)
+    gate_start
     (cd "$REPO" && env ${e[@]+"${e[@]}"} TNFS_WEATHER=$2 TNFS_LIGHT_TIME=day TNFS_VIEW=0 TNFS_FRAMES=20 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
         timeout -k 5 200 "$TNFS" --data "$DATA" --user "$UW" --mods "$MODS" --drive TR1 --type 0 --car 2 --node 30 --screenshot "$WORK/$3.ppm" > "$WORK/$3.log" 2>&1)
-    [ -s "$WORK/$3.ppm" ] || { echo "FAIL: no frame for '$1' in $2"; exit 1; }
+    local rc=$?
+    [ -s "$WORK/$3.ppm" ] || { echo "FAIL: no frame for '$1' in $2"; gate_note wipers "no frame $3" "$rc" "$WORK/$3.log"; exit 1; }
 }
-fail() { echo "FAIL: $1"; exit 1; }
+fail() {   # the check's words, then the two frames it compared
+    echo "FAIL: $1"
+    echo "GATE-LOG: wipers: $1, $2 and $3 differ in $(cmp -l "$WORK/$2.ppm" "$WORK/$3.ppm" | wc -l | tr -d ' ') bytes"
+    gate_note wipers "$2" 0 "$WORK/$2.log"
+    gate_note wipers "$3" 0 "$WORK/$3.log"
+    exit 1
+}
 
 shot "" rain rain_unset
 shot 0 rain rain_off
 shot 1 rain rain_on
 shot 0 clear dry_off
 shot 1 clear dry_on
-cmp -s "$WORK/rain_unset.ppm" "$WORK/rain_on.ppm" || fail "Restomod does not default the setting on"
-cmp -s "$WORK/rain_off.ppm" "$WORK/rain_on.ppm" && fail "the setting at 1 changes nothing in rain"
-cmp -s "$WORK/dry_off.ppm" "$WORK/dry_on.ppm" || fail "the setting at 1 changes the frame in the dry"
+cmp -s "$WORK/rain_unset.ppm" "$WORK/rain_on.ppm" || fail "Restomod does not default the setting on" rain_unset rain_on
+cmp -s "$WORK/rain_off.ppm" "$WORK/rain_on.ppm" && fail "the setting at 1 changes nothing in rain" rain_off rain_on
+cmp -s "$WORK/dry_off.ppm" "$WORK/dry_on.ppm" || fail "the setting at 1 changes the frame in the dry" dry_off dry_on
 # the 640x480 path (the exe's: the restored profile, no render scale): the blades sweep there too
 mkdir -p "$WORK/user_narrow"
 printf 'profile=restored\n' > "$WORK/user_narrow/port.cfg"
@@ -37,8 +47,8 @@ UW=$WORK/user
 USER_SAVE=$UW; UW=$WORK/user_narrow
 shot "" rain n_unset; shot 0 rain n_off; shot 1 rain n_on
 UW=$USER_SAVE
-cmp -s "$WORK/n_unset.ppm" "$WORK/n_off.ppm" || fail "640x480: the setting at 0 changes the frame"
-cmp -s "$WORK/n_off.ppm" "$WORK/n_on.ppm" && fail "640x480: the setting at 1 changes nothing in rain"
+cmp -s "$WORK/n_unset.ppm" "$WORK/n_off.ppm" || fail "640x480: the setting at 0 changes the frame" n_unset n_off
+cmp -s "$WORK/n_off.ppm" "$WORK/n_on.ppm" && fail "640x480: the setting at 1 changes nothing in rain" n_off n_on
 # BYTES-482: a car with drawings in the player's dash_wide folder has them swept in the lines' place, and parked in the dry too; with the setting at 0 neither
 own_drawings() {   # the user folder that gets them
     mkdir -p "$1/dash_wide"
