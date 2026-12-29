@@ -327,7 +327,9 @@ uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t 
             const uint8_t c[4] = { 255, 255, (uint8_t)(v == TRACK_MASK_LAMP ? 0 : 255), 255 };
             if (v != TRACK_MASK_NONE) memcpy(mask + ((size_t)y * (size_t)w + (size_t)x) * 4, c, 4);
         }
-    uint8_t *const bytes = psd_write_masked("texture", rgba, mask, w, h, len);
+    /* "texture" keeps its see-through texels (psd_write_masked would write it opaque) */
+    const PsdOutLayer layers[2] = { { "texture", rgba, 1, 255, 0 }, { "mask", mask, 1, 128, 0 } };
+    uint8_t *const bytes = psd_write(layers, 2, w, h, len);
     free(mask);
     return bytes;
 }

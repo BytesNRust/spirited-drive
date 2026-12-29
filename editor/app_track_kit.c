@@ -1,4 +1,6 @@
 /* See app.h: whole clones of a CD track, kept as track kits (track_kit_project.h). */
+#include "app_kit_track_psd.h"
+#include "kit_track_psd.h"
 #include "kit_unsaved.h"
 #include "app.h"
 #include "aw6_import.h"
@@ -807,6 +809,14 @@ void app_kit_art_reread(App *a)
         if (strcmp(a->kart.art.item[i].name, name) == 0) app_kit_art_pick(a, i);
 }
 
+/* a picture of the day bank put in or back: its texture PSD takes it, or the next save of that PSD would bring the old one back */
+static void psd_follows(App *a, const char *name, int all_banks)
+{
+    char why[200] = "";
+    if (a->kind != APP_KIND_KIT || (!all_banks && strcmp(TRACK_KIT_PARTS[a->kart.part].kit, "art/day-english") != 0)) return;
+    if (!kit_track_psd_follow(a->dir, a->kart.stage, name, why, sizeof why)) snprintf(a->status, sizeof a->status, "%s", why);
+}
+
 int app_kit_art_revert(App *a)
 {
     a->kart.sizes_read = 0;
@@ -832,6 +842,7 @@ int app_kit_art_revert(App *a)
                 return 0;
             }
     }
+    app_kit_track_psd_stop(a);   /* one writer of the kit at a time */
     if (!kit_art_revert(a->dir, a->kart.stage, a->kart.part, name, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "revert: %s", why);
         return 0;
@@ -847,6 +858,7 @@ int app_kit_art_revert(App *a)
     snprintf(a->status, sizeof a->status, "%s is the original's again", a->kart.art.item[i].name);
     a->kart.art.changed -= a->kart.art.item[i].changed;
     a->kart.art.item[i].changed = 0;
+    psd_follows(a, name, 0);
     app_kit_art_pick(a, i);
     return 1;
 }
@@ -860,6 +872,7 @@ int app_kit_art_set(App *a, int png, int w, int h)
     char name[KIT_ART_NAME];
     snprintf(name, sizeof name, "%s", a->kart.art.item[i].name);
     int banks = 1;
+    app_kit_track_psd_stop(a);
     const int ok = a->kart.all_banks ? kit_art_set_all(a->dir, a->kart.stage, name, png ? a->tex_png : NULL, w, h, &banks, why, sizeof why)
                                      : kit_art_set(a->dir, a->kart.stage, a->kart.part, name, png ? a->tex_png : NULL, w, h, why, sizeof why);
     if (!ok) {
@@ -870,6 +883,7 @@ int app_kit_art_set(App *a, int png, int w, int h)
     app_kit_art_reread(a);
     if (banks > 1) snprintf(a->status, sizeof a->status, "%s is %d x %d in %d banks", name, a->kart.w, a->kart.h, banks);
     else snprintf(a->status, sizeof a->status, "%s is %d x %d", name, a->kart.w, a->kart.h);
+    psd_follows(a, name, a->kart.all_banks);
     return 1;
 }
 

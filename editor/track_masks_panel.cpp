@@ -44,7 +44,7 @@ bool unpainted_row(const TrackMaskRow &r)
 
 // one table row of texture i
 // the folders of the open masks as the panel names them: a whole track's stage has its own (track_masks_folders)
-const char *psd_folder(const App *a) { return a->kind == APP_KIND_KIT ? "masks-psd" : "art-source/masks"; }
+const char *psd_folder(const App *a) { return a->kind == APP_KIND_KIT ? "art-source/textures" : "art-source/masks"; }
 const char *png_folder(const App *a) { return a->kind == APP_KIND_KIT ? "masks" : "art-generated/track_masks"; }
 
 void mask_row(App *a, int i)

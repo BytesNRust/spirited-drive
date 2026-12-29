@@ -1336,7 +1336,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     find_package(Threads REQUIRED)   # the car build runs in its own thread (car_build_job.c), so the window is not held
     # The editor's sources that its program and several of its tests build: compiled once, linked by each (a static library gives a test only the objects it calls)
     add_library(tnfs_editor_core STATIC
-        editor/app.c editor/app_car_model.c editor/app_game.c editor/app_save.c editor/app_race.c editor/app_ab.c editor/app_build_job.c editor/app_card_watch.c editor/app_kit_textures.c editor/app_dash.c editor/app_dash_drive.c editor/app_drive.c editor/app_live.c editor/app_light.c editor/app_mask.c editor/app_original.c
+        editor/app.c editor/app_car_model.c editor/app_game.c editor/app_save.c editor/app_race.c editor/app_ab.c editor/app_build_job.c editor/app_card_watch.c editor/app_kit_textures.c editor/app_kit_track_psd.c editor/app_dash.c editor/app_dash_drive.c editor/app_drive.c editor/app_live.c editor/app_light.c editor/app_mask.c editor/app_original.c
         editor/app_engine.c editor/app_wide_dash.c editor/app_dash_own.c editor/dash_own_ui.cpp editor/wide_wipers_ui.cpp editor/app_photos.c editor/app_psd.c editor/app_road_edit.c editor/app_select.c editor/app_sides.c editor/app_scenery.c editor/scenery_ops.c editor/app_slope.c editor/app_track_kit.c editor/app_workspace.c editor/app_zip.c editor/arc_block.c
         editor/app_job.c editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_model_import.c editor/car_new_kit.c editor/track_kit_project.c editor/car_photos.c
         editor/car_handling.c editor/car_physics_from.c editor/car_base_diff.c editor/car_preview.c editor/preview_warm.c editor/car_project.c editor/car_race.c editor/car_race_command.c editor/car_race_job.c editor/car_race_user.c editor/car_table_rewrite.c editor/card_backdrop.c
@@ -2128,7 +2128,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_catalogue COMMAND test_editor_catalogue)
         add_test(NAME editor_track_kit COMMAND test_editor_track_kit)
         add_test(NAME kit_unsaved COMMAND test_kit_unsaved)
-        add_test(NAME editor_kit_art COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_art.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_editor_kit_art>)
+        add_test(NAME editor_kit_art COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_art.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_editor_kit_art> $<TARGET_FILE:test_editor_kit_track_psd>)
         set_tests_properties(editor_kit_art PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_kit_sky_panel COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_sky.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio>)
         set_tests_properties(editor_kit_sky_panel PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)

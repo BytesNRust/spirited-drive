@@ -2,9 +2,11 @@
  * for it goes on once it has ended. A car has its own job (car_build_job.h). */
 #include "app.h"
 #include "app_internal.h"
+#include "app_kit_track_psd.h"
 
 #include "aw6_import.h"
 #include "build.h"
+#include "kit_track_psd.h"
 #include "studio_log.h"
 
 #include <stdio.h>
@@ -18,7 +20,10 @@ static void build_work(void *arg)
     a->build_why[0] = '\0';
     a->build_masks = 0;
     if (a->kind == APP_KIND_TRACK) a->build_ok = build_project(a->dir, &a->project, &a->trace, a->build_zip, sizeof a->build_zip, a->build_why, sizeof a->build_why);
-    else if (a->kind == APP_KIND_KIT) a->build_ok = app_kit_make(a->dir, &a->build_masks, a->build_why, sizeof a->build_why);
+    else if (a->kind == APP_KIND_KIT) {
+        int written = 0;   /* a PSD saved a moment ago is built as it is */
+        a->build_ok = kit_track_psd_sync(a->dir, &written, a->build_why, sizeof a->build_why) && app_kit_make(a->dir, &a->build_masks, a->build_why, sizeof a->build_why);
+    }
     else a->build_ok = aw6_project_build(a->dir, zip, sizeof zip, a->build_why, sizeof a->build_why);
 }
 
@@ -33,6 +38,7 @@ int app_build_async(App *a, void (*again)(App *a))
         return APP_BUILD_FAILED;
     }   /* the package holds the card as the panel shows it */
     a->build_again = again;
+    app_kit_track_psd_stop(a);   /* one writer of the kit at a time */
     if (!app_job_start(&a->build_job, build_work, a)) {
         a->build_again = NULL;
         snprintf(a->status, sizeof a->status, "build: the build could not start");

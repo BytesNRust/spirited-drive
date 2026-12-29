@@ -12,6 +12,7 @@
  * exit status is 1 when a --save, --build or --install failed. Run it with SDL_VIDEO_DRIVER=dummy and SDL_AUDIO_DRIVER=dummy for a headless
  * run. */
 #include "app_kit_textures.h"
+#include "app_kit_track_psd.h"
 #include "app_dash_own.h"
 #include "app_wide_dash.h"
 #include "path_expand.h"
@@ -562,6 +563,7 @@ static int run(App *a, const Options *o)
         app_install_poll(a);
         app_psd_poll(a);
         const int kit_busy = app_kit_textures_poll(a, SDL_GetTicks() / 1000.0);   /* a texture PSD saved in another program: the banks follow */
+        app_kit_track_psd_poll(a, SDL_GetTicks() / 1000.0);
         perf_end(PERF_POLL, t), t = perf_begin();
         status_bar_work_begin("Checking the dash art");
         app_dash_poll(a);
@@ -644,6 +646,7 @@ static int run(App *a, const Options *o)
     }
     app_track_masks_wait(a);   /* masks still being made: they are written whole */
     app_kit_textures_stop(a);
+    app_kit_track_psd_stop(a);
     ui_close();
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);

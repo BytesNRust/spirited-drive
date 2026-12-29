@@ -1,11 +1,12 @@
 #!/bin/sh
 # The pictures of a whole track, with no CD (tests/track_kit_fixture.sh): editor/kit_art.h against a kit, then the window as the author
 # uses it, headless: the Look step lists the pictures, a painted one is marked, Open asks for its file, Revert puts it back.
-# usage: editor_kit_art.sh EDITOR STUDIO TEST_PROGRAM
+# usage: editor_kit_art.sh EDITOR STUDIO TEST_PROGRAM PSD_TEST_PROGRAM
 set -u
 editor=$1
 studio=$2
 unit=$3
+psds=$4
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/tmp" && export TMPDIR="$work/tmp/"
@@ -50,21 +51,33 @@ second=$(cd "$kit/stage2/art/day-english" && find . -name '*.png' | sed 's|^\./|
 run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_stage,patience:5,ui-click:kit_art_stage_2,patience:5,ui-click:kit_art_picture_1,patience:5,ui-click:kit_art_reload,patience:10,ui-click:kit_art_open,patience:5,ui-rect:kit_art_preview" || fail "Read again: $(tail -5 "$work/log")"
 grep -q "^open file: .*/stage2/art/day-english/$second\$" "$work/log" || fail "Read again lost the place: $(grep -i 'open file' "$work/log")"
 
-# the Look step's masks: the stage's own folder, listed over the kit's art; Create PSD writes beside them, not into the built folder
+# the Look step's masks: the stage's own folder, listed over the kit's art; Create PSD writes the texture's PSD from the kit's pictures, not into the built folder
 run "ui-click:step_Look,patience:10,ui-focus:Track masks,patience:10,ui-rect:tmask_stage,ui-rect:tmask0_row" || fail "the masks of a whole track: $(tail -5 "$work/log")"
 [ -f "$kit/stage1/masks/scenery_00.png" ] || fail "the fixture kit has no mask"
 j=0; made=
 while [ $j -lt 3 ] && [ -z "$made" ]; do
     run "ui-click:step_Look,patience:10,ui-focus:Track masks,patience:10,mask-select:$j,ui-click:tmask_create_psd,patience:5" || true
-    made=$(ls "$kit/stage1/masks-psd/"*.psd 2>/dev/null | head -1)
+    made=$(ls "$kit/stage1/art-source/textures/"*.psd 2>/dev/null | head -1)
     j=$((j + 1))
 done
-[ -n "$made" ] || fail "Create PSD made nothing in stage1/masks-psd: $(tail -5 "$work/log")"
-[ ! -d "$kit/stage1/art-source" ] || fail "an original track's folders appeared in a kit"
+[ -n "$made" ] || fail "Create PSD made nothing in stage1/art-source/textures: $(tail -5 "$work/log")"
+[ ! -d "$kit/stage1/art-source/masks" ] || fail "an original track's folders appeared in a kit"
 "$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with a PSD beside the masks: $(cat "$work/log")"
 [ -z "$(find "$kit/build/piece" -name '*.psd')" ] || fail "a PSD went into the built piece"
 
-# the build makes every stage's PNGs from its PSDs, also a stage that is not on show (stage 1 is, after an open)
+# the Look step makes a PSD of every texture of the stage; a PSD untouched leaves the pictures as they are
+cp -R "$kit/stage1/art" "$work/art-before"
+run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_psds,patience:20,ui-rect:kit_art_psds" || fail "Make texture PSDs: $(tail -5 "$work/log")"
+[ "$(ls "$kit/stage1/art-source/textures/"*.psd 2>/dev/null | wc -l)" -gt 1 ] || fail "Make texture PSDs made no PSDs: $(grep -i psd "$work/log" | tail -3)"
+"$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with every texture PSD: $(cat "$work/log")"
+diff -r "$work/art-before" "$kit/stage1/art" >/dev/null || fail "a PSD nobody painted changed a picture"
+painted=$("$psds" --repaint "$kit") || fail "no texture PSD to paint"
+run "ui-click:step_Look,patience:20" || fail "opening a kit with a painted PSD: $(tail -5 "$work/log")"
+cmp -s "$work/art-before/day-english/$painted" "$kit/stage1/art/day-english/$painted" && fail "the painted PSD did not reach $painted"
+cp -R "$work/art-before/." "$kit/stage1/art/"
+rm -rf "${kit:?}/stage1/art-source"
+
+# a kit of before: its masks-psd comes into the texture PSD, and the build makes its PNG, also for a stage that is not on show
 mkdir -p "$kit/stage2/masks-psd" && "$unit" --paint-psd "$kit/stage2/masks-psd/scenery_00.psd" || fail "no painted PSD"
 rm -rf "$kit/build"
 run "build" || fail "the build with a PSD of stage 2: $(tail -5 "$work/log")"
