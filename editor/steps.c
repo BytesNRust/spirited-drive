@@ -21,8 +21,8 @@ int shine_draw_get_soft(void);   /* core/raster/shine_draw.h, not included: its 
 int shine_draw_get_render_scale(void);
 
 static const char *const NAMES[] = { "edit", "undo", "redo", "save", "title", "print", "key", "click", "drag", "width", "race", "race-log", "race-stop", "bank", "drag-near", "problems", "build",
-                                     "shift-click", "cmd-click", "box", "row", "shift-row", "cmd-row", "rotate", "print-sel", "print-profile", "status", "copy", "paste", "mirror-lr", "mirror-fb", "reverse", "curve", "straight", "preview", "curve-block", "curve-fold", "colour-by", "dblclick-road", "print-classes", "sheet", "print-sheet", "sheet-save", "height", "strip", "profile-drag", "print-height", "strip-dblclick", "print-view", "profile-fine", "profile-click", "insert-here", "slope", "slope-rise", "slope-preview", "shift-dblclick", "cmd-dblclick", "lanes", "road-picture", "extend", "extend-end", "print-road", "copy-profile", "paste-profile", "side", "print-mixed", "print-workspace", "open-ws", "dialog-dir", "no-workspace", "panel", "print-panels", "print-menu", "main-menu", "new-track", "new-track-open", "strip-split", "strip-grab", "print-strip", "strip-size", "night-light", "night-tint", "night-reset", "print-night", "lights-open", "card-photo", "card-view", "card-backdrop", "card-bd-bottom", "ui-fault", "scan", "add-originals", "open-original", "publish-ask", "publish", "print-original", "masks-print", "masks-changes", "mask-select", "mask-regen", "check-originals", "masks-poll", "repo-ask", "repo-copy", "print-repo", "print-confirm", "poll-wait", "check", "new-car-open", "new-car", "physics-from", "physics-open", "physics-print", "export-open", "export-track", "masks-only", "mask-psd", "print-publish", "light-drive", "drive-stop", "light-weather", "print-drive", "light-bright", "light-tone", "light-lamp", "light-remove", "ui-click", "ui-at", "ui-hover", "ui-span", "ui-rspan", "ui-mspan", "ui-vspan", "ui-lift", "ui-text", "ui-focus", "print-tunnels", "tunnel-lamps", "sun", "light-print", "light-node", "light-copy", "light-copy-answer", "light-note", "repo-choose", "camera", "car-buttons", "paint-rgb", "paint-print", "psd-wait", "reset-layout", "reset-views", "ui-rect", "ui-absent", "light-state", "light-rows", "tweak-make", "tweak-apply", "tweak-status", "tweak-check", "tweak-shown", "tweak-pack", "tweak-list", "tweak-open-row", "settings-open", "fit-report", "masks-reads", "patience", "same-ids", "psd-settle", "stall", "print-bar", "print-messages", "dash-view", "dash-photos", "print-dash", "cut", "select-all", "light-idle", "ui-tip", "print-edit", "print-project", "pan", "drive-ready", "layout-settled", "print-step", "drive-open", "drive-pick", "drive-start", "drive-print", "drive-night", "source", "sources", "print-check", "zip-ask", "zip-wait", "print-zip", "zip-write", "print-compare", "build-wait", "listen-wait", "plan-click", "plan-drag", "win-drag", "ui-wheel", "ui-wheel-shift", "ui-wheel-mac", "kit-plan", "kit-road", "kit-scenery", "drive-wait", "live-wait", "live-print", "print-label", "ab", "print-ab", "print-ab-diff", "print-font", "ui-dblclick", "library-reread", "quit-event", "job-release" };
-static const int ARGS[] = { 0, 0, 0, 0, 0, 0, 0, 1, 3, 2, 0, 0, 0, 2, 3, 0, 0, 1, 1, 4, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 1, 0, 1, 1, 2, 0, 0, 0, 0, 2, 0, 2, 1, 1, 0, 2, 2, 0, 4, 4, 1, 2, 2, 2, 2, 2, 2, 0, 0, 0, 4, 0, 0, 2, 1, 0, 1, 0, 0, 0, 1, 0, 1, 2, 0, 1, 1, 3, 1, 0, 0, 0, 2, 4, 3, 0, 2, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 2, 2, 2, 2, 2, 0, 0, 0, 2, 3, 0, 0, 4, 1, 0, 0, 1, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 2, 1, 1, 0, 0, 4, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 4, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+                                     "shift-click", "cmd-click", "box", "row", "shift-row", "cmd-row", "rotate", "print-sel", "print-profile", "status", "copy", "paste", "mirror-lr", "mirror-fb", "reverse", "curve", "straight", "preview", "curve-block", "curve-fold", "colour-by", "dblclick-road", "print-classes", "sheet", "print-sheet", "sheet-save", "height", "strip", "profile-drag", "print-height", "strip-dblclick", "print-view", "profile-fine", "profile-click", "insert-here", "slope", "slope-rise", "slope-preview", "shift-dblclick", "cmd-dblclick", "lanes", "road-picture", "extend", "extend-end", "print-road", "copy-profile", "paste-profile", "side", "print-mixed", "print-workspace", "open-ws", "dialog-dir", "no-workspace", "panel", "print-panels", "print-menu", "main-menu", "new-track", "new-track-open", "strip-split", "strip-grab", "print-strip", "strip-size", "night-light", "night-tint", "night-reset", "print-night", "lights-open", "key-lost", "card-photo", "card-view", "card-backdrop", "card-bd-bottom", "ui-fault", "scan", "add-originals", "open-original", "publish-ask", "publish", "print-original", "masks-print", "masks-changes", "mask-select", "mask-regen", "check-originals", "masks-poll", "repo-ask", "repo-copy", "print-repo", "print-confirm", "poll-wait", "check", "new-car-open", "new-car", "physics-from", "physics-open", "physics-print", "export-open", "export-track", "masks-only", "mask-psd", "print-publish", "light-drive", "drive-stop", "light-weather", "print-drive", "light-bright", "light-tone", "light-lamp", "light-remove", "ui-click", "ui-at", "ui-hover", "ui-span", "ui-rspan", "ui-mspan", "ui-vspan", "ui-lift", "ui-text", "ui-focus", "print-tunnels", "tunnel-lamps", "sun", "light-print", "light-node", "light-copy", "light-copy-answer", "light-note", "repo-choose", "camera", "car-buttons", "paint-rgb", "paint-print", "psd-wait", "reset-layout", "reset-views", "ui-rect", "ui-absent", "light-state", "light-rows", "tweak-make", "tweak-apply", "tweak-status", "tweak-check", "tweak-shown", "tweak-pack", "tweak-list", "tweak-open-row", "settings-open", "fit-report", "masks-reads", "patience", "same-ids", "psd-settle", "stall", "print-bar", "print-messages", "dash-view", "dash-photos", "print-dash", "cut", "select-all", "light-idle", "ui-tip", "print-edit", "print-project", "pan", "drive-ready", "layout-settled", "print-step", "drive-open", "drive-pick", "drive-start", "drive-print", "drive-night", "source", "sources", "print-check", "zip-ask", "zip-wait", "print-zip", "zip-write", "print-compare", "build-wait", "listen-wait", "plan-click", "plan-drag", "win-drag", "ui-wheel", "ui-wheel-shift", "ui-wheel-mac", "kit-plan", "kit-road", "kit-scenery", "drive-wait", "live-wait", "live-print", "print-label", "ab", "print-ab", "print-ab-diff", "print-font", "ui-dblclick", "library-reread", "quit-event", "job-release" };
+static const int ARGS[] = { 0, 0, 0, 0, 0, 0, 0, 1, 3, 2, 0, 0, 0, 2, 3, 0, 0, 1, 1, 4, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 1, 0, 1, 1, 2, 0, 0, 0, 0, 2, 0, 2, 1, 1, 0, 2, 2, 0, 4, 4, 1, 2, 2, 2, 2, 2, 2, 0, 0, 0, 4, 0, 0, 2, 1, 0, 1, 0, 0, 0, 1, 0, 1, 2, 0, 1, 1, 3, 1, 0, 0, 0, 0, 2, 4, 3, 0, 2, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 2, 2, 2, 2, 2, 0, 0, 0, 2, 3, 0, 0, 4, 1, 0, 0, 1, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 2, 1, 1, 0, 0, 4, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 4, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 typedef char every_step_has_its_count[sizeof NAMES / sizeof NAMES[0] == sizeof ARGS / sizeof ARGS[0] ? 1 : -1];
 
 static int known(const char *name)
@@ -54,7 +54,7 @@ int steps_read(Steps *s, const char *text)
         }
         snprintf(s->name[s->count], sizeof s->name[0], "%s", item);   /* "key:N", "click:2": the first number is after the colon */
         const char *colon = strchr(item, ':');
-        if (colon != NULL && which != 6 && strncmp(word, "ui-", 3) != 0 && strncmp(word, "tweak-", 6) != 0 && strcmp(word, "source") != 0) s->arg[s->count][s->args[s->count]++] = strtod(colon + 1, NULL);
+        if (colon != NULL && which != 6 && strncmp(word, "ui-", 3) != 0 && strncmp(word, "tweak-", 6) != 0 && strcmp(word, "source") != 0 && strcmp(word, "key-lost") != 0) s->arg[s->count][s->args[s->count]++] = strtod(colon + 1, NULL);
         s->count++;
     }
     for (int k = 0; k < s->count; ++k) {
@@ -150,20 +150,26 @@ static void wheel(SDL_Window *win, float x, float y, float across, float notches
     SDL_PushEvent(&ev);
 }
 
-/* a key's event; `mod` the modifiers held with it, as the keyboard sends them (the window takes them from the event, not the state) */
-static int key_event(SDL_Window *win, SDL_Keycode code, int down, SDL_Keymod mod)
+/* a key's event from keyboard `which`; `mod` the modifiers held with it, as the keyboard sends them (the window takes them from the event, not the state) */
+static int key_event_from(SDL_Window *win, SDL_KeyboardID which, SDL_Keycode code, int down, SDL_Keymod mod)
 {
     if (code == SDLK_UNKNOWN) return 0;
     SDL_Event ev;
     memset(&ev, 0, sizeof ev);
     ev.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
     ev.key.windowID = SDL_GetWindowID(win);
+    ev.key.which = which;
     ev.key.key = code;
     ev.key.scancode = SDL_GetScancodeFromKey(code, NULL);
     ev.key.down = down;
     ev.key.mod = mod;
     SDL_PushEvent(&ev);
     return 1;
+}
+
+static int key_event(SDL_Window *win, SDL_Keycode code, int down, SDL_Keymod mod)
+{
+    return key_event_from(win, UI_SCRIPT_KEYBOARD, code, down, mod);
 }
 
 /* "Cmd" in a step is the system's command key: Cmd on macOS (which ImGui reads as Ctrl there), Ctrl on Linux and Windows */
@@ -581,6 +587,12 @@ static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const 
         return p < (span ? 3 + DRAG_MOVES : 3);
     }
     if (strncmp(name, "key:", 4) == 0) return key_frames(s, win, name + 4, p);
+    if (strncmp(name, "key-lost:", 9) == 0) {   /* a key that goes down and whose up never reaches the window */
+        const SDL_Keycode code = SDL_GetKeyFromName(name + 9);
+        if (code == SDLK_UNKNOWN) return s->failed = 1, 0;
+        key_event_from(win, 0, code, 1, SDL_KMOD_NONE);   /* as a keyboard sends it: the window asks the real one whether it is still down */
+        return 0;
+    }
     if (strncmp(name, "click:", 6) == 0 || strstr(name, "-click:") != NULL) {   /* shift-click, cmd-click: the modifier held around it */
         SDL_Keycode mod_key;
         SDL_Keymod mod;

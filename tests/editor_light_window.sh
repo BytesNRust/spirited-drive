@@ -313,6 +313,10 @@ grep -q '^  tunnel_look 100 1/0.8/0.15 walls 150$' "$work/light2/track_light/AL1
     --steps ui-click:time_B,ui-click:tab_tunnels,ui-click:show_walls,ui-click:tunnel1_day,ui-text:120,key:Return,ui-click:save > "$work/twalls2" 2>&1 || fail "the tunnel's own Walls cell: $(tail -3 "$work/twalls2")"
 grep -q '^  tunnel_look 60 71 90 walls 120$' "$work/light2/track_light/AL1.txt" || fail "the tunnel's own walls are not in the saved file: $(cat "$work/light2/track_light/AL1.txt")"
 grep -q '^  tunnel_look 100 1/0.8/0.15 walls 150$' "$work/light2/track_light/AL1.txt" || fail "a tunnel's walls changed the default row's: $(cat "$work/light2/track_light/AL1.txt")"
+# a key whose up is lost (focus gone with it down) is let go: what is typed into a cell stays
+"$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light2" --ask light --window 1280x800 --frames 4 \
+    --steps ui-click:time_B,ui-click:tab_tunnels,ui-click:show_walls,ui-click:tunnel1_day,key-lost:Backspace,ui-text:130,stall:150,stall:150,stall:150,stall:150,key:Return,ui-click:save > "$work/twalls3" 2>&1 || fail "typing with a lost key: $(tail -3 "$work/twalls3")"
+grep -q '^  tunnel_look 60 71 90 walls 130$' "$work/light2/track_light/AL1.txt" || fail "a lost key-up wiped what was typed: $(cat "$work/light2/track_light/AL1.txt")"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 --steps patience:30,ui-click:no_such_widget > "$work/ui3" 2>&1 && fail "a click on a widget that is not there went"
 grep -q "no such widget drawn" "$work/ui3" || fail "the click on a widget that is not there failed for another reason: $(tail -3 "$work/ui3")"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --frames 4 --steps tunnel-lamps:5,100 > "$work/tunnels" 2>&1 && fail "a tunnel that is not there went"

@@ -38,6 +38,7 @@ extern "C" {
 #include "main_menu.h"
 
 #include <algorithm>
+#include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string>
@@ -362,8 +363,34 @@ int ui_popup_open(void)
     return ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel) ? 1 : 0;
 }
 
+namespace {
+
+SDL_Keycode pressed_keys[SDL_SCANCODE_COUNT];   // the keys that went down and were not seen up since, by scancode
+
+// A key's up can be lost (the focus gone with it down, or a window ImGui does not know): ImGui would hold it for good, and a held
+// Backspace wipes what is typed into a field. What the keyboard says is up is let go.
+void release_lost_keys()
+{
+    const bool *state = SDL_GetKeyboardState(nullptr);
+    for (int sc = 0; sc < SDL_SCANCODE_COUNT; ++sc) {
+        if (pressed_keys[sc] == 0 || state[sc]) continue;
+        SDL_Event up;
+        SDL_zero(up);
+        up.type = SDL_EVENT_KEY_UP;
+        up.key.windowID = (SDL_WindowID)(intptr_t)ImGui::GetMainViewport()->PlatformHandle;
+        up.key.key = pressed_keys[sc];
+        up.key.scancode = (SDL_Scancode)sc;
+        up.key.mod = SDL_GetModState();
+        ImGui_ImplSDL3_ProcessEvent(&up);
+        pressed_keys[sc] = 0;
+    }
+}
+
+}
+
 void ui_event(const SDL_Event *ev)
 {
+    if (ev->type == SDL_EVENT_KEY_DOWN && ev->key.which != UI_SCRIPT_KEYBOARD && ev->key.scancode < SDL_SCANCODE_COUNT) pressed_keys[ev->key.scancode] = ev->key.key;
     ImGui_ImplSDL3_ProcessEvent(ev);
 }
 
@@ -556,6 +583,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
     static bool track_laid_out = false, car_laid_out[4] = { false, false, false, false }, light_laid_out[2] = { false, false };   // by the dock: [masks * 2 + tweak]
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
+    release_lost_keys();
     ImGui::NewFrame();
     {   // the Track light window's view is kept in the ini: a change marks it for saving
         static int seen_view = LIGHT_VIEW_DEFAULT, seen_hud = 0;
