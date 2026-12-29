@@ -19,6 +19,14 @@ fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; [ -d "$editions" ] && head -5
 open() { "$manager" --data "$work" --user "$work/player" --game "$tnfs" --frames 3 --click page_editions "$@" > "$work/out" 2>&1 || fail "the Manager did not run ($*)"; }
 ids() { sed -n "s/^$2 *= *//p" "$editions/$1.ini" | tr ',' '\n' | grep -c .; }
 
+# an installed Edition mod is listed and can be used (the content pages switch it on)
+mkdir -p "$work/player/mods/night"
+printf 'id=night\nname=Night\nversion=1\ntype=edition\n' > "$work/player/mods/night/mod.ini"
+printf 'name=Night\ncars=rx7\ntracks=city\n' > "$work/player/mods/night/edition.ini"
+open --click edition1 --click ed_duplicate
+[ "$(ls "$editions" | wc -l | tr -d ' ')" = 1 ] || fail "the installed Edition mod is not listed"
+rm -rf "${work:?}/player/mods" "${editions:?}"
+
 # the standard edition is shown first and nothing in it changes
 open --click row0 --click rows_all
 [ ! -d "$editions" ] || [ -z "$(ls "$editions")" ] || fail "the standard edition wrote a file"

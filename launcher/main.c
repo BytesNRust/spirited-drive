@@ -503,6 +503,9 @@ int main(int argc, char **argv)
     player_folder(&o, player, sizeof player);
 
     if (player[0] != '\0') platform_set_user_dir(player);
+#ifdef TNFS_EDITION_MODS
+    edition_mods_set(1);   /* the test builds with the content pages have them whatever the game's library was built with */
+#endif
     char data_dir[DATA_FOLDER_PATH];
     const PlatformDataFolder held = platform_data_folder_hold(data_dir, sizeof data_dir);
     if (held == PLATFORM_DATA_BUSY) return platform_data_folder_says("Spirited Drive Manager", PLATFORM_DATA_BUSY, data_dir), 1;

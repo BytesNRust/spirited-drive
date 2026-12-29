@@ -733,6 +733,9 @@ static void test_a_tournament_mod(void)
 
 int main(int argc, char **argv)
 {
+#ifdef TNFS_EDITION_MODS
+    CHECK(edition_mods_on());   /* a build with the content pages: the library has the switch on, before any test sets it */
+#endif
     game = argc > 1 ? argv[1] : NULL;
     snprintf(base, sizeof base, "%s/tnfs_mod_store_test_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
     snprintf(pref, sizeof pref, "%s/pref", base);
