@@ -93,6 +93,15 @@ check("no lamps: the grey mask", reader.mask_png(psd).mode, "L")
 empty = FakePsd([FakeLayer("mask", None)])
 check("an empty mask layer reads as nothing reflective", reader.reflective_mask(empty).getbbox(), None)
 
+# the optional "color" layer: the night colour of the lit texels and lamps, clear elsewhere; None when it says nothing
+marks_green = _Image.new("RGBA", (4, 3), (0, 0, 0, 0))
+marks_green.putpixel((0, 0), (0, 255, 0, 255))
+colours = _Image.new("RGBA", (4, 3), (236, 190, 96, 255))
+night = reader.colour_png(FakePsd([FakeLayer("color", colours), FakeLayer("mask", marks_green)]))
+check("colour: only where it is lit", night and (night.getpixel((0, 0)), night.getpixel((1, 0))), ((236, 190, 96, 255), (0, 0, 0, 0)))
+check("colour: no layer, none", reader.colour_png(FakePsd([FakeLayer("mask", marks_green)])), None)
+check("colour: nothing lit, none", reader.colour_png(FakePsd([FakeLayer("color", colours), FakeLayer("mask", _Image.new("RGBA", (4, 3), (255, 255, 255, 255)))])), None)
+
 # the automatic guess (synthetic textures: no pixel of the game)
 road = _Image.new("RGBA", (128, 256), (70, 70, 70, 255))
 road.putpixel((10, 20), (220, 60, 40, 255))      # a red eye

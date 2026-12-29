@@ -10,6 +10,9 @@ areas, transparent the rest, as tools/track_lamp_marks writes them. The game rea
 128 or more with red and blue under 128 as a lit area. The
 layer's own opacity is ignored: it is only how the mask shows over the texture.
 
+An optional "color" layer gives the lit areas (and lamps) their colour at night; it is written as <name>_color.png beside the mask, only where those are marked, and an old
+one is deleted when there is none.
+
 usage: track_mask_from_psd.py <dir of TRACK/<name>.psd> [<output dir, default data/track_masks next to tools/>]
 Needs psd-tools (pip install psd-tools) and Pillow.
 """
@@ -70,6 +73,28 @@ def mask_png(psd):
     return out
 
 
+def colour_png(psd):
+    """The NAME_color.png of an opened PSD (the night colour of its lit areas and lamps, game/race/track_mask.h): its "color" (or "colour") layer where the mask marks one
+    of those, clear elsewhere; None when there is no such layer or nothing of it falls on them."""
+    layer = find_layer(psd, "color") or find_layer(psd, "colour")
+    image = layer.topil() if layer is not None else None
+    if image is None:
+        return None
+    _, lamps, lit = marks(psd)
+    painted = Image.new("RGBA", (psd.width, psd.height), (0, 0, 0, 0))
+    painted.paste(image.convert("RGBA"), (layer.left, layer.top))
+    out = Image.new("RGBA", painted.size, (0, 0, 0, 0))
+    px, out_px, lamp_px, lit_px = painted.load(), out.load(), lamps.load(), lit.load()
+    any_texel = False
+    for y in range(psd.height):
+        for x in range(psd.width):
+            r, g, b, a = px[x, y]
+            if a >= ALPHA_FROM and (lamp_px[x, y] or lit_px[x, y]):
+                out_px[x, y] = (r, g, b, 255)
+                any_texel = True
+    return out if any_texel else None
+
+
 def marks(psd):
     """The mask layer of an opened PSD as three 'L' Images the size of the PSD: its reflective texels, its lamps' and its lit areas' (255 marked, 0 not)."""
     layer = find_layer(psd, "mask")
@@ -115,10 +140,16 @@ def main(argv):
         for name in sorted(os.listdir(folder)):
             if not name.endswith(".psd"):
                 continue
-            mask = mask_png(PSDImage.open(os.path.join(folder, name)))
+            opened = PSDImage.open(os.path.join(folder, name))
+            mask, colour = mask_png(opened), colour_png(opened)
             os.makedirs(os.path.join(dest, track), exist_ok=True)
             path = os.path.join(dest, track, name[: -len(".psd")] + ".png")
             mask.save(path, optimize=True)
+            colour_path = path[: -len(".png")] + "_color.png"
+            if colour is not None:
+                colour.save(colour_path, optimize=True)
+            elif os.path.exists(colour_path):
+                os.remove(colour_path)
             count += 1
             print(path)
     print(count, "masks")

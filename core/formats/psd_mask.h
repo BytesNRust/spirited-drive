@@ -26,6 +26,11 @@ size_t psd_track_marks_count(const uint8_t *marks, size_t n);
 int psd_track_mask(const char *psd_path, uint8_t **marks, int *has_lamp, uint32_t *w, uint32_t *h, char *why, size_t why_cap);
 int psd_track_mask_bytes(const uint8_t *bytes, size_t len, uint8_t **marks, int *has_lamp, uint32_t *w, uint32_t *h, char *why, size_t why_cap);
 
+/* A track PSD's optional "color" (or "colour") layer, the night colour of its lit texels and lamps: width x height x 4, malloc'd (alpha 255 painted, 0 not); NULL when there is no
+ * such layer, nothing is painted in it or the PSD does not read. */
+uint8_t *psd_track_color(const char *psd_path, uint32_t *w, uint32_t *h);
+uint8_t *psd_track_color_bytes(const uint8_t *bytes, size_t len, uint32_t *w, uint32_t *h);
+
 /* The same over the bytes of a PSD already in memory (what the tests use). */
 int psd_car_mask_bytes(const uint8_t *bytes, size_t len, uint8_t **grey, uint32_t *w, uint32_t *h, char *why, size_t why_cap);
 int psd_dash_mask_bytes(const uint8_t *bytes, size_t len, uint8_t **classes, uint8_t **color_rgba, uint32_t *w, uint32_t *h, char *why, size_t why_cap);

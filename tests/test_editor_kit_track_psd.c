@@ -295,7 +295,10 @@ static void sync_and_follow(const char *dir)
     for (int i = 0; i < 16; ++i) texture[4 * i] = texture[4 * i + 1] = texture[4 * i + 2] = 50, texture[4 * i + 3] = 255;
     memset(mask, 255, 4);
     size_t n = 0;
-    uint8_t *bytes = psd_write_masked("texture", texture, mask, 4, 4, &n);
+    uint8_t night[64] = { 0 };
+    memcpy(night, (const uint8_t[]){ 236, 190, 96, 255 }, 4);
+    const PsdOutLayer layers[3] = { { "texture", texture, 1, 255, 0 }, { "color", night, 1, 255, 0 }, { "mask", mask, 1, 128, 0 } };
+    uint8_t *bytes = psd_write(layers, 3, 4, 4, &n);
     CHECK(kit_track_psd_path(kit, 1, "slot_07", psd, sizeof psd));
     char folder[1100];
     snprintf(folder, sizeof folder, "%s/stage1/art-source/textures", kit), make_dirs(folder);
@@ -319,6 +322,10 @@ static void sync_and_follow(const char *dir)
     flat(en, "0000_B000.png", 4, 4, 77), flat(de, "0000_B000.png", 4, 4, 77);
     CHECK(kit_track_psd_follow(kit, 1, "c0/c2/0000_B000.png", why, sizeof why));
     CHECK(marks_of(psd, TRACK_MASK_REFLECTIVE, TRACK_MASK_NONE));
+    uint32_t w = 0, h = 0;
+    uint8_t *const kept = psd_track_color(psd, &w, &h);   /* and its colour layer */
+    CHECK(kept != NULL && w == 4 && h == 4 && kept[0] == 236 && kept[2] == 96 && kept[3] == 255);
+    free(kept);
     CHECK(kit_track_psd_sync(kit, &written, why, sizeof why));
     CHECK_EQ_INT(written, 0);
     indices_of(near_en, got, 16);

@@ -30,6 +30,8 @@ typedef struct {
  * has another layer with pixels showing (it would be ignored), or a layer mask on "texture" or "mask"; `out` then holds nothing. */
 int kit_psd_read(const uint8_t *bytes, size_t len, uint32_t w, uint32_t h, KitPsd *out, char *why, size_t why_cap);
 
+/* The same for a track texture's PSD, which may also have a "color" layer (its lit areas' night colour, psd_mask.h): not part of the texture, not refused. */
+int kit_psd_read_track(const uint8_t *bytes, size_t len, uint32_t w, uint32_t h, KitPsd *out, char *why, size_t why_cap);
 void kit_psd_free(KitPsd *psd);
 
 /* The kit's textures made from their PSDs: for each NAME.psd of `src` (a name with a second dot is a saved copy, not a source), `bank`'s NAME.png

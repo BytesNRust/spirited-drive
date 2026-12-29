@@ -149,11 +149,66 @@ static TrackMaskRow *row_for(TrackMasks *m, const char *name)
     return r;
 }
 
+/* NAME.png's colour file: NAME_color.png */
+static void colour_path(const char *png, char *out, size_t cap) { snprintf(out, cap, "%.*s_color.png", (int)strlen(png) - 4, png); }
+
+static int is_colour_png(const char *file)
+{
+    const size_t n = strlen(file);
+    return n > 10 && strcmp(file + n - 10, "_color.png") == 0;
+}
+
+/* a colour file as RGBA, NULL when it is not there or does not read */
+static uint8_t *png_colour(const char *path, uint32_t *w, uint32_t *h)
+{
+    size_t len;
+    uint8_t *bytes = slurp(path, &len);
+    PngImage img;
+    const int read = bytes != NULL && png_read(bytes, len, &img) == PNG_OK;
+    free(bytes);
+    if (!read) return NULL;
+    const size_t n = (size_t)img.width * img.height;
+    uint8_t *out = malloc(n > 0 ? n * 4 : 1);
+    for (size_t i = 0; out != NULL && i < n; ++i) {
+        if (img.indexed) memcpy(out + i * 4, img.palette + img.pixels[i] * 3, 3), out[i * 4 + 3] = 255;
+        else memcpy(out + i * 4, img.pixels + i * 4, 4);
+    }
+    *w = img.width, *h = img.height;
+    png_free(img.pixels);
+    return out;
+}
+
+/* the PSD's colour layer where it marks a lit area or a lamp, the rest clear; NULL when that leaves nothing */
+static uint8_t *psd_colour(const char *psd, const Marks *m)
+{
+    uint32_t w = 0, h = 0;
+    uint8_t *const c = psd_track_color(psd, &w, &h);
+    int any = 0;
+    for (size_t i = 0; c != NULL && w == m->w && h == m->h && i < (size_t)w * h; ++i) {
+        if ((m->marks[i] == TRACK_MASK_LIT || m->marks[i] == TRACK_MASK_LAMP) && c[i * 4 + 3] != 0) any = 1;
+        else memset(c + i * 4, 0, 4);
+    }
+    if (!any) return free(c), NULL;
+    return c;
+}
+
+/* whether the colour file beside `png` is what the PSD says (none when its colour layer says nothing) */
+static int same_colour(const char *psd, const char *png, const Marks *m)
+{
+    char path[1140];
+    colour_path(png, path, sizeof path);
+    uint32_t w = 0, h = 0;
+    uint8_t *const want = psd_colour(psd, m), *const have = png_colour(path, &w, &h);
+    const int same = want == NULL ? have == NULL : have != NULL && w == m->w && h == m->h && memcmp(want, have, (size_t)w * h * 4) == 0;
+    free(want), free(have);
+    return same;
+}
+
 static void collect(const char *dir, int psd, TrackMasks *m)
 {
     DIR *d = opendir(dir);
     for (struct dirent *e = d != NULL ? readdir(d) : NULL; e != NULL; e = readdir(d)) {
-        if (psd ? !is_psd(e->d_name) : !is_png(e->d_name)) continue;
+        if (psd ? !is_psd(e->d_name) : !is_png(e->d_name) || is_colour_png(e->d_name)) continue;
         char name[TRACK_TEX_NAME + 8];
         snprintf(name, sizeof name, "%.*s", (int)strlen(e->d_name) - 4, e->d_name);
         TrackMaskRow *r = row_for(m, name);
@@ -199,8 +254,13 @@ static void judge(const char *dir, TrackMaskRow *r)
     if (psd_track_marks_count(from_psd.marks, (size_t)from_psd.w * from_psd.h) == 0)
         r->state = !r->has_png ? TM_EMPTY : !writable(png) ? TM_STALE : painted ? TM_CARRY : TM_EMPTY;
     else if (!r->has_png) r->state = TM_NEW;
-    else if (png_ok && same(&from_psd, &from_png)) r->state = TM_OK;
-    else r->state = painted ? TM_CARRY : TM_STALE;
+    else if (png_ok && same(&from_psd, &from_png)) {
+        char colour[1140];
+        double tc = 0;
+        colour_path(png, colour, sizeof colour);
+        mtime_of(colour, &tc);
+        r->state = same_colour(psd, png, &from_psd) ? TM_OK : writable(colour) && tc > tp ? TM_CARRY : TM_STALE;
+    } else r->state = painted ? TM_CARRY : TM_STALE;
     if (r->state == TM_CARRY) count_marks(&from_png, r);   // what was painted: what the game uses until it is carried
     free(from_psd.marks), free(from_png.marks);
 }
@@ -256,6 +316,9 @@ void track_masks_lock(const char *dir, const TrackMasks *rows)
         if (rows->row[i].state != TM_OK) continue;
         paths(dir, rows->row[i].name, psd, png, sizeof psd);
         set_writable(png, 0);
+        char colour[1140];
+        colour_path(png, colour, sizeof colour);
+        set_writable(colour, 0);
         any = 1;
     }
     snprintf(note, sizeof note, "%s/README.txt", root);
@@ -264,10 +327,23 @@ void track_masks_lock(const char *dir, const TrackMasks *rows)
     if (f != NULL) fputs(NOTE, f), fclose(f);
 }
 
+/* `data` written beside `path` and renamed over it whole */
+static int put_file(const char *path, const uint8_t *data, size_t len)
+{
+    char part[1160];
+    snprintf(part, sizeof part, "%s.part", path);
+    FILE *f = fopen(part, "wb");
+    const int ok = f != NULL && fwrite(data, 1, len, f) == len;
+    if (f != NULL) fclose(f);
+    set_writable(path, 1);   /* a read-only file cannot be renamed over on Windows */
+    if (!ok || rename(part, path) != 0) return remove(part), 0;
+    return 1;
+}
+
 /* the PNG of one PSD's marks, written beside its name and renamed whole; grey without lamps or lit areas, RGBA with them */
 static int write_png(const char *dir, const char *name, char *why, size_t cap)
 {
-    char psd[1100], png[1100], part[1120], text[TM_NOTE] = "";
+    char psd[1100], png[1100], colour[1140], text[TM_NOTE] = "";
     paths(dir, name, psd, png, sizeof psd);
     Marks m = { NULL, 0, 0 };
     int lamp = 0;
@@ -286,8 +362,12 @@ static int write_png(const char *dir, const char *name, char *why, size_t cap)
         }
     }
     const PngResult r = lamp ? png_write_rgba(px, m.w, m.h, &out, &len) : png_write_grey(px, m.w, m.h, &out, &len);
-    free(px), free(m.marks);
-    if (r != PNG_OK) return say(why, cap, "%s: cannot encode the PNG", name), 0;
+    free(px);
+    uint8_t *const night = psd_colour(psd, &m), *night_png = NULL;
+    size_t night_len = 0;
+    const int night_bad = night != NULL && png_write_rgba(night, m.w, m.h, &night_png, &night_len) != PNG_OK;
+    free(night), free(m.marks);
+    if (r != PNG_OK || night_bad) return png_free(out), png_free(night_png), say(why, cap, "%s: cannot encode the PNG", name), 0;
     char src[1100], folder[1100];
     track_masks_folders(dir, src, folder, sizeof folder);
     char *cut = strrchr(folder, '/');   /* art-generated first, where there is one (a kit's stage is there already) */
@@ -295,16 +375,15 @@ static int write_png(const char *dir, const char *name, char *why, size_t cap)
     mkdir(folder, 0777);
     *cut = '/';
     mkdir(folder, 0777);
-    snprintf(part, sizeof part, "%s.part", png);
-    FILE *f = fopen(part, "wb");
-    const int ok = f != NULL && fwrite(out, 1, len, f) == len;
-    if (f != NULL) fclose(f);
-    png_free(out);
-    set_writable(png, 1);   /* a read-only file cannot be renamed over on Windows */
-    if (!ok || rename(part, png) != 0) return remove(part), say(why, cap, "cannot write %s", png), 0;
+    colour_path(png, colour, sizeof colour);
+    int ok = put_file(png, out, len);
+    if (ok && night_png != NULL) ok = put_file(colour, night_png, night_len);
+    else if (ok) set_writable(colour, 1), remove(colour);   /* the layer is gone or says nothing */
+    png_free(out), png_free(night_png);
+    if (!ok) return say(why, cap, "cannot write %s", png), 0;
     char root[1100];
     generated_root(dir, root, sizeof root);
-    if (root[0] != '\0') set_writable(png, 0);
+    if (root[0] != '\0') set_writable(png, 0), set_writable(colour, 0);
     return 1;
 }
 
@@ -328,7 +407,7 @@ static uint8_t *texture_layer(const uint8_t *bytes, size_t len, int *w, int *h, 
     return out;
 }
 
-uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t *marks, uint32_t mw, uint32_t mh, const char *layer, size_t *len)
+uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t *marks, const uint8_t *colour, uint32_t mw, uint32_t mh, const char *layer, size_t *len)
 {
     uint8_t *mask = w > 0 && h > 0 ? calloc((size_t)w * (size_t)h, 4) : NULL;
     if (mask == NULL) return NULL;
@@ -337,10 +416,17 @@ uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t 
             const unsigned char v = marks[((size_t)y * mh / (size_t)h) * mw + (size_t)x * mw / (size_t)w];
             memcpy(mask + ((size_t)y * (size_t)w + (size_t)x) * 4, mark_colour(v), 4);
         }
-    /* the texture's layer keeps its see-through texels (psd_write_masked would write it opaque) */
-    const PsdOutLayer layers[2] = { { layer, rgba, 1, 255, 0 }, { "mask", mask, 1, 128, 0 } };
-    uint8_t *const bytes = psd_write(layers, 2, w, h, len);
-    free(mask);
+    uint8_t *night = colour != NULL && w > 0 && h > 0 ? calloc((size_t)w * (size_t)h, 4) : NULL;
+    for (int y = 0; night != NULL && y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            memcpy(night + ((size_t)y * (size_t)w + (size_t)x) * 4, colour + (((size_t)y * mh / (size_t)h) * mw + (size_t)x * mw / (size_t)w) * 4, 4);
+    /* the texture's layer keeps its see-through texels (psd_write_masked would write it opaque); "color", when there is one, between it and the mask */
+    PsdOutLayer layers[3] = { { layer, rgba, 1, 255, 0 } };
+    int n = 1;
+    if (night != NULL) layers[n++] = (PsdOutLayer){ "color", night, 1, 255, 0 };
+    layers[n++] = (PsdOutLayer){ "mask", mask, 1, 128, 0 };
+    uint8_t *const bytes = psd_write(layers, n, w, h, len);
+    free(mask), free(night);
     return bytes;
 }
 
@@ -373,8 +459,13 @@ int track_masks_carry(const char *dir, const char *name, const uint8_t *tex_rgba
     free(old);
     const uint8_t *base = own != NULL ? own : tex_rgba;
     size_t len = 0;
-    uint8_t *bytes = base != NULL ? track_mask_psd_marked(base, w, h, m.marks, m.w, m.h, layer, &len) : NULL;
-    free(own), free(m.marks);
+    char colour[1140];
+    colour_path(png, colour, sizeof colour);
+    uint32_t cw = 0, ch = 0;
+    uint8_t *night = png_colour(colour, &cw, &ch);   /* the file's, else the PSD's own */
+    if (night == NULL && had) night = psd_track_color(psd, &cw, &ch);
+    uint8_t *bytes = base != NULL ? track_mask_psd_marked(base, w, h, m.marks, cw == m.w && ch == m.h ? night : NULL, m.w, m.h, layer, &len) : NULL;
+    free(own), free(night), free(m.marks);
     if (bytes == NULL) return say(why, why_cap, "%s: there is no texture to make its PSD from", name), 0;
     char src[1100], gen[1100];
     track_masks_folders(dir, src, gen, sizeof src);

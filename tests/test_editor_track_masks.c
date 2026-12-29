@@ -187,6 +187,70 @@ static void test_lit(void)
     memcpy(g_dir, was, sizeof was);
 }
 
+/* the PSD's optional "color" layer: the lit texels' night colour, generated as NAME_color.png, kept through a PNG carried or a picture put in, and taken away with the layer */
+static void psd_coloured(const char *name, const uint8_t mask[16], const uint8_t *colour)
+{
+    static const uint8_t draft[16] = { 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255 };
+    FxLayer l[3] = { { "texture", NULL, 0, 0, 0, 4, 1, draft, 0, 1, 0 }, { "mask", NULL, 0, 0, 0, 4, 1, mask, 0, 1, 0 }, { "color", NULL, 0, 0, 0, 4, 1, colour, 0, 1, 0 } };
+    FxBuf f = fx_psd(4, 1, l, colour != NULL ? 3 : 2, 8, 3, 1);
+    char rel[128];
+    snprintf(rel, sizeof rel, "art-source/masks/%s.psd", name);
+    put_bytes(rel, f.p, f.n);
+    free(f.p);
+}
+
+static void test_lit_colour(void)
+{
+    static const uint8_t LIT[16] = { 0, 255, 0, 255, 0, 255, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0 };                    /* texels 0 and 1 */
+    static const uint8_t PAINT[16] = { 236, 190, 96, 255, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0 };              /* texel 0 warm, texel 2 is not lit */
+    static const uint8_t WANT[16] = { 236, 190, 96, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };                   /* only what is lit */
+    char why[200] = "", p[400], was[sizeof g_dir];
+    memcpy(was, g_dir, sizeof was);
+    snprintf(g_dir, sizeof g_dir, "%s/colour", was);
+    mkdir(g_dir, 0777);
+    for (const char *d = "art-source"; d != NULL; d = strcmp(d, "art-source") == 0 ? "art-source/masks" : NULL) {
+        path_of(p, sizeof p, d);
+        mkdir(p, 0777);
+    }
+    psd_coloured("slot_01", LIT, PAINT);
+    TrackMasks m;
+    int written = 0;
+    CHECK(track_masks_scan(g_dir, NULL, 0, &m, why, sizeof why) && track_masks_generate(g_dir, &m, &written, why, sizeof why) && written == 1, "made: %s", why);
+    uint8_t got[16] = { 0 };
+    CHECK(read_rgba("art-generated/track_masks/slot_01_color.png", got) && memcmp(got, WANT, sizeof WANT) == 0, "the colour file: %d %d %d %d", got[0], got[1], got[2], got[3]);
+    CHECK(track_masks_scan(g_dir, NULL, 0, &m, why, sizeof why) && m.count == 1 && row(&m, "slot_01")->state == TM_OK, "one row, in sync: %d", m.count);
+
+    static const uint8_t BLUE[16] = { 0, 0, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    psd_coloured("slot_01", LIT, BLUE);
+    CHECK(track_masks_scan(g_dir, NULL, 0, &m, why, sizeof why) && row(&m, "slot_01")->state == TM_STALE, "another colour alone: the PNG is old");
+    CHECK(track_masks_generate(g_dir, &m, &written, why, sizeof why) && written == 1 && read_rgba("art-generated/track_masks/slot_01_color.png", got) && got[2] == 255 && got[0] == 0, "made again: %s", why);
+
+    path_of(p, sizeof p, "art-source/masks/slot_01.psd");
+    remove(p);
+    static const uint8_t TEXTURE[16] = { 10, 20, 30, 255, 10, 20, 30, 255, 10, 20, 30, 255, 10, 20, 30, 255 };
+    CHECK(track_masks_carry(g_dir, "slot_01", TEXTURE, 4, 1, 0, why, sizeof why), "carry: %s", why);
+    CHECK(read_rgba("art-generated/track_masks/slot_01_color.png", got) && got[2] == 255 && got[3] == 255, "the colour goes into the PSD made from the PNGs");
+
+    path_of(p, sizeof p, "pack");
+    mkdir(p, 0777);
+    path_of(p, sizeof p, "pack/track_masks");
+    mkdir(p, 0777);
+    path_of(p, sizeof p, "pack/track_masks/CL1");
+    mkdir(p, 0777);
+    uint8_t *png = NULL;
+    size_t len = 0;
+    CHECK(png_write_rgba(WANT, 4, 1, &png, &len) == PNG_OK, "png");
+    put_bytes("pack/track_masks/CL1/slot_01_color.png", png, len);
+    png_free(png);
+    path_of(p, sizeof p, "pack");
+    CHECK(tweak_check_masks(p, why, sizeof why), "a package with a colour file: %s", why);
+
+    psd_coloured("slot_01", LIT, NULL);
+    CHECK(track_masks_scan(g_dir, NULL, 0, &m, why, sizeof why) && track_masks_generate(g_dir, &m, &written, why, sizeof why) && !there("art-generated/track_masks/slot_01_color.png"),
+          "the layer gone, the colour file goes: %s", why);
+    memcpy(g_dir, was, sizeof was);
+}
+
 static void kit_stage(void)
 {
     char kit[400], stage[440], p[600], why[200] = "";
@@ -414,6 +478,7 @@ int main(void)
     CHECK(!track_masks_scan("/nonexistent/folder", NULL, 0, &m, why, sizeof why), "a folder with no masks");
 
     test_lit();
+    test_lit_colour();
     kit_stage();
     printf("test_editor_track_masks: %s\n", g_fail == 0 ? "ok" : "FAILED");
     return g_fail != 0;
