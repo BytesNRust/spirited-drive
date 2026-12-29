@@ -178,6 +178,14 @@ int drive_light_street_lamp_entries(void)
     return street_entries() + window_entries() + lit_entries();
 }
 
+/* port (sign_glow): at 0 the matrix sign stays dark, its marks too */
+static void sign_marks(const TrackArt *art)
+{
+    const WindowSign *signs = NULL;
+    const int n = port_sign_glow() || art == NULL ? 0 : window_signs_for(track_masks_track(), &signs);
+    for (int i = 0; i < n; i++) track_masks_unlit_scenery(art, signs[i].scenery);
+}
+
 /* the marked boards are the renderer's lit boards, as the tables' are: their entry is kept in their own light tables and under the lamps' halos */
 static void marked_boards(const TrackArt *art, uint8_t entry)
 {
@@ -194,6 +202,7 @@ static void lit_night(TrackArt *art)
     if (lit_entries() == 0 || lamp_pool_count < extras || art == NULL) return;
     const uint8_t *const entry = lamp_pool + lamp_pool_count - extras;
     int used = 0;
+    sign_marks(art);
     const size_t texels = lit_areas_apply(art, art->palette, entry, &used);
     for (int k = 0; k < used; k++) drive_palette_write(entry[k], art->palette + 3 * entry[k]);
     if (used > 0 && !tables_read()) marked_boards(art, entry[0]);

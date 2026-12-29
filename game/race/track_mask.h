@@ -51,6 +51,9 @@ int track_has_lit(void);
 /* 1 when a scenery board of the track has a lit area: its windows and signs are then lit from the marks, not from the code's tables (window_lights.h). */
 int track_has_lit_scenery(void);
 
+/* Drops the lit areas of scenery board `s` until the masks are set again: a board a setting keeps dark (the matrix sign with sign_glow=0). */
+void track_masks_unlit_scenery(const TrackArt *art, int s);
+
 /* The track the masks are set for ("CY1"); "" with none. */
 const char *track_masks_track(void);
 

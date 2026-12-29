@@ -31,6 +31,15 @@ night() {   # $1 the picture, $2 TNFS_WINDOW_MARKS
 night "$work/tables.ppm" "$work/dump"
 night "$work/marks.ppm" ""
 cmp -s "$work/tables.ppm" "$work/marks.ppm" || { echo "FAIL: TR7 does not look the same from the marks as from the tables"; exit 1; }
+# sign_glow=0 leaves CY1's matrix sign dark, marked or not (the repo's marks: fewer texels are lit than with the setting on)
+texels() {   # $1 TNFS_SIGN_GLOW
+    TNFS_NO_SEND=1 TNFS_VERBOSE=1 TNFS_SIGN_GLOW="$1" TNFS_WEATHER=clear TNFS_LIGHT_TIME=night TNFS_SCREEN=4:3 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+        TNFS_PREF_DIR="$work/pref" timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive CY1 --car 0 --racers 1 --screenshot "$work/sign$1.ppm" > "$work/sign$1.log" 2>&1
+    sed -n 's/.*lit_areas: \([0-9]*\) texels.*/\1/p' "$work/sign$1.log" | head -1
+}
+on=$(texels 1)
+off=$(texels 0)
+[ -n "$on" ] && [ -n "$off" ] && [ "$off" -lt "$on" ] || { echo "FAIL: sign_glow=0 lights the matrix sign ($off texels, $on with it on)"; exit 1; }
 # Stock stays the original: its night lights no window, marks or not
 printf 'profile=stock\npsx_dir=\n' > "$work/user/port.cfg"
 TNFS_VERBOSE=1

@@ -254,6 +254,12 @@ const uint8_t *track_lit_colour_for(const TrackTexture *t)
     return NULL;
 }
 
+void track_masks_unlit_scenery(const TrackArt *art, int s)
+{
+    for (int i = 0; art != NULL && s >= 0 && s < TRACK_SCENERY_TEXTURES && i < mask_count; i++)
+        if (masks[i].texture == &art->scenery[s]) free(masks[i].lit), masks[i].lit = NULL;
+}
+
 int track_has_lit_scenery(void) { return scenery_lit; }
 
 const char *track_masks_track(void) { return marked_track; }
