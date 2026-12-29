@@ -16,6 +16,7 @@ extern "C" {
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 const char *const PANEL_KIT = "Whole track";
 
@@ -883,7 +884,77 @@ void point_keys(App *a)
     else if (sel > 0 && ImGui::IsKeyPressed(ImGuiKey_Delete, false)) app_kit_point_remove(a);
 }
 
+// the road's height along it, the points' marks on the line: a press picks one, a drag up or down raises it, written when let go
+void height_profile(App *a)
+{
+    static int held = -1;
+    static double from_height, from_y, lo, hi;
+    const KitPlan *p = a->kit_plan;
+    const KitPoints *points = a->kit_points;
+    if (p == NULL || points == NULL || p->nodes < 2) {
+        held = -1;
+        ImGui::TextDisabled("The road is not read yet.");
+        return;
+    }
+    std::vector<double> along((size_t)p->nodes, 0.0);
+    for (int i = 1; i < p->nodes; ++i) along[(size_t)i] = along[(size_t)i - 1] + std::hypot(p->centre[i].x - p->centre[i - 1].x, p->centre[i].z - p->centre[i - 1].z);
+    if (held < 0) {   // the range stays while a mark is held, so the drag's scale does not move under it
+        const auto ends = std::minmax_element(p->height, p->height + p->nodes);
+        const double middle = (*ends.first + *ends.second) / 2, tall = std::max<double>(*ends.second - *ends.first, 4.0);
+        lo = middle - tall * 0.6, hi = middle + tall * 0.6;
+    }
+    const ImVec2 origin = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, std::max(ImGui::GetContentRegionAvail().y, ImGui::GetFontSize() * 4));
+    if (size.x < 1 || along.back() <= 0) return;
+    const auto at = [&](int node, double height) {
+        return ImVec2(origin.x + (float)(along[(size_t)node] / along.back()) * size.x, origin.y + (float)((hi - height) / (hi - lo)) * size.y);
+    };
+    ImDrawList *list = ImGui::GetWindowDrawList();
+    list->AddRectFilled(origin, ImVec2(origin.x + size.x, origin.y + size.y), ImGui::GetColorU32(ImGuiCol_FrameBg));
+    for (int i = 1; i < p->nodes; ++i) list->AddLine(at(i - 1, p->height[i - 1]), at(i, p->height[i]), PLAN_ROAD, 2.0f);
+    char text[32];
+    std::snprintf(text, sizeof text, "%.0f m", hi);
+    list->AddText(ImVec2(origin.x + 2, origin.y), ImGui::GetColorU32(ImGuiCol_TextDisabled), text);
+    std::snprintf(text, sizeof text, "%.0f m", lo);
+    list->AddText(ImVec2(origin.x + 2, origin.y + size.y - ImGui::GetFontSize()), ImGui::GetColorU32(ImGuiCol_TextDisabled), text);
+
+    ImGui::InvisibleButton("##height", size);
+    const ImGuiIO &io = ImGui::GetIO();
+    if (ImGui::IsItemActivated()) {
+        float reach = 9.0f * 9.0f;
+        for (int i = 0; i < points->count; ++i) {
+            const int node = points->node[i];
+            if (node >= p->nodes) continue;
+            const ImVec2 mark = at(node, p->height[node]);
+            const float dx = mark.x - io.MousePos.x, dy = mark.y - io.MousePos.y, d = dx * dx + dy * dy;
+            if (d <= reach) held = i, reach = d;
+        }
+        if (held >= 0) select_point(a, held, io.KeyShift), from_height = p->height[points->node[held]], from_y = io.MousePos.y;
+    }
+    const double raised = from_height + (from_y - io.MousePos.y) / size.y * (hi - lo);
+    const bool dragged = held >= 0 && kit_points_movable(points, held) && io.MouseDragMaxDistanceSqr[0] >= 16;
+    for (int i = 0; i < points->count; ++i) {
+        const int node = points->node[i];
+        if (node >= p->nodes) continue;
+        const bool picked = i == a->kit_point_sel;
+        const ImVec2 mark = at(node, dragged && i == held ? raised : p->height[node]);
+        list->AddCircleFilled(mark, picked ? 5.0f : 3.5f, picked ? PLAN_PICKED : PLAN_ROAD);
+        if (picked && kit_points_movable(points, i)) ui_probe_rect("kit_profile_handle", mark.x - 4, mark.y - 4, 8, 8);
+    }
+    if (held >= 0 && ImGui::IsItemDeactivated()) {
+        const int i = held;
+        held = -1;
+        if (dragged) app_kit_point_shape(a, i, raised - from_height, 0, 0);
+    } else if (held < 0 && ImGui::IsItemHovered()) ImGui::SetTooltip("Drag a point up or down to set its height.");
+}
+
 }   // namespace
+
+// the Distance strip of a whole copy's Layout step: the height of its road
+void kit_profile_panel(App *a)
+{
+    if (ImGui::Begin(PANEL_STRIP)) height_profile(a);
+    ImGui::End();
+}
 
 // the Layout step of a whole copy: the plan as the Viewport, the points' list and the picked one, as a track made from scratch has them
 void kit_layout_panels(App *a, bool view, bool list, bool point)
