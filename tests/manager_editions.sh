@@ -63,6 +63,10 @@ copy=$(ls "$editions" | grep -vx edition.ini)
 open --click edition2 --click ed_delete --click delete_ok
 [ "$(ls "$editions" | wc -l | tr -d ' ')" = 1 ] || fail "Delete did not remove $copy"
 
+# Make a mod (BYTES-685): the edition shown as a zip in exports/
+open --click edition1 --click ed_mod --click mod_ok
+[ -f "$work/player/exports/edition-1.0.zip" ] || fail "Make a mod wrote no zip"
+
 # the game reads what the Manager wrote
 if "$tnfs" --user "$work/player" --mode restomod --edition nosuch > "$work/out" 2>&1; then fail "the game took an edition that is not there"; fi
 grep -q 'Editions: edition$' "$work/out" || fail "the game does not list the edition"

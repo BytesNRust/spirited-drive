@@ -8,6 +8,7 @@
 #include "formats/sha256.h"
 #include "game/sys/edition_file.h"
 #include "game/sys/edition_store.h"
+#include "game/sys/mod_export.h"
 #include "game/sys/tournament_file.h"
 #include "game/sys/tournament_store.h"
 #include "game/sys/data_folder.h"
@@ -731,6 +732,69 @@ static void test_a_tournament_mod(void)
     CHECK(!tournament_load("cup", &t, why, sizeof why));
 }
 
+/* port (BYTES-685): the player's edition made into a mod: the zip in exports/ installs on another player's folder once what it needs
+ * is there, and is the edition again */
+static void test_an_edition_is_made_into_a_mod(void)
+{
+    edition_mods_set(1);
+    fresh();
+    char twk[400];
+    snprintf(twk, sizeof twk, "%s", tweak_zip("twk.zip", "twk", "0.3", "track TR1 B\n"));
+    CHECK(mod_store_install(twk, &got, old, sizeof old, why, sizeof why));
+    use_edition("night", "twk");
+    const ModExportCard card = { "night-pack", "1.0", "Ann" };
+    char path[MOD_EXPORT_PATH], zip[700];
+    CHECK(mod_export(MOD_TYPE_EDITION, "night", &card, path, why, sizeof why));
+    CHECK(strcmp(path, "exports/night-pack-1.0.zip") == 0 && exists(path));
+    snprintf(zip, sizeof zip, "%s/made.zip", zips);
+    {
+        char from[700];
+        snprintf(from, sizeof from, "%s/%s", pref, path);
+        CHECK(rename(from, zip) == 0);
+    }
+    fresh();   /* another player */
+    CHECK(!mod_store_install(zip, &got, old, sizeof old, why, sizeof why));
+    CHECK(strstr(why, "twk") != NULL);
+    CHECK(mod_store_install(twk, &got, old, sizeof old, why, sizeof why));
+    CHECK(mod_store_install(zip, &got, old, sizeof old, why, sizeof why));
+    CHECK(strcmp(got.id, "night-pack") == 0 && strcmp(got.author, "Ann") == 0 && got.type == MOD_TYPE_EDITION);
+    Edition ed;
+    CHECK(edition_load("night-pack", &ed, why, sizeof why) && ed.tweaks == 1 && strcmp(ed.tweak[0], "twk") == 0);
+    char made[700];
+    snprintf(made, sizeof made, "%s/mods/night-pack/mod.ini", pref);
+    char text[600] = "";
+    FILE *f = fopen(made, "rb");
+    CHECK(f != NULL);
+    if (f != NULL) text[fread(text, 1, sizeof text - 1, f)] = '\0', fclose(f);
+    CHECK(strstr(text, "needs=twk\n") != NULL && strstr(text, "made_with=twk@0.3\n") != NULL);
+
+    /* refused, and nothing written: an edition that is not there, an id that is no mod's, no version */
+    const ModExportCard bad_id = { "Bad Id", "1.0", "" }, no_version = { "ok", "", "" };
+    CHECK(!mod_export(MOD_TYPE_EDITION, "nothing", &card, path, why, sizeof why));
+    CHECK(!mod_export(MOD_TYPE_EDITION, "night-pack", &bad_id, path, why, sizeof why));
+    CHECK(!mod_export(MOD_TYPE_EDITION, "night-pack", &no_version, path, why, sizeof why));
+    CHECK(!exists("exports/night-pack-1.0.zip") && !exists("exports/ok-.zip"));
+}
+
+static void test_a_tournament_is_made_into_a_mod(void)
+{
+    edition_mods_set(1);
+    fresh();
+    static TournamentIni t;
+    static const char ini[] = "name=Cup\nrace=city\nrace=coastal\n";
+    CHECK(tournament_ini_parse((const uint8_t *)ini, sizeof ini - 1, &t, why, sizeof why));
+    CHECK(tournament_store_save("cup", &t, why, sizeof why));
+    const ModExportCard card = { "cup", "2", NULL };
+    char path[MOD_EXPORT_PATH], zip[700], from[700];
+    CHECK(mod_export(MOD_TYPE_TOURNAMENT, "cup", &card, path, why, sizeof why));
+    snprintf(from, sizeof from, "%s/%s", pref, path);
+    snprintf(zip, sizeof zip, "%s/made_cup.zip", zips);
+    CHECK(rename(from, zip) == 0);
+    fresh();
+    CHECK(mod_store_install(zip, &got, old, sizeof old, why, sizeof why));
+    CHECK(tournament_load("cup", &t, why, sizeof why) && t.races == 2);
+}
+
 int main(int argc, char **argv)
 {
 #ifdef TNFS_EDITION_MODS
@@ -758,6 +822,8 @@ int main(int argc, char **argv)
     test_an_edition_mod_is_installed_with_what_it_needs();
     test_an_edition_mod_over_the_players_is_refused();
     test_a_tournament_mod();
+    test_an_edition_is_made_into_a_mod();
+    test_a_tournament_is_made_into_a_mod();
     edition_mods_set(0);
     test_mods_not_a_folder();
     test_uninstall_and_restore();

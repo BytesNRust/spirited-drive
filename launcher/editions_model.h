@@ -7,6 +7,7 @@
 #define TNFS_EDITIONS_MODEL_H
 
 #include "game/sys/content_rows.h"
+#include "game/sys/mod_export.h"
 #include "game/sys/mod_store.h"
 
 #ifdef __cplusplus
@@ -33,6 +34,7 @@ typedef struct {
     int backups[EDITIONS_MODS_MAX];
     ContentTournament tournaments[EDITIONS_TOURNAMENTS_MAX];
     ContentMods mods;
+    char made[MOD_EXPORT_PATH]; /* the zip the last Make a mod wrote, under the player folder; "" when it did not */
     int open_tab;   /* 1 + the tab the page is to open next (after an add), 0 none: its tab bar keeps its own otherwise */
 } EditionsModel;
 
@@ -46,6 +48,8 @@ int editions_model_new(EditionsModel *m);
 int editions_model_duplicate(EditionsModel *m);
 int editions_model_rename(EditionsModel *m, const char *name);
 int editions_model_delete(EditionsModel *m);
+/* port (BYTES-685): the edition shown made into a mod (mod_export) of this id, version and author ("": none), its zip's path in `made` */
+int editions_model_export(EditionsModel *m, const char *id, const char *version, const char *author);
 /* row `row` of the tab switched, the All row taken, row `row` moved up (`step` -1) or down (1) */
 int editions_model_switch(EditionsModel *m, int row);
 int editions_model_switch_all(EditionsModel *m);

@@ -5,6 +5,7 @@
 #ifndef TNFS_TOURNAMENTS_MODEL_H
 #define TNFS_TOURNAMENTS_MODEL_H
 
+#include "game/sys/mod_export.h"
 #include "formats/tournament_ini.h"
 
 #include <stddef.h>
@@ -30,6 +31,7 @@ typedef struct {
     int revision;              /* grows each time the list is read or a tournament saved */
     TournamentIni tournament;  /* the one shown; no race when its file cannot be read */
     char why[TOURNAMENTS_WHY_MAX]; /* why the last action was refused; "" when it was not */
+    char made[MOD_EXPORT_PATH]; /* the zip the last Make a mod wrote, under the player folder; "" when it did not */
     int pick_asked;                /* the page asked for the file dialog of a picture (main.c opens it) */
     char picture[TOURNAMENTS_PATH_MAX]; /* a picture picked or dropped on the page, for its crop; "" when none */
 } TournamentsModel;
@@ -47,6 +49,8 @@ int tournaments_model_new(TournamentsModel *m);
 int tournaments_model_duplicate(TournamentsModel *m);
 int tournaments_model_rename(TournamentsModel *m, const char *name);
 int tournaments_model_delete(TournamentsModel *m);
+/* port (BYTES-685): the player's tournament shown made into a mod (mod_export), its zip's path in `made` */
+int tournaments_model_export(TournamentsModel *m, const char *id, const char *version, const char *author);
 /* the CD's car `car` let in or left out; the CD's track `track` added as the last race or its race taken out */
 int tournaments_model_car(TournamentsModel *m, int car);
 int tournaments_model_track(TournamentsModel *m, int track);

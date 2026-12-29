@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "launcher/export_popup.h"
 #include "tournaments_page.h"
 
 #include "imgui.h"
@@ -114,6 +115,9 @@ void list(TournamentsModel *m)
         ImGui::OpenPopup("Rename tournament");
     }
     if (button("Delete...", "tn_delete", own)) ImGui::OpenPopup("Delete tournament");
+    if (button("Make a mod...", "tn_mod", own)) export_popup_open(m->list[m->selected].id);
+    const char *id, *version, *author;
+    if (export_popup(&id, &version, &author)) tournaments_model_export(m, id, version, author);
     rename_popup(m);
     delete_popup(m);
     ImGui::EndChild();
@@ -373,6 +377,7 @@ void content(TournamentsModel *m)
         }
         ImGui::EndTabBar();
     }
+    export_popup_done(m->made);
     if (m->why[0] != '\0') ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.45f, 1.0f), "%s", m->why);
     ImGui::EndChild();
 }
