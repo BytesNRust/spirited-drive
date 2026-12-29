@@ -17,7 +17,8 @@ int light_rows_set_value(LightTrack *f, int time, unsigned node, int point, unsi
 /* Takes off every `rows` line of `time` that writes the node (a range goes whole). The number of lines removed, -1 with `why` when a removal was refused. */
 int light_rows_revert(LightTrack *f, int time, unsigned node, char *why, size_t cap);
 
-/* The game's dump (`node N p0 .. p10 T` a line) into `out` (nodes * LT_POINTS bytes). 1 when every node of the track is there, else 0 and `out` is not to be used. */
-int light_rows_read_dump(const char *path, unsigned nodes, unsigned char *out);
+/* The game's dump (`node N p0 .. p10 T` a line) into `out` (nodes * LT_POINTS bytes). 1 when every node of the track is there, else 0 and `out` is not to be used. A first line `time L`
+ * says the rows' time of day: 0 when it is not `letter`'s (a dump of the time before, the light not yet made again). */
+int light_rows_read_dump(const char *path, unsigned nodes, char letter, unsigned char *out);
 
 #endif

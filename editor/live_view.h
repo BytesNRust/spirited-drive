@@ -37,6 +37,8 @@ typedef struct {
     int game_track;         /* the game's own track, nothing installed */
     char *light;            /* the newest light text told, `light_len` bytes */
     size_t light_len;
+    int tod_flying;         /* a time of day told, no picture since */
+    unsigned tod_frame;     /* the client's frames when it was told */
     int light_waiting, light_flying;   /* not sent yet; sent, its picture not here yet */
     unsigned light_frame, light_refused;   /* the client's counts when it was sent */
 } LiveView;
@@ -51,7 +53,7 @@ void live_view_road(LiveView *v, uint8_t *road, size_t len, double now);
 /* the track's light as it is edited (a track_light text): kept, and sent when it differs from the last told, one at a time: the next waits for the picture of
  * the one before, so none queues and the last one always goes. `text` is taken (freed here). */
 void live_view_light(LiveView *v, char *text, size_t len);
-/* 1 while a light told has no picture yet */
+/* 1 while a light or a time of day told has no picture yet */
 int live_view_light_pending(const LiveView *v);
 /* the time of day to show (the game's LIGHT_TIME_*, 0 day): told when the game runs, and when it changes */
 void live_view_time(LiveView *v, int time);
