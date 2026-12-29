@@ -72,5 +72,29 @@ brush=$(field 1 brush)
 [ "$(field 3 count)" = "$count" ] || fail "Undo did not take the object back: $(line 3)"
 cmp -s "$kit/stage1/road/descriptors.tsv" "$work/descriptors.before" || fail "Undo did not take the new kind back"
 
+
+# taken out again in a later session, with no Undo of the adding left: refused while an object is of its kind; Undo brings it back
+table="$kit/stage1/road/descriptors.tsv"
+take="ui-click:kit_new_kind,ui-text:63,key:Return,patience:5,ui-click:kit_take_out,patience:5"
+run "ui-click:kit_object,ui-text:1,key:Return,patience:5,ui-click:kit_obj,ui-text:model/shed.obj,patience:5,ui-click:kit_add_model,patience:5,ui-click:kit_place,ui-at:kit_plan,0.53,patience:5,kit-scenery" ||
+    fail "adding the model again: $(tail -5 "$work/log")"
+cp "$table" "$work/descriptors.with"
+placed=$(field 1 count)
+[ "$placed" = $((count + 1)) ] || fail "the added model was not placed: $(line 1)"
+run "$take,kit-scenery" || fail "taking out a model in use: $(tail -5 "$work/log")"
+cmp -s "$table" "$work/descriptors.with" || fail "a model an object uses was taken out"
+# the placed one of kind 63 goes first, then its model
+n=1
+while [ "$n" -le "$placed" ]; do
+    run "ui-click:kit_object,ui-text:$n,key:Return,patience:5,kit-scenery" || fail "picking: $(tail -5 "$work/log")"
+    [ "$(field 1 kind)" = 63 ] && break
+    n=$((n + 1))
+done
+run "ui-click:kit_object,ui-text:$n,key:Return,patience:5,ui-click:kit_remove,patience:5" || fail "removing it: $(tail -5 "$work/log")"
+run "$take,kit-scenery" || fail "taking the model out: $(tail -5 "$work/log")"
+cmp -s "$table" "$work/descriptors.before" || fail "the model was not taken out: $(grep -i 'status\|objects\|model' "$work/log")"
+cp "$work/descriptors.with" "$table"
+run "$take,undo,patience:5,kit-scenery" || fail "Undo of Take out: $(tail -5 "$work/log")"
+cmp -s "$table" "$work/descriptors.with" || fail "Undo did not bring the model back"
 [ "$failures" -eq 0 ] || exit 1
 echo "ok"

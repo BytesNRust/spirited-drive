@@ -67,11 +67,6 @@ static int append_first(const char *kit, int stage, int n, uint64_t skip, uint8_
     return 1;
 }
 
-int track_kit_objects_into(const char *kit, int stage, uint8_t **fam, size_t *len, ExchangeError *err)
-{
-    return append_first(kit, stage, INT_MAX, 0, fam, len, err);
-}
-
 int track_kit_objects_but(const char *kit, int stage, uint64_t skip, uint8_t **fam, size_t *len, ExchangeError *err)
 {
     return append_first(kit, stage, INT_MAX, skip, fam, len, err);
@@ -88,6 +83,31 @@ static int shown_count(const char *kit, int stage, const Tri *tri, uint32_t base
     }
     const int there = object_count(kit, stage);
     return n < there ? n : there;
+}
+
+/* the objects in child 3 of an art file; 0 with why */
+static int art_objects(const uint8_t *fam, size_t len, const char *what, uint32_t *count, ExchangeError *err)
+{
+    Chunk root, objects;
+    if (chunk_open(&root, fam, len) != CHUNK_OK || root.count < ROOT_CHILDREN || chunk_child(&root, FAM_CHILD_OBJECTS, &objects) != CHUNK_OK)
+        return exchange_fail(err, "%s is not a track's art file", what), 0;
+    *count = objects.count;
+    return 1;
+}
+
+int track_kit_objects_into(const char *kit, int stage, uint8_t **fam, size_t *len, ExchangeError *err)
+{
+    if (object_count(kit, stage) == 0) return 1;
+    uint8_t *data = NULL;
+    size_t size = 0;
+    Tri tri;
+    uint32_t base_count = 0;
+    if (!art_objects(*fam, *len, "the stage's art", &base_count, err) || !track_kit_road(kit, stage, &data, &size, err)) return 0;
+    int ok = tri_open(&tri, data, size) == TRI_OK;
+    if (!ok) exchange_fail(err, "the road of stage %d cannot be read", stage);
+    ok = ok && append_first(kit, stage, shown_count(kit, stage, &tri, base_count), 0, fam, len, err);
+    free(data);
+    return ok;
 }
 
 /* a path written in an MTL, from the MTL's folder */
@@ -124,7 +144,7 @@ static int pair_from(const char *obj_path, uint8_t **pair, size_t *len, Exchange
 }
 
 /* the objects the CD's art has (every look of the stage the same), the stage's own that stay (`kept`), and whether each art file takes them and `pair` */
-static int fits_the_art(const char *kit, int stage, const Tri *tri, const uint8_t *pair, size_t pair_len, uint32_t *base_count, int *kept, ExchangeError *err)
+static int fits_the_art(const char *kit, int stage, const Tri *tri, const uint8_t *pair, size_t pair_len, int after, uint32_t *base_count, int *kept, ExchangeError *err)
 {
     int seen = 0;
     for (int p = 0; p < TRACK_KIT_PART_COUNT; p++) {
@@ -136,12 +156,11 @@ static int fits_the_art(const char *kit, int stage, const Tri *tri, const uint8_
         size_t len = 0;
         uint8_t *fam = fsio_read_file(path, &len, err);
         if (fam == NULL) return 0;
-        Chunk root, objects;
-        int ok = chunk_open(&root, fam, len) == CHUNK_OK && root.count >= ROOT_CHILDREN && chunk_child(&root, FAM_CHILD_OBJECTS, &objects) == CHUNK_OK;
-        if (!ok) exchange_fail(err, "%s is not a track's art file", rel);
-        else if (seen && objects.count != *base_count) ok = (exchange_fail(err, "the art files of the stage hold different numbers of objects (%s)", rel), 0);
-        else *base_count = objects.count, seen = 1;
-        if (ok) *kept = shown_count(kit, stage, tri, *base_count);
+        uint32_t count = 0;
+        int ok = art_objects(fam, len, rel, &count, err);
+        if (ok && seen && count != *base_count) ok = (exchange_fail(err, "the art files of the stage hold different numbers of objects (%s)", rel), 0);
+        else if (ok) *base_count = count, seen = 1;
+        if (ok) *kept = after ? object_count(kit, stage) : shown_count(kit, stage, tri, *base_count);
         ok = ok && append_first(kit, stage, *kept, 0, &fam, &len, err) && append(&fam, &len, pair, pair_len, part->kit, err);
         free(fam);
         if (!ok) return 0;
@@ -215,7 +234,7 @@ int track_kit_object_keep(const char *dir, int stage, const char *obj_path, cons
     return ok ? k : -1;
 }
 
-int track_kit_add_object(const char *kit, int stage, const char *obj_path, ExchangeError *err)
+static int add(const char *kit, int stage, const char *obj_path, int after, ExchangeError *err)
 {
     uint8_t *data = NULL, *pair = NULL, *table = NULL;
     size_t size = 0, pair_len = 0, table_len = 0;
@@ -224,7 +243,7 @@ int track_kit_add_object(const char *kit, int stage, const char *obj_path, Excha
     int d = -1, kept = 0;
     if (!track_kit_road(kit, stage, &data, &size, err)) return -1;
     if (tri_open(&tri, data, size) != TRI_OK) exchange_fail(err, "the road of stage %d cannot be read", stage);
-    else if (pair_from(obj_path, &pair, &pair_len, err) && fits_the_art(kit, stage, &tri, pair, pair_len, &base_count, &kept, err)) {
+    else if (pair_from(obj_path, &pair, &pair_len, err) && fits_the_art(kit, stage, &tri, pair, pair_len, after, &base_count, &kept, err)) {
         d = free_descriptor(&tri, base_count);
         if (d < 0) exchange_fail(err, "every descriptor of the road is in use");
         else if (tri.descriptor_count <= TRI_KINDS_NARROW && base_count + (uint32_t)kept >= TRI_KINDS_NARROW)
@@ -235,4 +254,61 @@ int track_kit_add_object(const char *kit, int stage, const char *obj_path, Excha
     }
     free(data), free(pair), free(table);
     return d;
+}
+
+int track_kit_add_object(const char *kit, int stage, const char *obj_path, ExchangeError *err) { return add(kit, stage, obj_path, 0, err); }
+
+int track_kit_add_object_after(const char *kit, int stage, const char *obj_path, ExchangeError *err) { return add(kit, stage, obj_path, 1, err); }
+
+int track_kit_base_objects(const char *kit, int stage, uint32_t *count, ExchangeError *err)
+{
+    for (int p = 0; p < TRACK_KIT_PART_COUNT; p++) {
+        const TrackKitPart *part = &TRACK_KIT_PARTS[p];
+        if (strncmp(part->kit, "art/", 4) != 0) continue;
+        char rel[PATH_MAX], path[PATH_MAX];
+        snprintf(rel, sizeof rel, "base/%d/%s", stage, part->base);
+        if (!fsio_find_ci(kit, rel, path, sizeof path)) continue;
+        size_t len = 0;
+        uint8_t *fam = fsio_read_file(path, &len, err);
+        const int ok = fam != NULL && art_objects(fam, len, rel, count, err);
+        free(fam);
+        return ok;
+    }
+    return exchange_fail(err, "the project has no art of stage %d in base/", stage), 0;
+}
+
+int track_kit_take_out(const char *kit, int stage, int d, ExchangeError *err)
+{
+    uint8_t *data = NULL, *base = NULL;
+    size_t size = 0, base_size = 0;
+    uint32_t base_count = 0;
+    Tri tri, was;
+    TriDescriptor desc;
+    char rel[64], path[PATH_MAX];
+    if (!track_kit_base_objects(kit, stage, &base_count, err) || !track_kit_road(kit, stage, &data, &size, err)) return 0;
+    int ok = tri_open(&tri, data, size) == TRI_OK;
+    if (!ok) exchange_fail(err, "the road of stage %d cannot be read", stage);
+    else if (d < 0 || tri_descriptor(&tri, (uint32_t)d, &desc) != TRI_OK || desc.type != MODEL_TYPE || desc.model < base_count)
+        ok = (exchange_fail(err, "kind %d is not a model added to the track", d), 0);
+    for (uint32_t i = 0; ok && i < tri.scenery_count; i++) {
+        TriScenery s;
+        if (tri_scenery(&tri, i, &s) == TRI_OK && s.descriptor == d) ok = (exchange_fail(err, "an object of the track is of kind %d: remove it first", d), 0);
+    }
+    if (ok) {
+        snprintf(rel, sizeof rel, "base/%d/%s", stage, TRACK_KIT_PARTS[0].base);
+        if (!fsio_find_ci(kit, rel, path, sizeof path)) ok = (exchange_fail(err, "the project has no %s", rel), 0);
+        else ok = (base = fsio_read_file(path, &base_size, err)) != NULL;
+    }
+    if (ok && (tri_open(&was, base, base_size) != TRI_OK || (uint32_t)d >= was.descriptor_count)) ok = (exchange_fail(err, "%s does not name kind %d", rel, d), 0);
+    if (ok) {
+        memcpy(data + tri.descriptors_offset + (size_t)d * TRI_DESCRIPTOR_SIZE, base + was.descriptors_offset + (size_t)d * TRI_DESCRIPTOR_SIZE, TRI_DESCRIPTOR_SIZE);
+        FileSet tables;
+        fileset_init(&tables);
+        const SetFile *made = tri_export(data, size, &tables, err) ? fileset_find(&tables, "descriptors.tsv") : NULL;
+        snprintf(rel, sizeof rel, "stage%d/road/descriptors.tsv", stage);
+        ok = made != NULL && fsio_find_ci(kit, rel, path, sizeof path) && fsio_write_atomic(path, made->data, made->size, err);
+        fileset_free(&tables);
+    }
+    free(data), free(base);
+    return ok;
 }

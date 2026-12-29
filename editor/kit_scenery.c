@@ -192,6 +192,7 @@ int kit_scenery_open(const char *kit, int stage, KitScenery *s, char *why, size_
     }
     s->room = s->view.scenery_slots < TRI_SCENERY_NARROW ? (int)s->view.scenery_slots : KIT_SCENERY_MAX;   /* a road as the CD's widens when it fills */
     s->count = (int)s->view.scenery_count;
+    if (!track_kit_base_objects(kit, stage, &s->base_objects, &err)) s->base_objects = UINT32_MAX;   /* no model can be told to be the author's */
     memcpy(s->record, s->tri + s->view.scenery_offset, (size_t)s->count * TRI_SCENERY_SIZE);
     return 1;
 }
@@ -248,22 +249,74 @@ int kit_scenery_commit(KitScenery *s, KitRoadHistory *history, char *why, size_t
     return ok;
 }
 
+int kit_scenery_own_model(const KitScenery *s, int descriptor)
+{
+    TriDescriptor d;
+    return descriptor >= 0 && tri_descriptor(&s->view, (uint32_t)descriptor, &d) == TRI_OK && d.type == 1 && d.model >= s->base_objects;
+}
+
+int kit_scenery_uses(const KitScenery *s, int descriptor)
+{
+    KitSceneryItem it;
+    int n = 0;
+    for (int i = 0; i < s->count; i++) n += kit_scenery_item(s, i, &it) && it.descriptor == descriptor;
+    return n;
+}
+
+/* the road's descriptors' table: its path, and its text before an edit */
+static int table_before(const char *kit, int stage, char *path, size_t path_cap, KitRoadStep *step, char *why, size_t cap)
+{
+    ExchangeError err = { { 0 } };
+    char rel[64];
+    snprintf(rel, sizeof rel, "stage%d/road/descriptors.tsv", stage);
+    if (!fsio_find_ci(kit, rel, path, path_cap)) { snprintf(why, cap, "the project has no %s", rel); return 0; }
+    step->before = fsio_read_file(path, &step->before_size, &err);
+    if (step->before == NULL) snprintf(why, cap, "%s", err.message);
+    return step->before != NULL;
+}
+
+/* the table as it became, the step into `history`; 0 when it has no Undo */
+static int table_after(const char *path, KitRoadStep *step, KitRoadHistory *history)
+{
+    ExchangeError err = { { 0 } };
+    step->after = fsio_read_file(path, &step->after_size, &err);
+    step->path = strdup(path);
+    if (step->after != NULL && step->path != NULL) {
+        kit_road_remember(history, *step);
+        return 1;
+    }
+    free(step->path), free(step->before), free(step->after);
+    return 0;
+}
+
+int kit_scenery_take_out(const char *kit, int stage, int descriptor, KitRoadHistory *history, char *why, size_t cap)
+{
+    ExchangeError err = { { 0 } };
+    KitRoadStep step = { 0 };
+    char path[4096];
+    if (!table_before(kit, stage, path, sizeof path, &step, why, cap)) return 0;
+    if (!track_kit_take_out(kit, stage, descriptor, &err)) {
+        snprintf(why, cap, "%s", err.message);
+        free(step.before);
+        return 0;
+    }
+    history->taken_out = 1;
+    if (!table_after(path, &step, history)) snprintf(why, cap, "taken out, with no undo");
+    return 1;
+}
+
 int kit_scenery_add_model(const char *kit, int stage, const char *obj_path, KitRoadHistory *history, char *why, size_t cap)
 {
     ExchangeError err = { { 0 } };
     KitRoadStep step = { 0 };
-    char rel[64], path[4096];
-    int kind = -1;
-    snprintf(rel, sizeof rel, "stage%d/road/descriptors.tsv", stage);
-    if (!fsio_find_ci(kit, rel, path, sizeof path)) { snprintf(why, cap, "the project has no %s", rel); return -1; }
-    step.before = fsio_read_file(path, &step.before_size, &err);
-    if (step.before != NULL) kind = track_kit_add_object(kit, stage, obj_path, &err);
-    if (kind >= 0) step.after = fsio_read_file(path, &step.after_size, &err), step.path = strdup(path);
-    if (kind >= 0 && step.after != NULL && step.path != NULL) {
-        kit_road_remember(history, step);
-        return kind;
+    char path[4096];
+    if (!table_before(kit, stage, path, sizeof path, &step, why, cap)) return -1;
+    const int kind = history->taken_out ? track_kit_add_object_after(kit, stage, obj_path, &err) : track_kit_add_object(kit, stage, obj_path, &err);
+    if (kind < 0) {
+        snprintf(why, cap, "%s", err.message);
+        free(step.before);
+        return -1;
     }
-    snprintf(why, cap, "%s%s", kind >= 0 ? "added, with no undo: " : "", err.message);
-    free(step.path), free(step.before), free(step.after);
+    if (!table_after(path, &step, history)) snprintf(why, cap, "added, with no undo");
     return kind;
 }

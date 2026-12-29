@@ -351,6 +351,8 @@ A **Whole track** has the step too, with the lines of the race: **Start** and **
 game refuses is said under the boxes and not kept. There is no Undo for them. A road left with no race between start and finish is refused by Build. Like the other
 keys that change how the track plays, they start an installed copy's records anew.
 
+On the **Edges and scenery** step of a whole cloned track, **Add the model** takes an OBJ of your own as a new kind of object. **Take out the model**, shown while **New object's kind** is such a model, removes the kind once no object is of it, also after the project was closed and opened again; Undo brings it back (its file stays in the project).
+
 ## Edges and scenery: objects beside the road
 
 The step **Edges and scenery** shows the Scenery window, with Problems and Road profile below. **Place by clicking** makes a click on the plan place the chosen

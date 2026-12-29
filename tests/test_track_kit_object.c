@@ -126,6 +126,25 @@ int main(int argc, char **argv)
     CHECK_EQ_INT(built_objects(kit, 1), 2);
     CHECK_EQ_INT(built_objects(kit, 2), 0);
 
+    /* a model taken out, also in a later session (no Undo left): the road's row is the base's again, its file stays for the number of the others */
+    TriDescriptor was, row;
+    char base_road[4096];
+    snprintf(base_road, sizeof base_road, "%s/base/1/road.tri", kit);
+    size_t base_size = 0;
+    uint8_t *base = fsio_read_file(base_road, &base_size, &err);
+    Tri base_tri;
+    CHECK(base != NULL && tri_open(&base_tri, base, base_size) == TRI_OK && tri_descriptor(&base_tri, (uint32_t)c, &was) == TRI_OK);
+    CHECK(track_kit_take_out(kit, 1, c, &err));
+    CHECK(descriptor_of(kit, 1, c, &row, &used) && row.type == was.type && row.model == was.model && row.flags == was.flags);
+    CHECK(descriptor_of(kit, 1, a, &first, &used) && first.type == 1 && first.resource_id == 0);
+    CHECK(track_kit_build_dir(kit, &err));
+    CHECK_EQ_INT(built_objects(kit, 1), 1);   /* the last one, shown by nothing, is not shipped */
+    /* not a model of the author's, or one an object uses: refused */
+    CHECK(!track_kit_take_out(kit, 1, c, &err));
+    CHECK(!track_kit_take_out(kit, 1, 999, &err));
+    free(base);
+    CHECK_EQ_INT(track_kit_add_object(kit, 1, obj, &err), c);
+
     /* past 256 kinds an object's number takes two bytes: a second added one keeps the first */
     char pair_path[4096];
     snprintf(pair_path, sizeof pair_path, "%s/stage1/objects/00.pair", kit);
