@@ -95,4 +95,14 @@ off_road() { yaw=$(echo "$1" | sed -n 's/.* yaw=\([^ ]*\) .*/\1/p'); echo $(( (y
 [ "$(off_road "$plain")" -gt 2 ] && [ "$(off_road "$plain")" -lt 180 ] || fail "a drag to the right: $plain"
 [ "$(off_road "$mirrored")" -gt 180 ] && [ "$(off_road "$mirrored")" -lt 358 ] || fail "a drag to the right, mirrored: $mirrored"
 
+# the Light step has the Live view beside Track light, and the light being edited goes to it without Save
+run "$ws/tracks/loop" --steps 'ui-click:step_Light,patience:10,print-panels,ui-focus:Live view,patience:5,ui-click:live_start,live-wait,patience:10,live-wait,live-print,light-bright:40,patience:5,live-wait,patience:10,live-wait,live-print,ui-click:live_stop,patience:5' ||
+    fail "Live view in the Light step: $(tail -5 "$work/log")"
+grep -q '^panel [0-9]*: Live view: open, drawn, docked' "$work/log" || fail "the Light step has no Live view: $(grep ': Live view:' "$work/log")"
+sed -n 's/^live: //p' "$work/log" > "$work/light"
+{ read -r first; read -r edited; } < "$work/light"
+sent() { echo "$1" | sed -n 's/.* lights=\([0-9]*\) .*/\1/p'; }
+[ "$(sent "$first")" = 1 ] || fail "the working light was not sent at the start: $first"
+[ "$(sent "$edited")" = 2 ] || fail "an edit of the light was not sent: $edited"
+
 exit $failures

@@ -89,6 +89,16 @@ case $again in "running picture=1 "*) ;; *) fail "shown again: $again" ;; esac
 case $stopped in "off "*) ;; *) fail "stopped: $stopped" ;; esac
 [ -z "$(find "$work/tmp" -maxdepth 1 -name 'studio-race-*')" ] || fail "the scratch folder is left behind"
 
+# the Light step has the Live view beside Track light, and the light being edited goes to it without Save
+run "$ws/tracks/my-copy" --steps 'ui-click:step_Light,patience:10,print-panels,ui-focus:Live view,patience:5,ui-click:live_start,live-wait,patience:10,live-wait,live-print,light-bright:40,patience:5,live-wait,patience:10,live-wait,live-print,ui-click:live_stop,patience:5' ||
+    fail "Live view in the Light step: $(tail -5 "$work/log")"
+grep -q '^panel [0-9]*: Live view: open, drawn, docked' "$work/log" || fail "the Light step has no Live view: $(grep ': Live view:' "$work/log")"
+sed -n 's/^live: //p' "$work/log" > "$work/light"
+{ read -r first; read -r edited; } < "$work/light"
+sent() { echo "$1" | sed -n 's/.* lights=\([0-9]*\) .*/\1/p'; }
+[ "$(sent "$first")" = 1 ] || fail "the working light was not sent at the start: $first"
+[ "$(sent "$edited")" = 2 ] || fail "an edit of the light was not sent: $edited"
+
 mkdir "$work/disc"
 "$import" --make "$work/disc" "$repo" >"$work/dir" 2>"$work/log" || fail "import: $(cat "$work/log")"
 run "$(tr -d '\r' <"$work/dir")" --steps "$look,ui-wheel:live_picture,1,live-wait,patience:10,live-wait,live-print,ui-rspan:live_picture,0.3,0.6,live-wait,patience:20,live-wait,live-print,ui-click:live_stop" || fail "Live view of an import: $(tail -5 "$work/log")"

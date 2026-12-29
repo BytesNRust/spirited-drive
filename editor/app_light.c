@@ -667,6 +667,8 @@ int app_light_kit_stage(App *a, int stage)
     ui->open = 0;
     kit_open(a, stage, time, node);
     changed(a);   /* a running drive goes to the new stage */
+    if (a->kit_plan == NULL || a->kit_plan->stage != stage + 1) (void)app_kit_plan_show(a, stage + 1);   /* one stage on show: the Layout's and the Live view's follow (the plan counts from 1) */
+    if (a->live.state != LIVE_VIEW_OFF) (void)app_live_start(a);
     return ui->open;
 }
 
@@ -674,7 +676,8 @@ void app_light_own_sync(App *a)
 {
     LightUi *ui = &a->light;
     if (a->kind == APP_KIND_KIT && a->dir[0] != '\0') {
-        if (!ui->open && ui->own_tried == 0) kit_open(a, ui->stage, 1, ui->node);   /* read once, not every frame */
+        /* read once, not every frame; at the stage the plan is on */
+        if (!ui->open && ui->own_tried == 0) kit_open(a, a->kit_plan != NULL && a->kit_plan->nodes > 0 ? a->kit_plan->stage - 1 : ui->stage, 1, ui->node);
         return;
     }
     if (a->kind != APP_KIND_TRACK || a->dir[0] == '\0') return;

@@ -651,6 +651,7 @@ int app_kit_plan_show(App *a, int stage)
     if (!ok) snprintf(a->status, sizeof a->status, "plan: %s", why);
     a->kit_point_sel = -1;
     points_read(a);
+    if (!a->light.open || !light_track_session_dirty(&a->light.session)) (void)app_light_kit_stage(a, stage - 1);   /* the Light step shows the same stage (it counts from 0) */
     return ok;
 }
 
