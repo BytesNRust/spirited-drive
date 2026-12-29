@@ -24,7 +24,13 @@ float light_field_sky(const TrackNodeLight *light, uint32_t node, int point)
     float cast[3];
     track_node_light_zone_look_at(light, track_node_light_old_node(light, node), &percent, cast);
     const float share = light_field_sky_share(light, node);
-    const float row = (float)track_node_light_byte(light, node, point) / (float)TRACK_NODE_LIGHT_FULL;   /* the row itself: the old light holds a tunnel's down by its walls */
-    const float seen = row * (share * track_node_light_time_mean() + (1.0f - share) * (float)(percent / 100.0));
+    uint8_t sky = track_node_light_byte(light, node, point), fill = sky;   /* the row itself: the old light holds a tunnel's down by its walls */
+    /* a 0 beyond a lit wall foot is no data, not black (track_node_light.h): the wall takes the sky its foot takes, and the whole fill */
+    const int foot = point >= 3 && point <= 5 ? 2 : point >= 8 ? 7 : -1;
+    if (sky == 0 && foot >= 0 && track_node_light_byte(light, node, foot) >= TRACK_NODE_LIGHT_WALL_FOOT) {
+        sky = track_node_light_byte(light, node, foot);
+        fill = TRACK_NODE_LIGHT_FULL;
+    }
+    const float seen = (share * (float)sky * track_node_light_time_mean() + (1.0f - share) * (float)fill * (float)(percent / 100.0)) / (float)TRACK_NODE_LIGHT_FULL;
     return seen > 1.0f ? 1.0f : seen;
 }

@@ -9,6 +9,10 @@
 void light_field_select(int engine);
 int light_field_engine(void);
 
+/* The light the tunnel's colour tables are made from. Engine 2 with a light file holds a tunnel's fill and the sky coming in at its mouths in the points' light, so its tables are the whole light's (100 percent, or the
+ * file's when over), one look from mouth to mouth: a copy of `light` saying so, good until the next call (its arrays are `light`'s). Otherwise `light` itself. */
+const TrackNodeLight *light_field_table_view(const TrackNodeLight *light);
+
 uint8_t light_field_byte(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at_xz(const TrackNodeLight *light, uint32_t node, int point, const double *xz);

@@ -56,6 +56,7 @@ void light_hook(const uint8_t corners[4]);
 extern int lit_level;
 void reflect_frame(const TrackArt *art);
 extern int tables_made;
+extern const TrackNodeLight *table_light;
 extern float tone_mean;
 
 #endif

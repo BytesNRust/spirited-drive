@@ -2,6 +2,7 @@
  * ported_view.c calls these; what this file takes of the view is in view_shared.h. */
 
 #include "game/platform/frame_stats.h"
+#include "game/race/light_field.h"
 #include "game/sys/palette.h"
 #include "game/sys/port_log.h"
 #include "game/viewer/view_lamps.h"
@@ -113,7 +114,8 @@ void light_tables_prepare(const TrackArt *art)
     drive_light_tint(shown);
     track_node_light_set_time_tint(shown, drive_light_night());   /* port (tunnel hue): before the tables and the car ask */
     TrackNodeTunnelLook look;
-    track_node_light_tunnel_look(light_effects, shown, lit_tint, view_lamps_count(), &look);   /* the tunnel's tables: the file's look, else the made light's (track_node_light.h) */
+    table_light = light_field_table_view(light_effects);
+    track_node_light_tunnel_look(table_light, shown, lit_tint, view_lamps_count(), &look);   /* the tunnel's tables: the file's look, else the made light's (track_node_light.h) */
     const int has_pool = light_effects->pool_class != NULL;
     uint8_t rows[256];   /* the entries the palette moved in, when all of them are ones the searches cannot pick (the brake lamp's flip): the tables then change in those rows only */
     const int patch = light_made.made && light_made.pool == has_pool && light_made.tone_count == light_effects->tone_count && memcmp(light_made.tone, light_effects->tone, sizeof light_made.tone) == 0
