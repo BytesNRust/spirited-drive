@@ -13,6 +13,7 @@
 #include "game/race/weather_snow.h"
 #include "game/viewer/follow_behind.h"
 #include "game/sys/fixed_math.h"
+#include "viewer/gen_sky.h"
 #include "viewer/gen_sky_race.h"
 #include "viewer/sky_art_draw.h"
 #include "game/sys/port_log.h"
@@ -30,7 +31,6 @@
 #include "viewer/view_models.h"
 #include "viewer/view_weather.h"
 
-#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -317,9 +317,11 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
     if (cut != NULL) {
         int32_t way[3], at[3], body[2], rear_body[2];
         int seen = !view_mirrored() && gen_sky_race_sun(way), rear = seen;
-        if (seen) mat3_apply(way, cam->matrix, at), seen = view_project(view, at, body);
-        if (rear) way[0] = -way[0], way[2] = -way[2], mat3_apply(way, cam->matrix, at), rear = view_project(view, at, rear_body);
-        gen_sky_race_paint(view_screen_w, view_screen_h, horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix), view_mirrored() ? -pc->yaw : pc->yaw,
+        const int line = horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix);
+        const float focal = (float)abs(view->focal_x);
+        if (seen) mat3_apply(way, cam->matrix, at), seen = view_project(view, at, body), body[1] = gen_sky_body_row(line, focal, way);
+        if (rear) way[0] = -way[0], way[2] = -way[2], mat3_apply(way, cam->matrix, at), rear = view_project(view, at, rear_body), rear_body[1] = gen_sky_body_row(line, focal, way);
+        gen_sky_race_paint(view_screen_w, view_screen_h, line, focal, view_mirrored() ? -pc->yaw : pc->yaw,
                            seen ? body : NULL, rear ? rear_body : NULL);
     }
 }

@@ -51,7 +51,12 @@ typedef struct {
     int32_t drift;                 /* how far the overcast's clouds have moved, in cover texels */
     int weather;                   /* covered: race/weather.h's */
     const GenSkyDeck *deck;        /* covered: gen_sky_deck's */
+    float focal;                   /* the camera lens's, in pixels */
 } GenSkyShot;
+
+/* the row the sun or moon stands on: its way's (gen_sky_sun_way) height over the horizon through the lens, the same wherever the view is turned, as the
+ * clouds' rows are */
+int gen_sky_body_row(int line, float focal, const int32_t way[3]);
 
 /* the light on the world under the hour's sky, into `tint` (1, 1, 1 the CD's day); 0 and nothing written at noon and at night, the track's own */
 int gen_sky_tint(GenSkyHour hour, float tint[3]);
