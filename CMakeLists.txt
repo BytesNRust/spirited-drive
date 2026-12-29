@@ -1341,7 +1341,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/app_job.c editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_model_import.c editor/car_new_kit.c editor/track_kit_project.c editor/car_photos.c
         editor/car_handling.c editor/car_physics_from.c editor/car_base_diff.c editor/car_preview.c editor/preview_warm.c editor/car_project.c editor/car_race.c editor/car_race_command.c editor/car_race_job.c editor/car_race_user.c editor/car_table_rewrite.c editor/card_backdrop.c
         editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c editor/app_create.c editor/app_drive_settings.c editor/aw6_scan.c editor/aw6_manifest.c editor/aw6_import.c editor/aw6_list.c editor/disc_list.c
-        editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/project_art.c editor/kit_art.c editor/kit_art_add.c editor/kit_plan.c editor/kit_points.c editor/kit_reshape.c editor/kit_road.c editor/kit_scenery.c editor/kit_sky.c editor/kit_unsaved.c editor/library.c editor/library_job.c editor/library_picture.c editor/light_compare.c editor/project_files.c
+        editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/project_art.c editor/kit_art.c editor/kit_art_add.c editor/kit_track_psd.c editor/kit_plan.c editor/kit_points.c editor/kit_reshape.c editor/kit_road.c editor/kit_scenery.c editor/kit_sky.c editor/kit_unsaved.c editor/library.c editor/library_job.c editor/library_picture.c editor/light_compare.c editor/project_files.c
         editor/light_band.c editor/light_brush.c editor/light_drive.c editor/light_photo.c editor/light_pools.c editor/live_client.c editor/live_orbit.c editor/live_view.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_write.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
         editor/original_track_trace.c editor/path_expand.c editor/pipes_view.c editor/point_ops.c editor/police_cars.c editor/proc_run.c editor/project_trace.c editor/project.c editor/provenance.c editor/format2.c
@@ -1482,6 +1482,10 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_link_libraries(test_editor_project_art PRIVATE tnfs_editor_core Threads::Threads)
     target_include_directories(test_editor_project_art PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_compile_options(test_editor_project_art PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_kit_track_psd tests/test_editor_kit_track_psd.c)   # a whole track's textures as PSDs
+    target_link_libraries(test_editor_kit_track_psd PRIVATE tnfs_editor_core)
+    target_include_directories(test_editor_kit_track_psd PRIVATE editor tests ${CMAKE_SOURCE_DIR})
+    target_compile_options(test_editor_kit_track_psd PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_kit_art tests/test_editor_kit_art.c)   # a track kit's pictures: banks, changed ones, revert (run by editor_kit_art.sh)
     target_link_libraries(test_editor_kit_art PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_kit_art PRIVATE editor tests)
@@ -1867,7 +1871,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         add_test(NAME editor_light_track_session COMMAND test_editor_light_track_session ${CMAKE_SOURCE_DIR})
     endif()
     # the tools share ONLY the core with the game (our rule): the Studio and its tests never link the game's library or compile its files
-    foreach(studio_target tnfs-track-editor test_editor_live_rail test_car_photos test_card_backdrop test_editor_live_conditions test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_model_import test_editor_car_physics_from test_editor_car_handling test_editor_car_base_diff test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_road_picture test_editor_scenery test_editor_fence test_editor_project_art test_editor_mask_edit test_editor_light_photo test_editor_light_photo_day test_editor_live_client test_editor_light_track test_editor_light_band test_editor_light_brush test_editor_light_rows test_editor_light_flow test_editor_card_reload test_editor_kit_textures test_editor_dash_own test_editor_mask_changes)
+    foreach(studio_target tnfs-track-editor test_editor_kit_track_psd test_editor_live_rail test_car_photos test_card_backdrop test_editor_live_conditions test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_model_import test_editor_car_physics_from test_editor_car_handling test_editor_car_base_diff test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_road_picture test_editor_scenery test_editor_fence test_editor_project_art test_editor_mask_edit test_editor_light_photo test_editor_light_photo_day test_editor_live_client test_editor_light_track test_editor_light_band test_editor_light_brush test_editor_light_rows test_editor_light_flow test_editor_card_reload test_editor_kit_textures test_editor_dash_own test_editor_mask_changes)
         get_target_property(studio_libs ${studio_target} LINK_LIBRARIES)
         get_target_property(studio_sources ${studio_target} SOURCES)
         if(studio_libs MATCHES "tnfs_game")
@@ -1992,6 +1996,8 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_mask_reload COMMAND test_editor_mask_reload)
         add_test(NAME editor_card_reload COMMAND test_editor_card_reload)
         add_test(NAME editor_kit_textures COMMAND test_editor_kit_textures)
+        file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/tests/kit_track_psd)
+        add_test(NAME editor_kit_track_psd COMMAND test_editor_kit_track_psd ${CMAKE_BINARY_DIR}/tests/kit_track_psd)
         add_test(NAME editor_dash_own COMMAND test_editor_dash_own)
         add_test(NAME editor_lanes COMMAND test_editor_lanes)
         add_test(NAME editor_road_picture COMMAND test_editor_road_picture ${CMAKE_SOURCE_DIR}/editor/art/GENERIC.FAM)
