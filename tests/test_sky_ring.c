@@ -281,11 +281,22 @@ static void test_wide_rolled(void)
     CHECK_EQ_INT((int)worst, 0);
 }
 
+/* the ring's picture ends below the ring's line, at its heights in pixels of the frame: the generated sky's ground fades from there */
+static void test_foot(void)
+{
+    TrackInfo info = { 0 };
+    info.ring_height = 112, info.ring_y_offset = -20;
+    CHECK(sky_ring_foot(&info, 0x20000) == 184);
+    info.ring_y_offset = -200;
+    CHECK(sky_ring_foot(&info, 0x10000) == 0);   /* a ring that ends above its line */
+}
+
 int main(void)
 {
     test_build();
     test_draw();
     test_wide();
     test_wide_rolled();
+    test_foot();
     return TEST_REPORT();
 }

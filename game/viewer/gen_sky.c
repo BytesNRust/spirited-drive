@@ -356,7 +356,10 @@ void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last)
     for (int y = first; y < last; y++) {
         uint32_t *const row = out + (size_t)y * shot->width;
         if (shot->line - y < 0) {
-            if (shot->overcast != NULL) {
+            if (shot->foot < 0 && shot->overcast == NULL) {   /* a mirror's: the horizon's colour goes on, no band */
+                if (y > first && y - 1 > shot->line) memcpy(row, row - shot->width, (size_t)shot->width * sizeof *row);
+                else sky_row(shot, row, shot->line - shot->line % step, step);
+            } else if (shot->overcast != NULL) {
                 const float under[3] = { shot->overcast[0], shot->overcast[1], shot->overcast[2] };
                 for (int x = 0; x < shot->width; x++) row[x] = xrgb(under, 0.0f);
             } else if (shot->edge != NULL) ground_row(shot, row, y);
@@ -419,6 +422,16 @@ int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out,
     if (marker < 0) return -1;
     for (size_t i = 0; i < n; i++) out[i] = land[i] ? art[i] : (uint8_t)marker;
     return marker;
+}
+
+void gen_sky_foot_row(uint8_t *texels, size_t width, size_t height, int marker)
+{
+    memset(texels + width * height, marker, width);
+    for (size_t y = height; y-- > 1;) {   /* the flat rows at the foot: a row of one colour */
+        uint8_t *const row = texels + y * width;
+        if (memcmp(row, row + 1, width - 1) != 0) return;
+        memset(row, marker, width);
+    }
 }
 
 /* the far water's own rows: the haze takes these, so it stays as light as the far sea and not the deep blue below */
