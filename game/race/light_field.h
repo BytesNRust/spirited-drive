@@ -34,6 +34,8 @@ int light_field_tunnel_class(const TrackNodeLight *light, uint32_t node);
 uint8_t light_field_node(const TrackNodeLight *light, uint32_t node);
 uint8_t light_field_node_xz(const TrackNodeLight *light, uint32_t node, const double *xz);
 uint8_t light_field_object_node(const TrackNodeLight *light, uint32_t node, const double *xz);
+/* what stands at (x, z): `level` as it was made, but the old light's (`xz` as object_node's) when engine 2 and it stands beyond the road of a tunnel's node */
+uint8_t light_field_standing(const TrackNodeLight *light, uint32_t node, const double *xz, double x, double z, uint8_t level);
 uint8_t light_field_object_lamp(const TrackNodeLight *light, uint32_t node, double x, double z, uint8_t level);
 float light_field_lane(const TrackNodeLight *light, uint32_t node, double side, double left_half, double right_half);
 int light_field_car_pool(const TrackNodeLight *light, uint32_t node, float out[3]);
