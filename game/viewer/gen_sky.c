@@ -405,15 +405,22 @@ int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out,
     return marker;
 }
 
-/* the far water's own rows: the haze takes these, over and back, so it stays as light as the far sea and not the deep blue below */
+/* the far water's own rows: the haze takes these, so it stays as light as the far sea and not the deep blue below */
 enum { SEA_ROWS = 6 };
 
 void gen_sky_sea(uint8_t *texels, int width, int height, int top, int sea, const uint8_t palette[768], const uint8_t usable[256],
                  const uint8_t low[3], float strength)
 {
     for (int y = top; y < sea; y++) {
-        const int back = (sea - 1 - y) % (2 * SEA_ROWS), from = sea + (back < SEA_ROWS ? back : 2 * SEA_ROWS - 1 - back);
-        if (from < height) memcpy(texels + (size_t)y * width, texels + (size_t)from * width, (size_t)width);
+        /* a haze no taller than those rows takes them turned over; a taller one (CL3's) would show them twice, so each of its rows takes one of
+         * them slid along the picture: the step between two rows of the same one is more than a sixth of the width */
+        const int back = sea - 1 - y, tall = sea - top > SEA_ROWS;
+        const int from = sea + (tall ? back % SEA_ROWS : back), slide = tall ? (int)((unsigned)back * 0x9e3779b9u >> 8) % width : 0;
+        if (from >= height) continue;
+        uint8_t *const row = texels + (size_t)y * width;
+        const uint8_t *const water = texels + (size_t)from * width;
+        memcpy(row, water + slide, (size_t)(width - slide));
+        memcpy(row + width - slide, water, (size_t)slide);
     }
     for (int y = top; strength > 0.0f && y < top + GEN_SKY_SEA_FADE && y < height; y++) {
         const float k = strength * (1.0f - (float)(y - top) / (float)GEN_SKY_SEA_FADE);

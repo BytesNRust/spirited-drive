@@ -107,7 +107,7 @@ void gen_sky_edge_cover(const uint8_t *land, int width, int height, uint8_t *cov
 int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out, int ceiling);
 
 /* A sea horizon (the coast's): rows [top, sea) of the picture's `texels` (where the drawing hazes over between the horizon and its water) take the
- * far water just below them, over and back; then the rows from `top` lean `strength` of the way to `low`, fading to none GEN_SKY_SEA_FADE rows down, dithered
+ * far water just below them, with no row showing twice; then the rows from `top` lean `strength` of the way to `low`, fading to none GEN_SKY_SEA_FADE rows down, dithered
  * into the `usable` colours of `palette`. */
 enum { GEN_SKY_SEA_FADE = 16 };
 void gen_sky_sea(uint8_t *texels, int width, int height, int top, int sea, const uint8_t palette[768], const uint8_t usable[256],
