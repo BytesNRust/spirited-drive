@@ -247,7 +247,7 @@ frame evening restomod 0
 frame evening_plain restomod 1
 cmp "$work/evening.ppm" "$work/evening_plain.ppm" || { echo "restomod: the noon mask cuts the evening art"; exit 1; }
 grep -q 'generated sky: CY1' "$work"/user/logs/spirited-drive*.log
-# a banked road turns the sky with the camera (TR1's bend at node 150, 100 ticks on so the car has taken the road's lean), in Restomod and not in Stock
+# a banked road turns the sky with the camera (TR1's bend at node 150, 100 ticks on so the car has taken the road's lean), in Restomod and not in Stock or Restored
 banked() {   # banked <name> <profile>: that frame's log says the sky was turned
     rm -rf "${work:?}/user/logs"
     frame "$1" "$2" 0
@@ -257,6 +257,10 @@ art=TNFS_MIDDAY=1 track=TR1 node=100
 export TNFS_START_NODE=150 TNFS_AUTOPILOT=1
 banked bank restomod || { echo "restomod: the sky stays level on a banked road"; exit 1; }
 if banked bank_stock stock; then echo "stock: the sky turned"; exit 1; fi
+unset TNFS_START_NODE TNFS_AUTOPILOT
+track=AL1 node=70   # a flat sky in Restored too, on a road with a little bank
+banked bank_al restomod || { echo "restomod: AL1's flat sky stays level on a banked road"; exit 1; }
+if banked bank_al_restored restored; then echo "restored: the sky turned"; exit 1; fi
 unset TNFS_START_NODE TNFS_AUTOPILOT node
 track=CY1
 fi

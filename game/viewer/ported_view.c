@@ -325,9 +325,9 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
     smooth.cover_top = cut != NULL ? (int16_t)stage.horz->misc[1] - (int16_t)cut->misc[1] : 0;
     smooth.cover_last = smooth.cover != NULL ? horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix) : 0;
     bands_rows(box[1] < 0 ? 0 : box[1], box[3] < view_screen_h ? box[3] : view_screen_h, sky_stage_band, &stage);
-    /* port (banked road): the flat sky and the generated one turn with the camera's roll, as the ring does by itself; Stock keeps them level */
+    /* port (banked road): the flat sky and the generated one turn with the camera's roll, as the ring does by itself; Stock and Restored keep them level */
     static int tilt[HORIZON_WIDE_WIDTH + 1];
-    const int most = port_settings_profile() != PROFILE_STOCK && (stage.flat || cut != NULL) && view_screen_w <= HORIZON_WIDE_WIDTH + 1
+    const int most = port_settings_profile() == PROFILE_RESTOMOD && (stage.flat || cut != NULL) && view_screen_w <= HORIZON_WIDE_WIDTH + 1
                          ? sky_tilt_offsets(view, WORLD_SHIFT, pc->yaw, pc->roll, cam->matrix, view_screen_w, tilt) : 0;
     static int said;   /* once a run, the log: a report of a tilted sky says so */
     if (most > 0 && !said) port_log("sky: turned with the road, %d rows\n", most), said = 1;
