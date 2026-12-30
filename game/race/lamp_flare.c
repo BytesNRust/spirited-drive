@@ -1,6 +1,8 @@
 /* The tail light halo (lamp_flare.h). */
 #include "game/race/lamp_flare.h"
 
+#include "game/gfx/sky_behind.h"
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -186,19 +188,6 @@ void lamp_halo_draw(uint8_t *pixels, int pitch, int x0, int y0, int x1, int y1, 
     lamp_halo_draw_pct(pixels, pitch, x0, y0, x1, y1, cx, cy, radius, 100, map);
 }
 
-static LampHaloSky over_sky;
-
-void lamp_halo_over_sky(const LampHaloSky *under) { over_sky = under != NULL ? *under : (LampHaloSky){ 0 }; }
-
-static void glow_sky(uint32_t *word, const uint8_t *add, const uint8_t *black)
-{
-    for (int shift = 16, i = 0; i < 3; i++, shift -= 8) {
-        int v = (int)(*word >> shift & 255) + (add[i] > black[i] ? add[i] - black[i] : 0);
-        if (v > 255) v = 255;
-        *word = (*word & ~(255u << shift)) | (uint32_t)v << shift;
-    }
-}
-
 void lamp_halo_draw_pct(uint8_t *pixels, int pitch, int x0, int y0, int x1, int y1, int cx, int cy, int radius, int percent,
                         const uint8_t *const map[LAMP_FLARE_LEVELS])
 {
@@ -210,10 +199,10 @@ void lamp_halo_draw_pct(uint8_t *pixels, int pitch, int x0, int y0, int x1, int 
             const int level = lamp_halo_level_pct(x - cx, y - cy, radius, percent);
             if (level == 0) continue;
             uint8_t *const p = pixels + (size_t)y * (size_t)pitch + (size_t)x;
-            if (over_sky.sky != NULL && *p == over_sky.marker)
-                glow_sky(over_sky.sky + (size_t)y * (size_t)over_sky.width + (size_t)x, over_sky.palette + 3 * map[level - 1][over_sky.black],
-                         over_sky.palette + 3 * over_sky.black);
-            else
+            const SkyBehind *const sky = sky_behind();
+            if (sky != NULL && *p == sky->marker)
+                sky_behind_add(sky->sky + (size_t)y * (size_t)sky->width + (size_t)x, map[level - 1][sky->black]);
+            else if (sky == NULL || *p != sky->mirror_marker)
                 *p = map[level - 1][*p];
         }
     }

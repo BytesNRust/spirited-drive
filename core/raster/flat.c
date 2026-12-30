@@ -140,6 +140,11 @@ static void fill_rows(const QuadTarget *t, const int32_t *left, const int32_t *r
 /* 0049f13c: rows y .. y + count - 1, each pixel from left[i] to right[i]
  * inclusive replaced by remap[pixel]. Unlike 004a0290 it does not clip x;
  * the port drops the pixels outside the surface's row. */
+/* port: two indexes the shade leaves as they are (the generated sky's markers, sky_behind.h); -1 none */
+static int kept_a = -1, kept_b = -1;
+
+void flat_shade_keep(int a, int b) { kept_a = a, kept_b = b; }
+
 static void shade_rows(const QuadTarget *t, const int32_t *left, const int32_t *right, int32_t y,
                        int32_t count, const uint8_t *remap, const Rows *rows)
 {
@@ -147,7 +152,7 @@ static void shade_rows(const QuadTarget *t, const int32_t *left, const int32_t *
         if (x_add(y, i) < rows->top || x_add(y, i) >= rows->bottom) continue;
         uint8_t *row = t->pixels + (size_t)x_add(y, i) * (size_t)t->pitch;
         for (int64_t x = left[i]; x <= right[i]; x++)
-            if (x >= 0 && x < t->pitch) row[x] = remap[row[x]];
+            if (x >= 0 && x < t->pitch && row[x] != kept_a && row[x] != kept_b) row[x] = remap[row[x]];
     }
 }
 

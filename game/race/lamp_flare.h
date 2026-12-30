@@ -85,15 +85,7 @@ int lamp_halo_level_pct(int dx, int dy, int radius, int percent);
 void lamp_halo_draw(uint8_t *pixels, int pitch, int x0, int y0, int x1, int y1, int cx, int cy, int radius,
                     const uint8_t *const map[LAMP_FLARE_LEVELS]);
 
-/* The sky under the frame where its pixels hold `marker` (`sky`: XRGB, `width` words a row, the frame's size): there a halo's pixel stays and its light,
- * what the table makes of `black`, is added to the sky's word. NULL: no such sky. `under` is copied. */
-typedef struct {
-    uint32_t *sky;
-    int width;
-    const uint8_t *palette;   /* the frame's, 768 */
-    uint8_t marker, black;
-} LampHaloSky;
-void lamp_halo_over_sky(const LampHaloSky *under);
+/* Over the generated sky (sky_behind.h) the halo lights the sky's word and keeps the marker. */
 
 /* lamp_halo_draw at `percent` (lamp_halo_level_pct). */
 void lamp_halo_draw_pct(uint8_t *pixels, int pitch, int x0, int y0, int x1, int y1, int cx, int cy, int radius, int percent,
