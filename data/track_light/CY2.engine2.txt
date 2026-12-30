@@ -26,6 +26,17 @@ texture_gain 37 1.41
 
 time A
   tunnel_look 91.2475 1.0000/0.7604/0.3438 reach 1 walls 100
+  tunnel_look 336 347 54.656 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 364 371 56.448 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 988 995 56.448 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 1012 1023 54.656 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 1244 1247 51.968 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 1340 1343 53.76 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 1364 1367 53.76 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 1476 1479 51.968 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 1540 1543 54.656 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 1548 1551 54.656 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 1572 1575 54.656 1.0000/0.7604/0.3438 lamps 0
   rows 0 0 255 255 175 100 227 173 255 175 200 255 143
   rows 1 1 255 255 177 100 227 173 255 177 200 255 143
   rows 2 2 255 255 176 100 227 173 255 177 200 255 143
@@ -1263,24 +1274,22 @@ time A
   rows 1754 1754 255 255 203 109 129 173 140 203 255 200 143
   rows 1755 1757 255 255 203 100 129 173 140 203 200 200 143
   rows 1758 1759 255 255 203 100 129 173 255 203 200 200 143
-  tunnel_look 336 347 55.660975 1.0000/0.7604/0.3438 lamps 0
-  tunnel_look 364 371 57.485925 1.0000/0.7604/0.3438 lamps 0
-  tunnel_look 988 995 57.485925 1.0000/0.7604/0.3438 lamps 0
-  tunnel_look 1012 1023 55.660975 1.0000/0.7604/0.3438 lamps 0
-  tunnel_look 1244 1247 52.92355 1.0000/0.7604/0.3438 lamps 0
-  tunnel_look 1340 1343 54.7485 1.0000/0.7604/0.3438 lamps 0
-  tunnel_look 1364 1367 54.7485 1.0000/0.7604/0.3438 lamps 0
   tunnel_look 592 767 64.785725 1.0000/0.7604/0.3438 lamps 71
-  tunnel_look 1476 1479 52.92355 1.0000/0.7604/0.3438 lamps 0
-  tunnel_look 1540 1543 55.660975 1.0000/0.7604/0.3438 lamps 0
-  tunnel_look 1548 1551 55.660975 1.0000/0.7604/0.3438 lamps 0
-  tunnel_look 1572 1575 55.660975 1.0000/0.7604/0.3438 lamps 0
 
 time B
   tunnel_look 89.6 ffffff lamps 66.67 reach 1 walls 100
   tunnel_look 336 347 54.656 lamps 0
-  brightness 0 336 300 right
   tunnel_look 364 371 56.448 lamps 0
+  tunnel_look 988 995 56.448 lamps 0
+  tunnel_look 1012 1023 54.656 lamps 0
+  tunnel_look 1244 1247 51.968 lamps 0
+  tunnel_look 1340 1343 53.76 lamps 0
+  tunnel_look 1364 1367 53.76 lamps 0
+  tunnel_look 1476 1479 51.968 lamps 0
+  tunnel_look 1540 1543 54.656 lamps 0
+  tunnel_look 1548 1551 54.656 lamps 0
+  tunnel_look 1572 1575 54.656 lamps 0
+  brightness 0 336 300 right
   tunnel_look 592 767 90.88 ffe033 lamps 47.3357
   rows 0 48 255 255 245 100 232 162 255 245 200 255 166
   rows 49 49 255 255 245 100 232 162 255 245 201 255 166
@@ -2510,18 +2519,20 @@ time B
   rows 1751 1753 255 255 245 100 100 162 255 245 200 228 166
   rows 1754 1754 255 255 245 100 100 162 255 245 201 228 166
   rows 1755 1759 255 255 245 100 100 162 255 245 200 228 166
-  tunnel_look 988 995 56.448 lamps 0
-  tunnel_look 1012 1023 54.656 lamps 0
-  tunnel_look 1244 1247 51.968 lamps 0
-  tunnel_look 1340 1343 53.76 lamps 0
-  tunnel_look 1364 1367 53.76 lamps 0
-  tunnel_look 1476 1479 51.968 lamps 0
-  tunnel_look 1540 1543 54.656 lamps 0
-  tunnel_look 1548 1551 54.656 lamps 0
-  tunnel_look 1572 1575 54.656 lamps 0
 
 time C
   tunnel_look 89.3968 1.0000/0.6250/0.5227 reach 1 walls 100
+  tunnel_look 336 347 54.656 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 364 371 56.448 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 988 995 56.448 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 1012 1023 54.656 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 1244 1247 51.968 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 1340 1343 53.76 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 1364 1367 53.76 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 1476 1479 51.968 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 1540 1543 54.656 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 1548 1551 54.656 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 1572 1575 54.656 1.0000/0.6250/0.5227 lamps 0
   rows 0 0 255 255 204 100 161 142 255 204 255 255 175
   rows 1 1 255 255 123 100 161 142 255 123 255 255 175
   rows 2 2 255 255 125 100 161 142 255 124 255 255 175
@@ -3647,21 +3658,21 @@ time C
   rows 1753 1753 140 140 205 108 100 142 203 205 255 255 175
   rows 1754 1754 140 140 113 100 100 142 203 205 200 255 175
   rows 1755 1759 140 140 205 108 100 142 203 205 255 255 175
-  tunnel_look 988 995 56.319984 1.0000/0.6250/0.5227 lamps 0
-  tunnel_look 1012 1023 54.532048 1.0000/0.6250/0.5227 lamps 0
-  tunnel_look 1244 1247 51.850144 1.0000/0.6250/0.5227 lamps 0
-  tunnel_look 1340 1343 53.63808 1.0000/0.6250/0.5227 lamps 0
-  tunnel_look 1364 1367 53.63808 1.0000/0.6250/0.5227 lamps 0
-  tunnel_look 336 347 54.532048 1.0000/0.6250/0.5227 lamps 0
-  tunnel_look 364 371 56.319984 1.0000/0.6250/0.5227 lamps 0
   tunnel_look 592 767 63.471728 1.0000/0.6250/0.5227 lamps 71
-  tunnel_look 1476 1479 51.850144 1.0000/0.6250/0.5227 lamps 0
-  tunnel_look 1540 1543 54.532048 1.0000/0.6250/0.5227 lamps 0
-  tunnel_look 1548 1551 54.532048 1.0000/0.6250/0.5227 lamps 0
-  tunnel_look 1572 1575 54.532048 1.0000/0.6250/0.5227 lamps 0
 
 time N
   tunnel_look 51.2 1/0.68/0.28 reach 1 walls 100
+  tunnel_look 336 347 15.25 ffffff lamps 0
+  tunnel_look 364 371 15.75 ffffff lamps 0
+  tunnel_look 988 995 15.75 ffffff lamps 0
+  tunnel_look 1012 1023 15.25 ffffff lamps 0
+  tunnel_look 1244 1247 14.5 ffffff lamps 0
+  tunnel_look 1340 1343 15 ffffff lamps 0
+  tunnel_look 1364 1367 15 ffffff lamps 0
+  tunnel_look 1476 1479 14.5 ffffff lamps 0
+  tunnel_look 1540 1543 15.25 ffffff lamps 0
+  tunnel_look 1548 1551 15.25 ffffff lamps 0
+  tunnel_look 1572 1575 15.25 ffffff lamps 0
   lamp 17 100
   lamp 27 100
   lamp 37 100
@@ -3818,15 +3829,4 @@ time N
   lamp 1608 100
   lamp 1618 100
   lamp 1628 100
-  tunnel_look 1364 1367 30.72 lamps 0
-  tunnel_look 1340 1343 30.72 lamps 0
-  tunnel_look 1244 1247 29.696 lamps 0
-  tunnel_look 988 995 32.256 lamps 0
-  tunnel_look 364 371 32.256 lamps 0
-  tunnel_look 336 347 31.232 lamps 0
   tunnel_look 592 767 36.352 ffe033 lamps 71
-  tunnel_look 1476 1479 29.696 lamps 0
-  tunnel_look 1540 1543 31.232 lamps 0
-  tunnel_look 1548 1551 31.232 lamps 0
-  tunnel_look 1572 1575 31.232 lamps 0
-  tunnel_look 1012 1023 31.232 lamps 61
