@@ -9,6 +9,10 @@ tunnel 1468 1471 gradient 1
 
 time A
   tunnel_look 141.3120 1.0000/0.7604/0.3438 walls 100
+  tunnel_look 500 503 89.6 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 508 511 89.6 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 1460 1463 89.6 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 1468 1471 89.6 1.0000/0.7604/0.3438 lamps 0
 
 time B
   tunnel_look 115.2 ffffff lamps 66.67 reach 1 walls 100
@@ -21,9 +25,17 @@ time B
 
 time C
   tunnel_look 129.5360 1.0000/0.6250/0.5227 walls 100
+  tunnel_look 500 503 89.6 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 508 511 89.6 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 1460 1463 89.6 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 1468 1471 89.6 1.0000/0.6250/0.5227 lamps 0
 
 time N
   tunnel_look 133.632 1/0.35/0.05 walls 100
+  tunnel_look 500 503 40 ffffff lamps 0
+  tunnel_look 508 511 40 ffffff lamps 0
+  tunnel_look 1460 1463 40 ffffff lamps 0
+  tunnel_look 1468 1471 40 ffffff lamps 0
   lamp 19 100
   lamp 29 100
   lamp 39 100

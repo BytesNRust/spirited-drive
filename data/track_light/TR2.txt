@@ -1,7 +1,6 @@
 # tnfs track light 2
 # tunnel looks: percent of the open road (light_tunnel_scale.py)
 track TR2
-tunnel 88 102
 
 time A
   tunnel_look 33.7987 1/0.8/0.15 walls 100
