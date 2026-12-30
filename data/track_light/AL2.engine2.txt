@@ -2,6 +2,8 @@
 # tunnel looks: percent of the open road (light_tunnel_scale.py)
 track AL2
 tunnel 724 812 gradient 1
+texture_gain 12 1.35
+texture_gain 13 1.35
 
 time B
   tunnel_look 724 812 94.72 ffffff lamps 74
