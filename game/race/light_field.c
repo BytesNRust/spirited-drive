@@ -70,6 +70,21 @@ int light_field_hue(const TrackNodeLight *light, uint32_t node, double x, double
     return 1;
 }
 
+int light_field_polygon_hue(const TrackNodeLight *light, const uint32_t node[4], const double xz[4][2], float hue[3])
+{
+    float sum[3] = { 0.0f, 0.0f, 0.0f }, one[3];
+    int said = 0;
+    for (int i = 0; i < 4; i++) {
+        if (!light_field_hue(light, node[i], xz[i][0], xz[i][1], one)) continue;
+        for (int k = 0; k < 3; k++) sum[k] += one[k];
+        said++;
+    }
+    const float top = fmaxf(sum[0], fmaxf(sum[1], sum[2]));
+    if (said == 0 || top <= 0.0f) return 0;
+    for (int k = 0; k < 3; k++) hue[k] = sum[k] / top;
+    return 1;
+}
+
 /* `old` (the old light's byte) on the open road; in a tunnel the sum, as the byte its tables show so */
 static uint8_t point_byte(const TrackNodeLight *light, uint32_t node, int point, uint8_t old)
 {
