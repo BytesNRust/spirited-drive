@@ -143,8 +143,13 @@ static int beside_the_road(uint32_t node, double x, double z)
 
 uint8_t light_field_standing(const TrackNodeLight *light, uint32_t node, const double *xz, double x, double z, uint8_t level)
 {
-    if (!own_light(light) || !track_node_light_tunnel(light, node) || !beside_the_road(node, x, z)) return level;
-    return track_node_light_object_node(light, node, xz);
+    if (!own_light(light) || !track_node_light_tunnel(light, node)) return level;
+    const int beside = beside_the_road(node, x, z);
+    if (track_node_light_wall_gain(light) == 1.0f) return beside ? track_node_light_object_node(light, node, xz) : level;
+    /* what stands is drawn with the road's tables, which give nothing back of the headroom the tunnel's bytes leave for walls over 100: its light is read without it */
+    TrackNodeLight plain = *light;
+    plain.wall_percent = plain.wall_peak = 100;
+    return beside ? track_node_light_object_node(&plain, node, xz) : light_field_object_node(&plain, node, xz);
 }
 
 uint8_t light_field_object_lamp(const TrackNodeLight *light, uint32_t node, double x, double z, uint8_t level)
