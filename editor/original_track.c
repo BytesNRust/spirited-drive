@@ -143,6 +143,14 @@ static void drop_old_light(const char *dir, const char *stem)
     }
 }
 
+int original_track_engine2_path(const char *light, char *out, size_t cap)
+{
+    const size_t n = strlen(light);
+    if (n < 4 || strcmp(light + n - 4, ".txt") != 0 || n + 9 > cap) return 0;
+    snprintf(out, cap, "%.*s.engine2.txt", (int)(n - 4), light);
+    return 1;
+}
+
 static int add_light(const char *dir, const char *stem, const char *data_dir, OriginalAdd *out, char *why, size_t cap)
 {
     char from[1100], to[1100], rel[64];
@@ -153,6 +161,9 @@ static int add_light(const char *dir, const char *stem, const char *data_dir, Or
     if (r == 0) return fail(why, cap, "cannot copy %s from the game's data", rel), 0;
     if (r == 2) ++out->kept;
     else ++out->light_files;
+    char from2[1110], to2[1110];
+    if (original_track_engine2_path(from, from2, sizeof from2) && original_track_engine2_path(to, to2, sizeof to2) && exists(from2) && copy_keep(from2, to2) == 0)
+        return fail(why, cap, "cannot copy the second light engine's file of %s from the game's data", stem), 0;
     drop_old_light(dir, stem);
     return 1;
 }
@@ -306,25 +317,39 @@ int original_track_light_old_copy(const char *light_file, const char *game_file,
     return old;
 }
 
+static int is_engine2(const char *rel)
+{
+    const size_t n = strlen(rel);
+    return n > 12 && strcmp(rel + n - 12, ".engine2.txt") == 0;
+}
+
+/* one file of the plan: `mine` against data/'s `rel` */
+static int plan_one(const char *mine, const char *rel, const char *data_dir, OriginalPublish *out, char *why, size_t cap)
+{
+    OriginalPublishItem *it = &out->item[out->count];
+    snprintf(it->file, sizeof it->file, "%s", rel);
+    char theirs[1100];
+    snprintf(theirs, sizeof theirs, "%s/%s", data_dir, rel);
+    size_t lm, lt;
+    unsigned char *m = slurp(mine, &lm);
+    if (m == NULL) return fail(why, cap, "there is no %s", rel), 0;
+    unsigned char *t = slurp(theirs, &lt);
+    if (t == NULL) it->state = OT_NEW, ++out->added;
+    else if (lm == lt && memcmp(m, t, lm) == 0) it->state = OT_SAME, ++out->same;
+    else it->state = OT_CHANGED, ++out->changed, line_diff(m, t, &it->lines_added, &it->lines_removed);
+    free(m), free(t);
+    ++out->count;
+    return 1;
+}
+
 int original_track_light_plan(const char *light_file, const char *stem, const char *data_dir, OriginalPublish *out, char *why, size_t cap)
 {
     memset(out, 0, sizeof *out);
-    {
-        OriginalPublishItem *it = &out->item[out->count];
-        char mine[1100], theirs[1100];
-        rel_of(it->file, sizeof it->file, stem);
-        snprintf(mine, sizeof mine, "%s", light_file);
-        snprintf(theirs, sizeof theirs, "%s/%s", data_dir, it->file);
-        size_t lm, lt;
-        unsigned char *m = slurp(mine, &lm);
-        if (m == NULL) return fail(why, cap, "there is no %s", it->file), 0;
-        unsigned char *t = slurp(theirs, &lt);
-        if (t == NULL) it->state = OT_NEW, ++out->added;
-        else if (lm == lt && memcmp(m, t, lm) == 0) it->state = OT_SAME, ++out->same;
-        else it->state = OT_CHANGED, ++out->changed, line_diff(m, t, &it->lines_added, &it->lines_removed);
-        free(m), free(t);
-        ++out->count;
-    }
+    char rel[OT_NAME], mine2[1110], rel2[OT_NAME + 16];
+    rel_of(rel, sizeof rel, stem);
+    if (!plan_one(light_file, rel, data_dir, out, why, cap)) return 0;
+    if (original_track_engine2_path(light_file, mine2, sizeof mine2) && exists(mine2) && original_track_engine2_path(rel, rel2, sizeof rel2))
+        return plan_one(mine2, rel2, data_dir, out, why, cap);
     return 1;
 }
 
@@ -346,9 +371,9 @@ int original_track_light_publish(const char *light_file, const char *stem, const
         if (plan.item[i].state == OT_SAME) continue;
         char game[1100];
         snprintf(game, sizeof game, "%s/%s", data_dir, plan.item[i].file);
-        if (original_track_light_old_copy(light_file, game, why, cap)) return 0;
-        char mine[1100], theirs[1100], parent[1100];
-        snprintf(mine, sizeof mine, "%s", light_file);
+        char mine[1110], theirs[1100], parent[1100];
+        if (!is_engine2(plan.item[i].file) || !original_track_engine2_path(light_file, mine, sizeof mine)) snprintf(mine, sizeof mine, "%s", light_file);
+        if (original_track_light_old_copy(mine, game, why, cap)) return 0;
         snprintf(theirs, sizeof theirs, "%s/%s", data_dir, plan.item[i].file);
         snprintf(parent, sizeof parent, "%s/%.*s", data_dir, (int)strcspn(plan.item[i].file, "/"), plan.item[i].file);
         size_t len;

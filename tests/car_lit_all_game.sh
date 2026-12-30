@@ -13,7 +13,7 @@ mkdir -p "$work/user"
 printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
 status=0
 checked=0
-tracks=${TRACKS:-$(for file in data/track_light/*.txt; do basename "$file" .txt; done)}
+tracks=${TRACKS:-$(for file in data/track_light/*.txt; do case $file in *.engine2.txt) continue;; esac; basename "$file" .txt; done)}
 for track in $tracks; do
   [ -f "data/track_light/$track.txt" ] || { echo "FAIL: no data/track_light/$track.txt"; status=1; continue; }
   min=0.15   # tunnels and dusk dim a car to ~0.3; a ratio left at 0 is the failure

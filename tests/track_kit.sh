@@ -43,6 +43,8 @@ done
 for f in track_light track; do
     sed 's/^track CL1$/track MYROAD1/' "$port/$f/CL1.txt" | cmp -s - "$b/$f/MYROAD1.txt" || fail "$f/MYROAD1.txt does not name the new track: $(cat "$b/$f/MYROAD1.txt" 2>&1)"
 done
+[ -f "$k/stage1/light.engine2.txt" ] || fail "the kit has no light file of the second engine"
+sed 's/^track CL1$/track MYROAD1/' "$port/track_light/CL1.engine2.txt" | cmp -s - "$b/track_light/MYROAD1.engine2.txt" || fail "the second engine's light file is not built under the new name: $(cat "$b/track_light/MYROAD1.engine2.txt" 2>&1)"
 cmp -s "$work/p.png" "$b/track_masks/MYROAD1/scenery_00.png" || fail "no mask under the new name"
 [ -z "$(find "$b" -name 'CL*')" ] || fail "a file keeps the CD's name: $(find "$b" -name 'CL*')"
 [ -f "$k/build/my-road.zip" ] || fail "no build/my-road.zip"

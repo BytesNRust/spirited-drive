@@ -337,10 +337,9 @@ static int piece_files(const Project *p, const char *dir, const uint8_t *tri, si
 }
 
 /* the project's light file (the Light step), when there is one, into `set`; refused when a line of it does not fit the road of `nodes` nodes, which the game would ignore */
-static int piece_light(const Project *p, const char *dir, unsigned nodes, FileSet *set, char *why, size_t why_cap)
+static int piece_light_file(const char *dir, const char *name, unsigned nodes, FileSet *set, char *why, size_t why_cap)
 {
-    char path[PATH_LEN], name[TRACK_PIECE_PATH];
-    snprintf(name, sizeof name, "track_light/%s1.txt", p->stem);
+    char path[PATH_LEN];
     snprintf(path, sizeof path, "%s/light/%s", dir, name);
     size_t len = 0;
     uint8_t *text = read_file(path, &len);
@@ -357,6 +356,15 @@ static int piece_light(const Project *p, const char *dir, unsigned nodes, FileSe
     else if (!fileset_add(set, name, text, len)) snprintf(why, why_cap, "cannot add %s", name), ok = 0;
     free(text);
     return ok;
+}
+
+/* the track's light file and, when the second light engine has made its own, that one */
+static int piece_light(const Project *p, const char *dir, unsigned nodes, FileSet *set, char *why, size_t why_cap)
+{
+    char name[TRACK_PIECE_PATH], name2[TRACK_PIECE_PATH + 16];
+    snprintf(name, sizeof name, "track_light/%s1.txt", p->stem);
+    snprintf(name2, sizeof name2, "track_light/%s1.engine2.txt", p->stem);
+    return piece_light_file(dir, name, nodes, set, why, why_cap) && piece_light_file(dir, name2, nodes, set, why, why_cap);
 }
 
 int build_project(const char *dir, const Project *p, const Trace *t, char *zip, size_t zip_cap, char *why, size_t why_cap)
