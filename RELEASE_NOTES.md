@@ -17,8 +17,6 @@ On the first start, Spirited Drive Manager asks for your CD (a folder with its f
 
 ## New in 0.22.0
 
-The new things here are in Restomod. Several of the fixes are for all three modes.
-
 ### New skies
 
 The sixteen original tracks have a new sky for dawn, day, dusk and night, with sun, moon, clouds and stars. It turns with the road, the sun stands where the shadows are cast from and has a light lens flare (under Particle effects), and dawn and dusk colour the world to match. Mountains, city and sea stay in front of it. At Render Scale 2x and 3x it is drawn twice as fine, and City's noon stays overcast, as in the original.
