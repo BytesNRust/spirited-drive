@@ -21,16 +21,15 @@ The new things here are in Restomod. Several of the fixes are for all three mode
 
 ### New skies
 
-The sixteen original tracks have a new sky for dawn, day, dusk and night, with sun, moon, clouds and stars. It turns with the road, the sun stands where the shadows are cast from and has a light lens flare (under Particle effects), and dawn and dusk colour the world to match. Mountains, city and sea stay in front of it. Rain, snow and fog have a covered sky of their own.
+The sixteen original tracks have a new sky for dawn, day, dusk and night, with sun, moon, clouds and stars. It turns with the road, the sun stands where the shadows are cast from and has a light lens flare (under Particle effects), and dawn and dusk colour the world to match. Mountains, city and sea stay in front of it. At Render Scale 2x and 3x it is drawn twice as fine, and City's noon stays overcast, as in the original.
 
 ### Rain and storms
 
-- **New rain.** The rain falls as many more thin drops, faded at the tips and tinted by the sky, the same at every render scale; at night the drops your headlights catch stand out.
-- **Storm sky.** Storms have their own heavy, dark sky, with branching lightning bolts falling in the distance. Each race places its own, and its replay and every player in a network race see the same ones.
+Rain now falls as many more thin drops, tinted by the sky, and at night the ones your headlights catch stand out. Rain, snow and fog have covered skies of their own, with clouds that drift and turn with the road. Storms are heavy and dark, with lightning bolts falling in the distance.
 
 ### Door mirrors
 
-A new Mirrors setting in Customize Spirited Drive, Race screen, lets you choose Inside only, Hidden, No reflection or All. On wide screens the Supra now has a working left door mirror, and it is the first car to have one.
+A new setting, Dash view mirrors, in Customize Spirited Drive, Race screen, lets you choose Inside only, Hidden, No reflection or All. On wide screens the Supra now has a working left door mirror, and it is the first car to have one.
 
 ### Replays
 
@@ -47,11 +46,12 @@ A new Mirrors setting in Customize Spirited Drive, Race screen, lets you choose 
 - **Network races with a high ping** no longer drift apart between the players' screens. Every player needs 0.22.0 for this.
 - **Windows:** at dawn, dusk and night the whole dashboard takes the light of the time of day, not only part of it.
 - **Windows:** the background behind the credits no longer has specks on it.
-- **Replays:** the pad or wheel no longer shakes while you watch, also after rewinding. In Restomod the picture moves while you hold rewind or forward, not only when you let go, and stops at the moment you chose.
+- **Replays:** the pad or wheel no longer shakes while you watch, also after rewinding. In Restomod the picture moves while you hold rewind or forward, not only when you let go.
+- **Winding a saved replay** in Restomod now stops at the moment you chose.
 - **Gear changes** are no longer silent while a crash or a horn sounds.
 - **Skid marks** are laid under the tyres, and keep their width in the television replay cameras.
 - **Night racing:** street lamps no longer leave part of the road black or turn the ground green or brown in places. Two dark buildings, on Alpine 1 and in Transtropolis, have lit windows.
-- **Tunnels:** your headlights work inside by day too, the pale band some tunnel entrances showed at dawn and dusk is gone, and City's tunnels take one even orange at those hours, without patches.
+- **Tunnels:** your headlights work inside by day too, the pale band some tunnel entrances showed at dawn and dusk is gone, street lamps no longer stop short of a tunnel, and City's tunnels at dawn and dusk are one clean orange.
 - **Mirror:** the horizon no longer sits too high in the bumper view or in Restomod, and at night it no longer shows a light grey sky.
 - **Night and cars:** bright speckles no longer appear over the rev counter and other instruments, exhaust vapour is no longer near white, and the lamps of a car close to you keep their glow.
 - **Rain** no longer falls towards the road on some uphill stretches.
