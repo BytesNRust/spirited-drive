@@ -300,7 +300,9 @@ void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[
         size = plane != NULL ? n : 0;
     }
     if (plane == NULL) return;
-    const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog, rain), gen_sky_drift(tick), port_weather(), &deck, sky.focal, 0, NULL };
+    /* a mirror draws before the first view ahead, when no lens is known yet: a lens of 0 has no direction for the middle column */
+    const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog, rain), gen_sky_drift(tick), port_weather(), &deck,
+                              sky.focal > 0.0f ? sky.focal : (float)width * 0.714f, 0, NULL };
     paint(&shot, plane, box[1], box[3]);
     bake(pixels, pitch, box, plane, width, (width - (box[2] - box[0])) / 2 - box[0], sky.mirror_marker, flash);
 }
