@@ -12,12 +12,15 @@ run() {   # name mode car mirrors(empty: the mode's default) screen(empty: 21:9)
   printf 'profile=%s\npsx_dir=\n' "$2" > "$work/$1/port.cfg"
   printf 'render_scale=1\n' > "$work/$1/$2.cfg"
   [ -z "${4:-}" ] || printf 'mirrors=%s\n' "$4" >> "$work/$1/$2.cfg"
-  TNFS_SCREEN="${5:-21:9}" TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+  TNFS_DOOR_MIRRORS="${DOORS:-1}" TNFS_SCREEN="${5:-21:9}" TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
     "$bin" --data "$original" --user "$work/$1" --drive CL1 --car "$3" --node 30 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1 || { echo "FAIL: $1 did not run"; tail -5 "$work/$1.log"; exit 1; }
 }
 SUPRA=0
 VIPER=5   # DVIPER in the CD's order
-run all        restomod $SUPRA
+DOORS=0   # BYTES-829: without the hidden switch a saved "doors" is Inside only
+run players   restomod $SUPRA doors
+run default   restomod $SUPRA
+DOORS=1
 run doors      restomod $SUPRA doors
 run plain      restomod $SUPRA doors_plain
 run inside     restomod $SUPRA inside
@@ -52,7 +55,8 @@ def check(ok, what):
 # the mirror's housing (art x 178..392, y 337..437) and its glass (art x 197..342, y 345..427), in this frame: the art's x less 112, its y less 71
 HOUSING = (66, 266, 280, 366)
 GLASS = (85, 274, 230, 356)
-check(ppm("all") == ppm("doors"), "Restomod's default is not the door mirrors with reflection")
+check(ppm("players") == ppm("inside"), "a player's saved door mirrors are not Inside only")
+check(ppm("default") == ppm("inside"), "Restomod's default is not Inside only")
 check(box("doors", *HOUSING) != box("inside", *HOUSING), "no door mirror on the Supra")
 check(outside("doors", "inside", *HOUSING) == 0, "the door mirror changes the picture away from itself (%d pixels)" % outside("doors", "inside", *HOUSING))
 check(box("doors", *GLASS) != box("plain", *GLASS), "the glass shows no reflection")
@@ -72,5 +76,5 @@ check(ppm("stock") == ppm("stockbare"), "Stock changed")
 check(ppm("narrow") == ppm("narrowin"), "something of the door mirror is painted at 4:3")
 sys.exit(bad)
 PY
-grep -q "door mirror: " "$work/all.log" || { echo "FAIL: the log does not name the door mirror"; exit 1; }
+grep -q "door mirror: " "$work/doors.log" || { echo "FAIL: the log does not name the door mirror"; exit 1; }
 ! grep -q "door mirror: " "$work/inside.log" || { echo "FAIL: Inside only loads the door mirror"; exit 1; }

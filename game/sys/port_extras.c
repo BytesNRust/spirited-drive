@@ -18,6 +18,12 @@ static const char *const DASH_BOX_NAMES[] = { "map", "clear", "lever", "hidden" 
 static const char *const TACH_NAMES[] = { "dial", "hidden" };
 static const char *const MIRRORS_NAMES[] = { "inside", "hidden", "doors_plain", "doors" };
 
+int port_door_mirrors_on(void)
+{
+    const char *const v = getenv("TNFS_DOOR_MIRRORS");
+    return v != NULL && strcmp(v, "1") == 0;
+}
+
 /* The switches, in the order they are written. */
 static const char *const SWITCH_KEYS[] = { "warrior", "explode", "nitro",
                                             "turbo", "replay_cameras", "warrior_rival", "no_movies", "no_assists",
@@ -87,6 +93,7 @@ static void apply(PortExtras *e, const char *key, const char *value)
         for (int i = 0; i < 4; i++)
             if (strcmp(value, MIRRORS_NAMES[i]) == 0)
                 e->mirrors = (MirrorsShown)i;
+        if (!port_door_mirrors_on() && (e->mirrors == MIRRORS_DOORS || e->mirrors == MIRRORS_DOORS_PLAIN)) e->mirrors = MIRRORS_INSIDE;
         return;
     }
     if (strcmp(key, "car_paint") == 0) {

@@ -85,6 +85,10 @@ static void test_defaults(void)
     CHECK_EQ_INT(port_extras_parse("pad_keyboard=0\n", 15).pad_keyboard, 0);
     CHECK_EQ_INT(port_extras_parse("follow_camera=1\n", 16).follow_camera, 1);
     CHECK_EQ_INT(d.mirrors, MIRRORS_INSIDE);   /* the original's: the inside mirror alone */
+    /* BYTES-829: the door mirrors are hidden from players: a saved doors / doors_plain reads as Inside only */
+    CHECK_EQ_INT(port_extras_parse("mirrors=doors\n", 14).mirrors, MIRRORS_INSIDE);
+    CHECK_EQ_INT(port_extras_parse("mirrors=doors_plain\n", 20).mirrors, MIRRORS_INSIDE);
+    setenv("TNFS_DOOR_MIRRORS", "1", 1);   /* the hidden switch for trying them */
     for (int m = MIRRORS_INSIDE; m <= MIRRORS_DOORS; m++) {   /* every choice survives its file */
         PortExtras chosen = port_extras_defaults();
         chosen.mirrors = (MirrorsShown)m;
@@ -92,6 +96,7 @@ static void test_defaults(void)
         const size_t size = port_extras_format(&chosen, file, sizeof file);
         CHECK_EQ_INT(port_extras_parse(file, size).mirrors, m);
     }
+    unsetenv("TNFS_DOOR_MIRRORS");
     CHECK_EQ_INT(port_extras_parse("mirrors=hidden\n", 15).mirrors, MIRRORS_HIDDEN);
     CHECK_EQ_INT(d.car_markers, 1);     /* the car markers start On: the exe's */
     CHECK_EQ_INT(d.pedals_hud, 0);      /* the pedals and wheel readout starts Off */

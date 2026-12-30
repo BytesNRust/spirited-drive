@@ -4,6 +4,7 @@
 #include "game/race/car_registry.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* Mirror, Rally and Lost Vegas are no rows: they come from the Unlock Level, as in the exe */
@@ -319,28 +320,45 @@ static void test_right_panel_and_rev_counter_rows(void)
     }
 }
 
-/* Mirrors: Hidden, Inside only, No reflection (the door mirrors with their glass plain), All */
-static void test_mirrors_row_steps_through_its_four_values(void)
+/* Mirrors: Inside only and Hidden; with the hidden switch (BYTES-829) also No reflection (the door mirrors with their glass plain) and All */
+typedef struct { MirrorsShown from; int key; MirrorsShown saved; const char *word; } MirrorCase;
+static void mirrors_row_cases(const MirrorCase *cases, int count)
 {
-    static const struct { MirrorsShown from; int key; MirrorsShown saved; const char *word; } CASES[] = {
+    for (int c = 0; c < count; c++) {
+        Rig r;
+        int keys[48] = {0};
+        int n = keys_to_row(keys, ROW_MIRRORS);
+        keys[n++] = cases[c].key;
+        n = finish_downs(keys, n, ROW_MIRRORS);
+        keys[n++] = ENTER;
+        setup(&r);
+        r.e.mirrors = cases[c].from;
+        run(&r, keys, n);
+        CHECK_EQ_INT(r.fake.saved.mirrors, cases[c].saved);
+        CHECK(shown(&r.fake, "Dash view mirrors"));
+        CHECK(shown(&r.fake, cases[c].word));
+    }
+}
+
+static void test_mirrors_row_offers_inside_and_hidden(void)
+{
+    static const MirrorCase CASES[] = {
+        { MIRRORS_INSIDE, RIGHT, MIRRORS_HIDDEN, "Hidden" }, { MIRRORS_INSIDE, LEFT, MIRRORS_HIDDEN, "Hidden" },
+        { MIRRORS_HIDDEN, RIGHT, MIRRORS_INSIDE, "Inside only" }, { MIRRORS_HIDDEN, LEFT, MIRRORS_INSIDE, "Inside only" },
+    };
+    mirrors_row_cases(CASES, 4);
+}
+
+static void test_mirrors_row_steps_through_its_four_values_with_the_switch(void)
+{
+    static const MirrorCase CASES[] = {
         { MIRRORS_INSIDE, RIGHT, MIRRORS_DOORS_PLAIN, "No reflection" }, { MIRRORS_INSIDE, LEFT, MIRRORS_HIDDEN, "Hidden" },
         { MIRRORS_DOORS_PLAIN, RIGHT, MIRRORS_DOORS, "All" }, { MIRRORS_DOORS, RIGHT, MIRRORS_HIDDEN, "Hidden" },
         { MIRRORS_HIDDEN, RIGHT, MIRRORS_INSIDE, "Inside only" },
     };
-    for (int c = 0; c < 5; c++) {
-        Rig r;
-        int keys[48] = {0};
-        int n = keys_to_row(keys, ROW_MIRRORS);
-        keys[n++] = CASES[c].key;
-        n = finish_downs(keys, n, ROW_MIRRORS);
-        keys[n++] = ENTER;
-        setup(&r);
-        r.e.mirrors = CASES[c].from;
-        run(&r, keys, n);
-        CHECK_EQ_INT(r.fake.saved.mirrors, CASES[c].saved);
-        CHECK(shown(&r.fake, "Dash view mirrors"));
-        CHECK(shown(&r.fake, CASES[c].word));
-    }
+    setenv("TNFS_DOOR_MIRRORS", "1", 1);
+    mirrors_row_cases(CASES, 5);
+    unsetenv("TNFS_DOOR_MIRRORS");
 }
 
 /* page 3 is the whole Miscellaneous section: Start Screen, Intro video, Open the log folder; then the statistics block */
@@ -1457,7 +1475,8 @@ int main(void)
     test_single_race_traffic_row();
     test_police_car_row_without_police_cars();
     test_right_panel_and_rev_counter_rows();
-    test_mirrors_row_steps_through_its_four_values();
+    test_mirrors_row_offers_inside_and_hidden();
+    test_mirrors_row_steps_through_its_four_values_with_the_switch();
     test_body_shine_row_cycles_and_saves();
     test_vhs_replay_row_cycles_and_saves();
     test_vhs_display_row_cycles_and_saves();
