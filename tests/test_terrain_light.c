@@ -22,6 +22,46 @@ static void flat(LightPos *pts)
     }
 }
 
+/* a flat road along z between two tall leaning walls: the right one on +x, the left one on -x */
+static void corridor(LightPos *pts)
+{
+    static const float X[5] = { 4, 8, 9, 10, 11 }, Y[5] = { 0, 0, 4, 8, 12 };
+    flat(pts);
+    for (int n = 0; n < NODES; n++)
+        for (int k = 0; k < 5; k++) {
+            pts[n * TRACK_NODE_LIGHT_POINTS + 1 + k] = (LightPos){ X[k], Y[k], (float)n * 6 };
+            pts[n * TRACK_NODE_LIGHT_POINTS + 6 + k] = (LightPos){ -X[k], Y[k], (float)n * 6 };
+        }
+}
+
+static void test_engine_2_lights_a_wall_by_the_sky_and_the_sun(void)
+{
+    static LightPos pts[NODES * TRACK_NODE_LIGHT_POINTS];
+    static uint8_t data[NODES * TRACK_NODE_LIGHT_POINTS], skip[NODES];
+    corridor(pts);
+    memset(data, 40, sizeof data);
+    memset(skip, 0, sizeof skip);
+    skip[10] = 1;
+    TerrainLightSun sun;
+    terrain_light_sun_shadowed(LIGHT_SYNTH_DAY, &sun);   /* toward -x */
+    CHECK(terrain_light_walls(pts, NODES, 0, &sun, skip, data) > 0);
+    const uint8_t *const row = data + 20 * TRACK_NODE_LIGHT_POINTS;
+    const int right = row[3], left = row[8];
+    CHECK(right > left + 20);   /* the right wall faces the sun */
+    CHECK(left >= terrain_light_level(0.3f));   /* and the shaded one is not black */
+    CHECK(row[0] == 40 && row[1] == 40 && row[6] == 40);   /* the road is not a wall */
+    CHECK(row[2] == 40 && row[7] == 40);   /* nor is the flat ground beside it */
+    for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) CHECK(data[10 * TRACK_NODE_LIGHT_POINTS + p] == 40);   /* a skipped node (a tunnel's) */
+
+    sun.azimuth = 0.0f;   /* toward +x: the sides change over */
+    CHECK(terrain_light_walls(pts, NODES, 0, &sun, NULL, data) > 0);
+    CHECK(row[8] == right && row[3] == left);
+
+    CHECK(terrain_light_walls(NULL, NODES, 0, &sun, NULL, data) == 0);
+    CHECK(terrain_light_walls(pts, NODES, 0, NULL, NULL, data) == 0);
+    CHECK(terrain_light_walls(pts, 1, 0, &sun, NULL, data) == 0);
+}
+
 /* the road's points (0, 1, 6) never darken; the terrain's (2..5, 7..10) do */
 static int road_point(int p) { return p == 0 || p == 1 || p == 6; }
 
@@ -635,6 +675,7 @@ int main(void)
     test_quantised_to_sixteen_levels();
     test_a_flat_open_track_is_lit_as_the_cd_lights_flat_ground();
     test_a_vertical_face_is_not_black_by_day();
+    test_engine_2_lights_a_wall_by_the_sky_and_the_sun();
     test_the_arguments_are_checked();
     test_the_same_points_give_the_same_bytes();
     return TEST_REPORT();

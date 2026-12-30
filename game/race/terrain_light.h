@@ -112,6 +112,10 @@ int terrain_light_forest_apply(TrackNodeLight *light, const char *track);
  * faces in `data` (the rows of `count` nodes) to three quarters. For a road with no light of its own (an imported or made one): the CD's tracks keep theirs. How many it raised. */
 int terrain_light_floor_standing(const LightPos *pts, uint32_t count, int ring, uint8_t *data);
 
+/* port (the new light): the upright points beside the road (steeper than 60 degrees, the road's three never) lit by what is there, whatever `data` held: the sky's share by how open the point is, plus the sun
+ * by the wall's face toward the road and the terrain's cast shadow. A node with `skip` set (a tunnel's) is left; NULL skips none. How many points it wrote; 0 for no points, sun or data. */
+int terrain_light_walls(const LightPos *pts, uint32_t count, int ring, const TerrainLightSun *sun, const uint8_t *skip, uint8_t *data);
+
 /* The terrain's points of a track, node_count * TRACK_NODE_LIGHT_POINTS of them, into `out` (the track's units: 16.16 fixed point scaled to 1 = a unit). 1 on success. */
 int terrain_light_tri_points(const Tri *tri, LightPos *out);
 /* the mean place (x, z) of the points of `mask` (bit k = point k of the 11 `points` of one node); the road's centre (point 0) when the mask is 0 */
