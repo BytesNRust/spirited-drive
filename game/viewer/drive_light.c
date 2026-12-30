@@ -517,9 +517,15 @@ static void bake_lamps(const Tri *tri, TrackNodeLight *made)
         return;
     }
     unsigned lifted_cells = 0;
+    /* port (the new light): engine 2 adds the lamps to a tunnel's points itself (light_field.c), so their rows stay as made; asked before any row is written, the tunnel's test reading the rows */
+    uint8_t *const summed = light_field_engine() == 2 ? calloc(made->nodes, 1) : NULL;
+    for (uint32_t n = 0; summed != NULL && n < made->nodes; n++) summed[n] = track_node_light_tunnel(made, n) != 0;
     free(made->lamp_lift);
     made->lamp_lift = calloc((size_t)made->nodes * TRACK_NODE_LIGHT_POINTS, 1);
-    if (made->lamp_lift == NULL) return;
+    if (made->lamp_lift == NULL) {
+        free(summed);
+        return;
+    }
     for (int i = 0; i < made->lamp_n; i++) {
         const TrackNodeLightLamp *const l = &made->lamps[i];
         const float strength = fmaxf(l->rgb[0], fmaxf(l->rgb[1], l->rgb[2]));
@@ -538,11 +544,13 @@ static void bake_lamps(const Tri *tri, TrackNodeLight *made)
                 const int weight = (int)(255.0f * (lift > 1.0f ? 1.0f : lift) + 0.5f), sum = made->lamp_lift[cell] + weight;
                 if (weight == 0) continue;
                 made->lamp_lift[cell] = (uint8_t)(sum > 255 ? 255 : sum);
+                if (summed != NULL && summed[node]) continue;
                 made->data[cell] = (uint8_t)(made->data[cell] + (TRACK_NODE_LIGHT_FULL - made->data[cell]) * weight / 255);
                 lifted_cells++;
             }
         }
     }
+    free(summed);
     port_log("lamps: baked into %u row points\n", lifted_cells);
 }
 

@@ -14,8 +14,9 @@ int light_field_engine(void);
  * file's when over), one look from mouth to mouth: a copy of `light` saying so, good until the next call (its arrays are `light`'s). Otherwise `light` itself. */
 const TrackNodeLight *light_field_table_view(const TrackNodeLight *light);
 
-/* The race's fixed point lights (engine 2's; the caller keeps the list until it sets another), NULL none. */
-void light_field_set_lamps(const LightFieldList *list);
+/* The race's fixed point lights and where each row point stands (`ground`: x, z in metres, TRACK_NODE_LIGHT_POINTS a node, list->nodes nodes, as the race runs); engine 2's. The caller keeps both until it sets others.
+ * NULL, NULL none. */
+void light_field_set_lamps(const LightFieldList *list, const float (*ground)[2]);
 const LightFieldList *light_field_lamps(void);
 
 uint8_t light_field_byte(const TrackNodeLight *light, uint32_t node, int point);
