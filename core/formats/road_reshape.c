@@ -931,7 +931,7 @@ typedef struct {
 
 static int node_line(const char *line, const char *end, NodeLine *l)
 {
-    static const char *const ranged[] = { "tunnel", "canyon", "car_dim", "brightness", "tone", "rows", "tunnel_look", "as_painted" };
+    static const char *const ranged[] = { "tunnel", "canyon", "car_dim", "brightness", "tone", "rows", "tunnel_look" };
     const char *at = line, *stop, *key = word_at(&at, end, &stop), *key_end = stop;
     l->first = word_at(&at, end, &stop), l->first_end = stop;
     l->second = word_at(&at, end, &stop), l->second_end = stop;
@@ -987,16 +987,16 @@ static size_t remap_line(const RoadReshapeList *list, const char *line, const ch
 /* whether the game still takes the range lines (track_light_track.c): 64 of a kind in a time, the track's tunnels counted with each time's looks */
 static int ranges_fit(const char *text, size_t len)
 {
-    static const char *const key[] = { "tunnel", "tunnel_look", "brightness", "tone", "as_painted" };
-    int count[5] = { 0 };
+    static const char *const key[] = { "tunnel", "tunnel_look", "brightness", "tone" };
+    int count[4] = { 0 };
     for (size_t at = 0; at < len;) {
         size_t end = at;
         while (end < len && text[end] != '\n') ++end;
         const char *p = text + at, *stop, *word = word_at(&p, text + end, &stop);
         if (is_word(word, stop, "time")) count[1] = count[2] = count[3] = 0;
-        for (int i = 0; i < 5; ++i)
+        for (int i = 0; i < 4; ++i)
             if (is_word(word, stop, key[i])) ++count[i];
-        if (count[0] + count[1] > 64 || count[2] > 64 || count[3] > 64 || count[4] > 64) return 0;
+        if (count[0] + count[1] > 64 || count[2] > 64 || count[3] > 64) return 0;
         at = end + 1;
     }
     return 1;

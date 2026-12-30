@@ -191,14 +191,6 @@ int light_track_set_gain(LightTrack *f, int i, const LightTrackGain *v, char *wh
     return change(f, LT_TIME_FACTS, LT_GAIN, i, body, why, cap);
 }
 
-int light_track_set_painted(LightTrack *f, int i, const LightTrackPainted *v, char *why, size_t cap)
-{
-    if (v->from > v->to) return light_track_fail(why, cap, "a stretch runs from a node to a later one");
-    char body[48];
-    snprintf(body, sizeof body, "as_painted %u %u", v->from, v->to);
-    return change(f, LT_TIME_FACTS, LT_PAINTED, i, body, why, cap);
-}
-
 static void put_real(char *body, size_t cap, double v, int has)
 {
     if (has) snprintf(body + strlen(body), cap - strlen(body), " %.10g", v);

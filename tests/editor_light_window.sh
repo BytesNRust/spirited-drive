@@ -522,18 +522,15 @@ engine_flow "$work/user" ui-click:light_engine_new,ui-click:tab_tunnels,ui-click
 grep -q 'lamps 130' "$work/engine/track_light/AL1.engine2.txt" 2>/dev/null || fail "the edit made with the new engine is not in AL1.engine2.txt: $(ls "$work/engine/track_light")"
 [ "$(cksum < "$work/engine/track_light/AL1.txt")" = "$today" ] || fail "the edit made with the new engine reached AL1.txt"
 grep -q ' engine=2$' "$FAKE_RECORD" || fail "the photo was not taken with the new engine: $(head -1 "$FAKE_RECORD")"
-# The Shade tab, the new engine only: the file made from AL1's carries AL1's texture gains; one added and typed, one removed; a stretch left as painted added, its end typed, removed
+# The Shade tab, the new engine only: the file made from AL1's carries AL1's texture gains; one added and typed, one removed
 e2="$work/engine/track_light/AL1.engine2.txt"
 engine_flow "$work/user" ui-click:light_engine_old,ui-absent:tab_shade || fail "the Shade tab is shown with the old engine: $(tail -3 "$work/eout")"
 grep -qx 'texture_gain 21 3' "$e2" || fail "the converted AL1 has no texture gains: $(cat "$e2")"
 shade=ui-click:light_engine_new,ui-click:tab_shade
-engine_flow "$work/user" $shade,ui-click:shade_slot,ui-text:39,key:Return,ui-click:shade_add,ui-click:gain5,ui-text:2.5,key:Return,ui-click:gain0_remove,ui-click:add_painted,ui-click:painted0_to,ui-text:40,key:Return,ui-click:save || fail "the Shade flow: $(tail -3 "$work/eout")"
+engine_flow "$work/user" $shade,ui-click:shade_slot,ui-text:39,key:Return,ui-click:shade_add,ui-click:gain5,ui-text:2.5,key:Return,ui-click:gain0_remove,ui-click:save || fail "the Shade flow: $(tail -3 "$work/eout")"
 grep -qx 'texture_gain 39 2.5' "$e2" || fail "the added texture's gain is not in the file: $(grep texture_gain "$e2")"
 grep -q '^texture_gain 21 ' "$e2" && fail "the removed texture's gain is still in the file"
-grep -qx 'as_painted [0-9]* 40' "$e2" || fail "the stretch left as painted is not in the file: $(grep as_painted "$e2")"
 [ "$(cksum < "$work/engine/track_light/AL1.txt")" = "$today" ] || fail "the Shade edits reached AL1.txt"
-engine_flow "$work/user" $shade,ui-click:painted0_remove,ui-click:save || fail "the painted stretch's Remove: $(tail -3 "$work/eout")"
-grep -q '^as_painted ' "$e2" && fail "Remove left the as_painted line: $(grep as_painted "$e2")"
 fi
 [ "$failures" = 0 ] && echo "ok"
 exit "$failures"

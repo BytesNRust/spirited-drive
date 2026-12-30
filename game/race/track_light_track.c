@@ -345,10 +345,6 @@ int track_light_track_parse(const char *text, size_t size, const char *track, ch
                 const double gain = strtod(value, &end);
                 if (end == value || *end != '\0' || !(gain >= 1.0 && gain <= 8.0)) goto bad;
                 file.art.texture_gain[slot] = (float)gain;
-            } else if (strcmp(key, "as_painted") == 0) {
-                char w[32];
-                if (file.art.painted_count >= TRACK_LIGHT_MAX_PAINTED || !next_word(&rest, w, sizeof w) || !number(w, &a) || !next_word(&rest, w, sizeof w) || !number(w, &b) || a > b || b >= nodes || junk_follows(rest)) goto bad;
-                file.art.painted[file.art.painted_count].from = a, file.art.painted[file.art.painted_count++].to = b;
             } else if (strcmp(key, "over_made") == 0) {
                 if (junk_follows(rest)) goto bad;
                 file.over_made = 1;

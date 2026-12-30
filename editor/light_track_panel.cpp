@@ -570,7 +570,7 @@ void light_track_rows(App *a)
         { "Brightness", "brightness", light_track_count(&f, time_of(a), LT_BRIGHTNESS), brightness_rows },
         { "Tone", "tone", light_track_count(&f, time_of(a), LT_TONE), tone_rows },
         { "Rows", "rows", light_track_count(&f, time_of(a), LT_ROWS), rows_rows },
-        { "Shade", "shade", light_track_count(&f, LT_TIME_FACTS, LT_GAIN) + light_track_count(&f, LT_TIME_FACTS, LT_PAINTED), shade_rows },
+        { "Shade", "shade", light_track_count(&f, LT_TIME_FACTS, LT_GAIN), shade_rows },
     };
     bool rows_open = false;
     push_tab_style();

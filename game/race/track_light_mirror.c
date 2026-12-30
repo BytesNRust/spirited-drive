@@ -87,6 +87,5 @@ int track_light_file_mirror(TrackLightFile *file, uint32_t nodes)
     for (int i = 0; i < t->lamp_count; i++) t->lamps[i].node = node_of(t->lamps[i].node, nodes), t->lamps[i].mask = mask_of(t->lamps[i].mask);
     for (int i = 0; i < t->tunnel_lamp_count; i++)
         if (!t->tunnel_lamps[i].general) range_of(&t->tunnel_lamps[i].from, &t->tunnel_lamps[i].to, nodes);
-    for (int i = 0; i < file->art.painted_count; i++) range_of(&file->art.painted[i].from, &file->art.painted[i].to, nodes);
     return 1;
 }

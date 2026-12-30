@@ -1,5 +1,4 @@
-// The Track light window's Shade tab (the second light engine only): the textures it brightens in tunnels (`texture_gain SLOT G`) and the stretches it leaves as they were painted
-// (`as_painted FROM TO`), both facts of the track's file. Called from light_track_panel.cpp.
+// The Track light window's Shade tab (the second light engine only): the textures it brightens in tunnels (`texture_gain SLOT G`), facts of the track's file. Called from light_track_panel.cpp.
 #include "light_shade.h"
 #include "light_track_ui.h"
 
@@ -16,7 +15,6 @@ using namespace lt;
 
 constexpr float THUMB = 40.0f;
 constexpr double NEW_GAIN = 2.0;
-constexpr unsigned NEW_STRETCH = 20;
 
 SDL_Texture *picture[LT_SNOW_SLOTS];
 bool wanted[LT_SNOW_SLOTS], tried[LT_SNOW_SLOTS];
@@ -125,59 +123,6 @@ void gain_rows(App *a)
     pick_popup(a);
 }
 
-void painted_rows(App *a)
-{
-    LightTrack &f = file_of(a);
-    ImGui::Separator();
-    ImGui::TextUnformatted("Stretches left as painted");
-    ImGui::SameLine();
-    help_marker("Between these nodes the new light engine keeps the track's textures as they were painted, and the light as written: for open galleries.");
-    LightTrackPainted p;
-    for (int i = 0; light_track_get_painted(&f, i, &p); ++i) {
-        ImGui::PushID(1000 + i);
-        char probe[24];
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("nodes");
-        ImGui::SameLine();
-        bool changed = node_box("##from", &p.from, 60.0f);
-        go_there(a, p.from);
-        snprintf(probe, sizeof probe, "painted%d_from", i);
-        ui_probe(probe);
-        ImGui::SameLine();
-        ImGui::TextUnformatted("to");
-        ImGui::SameLine();
-        changed = node_box("##to", &p.to, 60.0f) || changed;
-        go_there(a, p.to);
-        snprintf(probe, sizeof probe, "painted%d_to", i);
-        ui_probe(probe);
-        if (changed) {
-            if (p.to > last_node(a)) p.to = last_node(a);
-            char why[LT_WHY] = "";
-            if (light_track_set_painted(&f, i, &p, why, sizeof why)) edited(a);
-            else refused(a, why);
-        }
-        ImGui::SameLine();
-        const bool gone = ImGui::SmallButton("Remove");
-        snprintf(probe, sizeof probe, "painted%d_remove", i);
-        ui_probe(probe);
-        ImGui::PopID();
-        if (gone) {
-            char why[LT_WHY] = "";
-            if (light_track_remove(&f, LT_TIME_FACTS, LT_PAINTED, i, why, sizeof why)) edited(a);   // a fact of the track, of no time
-            else refused(a, why);
-            break;
-        }
-    }
-    if (ImGui::Button("Add at node")) {
-        p.from = non_negative(a->light.node) > last_node(a) ? last_node(a) : non_negative(a->light.node);
-        p.to = p.from + NEW_STRETCH > last_node(a) ? last_node(a) : p.from + NEW_STRETCH;
-        char why[LT_WHY] = "";
-        if (light_track_set_painted(&f, -1, &p, why, sizeof why)) edited(a);
-        else refused(a, why);
-    }
-    ui_probe("add_painted");
-}
-
 }   // namespace
 
 void light_shade_textures(SDL_Renderer *ren, App *a)
@@ -216,5 +161,4 @@ void light_shade_textures(SDL_Renderer *ren, App *a)
 void lt::shade_rows(App *a)
 {
     gain_rows(a);
-    painted_rows(a);
 }
