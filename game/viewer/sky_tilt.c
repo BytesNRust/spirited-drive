@@ -56,10 +56,17 @@ void sky_tilt_bytes(uint8_t *pixels, int pitch, const int32_t box[4], const int 
 
 void sky_tilt_words(const uint32_t *level, int width, int height, int margin, const int *offs, uint32_t *out)
 {
-    for (int x = 0, n; x < width; x += n) {
-        n = run(offs, x, width);
+    /* a word at a time from a table: a steep bank makes runs of two or three words, too short to copy as runs */
+    static ptrdiff_t from[8192];
+    if (width > (int)(sizeof from / sizeof *from)) return;
+    for (int x = 0; x < width; x++) {
         const int off = offs[x] > margin ? margin : offs[x] < -margin ? -margin : offs[x];
+        from[x] = (ptrdiff_t)x - (ptrdiff_t)off * width;
+    }
+    enum { STRIP = 64 };   /* a strip of columns at a time: the rows it reads stay in the first cache */
+    for (int left = 0; left < width; left += STRIP) {
+        const int right = left + STRIP < width ? left + STRIP : width;
         for (int y = 0; y < height; y++)
-            memcpy(out + (size_t)y * width + x, level + (ptrdiff_t)(y - off) * width + x, (size_t)n * sizeof *out);
+            for (int x = left; x < right; x++) out[(size_t)y * width + x] = level[(ptrdiff_t)y * width + from[x]];
     }
 }
