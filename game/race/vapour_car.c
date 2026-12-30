@@ -19,15 +19,15 @@ void vapour_car(const RaceState *race, int slot, int followed, int amount, const
     e->vapour = amount;
     const CarPipes own = pipes != NULL ? *pipes : car_pipes_default();
     e->pipes = own.count;
-    /* The pipes are fixed on the body, so placed along the axes it is drawn with (rows right, up, forward): a slope or a banked road moves them with it. The body's centre is found back from the wheels, which are level. */
+    /* The pipes are fixed on the body, so placed along the axes it is drawn with (rows right, up, forward): a slope or a banked road moves them with it. The car's origin, on the road, is found back from the wheels, whose centres are level above it. A pipe's height is above that origin, as Studio draws it. */
     int32_t body[9];
     car_race_matrix(car, body);
     const float rear = RAIN_SPRAY_REAR / 65536.0f, drop = RAIN_SPRAY_DROP / 65536.0f;
     const float centre[3] = { (e->wheel[0][0] + e->wheel[1][0]) * 0.5f + e->forward[0] * rear,
                               (e->wheel[0][1] + e->wheel[1][1]) * 0.5f + drop,
                               (e->wheel[0][2] + e->wheel[1][2]) * 0.5f + e->forward[1] * rear };
-    for (int i = 0; i < own.count; i++) {   /* from the rear wheels' middle: to the side, up and behind */
-        const float side = own.at[i][0], up = own.at[i][1] - drop, back = own.at[i][2] + rear;
+    for (int i = 0; i < own.count; i++) {   /* from the car's origin: to the side, up and behind */
+        const float side = own.at[i][0], up = own.at[i][1], back = own.at[i][2] + rear;
         for (int k = 0; k < 3; k++)
             e->pipe[i][k] = centre[k] + (side * (float)body[k] + up * (float)body[3 + k] - back * (float)body[6 + k]) / 65536.0f;
     }
