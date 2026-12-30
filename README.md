@@ -116,6 +116,7 @@ Race over your **local network (LAN)** or over the internet, in all three modes,
 - **Wheels differ:** tell us how yours feels.
 - **Mods:** the game loads them, but there is no catalogue and no editor to download yet.
 - **Network races are very beta.** Expect problems and tell us what you find; everyone needs the same version.
+- **The new tournaments are in beta.** You can race them, and the way they are presented will change. Tell us what you would like to see.
 - **An editor is coming.** **Spirited Drive Studio** will let you tweak what is in the game and build new cars and tracks with your own art. It is a work in progress, not available to download yet.
 
 <!-- PICTURE: Studio -->

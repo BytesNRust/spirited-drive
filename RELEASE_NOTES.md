@@ -62,6 +62,7 @@ Restomod's car shine and colours and its track lighting are being tuned track by
 - The Windows app is not signed: Windows asks you to allow it the first time (see Install).
 - **Wheels:** the new force feedback was tuned on a few wheels, so how it feels will differ from one wheel to another. If yours feels wrong, tell us the model and what it does, with `spirited-drive.log`.
 - **Network races** work in all three modes, on macOS, Windows and Linux, over your local network (LAN) and over the internet. They are **very beta**: expect problems and let us know what you find. Use the same version on every computer. There is no server to find games: the host sends an invitation. Internet races are encrypted; LAN races are not. [How to play](https://github.com/BytesNRust/spirited-drive/blob/main/docs/online.md).
+- **The new tournaments** are still in beta: the way they are presented will change in coming versions. Tell us what works for you and what does not.
 - Linux has been tried on Ubuntu, Linux Mint, Debian and Fedora, on X11 and Wayland. Let us know how it goes on yours.
 
 ## Bugs and ideas
