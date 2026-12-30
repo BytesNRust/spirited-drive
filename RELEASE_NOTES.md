@@ -33,7 +33,7 @@ A new setting, Dash view mirrors, in Customize Spirited Drive, Race screen, lets
 
 ### Replays
 
-- **VHS replay.** Watch your replays with the look and sound of a video tape, Soft or Full, in Customize Spirited Drive, Miscellaneous. The on-screen display can stay or fade. It starts off.
+- **VHS replay.** Watch your replays with the look and sound of a video tape, Soft or Full, in Customize Spirited Drive, Miscellaneous. Its on-screen counter shows the race clock, and the display can stay or fade. It starts off.
 - **Helicopter shots that breathe.** The replay's helicopter cameras now go from close shots of the car to wide ones full of scenery, and back.
 
 ### Also new
