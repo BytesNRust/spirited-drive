@@ -129,6 +129,25 @@ for size in 960x640 640x480 1800x700; do
     [ -n "$ends" ] && [ -n "$starts" ] && [ "$ends" -le "$starts" ] || fail "at $size the page's name ends at $ends, under the panel that starts at $starts"
 done
 
+# the menu with every page fits above the status block, EXIT included, and its names inside its column, which is no wider than they need when the rows shrink
+for size in 640x480 960x480 800x600 960x640; do
+    "$content" --data "$work" --user "$work/player" --frames 3 --click "size:$size" > "$work/out" 2>&1 || fail "the Manager did not run at $size"
+    menu=$(sed -n 's/^menu column: //p' "$work/out" | tail -1)
+    python3 -I - "$size" "$menu" <<'EOF' || fail "the menu at $size: $menu"
+import sys
+size = sys.argv[1]
+column, names_end, exit_bottom, footer = (float(v) for v in sys.argv[2].split("|"))
+if exit_bottom > footer:
+    sys.exit("EXIT is under the status block")
+if names_end > column - 4:
+    sys.exit("a name reaches out of the column")
+if size == "960x640" and abs(column - 216) > 1:
+    sys.exit("the column changed at the design size")
+if size == "640x480" and column > 170:
+    sys.exit("the column is wider than its names need")
+EOF
+done
+
 # the Mods page says where mods are used
 "$content" --data "$work" --user "$work/player" --frames 3 --click page_installed > "$work/out" 2>&1 || fail "the Manager did not run"
 has "mods note: Mods are used in Restomod's editions; Stock and Restored load none."

@@ -119,6 +119,8 @@ int manager_play_columns(void);
 /* for a scripted run: where the Drive page's boxes and DRIVE's letters ended, and the edition's name as shown */
 void manager_play_print(void);
 float manager_menu_factor(void);   /* the menu's width as a share of its design: 1, down to 0.8 in the smallest window */
+/* for a scripted run: the menu's column width, where its longest name ends, EXIT's bottom and the status block's top */
+void manager_menu_print(void);
 /* where the Play page's status box starts (pixels in the window): the menu's shade stops there */
 float manager_footer_top(void);
 const char *manager_game_state(const Manager *m);   /* Setup's line for the game program: found and the version, or what to do */

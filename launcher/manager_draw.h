@@ -14,6 +14,7 @@ const ImU32 PANEL = IM_COL32(0x18, 0, 0, 165);
 const ImU32 LIT = YELLOW, SHADE = IM_COL32(0xF8, 0xC8, 0x00, 60);
 const float DESIGN_W = 960.0f, DESIGN_H = 640.0f;
 const float PANEL_X = 236.0f;    // where the pages' panel starts
+void menu_narrow(float share);   // the menu's column narrowed to a share of that, where its rows shrank
 float menu_factor(void);   /* the menu's width, as a share of its design: 1, down to 0.8 in a window narrower than the design (640x480) */
 const float MENU_END = 232.0f;   // where the text menu and its gap end (manager_ui.cpp)
 const float HEADER_Y = 90.0f;   // the header band's height (manager_ui.cpp's HEADER_H)
