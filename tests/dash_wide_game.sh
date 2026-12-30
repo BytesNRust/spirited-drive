@@ -42,6 +42,7 @@ run() {
   printf 'profile=%s\npsx_dir=\nfov_adjust=%s\n' "$2" "$4" > "$work/$1/port.cfg"
   printf 'fov_adjust=%s\nrender_scale=1\n' "$4" > "$work/$1/$2.cfg"
   [ -z "${paint:-}" ] || printf 'extra_liveries=1\ncar_paint=%s\n' "$paint" >> "$work/$1/$2.cfg"
+  [ "$2" != restomod ] || printf 'wipers=1\n' >> "$work/$1/$2.cfg"   # off by default: the blade checks need them on
   if [ "$5" = 1 ]; then
     mkdir -p "$work/$1/dash_wide"
     for f in "$original"/SIMDATA/CARFAMS/*.CFM; do
