@@ -25,6 +25,10 @@ int light_field_hue(const TrackNodeLight *light, uint32_t node, double x, double
  * open road, which keeps the step's own tables. */
 int light_field_polygon_hue(const TrackNodeLight *light, int tone, const uint32_t node[4], const double xz[4][2], float hue[3]);
 
+/* The light as what is drawn with the road's tables reads it: engine 2 with walls over 100 keeps headroom in a tunnel's bytes that only the tunnel's tables give back, so `plain`, a copy of `light` without
+ * it (its arrays are `light`'s). Otherwise `light` itself. */
+const TrackNodeLight *light_field_open_view(const TrackNodeLight *light, TrackNodeLight *plain);
+
 uint8_t light_field_byte(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at_xz(const TrackNodeLight *light, uint32_t node, int point, const double *xz);
