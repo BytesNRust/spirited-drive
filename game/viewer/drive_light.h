@@ -29,6 +29,8 @@ void drive_light_set_direction(int reversed);
 /* port: the light of a track that runs the other way round (tri_reverse.h), after drive_light_load: the nodes and the sides asked as the new
  * file has them. */
 void drive_light_set_reversed(int reversed);
+/* port (tunnel texture gain): after the two above, the tunnels' textures lighter as the light's file says (drive_shade.h) */
+void drive_light_shade_art(TrackArt *art, const Tri *tri);
 
 /* After drive_light_load, with the CD's data root: the PC's alternative sky for a dawn or dusk without a console one (drive_light.c) */
 void drive_light_load_alt_sky(const char *data_root, const char *track);

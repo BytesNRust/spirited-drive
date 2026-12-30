@@ -210,6 +210,8 @@ TriResult tri_node(const Tri *tri, uint32_t index, TriNode *out);
 TriResult tri_descriptor(const Tri *tri, uint32_t index, TriDescriptor *out);
 TriResult tri_scenery(const Tri *tri, uint32_t index, TriScenery *out);
 TriResult tri_segment(const Tri *tri, uint32_t index, TriSegment *out);
+/* port: the segment's ten texture slot bytes in the file's own buffer, for who repoints them (track_shade.h; the buffer is the loader's, writable); NULL past the end */
+uint8_t *tri_segment_textures(const Tri *tri, uint32_t index);
 
 /* Raw 3-byte entry of the per-segment table at 0x15b0c. */
 TriResult tri_brightness(const Tri *tri, uint32_t index, uint8_t out[3]);
