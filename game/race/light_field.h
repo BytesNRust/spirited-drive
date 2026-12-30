@@ -19,6 +19,9 @@ const TrackNodeLight *light_field_table_view(const TrackNodeLight *light);
 void light_field_set_lamps(const LightFieldList *list, const float (*ground)[2]);
 const LightFieldList *light_field_lamps(void);
 
+/* The colour of the light at the place x, z of the tunnel node `node`, its strongest channel 1; 0 where engine 2 has no light of its own (the open road, engine 1). */
+int light_field_hue(const TrackNodeLight *light, uint32_t node, double x, double z, float hue[3]);
+
 uint8_t light_field_byte(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at_xz(const TrackNodeLight *light, uint32_t node, int point, const double *xz);
