@@ -567,6 +567,14 @@ enum { HELD_SHOWS_EVERY = 8 };
 
 static int scrubs(int32_t button) { return button >= REPLAY_TO_START && button <= REPLAY_FORWARD; }
 
+/* port: the pause of a held step. The countdown of the step before stops while the replay stands wound, and would
+ * refuse this one, leaving the replay playing on. */
+static void stand(RaceState *race, const RaceReplayKeysOps *ops)
+{
+    race->unknown_4c539c = 0;
+    ops->button(ops->ctx, REPLAY_PAUSE, 0);
+}
+
 void race_replay_keys(RaceState *race, RaceReplayDirector *w, const RaceReplayKeysOps *ops)
 {
     if (w->request != 0) keys_request(race, w, ops);
@@ -581,7 +589,7 @@ void race_replay_keys(RaceState *race, RaceReplayDirector *w, const RaceReplayKe
     ops->panel_input(ops->ctx);
     if (w->button == 0) {
         w->held = 0;
-        if (wound && race->phase == STOPPED && scrubs(w->last_button)) ops->button(ops->ctx, REPLAY_PAUSE, 0);   /* port: as the pause button would */
+        if (wound && race->phase == STOPPED && scrubs(w->last_button)) stand(race, ops);   /* port: as the pause button would */
     } else {
         if (w->button == w->last_button) {
             w->held++;
@@ -594,7 +602,7 @@ void race_replay_keys(RaceState *race, RaceReplayDirector *w, const RaceReplayKe
             ops->scrub(ops->ctx, w->button, w->held);
             if (wound && w->held % HELD_SHOWS_EVERY == 0) {   /* port: held, the picture goes with the clock */
                 const int32_t lit = w->unknown_513730;
-                ops->button(ops->ctx, REPLAY_PAUSE, 0);
+                stand(race, ops);
                 w->unknown_513730 = lit;
             }
             w->unknown_4c5388 = 1;

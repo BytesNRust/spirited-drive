@@ -4,7 +4,7 @@
 #include "race/race_replay_seek.h"
 #include "test.h"
 
-enum { HELD_TICKS = 100, END_CLOCK = 9000, START_CLOCK = 6000, PHASE_PAUSED = 2, PHASE_CATCHING = 3 };
+enum { HELD_TICKS = 100, END_CLOCK = 9000, START_CLOCK = 6000, PHASE_PAUSED = 2, PHASE_CATCHING = 3, PHASE_WOUND = 4 };
 
 typedef struct {
     RaceState race;
@@ -75,6 +75,22 @@ static void test_a_jump_still_catching_up_is_left_to_finish(void)
     CHECK_EQ_INT(r.race.tick, at);
 }
 
+/* the keys are read once a race tick, and a tick takes one off the pause's countdown unless the replay stands wound: a held button's own pause is left half counted by the next step */
+static void test_a_wound_replay_stands_however_long_the_button_was_held(void)
+{
+    static Replay r;
+    for (int held = 1; held <= 3 * 8; held++) {
+        start(&r, REPLAY_TO_START, 1);
+        for (int i = 0; i < held; i++) {
+            tick(&r);
+            if (r.race.phase != PHASE_WOUND && r.race.unknown_4c539c > 0) r.race.unknown_4c539c--;   /* race_frame.c */
+        }
+        r.held_button = 0;
+        tick(&r);
+        CHECK_EQ_INT(r.race.unknown_4c5398, 0);
+    }
+}
+
 static void test_stock_holds_as_the_original(void)
 {
     static Replay r;
@@ -87,6 +103,7 @@ int main(void)
 {
     test_the_picture_follows_a_held_button();
     test_a_jump_still_catching_up_is_left_to_finish();
+    test_a_wound_replay_stands_however_long_the_button_was_held();
     test_stock_holds_as_the_original();
     return TEST_REPORT();
 }
