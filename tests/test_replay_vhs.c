@@ -340,15 +340,15 @@ static int display(void)
     VhsDisplay always = { 0 };
     CHECK(vhs_display(&always, 0, 1, 10, VHS_PLAYING) && vhs_display(&always, 0, 1, 900, VHS_PLAYING));
     VhsDisplay d = { 0 };
-    CHECK(vhs_display(&d, 1, 1, 10, VHS_PLAYING) && vhs_display(&d, 1, 1, 159, VHS_PLAYING));
-    CHECK(!vhs_display(&d, 1, 1, 160, VHS_PLAYING) && !vhs_display(&d, 1, 1, 900, VHS_PLAYING));
+    CHECK(vhs_display(&d, 1, 1, 10, VHS_PLAYING) && vhs_display(&d, 1, 1, 309, VHS_PLAYING));
+    CHECK(!vhs_display(&d, 1, 1, 310, VHS_PLAYING) && !vhs_display(&d, 1, 1, 900, VHS_PLAYING));
     /* the run up to where the replay was asked to go is labelled PLAY and is playing: it neither brings the display back nor starts the count again */
     CHECK(!vhs_display(&d, 1, 1, 900, VHS_CATCHING));
     VhsDisplay c = { 0 };
-    CHECK(vhs_display(&c, 1, 1, 2, VHS_CATCHING) && vhs_display(&c, 1, 1, 151, VHS_PLAYING) && !vhs_display(&c, 1, 1, 152, VHS_PLAYING));
+    CHECK(vhs_display(&c, 1, 1, 2, VHS_CATCHING) && vhs_display(&c, 1, 1, 301, VHS_PLAYING) && !vhs_display(&c, 1, 1, 302, VHS_PLAYING));
     CHECK(vhs_display(&d, 1, 1, 901, VHS_PAUSED) && vhs_display(&d, 1, 1, 1400, VHS_PAUSED));
-    CHECK(vhs_display(&d, 1, 1, 1401, VHS_PLAYING) && vhs_display(&d, 1, 1, 1549, VHS_PLAYING));
-    CHECK(!vhs_display(&d, 1, 1, 1700, VHS_PLAYING));
+    CHECK(vhs_display(&d, 1, 1, 1401, VHS_PLAYING) && vhs_display(&d, 1, 1, 1699, VHS_PLAYING));
+    CHECK(!vhs_display(&d, 1, 1, 1702, VHS_PLAYING));
     CHECK(vhs_display(&d, 1, 1, 40, VHS_PLAYING));    /* the recording started again */
     CHECK(!vhs_display(&d, 1, 1, 400, VHS_PLAYING));
     CHECK(!vhs_display(&d, 1, 0, 401, VHS_PLAYING));  /* no tape: nothing to show */
@@ -364,7 +364,48 @@ static int display(void)
     return 0;
 }
 
+/* the letters' marks at race step `step` with the deck paused or playing */
+static void marks_at(uint32_t step, int deck_state, uint8_t *marks)
+{
+    VhsPicture v = { 0 };
+    fill(a, 0xff202020u);
+    run(vhs_picture(&v, VHS_LIGHT, step, W, H, H, deck_state, NULL), a);
+    for (int y = 0; y < H / 4; y++)
+        for (int x = 0; x < W / 3; x++) marks[y * (W / 3) + x] = a[y * W + x] == 0xfff0f0f0u;
+}
+
+/* the counter is the race's clock, as the HUD and the replay's controls show it: 60 steps a second, 00 at the green light (step 300) and negative before it */
+static int counter(void)
+{
+    static const struct { uint32_t step; const char *time; } at[] = {
+        { 0, "-0:00:05" }, { 240, "-0:00:01" }, { 299, "-0:00:01" }, { 300, "0:00:00" }, { 359, "0:00:00" }, { 360, "0:00:01" }, { 300 + 3600 + 540, "0:01:09" },
+    };
+    for (size_t i = 0; i < sizeof at / sizeof *at; i++) {
+        char text[16];
+        vhs_counter(at[i].step, text, sizeof text);
+        CHECK(strcmp(text, at[i].time) == 0);
+    }
+    /* drawn, with its minus: before the green and after it differ by more than the digits */
+    static uint8_t before[W / 3 * (H / 4)], after[W / 3 * (H / 4)];
+    marks_at(240, VHS_PLAYING, before);
+    marks_at(360, VHS_PLAYING, after);
+    CHECK(memcmp(before, after, sizeof before) != 0);
+    return 0;
+}
+
+/* PAUSE is followed by two bars, || */
+static int pause_bars(void)
+{
+    static uint8_t marks[W / 3 * (H / 4)];
+    marks_at(360, VHS_PAUSED, marks);
+    const int s = H / 160, y = H / 7 + 3 * s, from = H / 16 + 6 * 6 * s;
+    int bars = 0;
+    for (int x = from; x < W / 3; x++) bars += marks[y * (W / 3) + x] && !marks[y * (W / 3) + x - 1];
+    CHECK(bars == 2);
+    return 0;
+}
+
 int main(void)
 {
-    return picture() || model() || noise() || sound() || shown() || deck() || display() || strip() || scales();
+    return picture() || model() || noise() || sound() || shown() || deck() || counter() || pause_bars() || display() || strip() || scales();
 }

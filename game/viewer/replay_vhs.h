@@ -9,6 +9,7 @@
 #include "game/platform/overlay.h"
 #include "game/sys/port_extras.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 /* 1 when the recording is what is on screen: the race's `replay` word (a replay file) or its `phase` (the in-race replay) */
@@ -25,6 +26,9 @@ int vhs_deck(int phase, int button, int held);
 int vhs_band(uint32_t step, int searching, int height);
 
 enum { VHS_NOISE_SHIFTS = 256, VHS_NOISE_SCALE = 8 };   /* where a line starts in the grain's strip, and the largest render scale's taps */
+
+/* the deck's counter at race step `step`: the race's clock (the HUD's and the replay controls'), 0 at the green light and negative before it */
+void vhs_counter(uint32_t step, char *out, size_t size);
 
 /* the deck's on-screen display (label and time), Customize's VHS replay display */
 typedef struct {
