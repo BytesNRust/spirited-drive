@@ -59,6 +59,8 @@ typedef struct {
     float focal;                   /* the camera lens's, in pixels */
     int cloudy;                    /* at noon: an overcast near white, broad banks under the hour's clouds (City) */
     const GenSkyColumn *columns;   /* gen_sky_columns', `width` of them; NULL: each row works out its own */
+    const uint8_t *edge;           /* clear sky: the colour of the picture's foot, which the ground fades from; NULL: the hour's flat one */
+    int foot;                      /* rows under the horizon where the picture ends */
 } GenSkyShot;
 
 /* the columns' directions of a shot, once a frame for all its rows */
