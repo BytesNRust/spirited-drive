@@ -19,11 +19,11 @@ texture_gain 45 4.17
 
 time A
   tunnel_look 141.3120 1.0000/0.7604/0.3438 walls 100
-  tunnel_look 500 503 80.54784 lamps 57
-  tunnel_look 508 511 80.54784 lamps 57
+  tunnel_look 500 503 51.072 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 508 511 51.072 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 1460 1463 51.072 1.0000/0.7604/0.3438 lamps 0
+  tunnel_look 1468 1471 51.072 1.0000/0.7604/0.3438 lamps 0
   tunnel_look 1064 1172 98.9184 lamps 70
-  tunnel_look 1460 1463 80.54784 lamps 57
-  tunnel_look 1468 1471 80.54784 lamps 57
 
 time B
   tunnel_look 115.2 ffffff lamps 66.67 reach 1 walls 100
@@ -37,14 +37,18 @@ time B
 
 time C
   tunnel_look 129.5360 1.0000/0.6250/0.5227 walls 100
-  tunnel_look 500 503 73.83552 lamps 57
-  tunnel_look 508 511 73.83552 lamps 57
+  tunnel_look 500 503 51.072 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 508 511 51.072 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 1460 1463 51.072 1.0000/0.6250/0.5227 lamps 0
+  tunnel_look 1468 1471 51.072 1.0000/0.6250/0.5227 lamps 0
   tunnel_look 1064 1172 90.6752 lamps 70
-  tunnel_look 1460 1463 73.83552 lamps 57
-  tunnel_look 1468 1471 73.83552 lamps 57
 
 time N
   tunnel_look 133.632 1/0.35/0.05 walls 100
+  tunnel_look 500 503 22.8 ffffff lamps 0
+  tunnel_look 508 511 22.8 ffffff lamps 0
+  tunnel_look 1460 1463 22.8 ffffff lamps 0
+  tunnel_look 1468 1471 22.8 ffffff lamps 0
   lamp 19 100
   lamp 29 100
   lamp 39 100
@@ -215,8 +219,4 @@ time N
   lamp 1796 100
   lamp 1806 100
   lamp 1816 100
-  tunnel_look 500 503 76.17024 lamps 57
-  tunnel_look 508 511 76.17024 lamps 57
   tunnel_look 1064 1172 93.5424 lamps 70
-  tunnel_look 1460 1463 76.17024 lamps 57
-  tunnel_look 1468 1471 76.17024 lamps 57
