@@ -2,6 +2,7 @@
 # usage: cmake -DTRACKS="AL1 AL2 ..." -DDIR=<data/track_light> -P tests/track_groups.cmake
 separate_arguments(grouped UNIX_COMMAND "${TRACKS}")
 file(GLOB files "${DIR}/*.txt")
+list(FILTER files EXCLUDE REGEX "\\.engine2\\.txt$")   # the second light engine's files sit beside their track's
 set(present "")
 foreach(file IN LISTS files)
     get_filename_component(track "${file}" NAME_WE)

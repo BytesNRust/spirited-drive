@@ -1549,7 +1549,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_tweak_emptied_mask PRIVATE editor tests)
     target_link_libraries(test_editor_tweak_emptied_mask PRIVATE tnfs_editor_core tnfs_game)
     target_compile_options(test_editor_tweak_emptied_mask PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_tweak_pipes tests/test_editor_tweak_pipes.c studio/fsio.c)   # a car tweak's exhaust pipes: car_pipes/<STEM>.txt, listed and applied to the game repo
+    add_executable(test_editor_tweak_pipes tests/test_editor_tweak_pipes.c studio/fsio.c editor/tweak_pack.c)   # a car tweak's exhaust pipes: car_pipes/<STEM>.txt, listed and applied to the game repo; a track tweak's two light files
     target_include_directories(test_editor_tweak_pipes PRIVATE editor tests)
     target_link_libraries(test_editor_tweak_pipes PRIVATE tnfs_editor_core tnfs_game)
     target_compile_options(test_editor_tweak_pipes PRIVATE ${TNFS_WARNINGS})

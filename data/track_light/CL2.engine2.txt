@@ -1,0 +1,29 @@
+# tnfs track light 2
+# tunnel looks: percent of the open road (light_tunnel_scale.py)
+track CL2
+tunnel 1144 1175
+tunnel 1464 1575
+
+time A
+  tunnel_look 86.1867 ffffff walls 100
+  tunnel_look 1144 1175 77.56803 lamps 90
+  tunnel_look 1464 1575 77.56803 lamps 90
+
+time B
+  tunnel_look 89.6 ffffff walls 100
+  brightness 1463 1465 50
+  rows 1462 1462 140 164 146 0 0 0 140 80 0 0 0
+  rows 1463 1463 140 177 134 0 0 0 140 120 0 0 0
+  rows 1464 1464 255 255 130 0 0 0 255 120 0 0 0
+  tunnel_look 1144 1175 80.64 lamps 90
+  tunnel_look 1464 1575 80.64 lamps 90
+
+time C
+  tunnel_look 80.64 ffffff walls 100
+  tunnel_look 1144 1175 72.576 lamps 90
+  tunnel_look 1464 1575 72.576 lamps 90
+
+time N
+  tunnel_look 76.8 ffffff walls 100
+  tunnel_look 1144 1175 69.12 lamps 90
+  tunnel_look 1464 1575 69.12 lamps 90

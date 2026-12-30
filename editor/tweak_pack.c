@@ -197,6 +197,11 @@ static int stage_light(const char *dir, const char *base_data, const char *tmp, 
     char *mine = read_all(from), *theirs, *mine_facts = NULL, *mine_rest = NULL, *their_facts = NULL, *their_rest = NULL;
     snprintf(from, sizeof from, "%s/%s", base_data, rel);
     theirs = read_all(from);
+    const size_t n = strlen(from);
+    if (theirs == NULL && n > 12 && strcmp(from + n - 12, ".engine2.txt") == 0) {   /* the game has no file of the second engine for this track: its facts are the light file's */
+        snprintf(from + n - 12, sizeof from - (n - 12), ".txt");
+        theirs = read_all(from);
+    }
     int ok = mine != NULL;
     if (ok) {
         split_facts(mine, &mine_facts, &mine_rest);

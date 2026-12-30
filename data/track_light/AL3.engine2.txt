@@ -1,0 +1,58 @@
+# tnfs track light 2
+# tunnel looks: percent of the open road (light_tunnel_scale.py)
+track AL3
+tunnel 616 639 gradient 3
+tunnel 1080 1119
+snow 1
+snow_map 3 36
+snow_map 4 37
+tunnel 1240 1303 gradient 3
+tunnel 1488 1560 gradient 1
+tunnel 1680 1692 gradient 1
+tunnel 1811 1852 gradient 3
+
+time A
+  tunnel_look 86.1867 ffffff lamps 60 reach 1 walls 100
+  tunnel_look 616 639 21.546675 lamps 15
+  tunnel_look 1080 1119 21.546675 lamps 15
+  tunnel_look 1240 1303 21.546675 lamps 15
+  tunnel_look 1488 1560 35.336547 lamps 24.6
+  tunnel_look 1680 1692 45.678951 lamps 31.8
+  tunnel_look 1811 1852 21.546675 lamps 15
+
+time B
+  tunnel_look 12.8 ffffff lamps 33.33 reach 1 walls 100
+  tunnel_look 1488 1560 41.984 lamps 13.6653
+  tunnel_look 1680 1692 74.624 lamps 17.6649
+  rows 1077 1077 200 255 162 50 50 0 255 152 50 50 50
+  rows 1078 1078 150 140 146 40 40 40 140 128 40 40 40
+  rows 1076 1076 255 255 182 11 99 99 193 182 25 99 99
+  rows 1079 1079 255 140 70 30 30 30 140 110 30 30 30
+  rows 1080 1080 255 255 130 20 20 20 255 130 20 20 20
+  rows 1237 1237 255 255 162 30 50 50 140 159 50 50 50
+  rows 1238 1238 255 140 83 20 30 30 140 129 40 40 40
+  rows 1239 1239 255 140 60 20 20 20 140 114 0 0 0
+  rows 1240 1240 255 255 50 0 0 0 255 130 0 0 0
+  rows 1241 1241 255 255 100 0 0 0 255 130 0 0 0
+  tunnel_look 616 639 3.2 lamps 8.3325
+  tunnel_look 1080 1119 3.2 lamps 8.3325
+  tunnel_look 1240 1303 3.2 lamps 8.3325
+  tunnel_look 1811 1852 3.2 lamps 8.3325
+
+time C
+  tunnel_look 80.64 ffffff lamps 60 reach 1 walls 100
+  tunnel_look 616 639 20.16 lamps 15
+  tunnel_look 1080 1119 20.16 lamps 15
+  tunnel_look 1240 1303 20.16 lamps 15
+  tunnel_look 1488 1560 33.0624 lamps 24.6
+  tunnel_look 1680 1692 42.7392 lamps 31.8
+  tunnel_look 1811 1852 20.16 lamps 15
+
+time N
+  tunnel_look 76.8 ffffff lamps 30 reach 1 walls 100
+  tunnel_look 616 639 19.2 lamps 7.5
+  tunnel_look 1080 1119 19.2 lamps 7.5
+  tunnel_look 1240 1303 19.2 lamps 7.5
+  tunnel_look 1488 1560 31.488 lamps 12.3
+  tunnel_look 1680 1692 40.704 lamps 15.9
+  tunnel_look 1811 1852 19.2 lamps 7.5

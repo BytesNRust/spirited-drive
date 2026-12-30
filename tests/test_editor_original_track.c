@@ -202,6 +202,27 @@ int main(void)
         CHECK(original_track_acceptance(migrated, "ZZ9", data, report, sizeof report, why, sizeof why) == -1 && why[0] != '\0', "a stem that is not a track: %s", why);
     }
 
+    {   // the second light engine's file goes with the track: added to the workspace beside the other, published back apart from it
+        char ws3[300], three[400];
+        path_of(ws3, sizeof ws3, "ws3");
+        make("ws3"), make("ws3/tracks");
+        put("data/track_light/AL3.engine2.txt", "new engine's\n");
+        OriginalAdd made = { 0 };
+        CHECK(original_track_add(ws3, "AL3", data, NULL, &made, why, sizeof why), "add AL3: %s", why);
+        CHECK(exists("ws3/tracks/AL3/light/track_light/AL3.engine2.txt"), "the engine's file is in the workspace");
+        original_track_dir(ws3, "AL3", three, sizeof three);
+        put("ws3/tracks/AL3/light/track_light/AL3.engine2.txt", "new engine's, tuned\n");
+        char game[200], after[200];
+        get("data/track_light/AL3.txt", game, sizeof game);
+        int count = 0;
+        CHECK(original_track_publish_plan(three, data, &plan, why, sizeof why) && plan.count == 2 && strcmp(plan.item[1].file, "track_light/AL3.engine2.txt") == 0 && plan.item[1].state == OT_CHANGED, "planned apart: %d", plan.count);
+        CHECK(original_track_publish(three, data, &count, why, sizeof why) && count == 1, "published %d: %s", count, why);
+        get("data/track_light/AL3.engine2.txt", after, sizeof after);
+        CHECK(strcmp(after, "new engine's, tuned\n") == 0, "the engine's file went to its own name: %s", after);
+        get("data/track_light/AL3.txt", after, sizeof after);
+        CHECK(strcmp(after, game) == 0, "today's file is not touched");
+    }
+
     {   // the words of the copy dialog: a changed mask counts pixels (not "texels"), a changed light file lines
         OriginalPublish words = { 0 };
         snprintf(words.item[0].file, sizeof words.item[0].file, "track_masks/AL1/slot_03.png");

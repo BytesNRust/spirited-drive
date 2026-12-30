@@ -183,6 +183,8 @@ static void emptied_scan(const char *psd_dir, Emptied *out)
     closedir(d);
 }
 
+static int copy_one(const char *from, const char *to);
+
 int tweak_make_track(const char *dir, const char *stem, const char *light_file, const char *masks_dir, const char *psd_dir, char *why, size_t cap)
 {
     char to[PATH], text[LINE], id[64];
@@ -198,6 +200,11 @@ int tweak_make_track(const char *dir, const char *stem, const char *light_file, 
         const int ok = data != NULL && fsio_write_file(dest, data, size, 1, &err);
         free(data);
         if (!ok) return say(why, cap, "cannot copy %s into the tweak%s", light_file, "");
+        char from2[PATH], to2[PATH];   /* the second light engine's file goes along; a tweak made again without one drops the old one */
+        snprintf(to2, sizeof to2, "%s/track_light/%s.engine2.txt", dir, stem);
+        struct stat st;
+        if (!original_track_engine2_path(light_file, from2, sizeof from2) || stat(from2, &st) != 0) remove(to2);
+        else if (!copy_one(from2, to2)) return say(why, cap, "cannot copy %s into the tweak%s", from2, "");
     }
     snprintf(to, sizeof to, "%s/track_masks/%s", dir, stem);
     if (!copy_files(masks_dir, to, ".png", why, cap)) return 0;
@@ -352,7 +359,6 @@ static int same_value(const CarFile *f, const char *a, const char *b)
     return f->read(a, x, sizeof x) && f->read(b, y, sizeof y) && strcmp(x, y) == 0;
 }
 
-static int copy_one(const char *from, const char *to);
 
 int tweak_apply(const char *dir, const char *repo_data, TweakApplied *out, char *why, size_t cap)
 {
@@ -606,10 +612,11 @@ int tweak_check(const char *dir, char *report, size_t cap)
     }
     snprintf(path, sizeof path, "%s/track_light", dir);
     DIR *d = opendir(path);
-    char own_light[80];
+    char own_light[80], own_engine2[80];
     snprintf(own_light, sizeof own_light, "%s.txt", object);
+    snprintf(own_engine2, sizeof own_engine2, "%s.engine2.txt", object);
     for (struct dirent *e; d != NULL && (e = readdir(d)) != NULL;) {
-        if (e->d_name[0] != '.' && strcmp(e->d_name, own_light) != 0) {
+        if (e->d_name[0] != '.' && strcmp(e->d_name, own_light) != 0 && strcmp(e->d_name, own_engine2) != 0) {
             snprintf(report, cap, "track_light/%s is for another track than the tweak's (%s)", e->d_name, object);
             closedir(d);
             return 0;
