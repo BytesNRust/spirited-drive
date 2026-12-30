@@ -22,10 +22,12 @@ run long_day CY2 day 570 800 & run long_night CY2 night 570 800 & run short_day 
 wait
 status=0
 # NAME OPEN_FROM OPEN_TO MID_FROM MID_TO MOUTH_FROM MOUTH_TO DARKER SPREAD_MIN SPREAD_MAX CAPPED: the light L of a node is the mean of its draws' (r + g + b) / 3.
+# FLOOR: no draw of the middle nodes is below this light (0: not asked): by night the car between two lamps (0.21.0's lowest there: 0.28; with the lamps narrowed to their written reach it was 0.21).
 # DARKER: inside's mean is at most this x the open road's (0: not asked). SPREAD_*: (max - min) / max over the middle nodes. CAPPED 1: no node of the tunnel above the open road's highest.
 check() {
-  awk -v name="$1" -v o0="$2" -v o1="$3" -v i0="$4" -v i1="$5" -v m0="$6" -v m1="$7" -v darker="$8" -v smin="$9" -v smax="${10}" -v capped="${11}" '
+  awk -v name="$1" -v o0="$2" -v o1="$3" -v i0="$4" -v i1="$5" -v m0="$6" -v m1="$7" -v darker="$8" -v smin="$9" -v smax="${10}" -v capped="${11}" -v floor="${12:-0}" '
     { sum[$1] += ($2 + $3 + $4) / 3; draws[$1]++ }
+    { l = ($2 + $3 + $4) / 3; if ($1 >= i0 && $1 <= i1 && (!seen || l < least)) { least = l; seen = 1 } }
     END {
       for (node in sum) {
         k = node + 0; v = sum[node] / draws[node]
@@ -39,12 +41,13 @@ check() {
       if (spread < smin) { printf "FAIL %s: the car light does not change under the lamps (spread %.3f, at least %.3f)\n", name, spread, smin; bad = 1 }
       if (spread > smax) { printf "FAIL %s: the car blinks in an unlit tunnel (spread %.3f)\n", name, spread; bad = 1 }
       if (capped && peak > top + 0.01) { printf "FAIL %s: the car is brighter in the tunnel (%.3f) than on the open road (%.3f)\n", name, peak, top; bad = 1 }
+      if (floor > 0 && least < floor) { printf "FAIL %s: the car between two lamps is %.3f (at least %.3f)\n", name, least, floor; bad = 1 }
       if (!bad) printf "ok %s: inside %.2f of the open road, spread %.3f\n", name, ratio, spread
       exit bad
     }' "$work/$1/ratios" 2> /dev/null || { [ -s "$work/$1/ratios" ] || { echo "FAIL $1: no car was drawn"; tail -5 "$work/$1/log"; }; status=1; }
 }
 check long_day 570 588 610 690 592 767 0.68 0.15 1 1
-check long_night 570 588 610 690 592 767 0 0.15 1 0
+check long_night 570 588 610 690 592 767 0 0.15 1 0 0.27
 check short_day 318 332 338 345 336 347 0.80 0 0.02 1
 check al1_night 1578 1592 1599 1604 1596 1607 0.31 0 0.02 1
 check tr3_dusk 308 322 332 347 328 351 0.31 0 0.02 1
