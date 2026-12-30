@@ -1,4 +1,5 @@
 #include "viewer/gen_sky.h"
+#include "viewer/gen_sky_noise.h"
 #include "game/race/weather.h"
 
 #include <math.h>
@@ -287,7 +288,9 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
             a = (a > bank ? a : bank) * 1.3f + 0.3f;
             a = a > 0.85f ? 0.85f : a;
         }
-        const float dot = ((float)DOTS[(y / step) & 3][(x / step) & 3] + 0.5f) / 16.0f;
+        /* City's pale sky is half tones nearly all over: the 4 x 4 dots read as a checkerboard there */
+        const float dot = city ? ((float)SCATTER[(y / step) & 63][(x / step) & 63] + 0.5f) / 256.0f
+                               : ((float)DOTS[(y / step) & 3][(x / step) & 3] + 0.5f) / 16.0f;
         const float level = a / 0.425f;   /* none, the half tone, the full one */
         const int thick = (int)level + (level - (float)(int)level > dot);
         uint32_t word = thick == 0 ? gradient[band > dot] : cloud[thick > 1];

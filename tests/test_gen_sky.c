@@ -200,6 +200,23 @@ static void test_a_cloudy_noon_has_no_seam(void)
     CHECK(abs(left - right) <= 8 * 4);
 }
 
+/* City's noon mixes its grey into the blue by a scattered dot, not the clear sky's 4 x 4 one, which read as a
+ * checkerboard over so wide a pale sky (BYTES-831): an even half tone repeats neither along a row nor down a column */
+static void test_a_cloudy_noons_dots_do_not_repeat(void)
+{
+    static uint8_t cover[N];   /* none: the banks' own even half tone */
+    static uint32_t out[H][W];
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, 1, NULL };
+    gen_sky_paint(&shot, &out[0][0], 0, H);
+    const int y = LINE / 2;
+    for (int apart = 2; apart <= 8; apart += apart) {
+        int across = 0, down = 0;
+        for (int x = 0; x + apart < W; x++) across += out[y][x] != out[y][x + apart];
+        for (int x = 0; x < W; x++) down += out[y][x] != out[y + apart][x];
+        CHECK(across > W / 8 && down > W / 8);
+    }
+}
+
 /* rain and snow: a covered sky of the weather's own colour, which it is at the horizon; no sun, and it drifts */
 static void test_the_overcast_takes_the_weathers_colour(void)
 {
@@ -804,6 +821,7 @@ int main(void)
     test_the_covered_sky_drifts_slowly_and_evenly();
     test_the_clear_sky_is_a_few_flat_colours();
     test_a_cloudy_noon_has_no_seam();
+    test_a_cloudy_noons_dots_do_not_repeat();
     test_the_storm_sky_is_darker_with_a_pale_horizon();
     test_a_bolt_falls_to_the_horizon();
     test_a_bolt_keeps_to_the_compass();
