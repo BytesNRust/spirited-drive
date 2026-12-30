@@ -183,6 +183,15 @@ if ghosts(sys.argv[1]) == ghosts(sys.argv[2]):
 if ghosts(sys.argv[3]) != ghosts(sys.argv[4]):
     sys.exit('restomod: the flare stays with the sun behind the roof')
 PY
+# nor one behind the middle of the widened rear-view mirror, drawn over the dash after it is composed: CL2's dawn sun, whole behind that middle
+track=CL2 node=1310 hour=dawn car=2 frames=40
+cfg=fov_adjust=10
+frame mirror restomod 0
+cfg=$'fov_adjust=10\nsparks=0'
+frame mirror_off restomod 0
+unset node car frames
+cfg= hour=day track=CY1
+cmp -s "$work/mirror.ppm" "$work/mirror_off.ppm" || { echo "restomod: the flare stays with the sun behind the mirror's middle"; exit 1; }
 # the masks are the noon art's: over the track's own evening art (a race with no light effects) the CD's sky stays
 art=TNFS_EVENING=1
 frame evening restomod 0
