@@ -158,6 +158,28 @@ static void test_engine_2_draws_a_tunnel_with_one_look(void)   /* the fill and t
     track_node_light_free(&light);
 }
 
+/* a building beside the road at a tunnel's node is not under its roof: the old light's */
+static void test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    track_node_light_set_time_mean(1.0f);
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
+    memset(ground, 0, sizeof ground);
+    for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) ground[3 * TRACK_NODE_LIGHT_POINTS + p][0] = p < 6 ? (float)(2 * p) : -(float)(2 * (p - 5));   /* the row: up to 10 m a side */
+    LightFieldList none = { .count = 0, .nodes = NODES, .window = 4 };
+    light_field_select(2);
+    light_field_set_lamps(&none, (const float(*)[2])ground);
+    const uint8_t old = track_node_light_object_node(&light, 3, NULL);
+    CHECK_EQ_INT(light_field_standing(&light, 3, NULL, 0.0, 63.0, 7), old);   /* 63 m off */
+    CHECK_EQ_INT(light_field_standing(&light, 3, NULL, 9.0, 0.0, 7), 7);   /* between the walls */
+    CHECK_EQ_INT(light_field_standing(&light, 0, NULL, 0.0, 63.0, 7), 7);   /* the open road: as it was */
+    light_field_select(1);
+    CHECK_EQ_INT(light_field_standing(&light, 3, NULL, 0.0, 63.0, 7), 7);
+    light_field_set_lamps(NULL, NULL);
+    track_node_light_free(&light);
+}
+
 /* the hue of the light at a place of a tunnel: the fill's colour, a lamp's where the lamp gives more, the sky's white where the sky reaches */
 static void test_engine_2_says_the_hue_of_a_tunnels_light(void)
 {
@@ -212,5 +234,6 @@ int main(void)
     test_engine_2_lights_a_dark_tunnel_only_at_its_lamps();
     test_engine_2_draws_a_tunnel_with_one_look();
     test_engine_2_says_the_hue_of_a_tunnels_light();
+    test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light();
     return TEST_REPORT();
 }

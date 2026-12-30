@@ -130,6 +130,23 @@ uint8_t light_field_node(const TrackNodeLight *light, uint32_t node) { return no
 uint8_t light_field_node_xz(const TrackNodeLight *light, uint32_t node, const double *xz) { return node_byte(light, node, xz, track_node_light_node_xz(light, node, xz)); }
 uint8_t light_field_object_node(const TrackNodeLight *light, uint32_t node, const double *xz) { return node_byte(light, node, xz, track_node_light_object_node(light, node, xz)); }
 
+/* farther from the road's middle than the row's outermost point (and a lamp post's step): not under the tunnel's roof */
+static int beside_the_road(uint32_t node, double x, double z)
+{
+    static const double STEP = 2.0;
+    if (lamps == NULL || lamp_ground == NULL || lamps->nodes == 0) return 0;
+    const float (*const row)[2] = lamp_ground + (size_t)(node % lamps->nodes) * TRACK_NODE_LIGHT_POINTS;
+    double width = 0.0;
+    for (int p = 1; p < TRACK_NODE_LIGHT_POINTS; p++) width = fmax(width, hypot((double)(row[p][0] - row[0][0]), (double)(row[p][1] - row[0][1])));
+    return hypot(x - (double)row[0][0], z - (double)row[0][1]) > width + STEP;
+}
+
+uint8_t light_field_standing(const TrackNodeLight *light, uint32_t node, const double *xz, double x, double z, uint8_t level)
+{
+    if (!own_light(light) || !track_node_light_tunnel(light, node) || !beside_the_road(node, x, z)) return level;
+    return track_node_light_object_node(light, node, xz);
+}
+
 uint8_t light_field_object_lamp(const TrackNodeLight *light, uint32_t node, double x, double z, uint8_t level)
 {
     return track_node_light_object_lamp(light, node, x, z, level);
