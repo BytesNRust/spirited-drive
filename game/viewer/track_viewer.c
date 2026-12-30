@@ -374,6 +374,12 @@ static void drive_start_views(uint32_t seed)
         port_log("track_viewer: no replay recording\n");
     }
     drive_replay.seed = seed;
+    weather_storm_seed(seed);   /* port (WEATHER_STORM): each race's lightning its own; the replay and the other players have this seed too */
+    if (port_weather() == WEATHER_STORM) {
+        uint32_t t = 1;
+        while (t < 60 * WEATHER_STORM_SLOT && !weather_thunder_strike(t)) t++;
+        port_log("storm: first strike at tick %u\n", (unsigned)t);
+    }
     if (replay_of != NULL) replay_begin();
 }
 
