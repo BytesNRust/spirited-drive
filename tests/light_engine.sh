@@ -54,3 +54,13 @@ for e in old new; do
     echo "$e light: road $unlit without headlights, $lit with (x100)"
     [ "$lit" -gt $((unlit + 30)) ] || { echo "$e light: the headlights do not light the tunnel's road"; exit 1; }
 done
+# and the tunnel's Light still shows under the beam: a brighter tunnel is a brighter road with the headlights on
+for l in 20 90; do
+    mkdir -p "$work/l$l/data/track_light"
+    sed -E "s/^([[:space:]]*tunnel_look 592 767) ([0-9]+ )?([0-9a-f]{6})/\1 $l \3/" "$repo/data/track_light/CY2.txt" > "$work/l$l/data/track_light/CY2.txt"
+    grep -q "tunnel_look 592 767 $l " "$work/l$l/data/track_light/CY2.txt" || { echo "CY2's tunnel 592-767 has no colour line to set"; exit 1; }
+    (cd "$work/l$l" && TNFS_START_NODE=665 entry='--entry 120' frame light$l 'profile=restomod\nlight_engine=2\n' 2)
+done
+dim=$(road "$work/light20.ppm") bright=$(road "$work/light90.ppm")
+echo "under the beam: road $dim at Light 20, $bright at Light 90 (x100)"
+[ "$bright" -gt $((dim + 30)) ] || { echo "the tunnel's Light does not show under the headlights"; exit 1; }
