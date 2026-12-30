@@ -99,8 +99,19 @@ static void test_twice_is_the_file(void)
     CHECK(!track_light_file_mirror(NULL, NODES));
 }
 
+static void test_the_painted_stretches_mirror(void)
+{
+    TrackLightFile f = { 0 };
+    f.art.painted_count = 1, f.art.painted[0].from = 10, f.art.painted[0].to = 20, f.art.texture_gain[6] = 4.0f;
+    CHECK(track_light_file_mirror(&f, 100));
+    CHECK_EQ_INT((int)f.art.painted[0].from, 80);
+    CHECK_EQ_INT((int)f.art.painted[0].to, 90);
+    CHECK(f.art.texture_gain[6] == 4.0f);
+}
+
 int main(void)
 {
+    test_the_painted_stretches_mirror();
     test_the_nodes_and_lamps_mirror();
     test_the_retouches_and_rows_mirror();
     test_twice_is_the_file();

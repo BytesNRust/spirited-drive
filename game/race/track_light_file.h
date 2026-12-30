@@ -72,6 +72,15 @@ int track_light_tunnel_lamp_at(const TrackLightTweaks *tweaks, uint32_t node, do
 
 /* a time block's `sun AZ EL SHADOW`: degrees, degrees, percent of light left in full shadow; a part written `-` is not `has_*` (the generator's default) */
 typedef struct { int has, has_azimuth, has_elevation, has_shadow; double azimuth, elevation, shadow; int has_reach; double reach; } TrackLightSun;   /* reach: the units the terrain can shade from (a fourth word, 1..2000; the generator's 400 when not given) */
+enum { TRACK_LIGHT_TEXTURE_SLOTS = 144, TRACK_LIGHT_MAX_PAINTED = 64 };
+/* The second light engine's art lines of a track file (facts, before the first `time`): `texture_gain SLOT G` draws a texture that much lighter on the polygons of the `tunnel` stretches (hue kept), and
+ * the nodes of an `as_painted A B` keep the original art and the file's light as written. A file without them changes nothing. */
+typedef struct {
+    float texture_gain[TRACK_LIGHT_TEXTURE_SLOTS];   /* 1..8; 0: no line */
+    int painted_count;
+    struct { unsigned from, to; } painted[TRACK_LIGHT_MAX_PAINTED];
+} TrackLightArt;
+
 typedef struct {
     int base;                   /* 1: the file's flags are the ones asked and `light` holds its rows (owned); 0: only the tweaks count */
     uint32_t flags;             /* the flags the file was made with */
@@ -81,6 +90,7 @@ typedef struct {
     int over_made;              /* the track file's `over_made`: its lines retouch the light the game makes for the track (tones, tunnels, walls), which stays; an imported track's */
     uint8_t *row_set;           /* the track file's `rows` overrides (track_light_track.h): per node (owned), 1 where `light.data` holds the file's own row; NULL none */
     TrackLightSun sun;          /* the time's `sun` line (track_light_track.h), `has` 0 when there is none */
+    TrackLightArt art;          /* the track file's `texture_gain` and `as_painted` lines */
 } TrackLightFile;
 
 /* `flags` for track_light_parse that takes the file's rows whatever settings its header says it was made with (the header's flags are a record: TrackLightFile.flags) */

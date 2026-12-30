@@ -280,6 +280,27 @@ static void test_bad_lines(void)
     CHECK_EQ_INT(bad, 3);
 }
 
+/* the second engine's art lines: a texture's gain and the stretches left as painted; facts, before the first time */
+static void test_the_art_lines(void)
+{
+    TrackLightFile f = { 0 };
+    int bad = -1;
+    CHECK(parse("track CY1\ntunnel 10 40\ntexture_gain 6 4\ntexture_gain 143 1.5\nas_painted 20 30\ntime B\n", 'B', &f, &bad));
+    CHECK(f.art.texture_gain[6] == 4.0f && f.art.texture_gain[143] == 1.5f && f.art.texture_gain[7] == 0.0f);
+    CHECK_EQ_INT(f.art.painted_count, 1);
+    CHECK_EQ_INT((int)f.art.painted[0].from, 20);
+    CHECK_EQ_INT((int)f.art.painted[0].to, 30);
+    track_light_file_free(&f);
+    static const char *const BAD[] = { "texture_gain 144 2", "texture_gain 6 0.5", "texture_gain 6 8.5", "texture_gain 6", "texture_gain x 2", "texture_gain 6 2 3",
+                                       "texture_gain 6 nan", "texture_gain 3 2\ntexture_gain 3 4", "as_painted 30 20", "as_painted 5", "as_painted 5 100000", "time B\ntexture_gain 6 4", "time B\nas_painted 1 2" };
+    for (size_t i = 0; i < sizeof BAD / sizeof *BAD; i++) {
+        char text[200];
+        snprintf(text, sizeof text, "track CY1\n%s\n", BAD[i]);
+        TrackLightFile g = { 0 };
+        CHECK(!parse(text, 'B', &g, &bad));
+    }
+}
+
 static void test_over_the_made_light(void)
 {
     TrackLightFile f;
@@ -707,6 +728,7 @@ static void test_a_tunnel_mouth_gradient(void)
 
 int main(void)
 {
+    test_the_art_lines();
     test_over_the_made_light();
     test_mouth_darken();
     test_a_tunnel_mouth_gradient();
