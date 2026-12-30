@@ -380,6 +380,18 @@ void gen_sky_clean_edge(uint8_t *art, const uint8_t *land, int width, int height
         }
 }
 
+void gen_sky_edge_cover(const uint8_t *land, int width, int height, uint8_t *cover)
+{
+    static const uint8_t share[3] = { 153, 89, 38 };
+    memset(cover, 0, (size_t)width * height);
+    for (int x = 0; x < width; x++)
+        for (int y = 1; y + 2 < height; y++) {
+            const size_t at = (size_t)y * width + x;
+            if (land[at - width] || !land[at] || !land[at + width] || !land[at + 2 * (size_t)width]) continue;
+            for (int row = 0; row < 3; row++) cover[at + (size_t)row * width] = share[row];
+        }
+}
+
 int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out, int ceiling)
 {
     uint8_t used[256] = { 0 };

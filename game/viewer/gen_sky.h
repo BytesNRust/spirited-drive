@@ -98,6 +98,10 @@ void gen_sky_sun_way(float azimuth, float elevation, int32_t way[3]);
  * thinner than that stays, and the outline does not move */
 void gen_sky_clean_edge(uint8_t *art, const uint8_t *land, int width, int height, const uint8_t palette[768]);
 
+/* the sky's share of each land texel just under it, into `cover` (width x height): 60, 35 and 15 percent of 255 in the first three rows of a column's land, 0
+ * elsewhere and where the land is thinner than three rows */
+void gen_sky_edge_cover(const uint8_t *land, int width, int height, uint8_t *cover);
+
 /* `art` (n texels) with the sky cut out into `out`: where `land` is 0 the marker, the highest palette index up to `ceiling` no land texel has, which is
  * returned; -1 and nothing written when the land uses them all */
 int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out, int ceiling);

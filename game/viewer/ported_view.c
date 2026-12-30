@@ -319,6 +319,9 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
                                  night_fill && port_light_effects() && own != NULL ? own->bitmap.palette : art->palette);   /* the sky's texels index its own palette */   /* port (night_stretch_clean): no star carried up as a stripe */
     static SkyStretch below;   /* port (sky_fill_below): and downward, to the view's bottom, in 16:9 and 21:9 */
     if (stage.flat && port_sky_fill_below()) stage.horz = sky_stretch_below(&below, stage.horz, horizon->scale, stage.line, ctx->clip.y1);
+    smooth.cover = cut != NULL ? gen_sky_race_edge(&smooth.cover_rows, &smooth.cover_serial) : NULL;   /* the hills' wider dither, below the rows sky_stretch adds */
+    smooth.cover_top = cut != NULL ? (int16_t)stage.horz->misc[1] - (int16_t)cut->misc[1] : 0;
+    smooth.cover_last = smooth.cover != NULL ? horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix) : 0;
     bands_rows(box[1] < 0 ? 0 : box[1], box[3] < view_screen_h ? box[3] : view_screen_h, sky_stage_band, &stage);
     if (cut != NULL) {
         int32_t way[3], at[3], body[2], rear_body[2];

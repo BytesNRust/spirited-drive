@@ -143,6 +143,53 @@ static void test_hole(void)
     }
 }
 
+/* port (generated sky): the land texels about the outline take the hole for their share of the pixels, in screen pixels */
+static void test_hole_cover(void)
+{
+    enum { HOLE = 250, ADDED = 2 };
+    make_palette();
+    static HorizonSmooth s;
+    memset(&s, 0, sizeof s);
+    horizon_smooth_palette(&s, palette);
+    s.hole = HOLE + 1;
+    memset(texels, 1, sizeof texels);   /* all land */
+    static uint8_t cover[BW * BH];
+    static const uint8_t share[4] = { 153, 89, 38, 0 };
+    static const int holes_of_16[4] = { 10, 6, 2, 0 };
+    for (int r = 0; r < 4; r++) memset(cover + r * BW, share[r], BW);
+    s.cover = cover, s.cover_rows = 4, s.cover_serial = 1, s.cover_last = H;
+    for (int top = 0; top <= ADDED; top += ADDED) {   /* a bitmap with rows added on top (sky_stretch): the shares move down with its art */
+        s.cover_top = top;
+        for (int r = 0; r < 4; r++) {
+            int holes = 0;
+            for (int y = 0; y < 4; y++)
+                for (int x = 0; x < 4; x++) holes += horizon_smooth_texel(&s, bitmap(), 0, (r + top) << 16, x, y) == HOLE;
+            CHECK_EQ_INT(holes, holes_of_16[r]);
+        }
+        static uint8_t row[W];
+        const double u[3] = { 0.0, 8192.0, 0.0 }, v[3] = { (double)(top << 16), 0.0, 0.0 };
+        horizon_smooth_span(&s, bitmap(), row, 0, W - 1, 1, u, v);
+        for (int x = 0; x < W; x++) CHECK_EQ_INT(row[x], horizon_smooth_texel(&s, bitmap(), x * 8192, top << 16, x, 1));
+    }
+    /* the kept bands are not another cover's */
+    s.cover = NULL;
+    static uint8_t without[H * W];
+    draw(&s);
+    memcpy(without, screen, sizeof without);
+    s.cover = cover, s.cover_top = 0, s.cover_serial = 2;
+    draw(&s);
+    CHECK(memcmp(without, screen, sizeof without) != 0);
+    /* nothing opens below cover_last (the horizon: the sky behind paints ground there), in the kept bands either */
+    s.cover_last = -1;
+    draw(&s);
+    CHECK(memcmp(screen, without, sizeof without) == 0);
+    s.cover_last = 0;
+    int below = 0;
+    for (int y = 0; y < 4; y++)
+        for (int x = 0; x < 4; x++) below += horizon_smooth_texel(&s, bitmap(), 0, 0, x, y) == HOLE && y > 0;
+    CHECK_EQ_INT(below, 0);
+}
+
 /* a texel whose neighbours are all it: its own colour, though the palette holds a nearer one at 5 bits */
 static void test_uniform_kept(void)
 {
@@ -564,6 +611,7 @@ int main(void)
     test_nearest_with_holes();
     test_rows_blend();
     test_hole();
+    test_hole_cover();
     test_uniform_kept();
     test_wrap_same_row();
     test_sky_palettes();

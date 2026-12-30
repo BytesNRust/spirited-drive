@@ -27,6 +27,8 @@ static struct {
     const uint8_t *source;     /* the picture that was cut */
     FshEntry art;
     uint8_t *texels, *cover;
+    uint8_t *edge;             /* the sky's share of the land texels about the outline (gen_sky_edge_cover), NULL none */
+    unsigned edge_serial;      /* changes with each cut */
     uint32_t *plane;
     int marker, width, height, painted;
     int32_t yaw;               /* the view's this frame */
@@ -134,6 +136,10 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
     sky.hour_art = NULL;
     for (size_t i = 0; marker > 0 && i < n; i++)
         if (land[i] == 0) sky.cd[((const uint8_t *)horz->payload)[i]]++;
+    free(sky.edge);
+    sky.edge = NULL, sky.edge_serial++;
+    /* the wider dither is the hills': City's skylines and TR7's thin shapes keep the one-texel outline */
+    if (marker > 0 && !city() && !((sky.track[0] | 32) == 't' && (sky.track[1] | 32) == 'r' && sky.track[2] == '7') && (sky.edge = malloc(n)) != NULL) gen_sky_edge_cover(land, horz->width, horz->height, sky.edge);
     free(land);
     free(lit);
     port_log_detail("generated sky: markers %d %d %d\n", marker, under_it[0], under_it[1]);
@@ -172,6 +178,12 @@ const FshEntry *gen_sky_race_art(const FshEntry *horz, const uint8_t palette[768
     if (sky.state < 0) return NULL;
     *marker = sky.marker;
     return &sky.art;
+}
+
+const uint8_t *gen_sky_race_edge(int *rows, unsigned *serial)
+{
+    *rows = sky.art.height, *serial = sky.edge_serial;
+    return sky.state > 0 ? sky.edge : NULL;
 }
 
 int gen_sky_race_sun(int32_t way[3])
