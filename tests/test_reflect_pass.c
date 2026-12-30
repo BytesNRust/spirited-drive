@@ -163,8 +163,28 @@ static void test_the_next_track_at_the_same_address_is_registered_again(void)
     CHECK_EQ_INT(reflect_pass_count(), 0);
 }
 
+static void test_a_lighter_copy_of_a_road_texture_reflects_as_the_one_it_is_made_from(void)
+{
+    static uint8_t painted[W * H], lighter[W * H];
+    setup();
+    reflect_pass_forget_art();
+    memset(&art, 0, sizeof art);
+    memset(painted, 1, sizeof painted), memset(lighter, 2, sizeof lighter);
+    put_scenery(0, 0);
+    TrackTexture t = art.scenery[0];
+    memset(&art, 0, sizeof art);
+    t.bitmap.payload = painted, art.slots[6][0] = t;
+    t.bitmap.payload = lighter, art.shade[0][0] = t;
+    art.shade_of[0] = 6, art.shade_count = 1;
+    CHECK_EQ_INT(reflect_pass_register_art(&art, mask_of_wide), 2);
+    reflect_pass_frame(1, 0, 0, 1, 0, 1, palette);
+    CHECK(reflect_pass_copy(&art.shade[0][0].bitmap) != NULL);
+    reflect_pass_forget_art();
+}
+
 int main(void)
 {
+    test_a_lighter_copy_of_a_road_texture_reflects_as_the_one_it_is_made_from();
     test_a_texture_is_registered_once_and_found_by_its_pixels();
     test_a_blank_mask_is_not_registered();
     test_the_copy_keeps_the_masked_texels_and_hides_the_rest();

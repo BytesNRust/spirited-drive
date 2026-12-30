@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { ENTRIES_MAX = 96, TRANSPARENT_INDEX = 0xff, ROWS_MAX = 16 };
+enum { ENTRIES_MAX = 192, TRANSPARENT_INDEX = 0xff, ROWS_MAX = 16 };
 
 typedef struct {
     const uint8_t *key;   /* the bitmap's payload: the texture is found by it, whichever FshEntry struct is drawn */
@@ -53,6 +53,12 @@ int reflect_pass_register_art(const TrackArt *art, const uint8_t *(*mask_for)(co
         const TrackTexture *t = &art->scenery[i];
         const uint8_t *mask = t->present ? mask_for(t) : NULL;
         if (mask != NULL) reflect_pass_add(&t->bitmap, mask, t->bitmap.width, t->bitmap.height);
+    }
+    for (int i = 0; i < art->shade_count; i++) {   /* port (track_shade.h): a lighter copy of a road texture, with the painted one's mask; last, so a full table drops copies, not signs */
+        const TrackTexture *base = &art->slots[art->shade_of[i]][0];
+        const uint8_t *mask = base->present ? mask_for(base) : NULL;
+        for (int v = 0; mask != NULL && v < TRACK_TEXTURE_VARIANTS; v++)
+            if (art->shade[i][v].present) reflect_pass_add(&art->shade[i][v].bitmap, mask, base->bitmap.width, base->bitmap.height);
     }
     return reflect_pass_count();
 }
