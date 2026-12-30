@@ -704,6 +704,12 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_MASKS)) masks_panel(a, mask_texture(ren, a));
         perf_end(PERF_MASKS, perf);
         const ImTextureID photo = photo_texture(ren, a);
+        if (a->race_front) {
+            a->race_front = 0;
+            panel_set_open(PANEL_RACE, true);
+            ImGui::SetNextWindowFocus();
+            app_race_drive(a);
+        }
         if (panel_open(PANEL_RACE)) race_panel(a, photo, sheet_texture(ren, a));
         photo_view_panel(a, photo);
         dash_own_window(a);

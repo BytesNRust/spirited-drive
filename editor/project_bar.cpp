@@ -197,7 +197,7 @@ void project_bar_draw(App *a)
             if (can_drive(a)) {
                 if (ImGui::SmallButton("Drive") || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_R, ImGuiInputFlags_RouteGlobal)) app_drive_open(a);
                 ui_probe("drive");
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Drive this project in the game: pick the track and the car (Cmd+R)");
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip(a->kind == APP_KIND_CAR && app_car_is_original(a) ? "Drive this car in the game, on the Drive panel's track (Cmd+R)" : "Drive this project in the game: pick the track and the car (Cmd+R)");
             }
             int red = 0;
             const int total = problem_total(a, &red);

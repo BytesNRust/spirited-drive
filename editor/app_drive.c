@@ -1,6 +1,7 @@
 /* Test drive of the open track (app.h): the checks the Drive window's button makes, then the build and the game's run (car_race_start_drive). Its own file:
  * app.c is the session's. */
 #include "app.h"
+#include "app_car.h"
 #include "studio_log.h"
 
 #include "format2.h"
@@ -175,6 +176,10 @@ static void fix_subject(App *a)
 int app_drive_open(App *a)
 {
     if (a->kind != APP_KIND_TRACK && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT && !(a->kind == APP_KIND_CAR && app_car_is_kit(a))) return snprintf(a->status, sizeof a->status, "drive: open a track or a car of the workspace first"), 0;
+    if (a->kind == APP_KIND_CAR && app_car_is_original(a)) {   /* one of the game's own cars has no zip of its own: its Drive is the docked panel's, with the tweak */
+        a->race_front = 1;   /* the window brings it forward and starts the run */
+        return 1;
+    }
     drive_choice_default(&a->drive);
     drive_choice_load(project_dir(a), &a->drive);   /* nothing kept: the default stays */
     a->drive_dialog = 1;
