@@ -10,36 +10,41 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* the first file of data folder-relative name `relative` that exists, a mod's own copy first (data_path.h) */
-static int find_relative(const char *relative, char *out, size_t out_size)
+/* the first folder's file that exists, a mod's own copy first (data_path.h); in each folder `preferred` (NULL: none) goes before `relative` */
+static int find_relative(const char *preferred, const char *relative, char *out, size_t out_size)
 {
-    char found[DATA_PATH_CANDIDATES][DATA_PATH_MAX];
+    char found[DATA_PATH_CANDIDATES][DATA_PATH_MAX], first[DATA_PATH_CANDIDATES][DATA_PATH_MAX];
     (void)data_path_candidates(relative, found);
-    for (int i = 0; i < DATA_PATH_CANDIDATES; i++) {   /* a mod's own copy first (data_path.h) */
-        if (found[i][0] == '\0' || !data_path_exists(found[i])) continue;   /* a folder without it is passed over, no "cannot read" line (i191) */
+    if (preferred != NULL) (void)data_path_candidates(preferred, first);
+    for (int i = 0; i < DATA_PATH_CANDIDATES * 2; i++) {
+        const char *const path = i % 2 != 0 ? found[i / 2] : preferred != NULL ? first[i / 2] : "";
+        if (path[0] == '\0' || !data_path_exists(path)) continue;   /* a folder without it is passed over, no "cannot read" line (i191) */
         size_t size = 0;
-        uint8_t *file = platform_read_file(found[i], &size);
+        uint8_t *file = platform_read_file(path, &size);
         if (file == NULL) continue;
         platform_free_file(file);
-        snprintf(out, out_size, "%s", found[i]);
+        snprintf(out, out_size, "%s", path);
         return 1;
     }
     return 0;
 }
 
-int track_light_track_find(const char *track, char *out, size_t out_size)
+int track_light_track_find_engine(const char *track, int engine, char *out, size_t out_size)
 {
     if (track == NULL || out == NULL || out_size == 0) return 0;
     if (track[0] == '\0' || strchr(track, '/') != NULL || strchr(track, '\\') != NULL || strstr(track, "..") != NULL) return 0;   /* a track's id is a stem, never a path out of track_light/ */
-    char relative[128];
+    char relative[128], own[136];
     snprintf(relative, sizeof relative, "track_light/%s.txt", track);
-    return find_relative(relative, out, out_size);
+    snprintf(own, sizeof own, "track_light/%s.engine2.txt", track);
+    return find_relative(engine == 2 ? own : NULL, relative, out, out_size);
 }
 
-int track_light_track_load(const char *track, char letter, uint32_t nodes, TrackLightFile *out, char *path, size_t path_size)
+int track_light_track_find(const char *track, char *out, size_t out_size) { return track_light_track_find_engine(track, 1, out, out_size); }
+
+int track_light_track_load_engine(const char *track, int engine, char letter, uint32_t nodes, TrackLightFile *out, char *path, size_t path_size)
 {
     char found[DATA_PATH_MAX];
-    if (!track_light_track_find(track, found, sizeof found)) return 0;
+    if (!track_light_track_find_engine(track, engine, found, sizeof found)) return 0;
     size_t size = 0;
     uint8_t *file = platform_read_file(found, &size);
     if (file == NULL) return 0;
@@ -54,6 +59,11 @@ int track_light_track_load(const char *track, char letter, uint32_t nodes, Track
     port_log("track light: %s\n", found);
     out->place_path[0] = '\0';
     return 1;
+}
+
+int track_light_track_load(const char *track, char letter, uint32_t nodes, TrackLightFile *out, char *path, size_t path_size)
+{
+    return track_light_track_load_engine(track, 1, letter, nodes, out, path, path_size);
 }
 
 int track_light_track_places(const char *track, uint32_t nodes, TrackNodeLight *out)
