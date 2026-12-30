@@ -753,6 +753,23 @@ static void test_the_art_is_cut_to_its_land(void)
     CHECK(gen_sky_cut(all, every, 256, cut, 255) == -1);
 }
 
+/* the picture's soft edge: the land's first rows that are still partly sky take the hill's colour; a clean edge, and land too thin to tell, stay */
+static void test_the_edge_is_cleaned_of_sky(void)
+{
+    /* 1 sky blue, 2 a mix of sky and hill, 3 the hill, 4 the hill's own lighter green */
+    static uint8_t palette[768];
+    static const uint8_t rgb[5][3] = { { 0, 0, 0 }, { 95, 175, 224 }, { 97, 157, 186 }, { 101, 123, 107 }, { 108, 130, 110 } };
+    memcpy(palette, rgb, sizeof rgb);
+    static const uint8_t land[6][4] = { { 0, 0, 0, 0 }, { 1, 1, 1, 1 }, { 1, 1, 1, 0 }, { 1, 1, 0, 0 }, { 1, 1, 0, 0 }, { 1, 1, 0, 0 } };
+    uint8_t art[6][4] = { { 1, 1, 1, 1 }, { 2, 4, 2, 2 }, { 3, 2, 3, 1 }, { 3, 3, 1, 1 }, { 3, 3, 1, 1 }, { 3, 3, 1, 1 } };
+    gen_sky_clean_edge(&art[0][0], &land[0][0], 4, 6, palette);
+    CHECK(art[1][0] == 3);                               /* the blue row */
+    CHECK(art[1][1] == 4 && art[2][1] == 3);             /* the hill's own lighter texel stays; a blue second row is cleaned */
+    CHECK(art[1][2] == 2);                               /* two texels of land: thin, left whole */
+    CHECK(art[1][3] == 2);                               /* one */
+    CHECK(art[0][0] == 1 && art[3][0] == 3);             /* the sky and the hill under are not touched */
+}
+
 /* a second marker under a ceiling: the mirror's, apart from the view's */
 static void test_a_second_marker_stays_below_the_ceiling(void)
 {
@@ -814,6 +831,7 @@ int main(void)
     test_clouds_tile();
     test_the_sun_has_a_soft_edge();
     test_the_sky_shows_through_the_marker();
+    test_the_edge_is_cleaned_of_sky();
     test_the_frame_is_painted_by_the_horizon();
     test_the_clouds_turn_with_the_view();
     test_the_sky_turns_as_the_lens_sees();

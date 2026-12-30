@@ -111,7 +111,17 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
     const size_t n = (size_t)horz->width * horz->height;
     uint8_t *const texels = malloc(n);
     uint8_t *const lit = texels != NULL ? malloc(n) : NULL;
-    if (lit != NULL) lit_texels(horz, palette, lit, n);
+    uint8_t *const clean = lit != NULL ? malloc(n) : NULL;
+    if (clean != NULL) {   /* the edge is cleaned on the noon picture, before the night darkens it */
+        memcpy(clean, horz->payload, n);
+        gen_sky_clean_edge(clean, land, horz->width, horz->height, palette);
+        FshEntry noon = *horz;
+        noon.payload = clean;
+        lit_texels(&noon, palette, lit, n);
+        free(clean);
+    } else if (lit != NULL) {
+        lit_texels(horz, palette, lit, n);
+    }
     const int marker = lit != NULL ? gen_sky_cut(lit, land, n, texels, 255) : -1;
     uint8_t *behind[GEN_SKY_MIRRORS] = { NULL };
     int under_it[GEN_SKY_MIRRORS], next = marker - 1;   /* under 0xff: the 2D layer's copy of the mirror takes that one as nothing drawn */
