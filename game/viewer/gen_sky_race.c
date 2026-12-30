@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "game/gfx/sky_behind.h"
 #include "game/race/terrain_light.h"
 #include "game/race/track_mask.h"
 #include "game/race/light_synth.h"
@@ -15,7 +16,6 @@
 #include "sys/port_settings.h"
 #include "viewer/drive_light.h"
 #include "viewer/gen_sky.h"
-#include "game/race/lamp_flare.h"
 #include "viewer/sky_art_draw.h"
 #include "viewer/sun_flare.h"
 
@@ -59,7 +59,7 @@ static int city(void) { return (sky.track[0] | 32) == 'c' && (sky.track[1] | 32)
 
 void gen_sky_race_start(const char *track, int time, int mirrored)
 {
-    lamp_halo_over_sky(NULL);
+    sky_behind_set(NULL);
     sky.mirrored = mirrored;
     snprintf(sky.track, sizeof sky.track, "%s", track != NULL ? track : "");
     sky.hour = time == LIGHT_TIME_DAWN ? GEN_SKY_DAWN : time == LIGHT_TIME_DUSK ? GEN_SKY_DUSK : time == LIGHT_TIME_NIGHT ? GEN_SKY_NIGHT : GEN_SKY_DAY;
@@ -203,14 +203,19 @@ static void paint(const GenSkyShot *shot, uint32_t *plane, int first, int last)
     platform_parallel_for((last - first + BAND_ROWS - 1) / BAND_ROWS, paint_band, &job, platform_cpu_count());
 }
 
-/* a halo over the sky's pixels goes onto the sky */
-static void halo_over(const uint8_t *palette)
+/* what reads the pixel below (smoke, dust, halos, shadows) acts on the sky over its pixels (sky_behind.h) */
+static void sky_under_frame(const uint8_t *palette)
 {
-    int black = 0;   /* the darkest colour: what a halo's table makes of it is the halo's own light */
-    for (int d = 1; d < 256; d++)
-        if (d != sky.marker && palette[3 * d] + palette[3 * d + 1] + palette[3 * d + 2] < palette[3 * black] + palette[3 * black + 1] + palette[3 * black + 2]) black = d;
-    const LampHaloSky under = { sky.plane, sky.width, palette, (uint8_t)sky.marker, (uint8_t)black };
-    lamp_halo_over_sky(&under);
+    int black = 0, white = 0, darkest = 3 * 256, lightest = -1;   /* what a table makes of these two is what it makes of the sky */
+    for (int d = 0; d < 256; d++) {
+        if (d == sky.marker || d == sky.mirror_marker) continue;
+        const int sum = palette[3 * d] + palette[3 * d + 1] + palette[3 * d + 2];
+        if (sum < darkest) darkest = sum, black = d;
+        if (sum > lightest) lightest = sum, white = d;
+    }
+    const SkyBehind under = { .sky = sky.plane, .width = sky.width, .palette = palette, .marker = sky.marker, .mirror_marker = sky.mirror_marker,
+                              .black = (uint8_t)black, .white = (uint8_t)white };
+    sky_behind_set(&under);
 }
 
 /* the covered sky's grey: the weather's colour as the frame shows it (`sky.shown`) */
@@ -262,7 +267,7 @@ int gen_sky_race_overcast(const uint8_t fog[3], const uint8_t rain[256], uint32_
     sky.covered = 1;
     paint(&sky.shot, sky.plane, 0, sky.height);
     bolt_over(&sky.shot, sky.plane, 0, sky.height);
-    halo_over(sky.palette);
+    sky_under_frame(sky.palette);
     return sky.marker;
 }
 
@@ -344,7 +349,7 @@ void gen_sky_race_paint(int width, int height, int line, float focal, int32_t ya
     sky.shot = (GenSkyShot){ sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover, NULL, 0, 0, NULL, focal, city(), NULL };
     paint(&sky.shot, sky.plane, 0, height);
     sky.painted = 1;
-    halo_over(sky.palette);
+    sky_under_frame(sky.palette);
 }
 
 void gen_sky_race_flare(uint8_t *pixels, int pitch, const int32_t box[4])

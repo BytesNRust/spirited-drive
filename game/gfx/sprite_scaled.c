@@ -2,11 +2,24 @@
 #include "game/gfx/sprite_scaled.h"
 
 #include "game/gfx/raster_record.h"
+#include "game/gfx/sky_behind.h"
 #include "game/gfx/x86_int.h"
 
 #include <stddef.h>
 
 enum { SHAPE_8_BIT = 0x7b, SHAPE_PIXELS = 0x10, MAX_ROW = 4096, TRANSPARENT = 0xff };
+
+/* port (generated sky): a row's blend where the frame has a sky behind it. The sky's pixels keep their marker and the sky's own word takes the table's effect
+ * (a puff's empty texels add nothing, so no box); the mirror's marker is kept for its sky, painted later. `words` NULL: not the frame's buffer. */
+static void blend_over_sky(uint8_t *row, const uint8_t *texels, const int32_t *offsets, int32_t w, const uint8_t *const *blend,
+                           const SkyBehind *sky, uint32_t *words)
+{
+    for (int32_t k = 0; k < w; k++) {
+        const uint8_t *table = blend[texels[offsets[k]]];
+        if (row[k] == sky->marker && words != NULL) sky_behind_mix(words + k, table[sky->black], table[sky->white]);
+        else if (row[k] != sky->mirror_marker) row[k] = table[row[k]];
+    }
+}
 
 static int32_t half(int32_t v)
 {
@@ -65,9 +78,13 @@ static int draw_scaled(const QuadTarget *t, const uint8_t *const *blend, const u
     int32_t offsets[MAX_ROW];
     for (int32_t k = 0; k < w; k++) offsets[k] = x_sar(x_add(u, x_mul(du, k)), 16);
     uint8_t *row = t->pixels + (ptrdiff_t)y * t->pitch + x;
+    const SkyBehind *const sky = blend != NULL ? sky_behind() : NULL;
+    uint32_t *const words = sky != NULL && t->pitch == sky->width ? sky->sky + (ptrdiff_t)y * sky->width + x : NULL;
     for (int32_t r = 0; r < h; r++, row += t->pitch, v = x_add(v, dv)) {
         const uint8_t *texels = shape + SHAPE_PIXELS + x_mul(x_sar(v, 16), width);
-        if (blend != NULL)
+        if (sky != NULL)
+            blend_over_sky(row, texels, offsets, w, blend, sky, words != NULL ? words + (ptrdiff_t)r * sky->width : NULL);
+        else if (blend != NULL)
             for (int32_t k = 0; k < w; k++) row[k] = blend[texels[offsets[k]]][row[k]];
         else
             for (int32_t k = 0; k < w; k++)

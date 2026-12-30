@@ -1,6 +1,7 @@
 /* The tail light halo (lamp_flare.h): the blob scan, the radius, the dithered level, the draw  */
 #include "tests/test.h"
 
+#include "game/gfx/sky_behind.h"
 #include "game/race/lamp_flare.h"
 
 #include <stdlib.h>
@@ -205,10 +206,10 @@ static void test_over_sky(void)
     const uint8_t *const map[LAMP_FLARE_LEVELS] = { maps[0], maps[1], maps[2] };
     memset(px, MARKER, sizeof px);
     for (int i = 0; i < W * H; i++) sky[i] = 0x00c0c010u;
-    const LampHaloSky under = { sky, W, palette, MARKER, BLACK };
-    lamp_halo_over_sky(&under);
+    const SkyBehind under = { .sky = sky, .width = W, .palette = palette, .marker = MARKER, .mirror_marker = -1, .black = BLACK, .white = GLOW };
+    sky_behind_set(&under);
     lamp_halo_draw(px, W, 0, 0, W - 1, H - 1, 20, 12, 8, map);
-    lamp_halo_over_sky(NULL);
+    sky_behind_set(NULL);
     CHECK_EQ_INT(px[12 * W + 20], MARKER);
     CHECK_EQ_INT((int)sky[12 * W + 20], 0x00ffff24);   /* each channel added to and held at 255 */
     CHECK_EQ_INT((int)sky[0], 0x00c0c010);
