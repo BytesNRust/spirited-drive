@@ -2,11 +2,18 @@
 #include "game/race/headlight_pool.h"
 #include "game/race/light_field_sky.h"
 #include "game/sys/port_log.h"
+#include <math.h>
 
 static int engine = 1;
 static const LightFieldList *lamps;
+static const float (*lamp_ground)[2];
 
-void light_field_set_lamps(const LightFieldList *list) { lamps = list; }
+void light_field_set_lamps(const LightFieldList *list, const float (*ground)[2])
+{
+    lamps = list;
+    lamp_ground = ground;
+}
+
 const LightFieldList *light_field_lamps(void) { return lamps; }
 
 void light_field_select(int which)
@@ -23,10 +30,13 @@ static int own_light(const TrackNodeLight *light) { return engine == 2 && light 
 /* the light the tunnel tables are made for, of full light */
 static double table_unit(const TrackNodeLight *light) { return light->look_light > 100.0 ? light->look_light / 100.0 : 1.0; }
 
-/* The one sum of a point's light in engine 2, 0..1 a channel of what is seen: the sky's layer. (The fixed lamps of phase 2 are added here, at the point's ground place.) */
+/* The one sum of a point's light in engine 2, 0..1 a channel of what is seen: the sky's layer, then the fixed lamps at the point's ground place. */
 static void point_light(const TrackNodeLight *light, uint32_t node, int point, float rgb[3])
 {
     rgb[0] = rgb[1] = rgb[2] = light_field_sky(light, node, point);
+    if (lamps == NULL || lamp_ground == NULL || lamps->nodes == 0 || point < 0 || point >= TRACK_NODE_LIGHT_POINTS) return;
+    const float *const at = lamp_ground[(size_t)(node % lamps->nodes) * TRACK_NODE_LIGHT_POINTS + (size_t)point];
+    light_field_list_add(lamps, node, at[0], at[1], light_field_sky_share(light, node), rgb);
 }
 
 /* `old` (the old light's byte) on the open road; in a tunnel the sum, as the byte its tables show so */
@@ -35,7 +45,7 @@ static uint8_t point_byte(const TrackNodeLight *light, uint32_t node, int point,
     if (!own_light(light) || !track_node_light_tunnel(light, node)) return old;
     float rgb[3];
     point_light(light, node, point, rgb);
-    const double byte = (double)rgb[0] * TRACK_NODE_LIGHT_FULL / (table_unit(light) * (double)track_node_light_wall_gain(light));
+    const double byte = (double)fmaxf(rgb[0], fmaxf(rgb[1], rgb[2])) *   /* white in this phase: a lamp's warmth is its tables' */ TRACK_NODE_LIGHT_FULL / (table_unit(light) * (double)track_node_light_wall_gain(light));
     return (uint8_t)(byte >= 255.0 ? 255 : byte + 0.5);
 }
 

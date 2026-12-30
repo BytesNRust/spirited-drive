@@ -22,11 +22,14 @@ enum { TUNNEL_LAMPS_MAX = 1024, TUNNEL_LAMP_REACH_NODES = 3 };
 
 static TunnelLamp found[TUNNEL_LAMPS_MAX];
 static LightFieldList fixed_lights;   /* port (the new light): the race's, while engine 2 draws it */
+static float (*lamp_ground)[2];        /* where each row point stands, for them */
 
 void drive_light_field_free(void)
 {
-    light_field_set_lamps(NULL);
+    light_field_set_lamps(NULL, NULL);
     light_field_list_free(&fixed_lights);
+    free(lamp_ground);
+    lamp_ground = NULL;
 }
 
 void drive_light_field_make(const Tri *tri, const char *track, const TrackNodeLight *made, const TrackLightTweaks *file)
@@ -37,7 +40,20 @@ void drive_light_field_make(const Tri *tri, const char *track, const TrackNodeLi
                                         .tunnel = found, .tunnel_count = port_tunnel_lamps() ? tunnel_lamps_find(tri, track, found, TUNNEL_LAMPS_MAX) : 0, .file = file,
                                         .tunnel_strength = light_letter == 'N' ? TUNNEL_LAMP_STRENGTH : TUNNEL_LAMP_DAY_STRENGTH };
     if (!light_field_list_make(&sources, &fixed_lights)) return;
-    light_field_set_lamps(&fixed_lights);
+    lamp_ground = calloc((size_t)tri->node_count * TRACK_NODE_LIGHT_POINTS, sizeof *lamp_ground);
+    if (lamp_ground == NULL) return;
+    for (uint32_t node = 0; node < tri->node_count; node++) {
+        TrackSegment segment;
+        if (track_decode_segment(tri, node / TRI_NODES_PER_SEGMENT, &segment) != TRI_OK) continue;
+        for (int p = 0; p < TRACK_ROW_POINTS && p < TRACK_NODE_LIGHT_POINTS; p++) {
+            const TrackPoint at = segment.rows[node % TRI_NODES_PER_SEGMENT][p];
+            float *const to = lamp_ground[(size_t)node * TRACK_NODE_LIGHT_POINTS + (size_t)p];
+            to[0] = (float)(at.x / 65536.0), to[1] = (float)(at.z / 65536.0);
+        }
+    }
+    for (int i = 0; i < fixed_lights.count; i++)   /* a `lamp` line at a tunnel's node is the tunnel's */
+        if (track_node_light_tunnel(made, fixed_lights.point[i].node)) fixed_lights.point[i].tunnel = 1;
+    light_field_set_lamps(&fixed_lights, (const float(*)[2])lamp_ground);
     port_log("light field: %d fixed lights\n", fixed_lights.count);
 }
 
