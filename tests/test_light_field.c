@@ -177,6 +177,12 @@ static void test_engine_2_says_the_hue_of_a_tunnels_light(void)
     CHECK(light_field_hue(&light, 3, 100.0, 100.0, hue));   /* under the blue lamp */
     CHECK(hue[2] == 1.0f && hue[0] < 0.6f);
     CHECK(!light_field_hue(&light, 0, 0.0, 0.0, hue));   /* the open road: the old light's */
+    const uint32_t nodes[4] = { 3, 3, 0, 0 };
+    const double xz[4][2] = { { -500, -500 }, { -500, -500 }, { -500, -500 }, { -500, -500 } };
+    CHECK(light_field_polygon_hue(&light, nodes, xz, hue));   /* the corners in the tunnel say it, the open ones do not */
+    CHECK(hue[0] == 1.0f && fabsf(hue[1] - 0.5f) < 0.01f);
+    const uint32_t open[4] = { 0, 0, 0, 0 };
+    CHECK(!light_field_polygon_hue(&light, open, xz, hue));
     light_field_select(1);
     CHECK(!light_field_hue(&light, 3, 0.0, 0.0, hue));
     light_field_set_lamps(NULL, NULL);
