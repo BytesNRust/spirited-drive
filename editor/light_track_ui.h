@@ -25,6 +25,9 @@ void lamp_rows(App *a);
 void brightness_rows(App *a);
 void tone_rows(App *a);
 
+// light_shade_panel.cpp
+void shade_rows(App *a);
+
 // light_rows_panel.cpp
 void rows_rows(App *a);
 

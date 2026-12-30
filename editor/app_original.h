@@ -81,6 +81,8 @@ void app_track_masks_making_poll(App *a);
  * its one PNG and none of the game file (the test counts it).*/
 int app_track_masks_reads(void);
 int app_track_masks_fam_opens(void);
+/* the track's textures, the set the masks panel keeps (opened again for another track or art); NULL when the game's files are not there. Never closed by the caller. */
+const TrackTexSet *app_track_textures(const App *a, const char *stem);
 int app_track_masks_refresh(App *a);
 /* The Masks window's buttons. reveal: asks the window to show the PSD folder (art-source/masks) in the Finder; 1, or 0 with the reason in tmask_note
  * when the folder is not there. update: makes the PNGs of the PSDs newer than them (the ones the poll would make), and carries the painted ones into theirs; 1, or 0 with the reason in tmask_note.

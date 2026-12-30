@@ -570,6 +570,7 @@ void light_track_rows(App *a)
         { "Brightness", "brightness", light_track_count(&f, time_of(a), LT_BRIGHTNESS), brightness_rows },
         { "Tone", "tone", light_track_count(&f, time_of(a), LT_TONE), tone_rows },
         { "Rows", "rows", light_track_count(&f, time_of(a), LT_ROWS), rows_rows },
+        { "Shade", "shade", light_track_count(&f, LT_TIME_FACTS, LT_GAIN) + light_track_count(&f, LT_TIME_FACTS, LT_PAINTED), shade_rows },
     };
     bool rows_open = false;
     push_tab_style();
@@ -577,6 +578,7 @@ void light_track_rows(App *a)
     ImGui::PopStyleVar(2);
     if (bar) {
         for (const auto &s : sections) {
+            if (s.rows == shade_rows && a->light.session.engine != 2) continue;   // the second light engine's own
             char label[64], probe[32];
             if (s.count <= 0) snprintf(label, sizeof label, "%s###%s", s.name, s.id);
             else snprintf(label, sizeof label, "%s (%d)###%s", s.name, s.count, s.id);

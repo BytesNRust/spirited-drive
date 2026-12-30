@@ -95,6 +95,8 @@ static TrackTexSet *textures(const App *a, const char *stem, int fresh)
     return tex_set;
 }
 
+const TrackTexSet *app_track_textures(const App *a, const char *stem) { return textures(a, stem, 0); }
+
 int app_track_masks_reads(void)
 {
     return tex_opens + file_reads;
