@@ -297,7 +297,12 @@ static int run_reversed;   /* the track about to be made runs the other way roun
 
 void drive_light_set_direction(int reversed) { run_reversed = reversed != 0; }
 
-void drive_light_shade_art(TrackArt *art, const Tri *tri) { drive_shade_apply(art, tri, synth_on ? &light : NULL); }
+void drive_light_shade_art(TrackArt *art, const Tri *tri)
+{
+    uint8_t keep[256] = { 0 };
+    drive_light_lamp_entries(keep);
+    drive_shade_apply(art, tri, synth_on ? &light : NULL, keep);
+}
 
 void drive_light_set_reversed(int reversed)
 {

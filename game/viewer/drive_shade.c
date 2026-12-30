@@ -22,14 +22,14 @@ static uint8_t *segment_textures(void *ctx, uint32_t segment)
     return tri_segment_textures(ctx, segment);
 }
 
-void drive_shade_apply(TrackArt *art, const Tri *tri, const TrackNodeLight *made)
+void drive_shade_apply(TrackArt *art, const Tri *tri, const TrackNodeLight *made, const uint8_t keep[256])
 {
     shade_art = NULL;
     if (made == NULL || made->data == NULL) return;
     uint8_t *const tunnel = malloc(tri->node_count);
     if (tunnel == NULL) return;
     for (uint32_t n = 0; n < tri->node_count; n++) tunnel[n] = track_node_light_tunnel(made, n) != 0;
-    (void)track_shade_apply(art, &kept, tunnel, tri->node_count, segment_textures, (void *)tri);
+    (void)track_shade_apply(art, &kept, tunnel, tri->node_count, keep, segment_textures, (void *)tri);
     free(tunnel);
     shade_art = art, shade_tri = tri;
 }

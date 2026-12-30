@@ -12,6 +12,7 @@ static uint8_t *segment_of(void *ctx, uint32_t s) { (void)ctx; return segments[s
 
 static TrackArt art;
 static uint8_t pixels[4] = { 1, 3, 5, 0xFF };
+static uint8_t others[4] = { 2, 6, 4, 0 };   /* another texture of the track: the colours it shows are the track's too */
 
 /* palette: 1 a dark brown, 2 it four times lighter, 3 a mid grey, 4 white, 5 a bright orange, 6 the grey of equal parts */
 static void set_up(void)
@@ -26,6 +27,9 @@ static void set_up(void)
         t->present = 1, t->transparent = 1;
         t->bitmap.width = 2, t->bitmap.height = 2, t->bitmap.payload = pixels;
     }
+    others[0] = 2;
+    art.slots[9][0] = art.slots[6][0];
+    art.slots[9][0].bitmap.payload = others;
     for (int s = 0; s < SEGMENTS; s++) memset(segments[s], 6, sizeof segments[s]), segments[s][1] = 7;
 }
 
@@ -38,7 +42,7 @@ int main(void)
     lines.painted_count = 1, lines.painted[0].from = 8, lines.painted[0].to = 11;   /* segment 2 */
 
     set_up();
-    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, segment_of, NULL), 1);
+    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, segment_of, NULL), 1);
     CHECK_EQ_INT(segments[0][0], 6);   /* open road */
     CHECK_EQ_INT(segments[1][0], TRACK_TEXTURE_SLOTS);
     CHECK_EQ_INT(segments[1][9], TRACK_TEXTURE_SLOTS);
@@ -63,12 +67,25 @@ int main(void)
     CHECK(track_shade_node_gain(&art, 1, segment_of, NULL) == 1.0f);
     CHECK(track_shade_node_gain(&art, 9, segment_of, NULL) == 1.0f);
 
-    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, segment_of, NULL), 0);   /* once an art */
+    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, segment_of, NULL), 0);   /* once an art */
     CHECK_EQ_INT(segments[1][0], TRACK_TEXTURE_SLOTS);
+
+    set_up();   /* an entry no texture of the track shows is another thing's (a car, the dash): never chosen */
+    others[0] = 4;
+    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, segment_of, NULL), 1);
+    copy = track_art_texture(&art, TRACK_TEXTURE_SLOTS * TRACK_TEXTURE_VARIANTS);
+    CHECK(copy != NULL && copy->bitmap.payload[0] != 2);
+
+    set_up();   /* the entries kept (the night lamps'): their texels stay, and nothing else becomes one */
+    uint8_t keep[256] = { 0 };
+    keep[2] = 1, keep[5] = 1;
+    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, keep, segment_of, NULL), 1);
+    copy = track_art_texture(&art, TRACK_TEXTURE_SLOTS * TRACK_TEXTURE_VARIANTS);
+    CHECK(copy != NULL && copy->bitmap.payload[0] != 2 && copy->bitmap.payload[2] == 5);
 
     set_up();
     const TrackLightArt none = { 0 };
-    CHECK_EQ_INT(track_shade_apply(&art, &none, tunnel, NODES, segment_of, NULL), 0);
+    CHECK_EQ_INT(track_shade_apply(&art, &none, tunnel, NODES, NULL, segment_of, NULL), 0);
     CHECK_EQ_INT(segments[1][0], 6);
     track_shade_free(&art);
     return TEST_REPORT();

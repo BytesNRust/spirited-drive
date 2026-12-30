@@ -20,12 +20,13 @@ const TrackTexture *track_art_texture(const TrackArt *art, int flat)
 static double luminance(const double c[3]) { return 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2]; }
 
 /* the palette entry nearest to `want`, hue before brightness */
-static uint8_t nearest(const uint8_t palette[768], const double want[3])
+static uint8_t nearest(const uint8_t palette[768], const uint8_t usable[256], const double want[3])
 {
     const double wl = luminance(want);
     double best = 1e30;
     uint8_t found = 0;
     for (int e = 0; e < CLEAR; e++) {
+        if (!usable[e]) continue;
         const double c[3] = { palette[3 * e], palette[3 * e + 1], palette[3 * e + 2] };
         const double l = luminance(c), red = (c[0] - l) - (want[0] - wl), blue = (c[2] - l) - (want[2] - wl);
         const double d = (l - wl) * (l - wl) + CHROMA_WEIGHT * (red * red + blue * blue);
@@ -34,8 +35,20 @@ static uint8_t nearest(const uint8_t palette[768], const double want[3])
     return found;
 }
 
+/* the entries the copies may become: those the track's own textures show, the kept ones aside */
+static void usable_entries(const TrackArt *art, const uint8_t *keep, uint8_t usable[256])
+{
+    memset(usable, 0, 256);
+    for (int s = 0; s < TRACK_TEXTURE_SLOTS; s++) {
+        const TrackTexture *t = &art->slots[s][0];
+        for (size_t i = 0; t->present && i < (size_t)t->bitmap.width * t->bitmap.height; i++) usable[t->bitmap.payload[i]] = 1;
+    }
+    for (int e = 0; keep != NULL && e < 256; e++)
+        if (keep[e]) usable[e] = 0;
+}
+
 /* what each palette index becomes `gain` times lighter: its channels keep their proportion (the largest stops at 255); a near grey stays grey, so its hue is not made up */
-static void lighter(const uint8_t palette[768], double gain, uint8_t lut[256])
+static void lighter(const uint8_t palette[768], const uint8_t usable[256], const uint8_t *keep, double gain, uint8_t lut[256])
 {
     for (int e = 0; e < CLEAR; e++) {
         const double c[3] = { palette[3 * e], palette[3 * e + 1], palette[3 * e + 2] };
@@ -45,16 +58,17 @@ static void lighter(const uint8_t palette[768], double gain, uint8_t lut[256])
         double top = want[0];
         for (int k = 1; k < 3; k++) top = want[k] > top ? want[k] : top;
         for (int k = 0; top > 255 && k < 3; k++) want[k] *= 255 / top;
-        lut[e] = nearest(palette, want);
+        lut[e] = keep != NULL && keep[e] ? (uint8_t)e : nearest(palette, usable, want);
     }
     lut[CLEAR] = CLEAR;
 }
 
 /* the copy of `slot`, `gain` times lighter, in shade[at]: variants that shared a bitmap share the copy. 0 without memory. */
-static int copy_slot(TrackArt *art, int slot, float gain, int at)
+static int copy_slot(TrackArt *art, const uint8_t *keep, int slot, float gain, int at)
 {
-    uint8_t lut[256];
-    lighter(art->palette, gain, lut);
+    uint8_t usable[256], lut[256];
+    usable_entries(art, keep, usable);
+    lighter(art->palette, usable, keep, gain, lut);
     for (int v = 0; v < TRACK_TEXTURE_VARIANTS; v++) {
         const TrackTexture *own = &art->slots[slot][v];
         TrackTexture t = *own;
@@ -79,7 +93,7 @@ static int painted(const TrackLightArt *lines, uint32_t node)
     return 0;
 }
 
-int track_shade_apply(TrackArt *art, const TrackLightArt *lines, const uint8_t *tunnel, uint32_t nodes, TrackShadeSegment segment, void *ctx)
+int track_shade_apply(TrackArt *art, const TrackLightArt *lines, const uint8_t *tunnel, uint32_t nodes, const uint8_t *keep, TrackShadeSegment segment, void *ctx)
 {
     if (art == NULL || lines == NULL || tunnel == NULL || !art->has_palette || art->shade_count > 0) return 0;
     int copy_of[TRACK_TEXTURE_SLOTS] = { 0 };   /* 1 + the copy's index */
@@ -90,7 +104,7 @@ int track_shade_apply(TrackArt *art, const TrackLightArt *lines, const uint8_t *
         for (int i = 0; texture != NULL && i < SEGMENT_TEXTURES; i++) {
             const int slot = texture[i];
             if (slot >= TRACK_TEXTURE_SLOTS || lines->texture_gain[slot] <= 1.0f) continue;
-            if (copy_of[slot] == 0 && art->shade_count < TRACK_SHADE_SLOTS && copy_slot(art, slot, lines->texture_gain[slot], art->shade_count)) copy_of[slot] = ++art->shade_count;
+            if (copy_of[slot] == 0 && art->shade_count < TRACK_SHADE_SLOTS && copy_slot(art, keep, slot, lines->texture_gain[slot], art->shade_count)) copy_of[slot] = ++art->shade_count;
             if (copy_of[slot] != 0) texture[i] = (uint8_t)(TRACK_TEXTURE_SLOTS + copy_of[slot] - 1);
         }
     }
