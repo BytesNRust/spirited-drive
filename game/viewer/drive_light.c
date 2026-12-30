@@ -301,7 +301,8 @@ void drive_light_shade_art(TrackArt *art, const Tri *tri)
 {
     uint8_t keep[256] = { 0 };
     drive_light_lamp_entries(keep);
-    drive_shade_apply(art, tri, synth_on ? &light : NULL, keep);
+    drive_shade_apply(art, tri, synth_on ? &light : NULL, keep, made_track);
+    ported_view_light_changed();   /* the lamps' tables take the copies' bitmaps */
 }
 
 void drive_light_set_reversed(int reversed)
@@ -652,7 +653,7 @@ static void engine2_walls(const Tri *tri, TrackNodeLight *made)
     free(points), free(tunnel);
 }
 
-static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
+static int make_light_from(const Tri *tri, const char *track, TrackNodeLight *out)
 {
     const char *off = getenv("TNFS_TRACK_LIGHT_FILE");
     TrackNodeLight made = { 0 };
@@ -716,6 +717,15 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
     if (port_settings_profile() == PROFILE_RESTOMOD && getenv("TNFS_CAR_ROW") != NULL && atoi(getenv("TNFS_CAR_ROW")) != 0) made.car_row = 1;   /* port (cars read the row): our drive on a light with no file, Restomod '26 only */
     *out = made;
     return 1;
+}
+
+/* the light is made from the track's own textures (the mouths' darkening, the lamps' places), not the lighter copies a tunnel draws (drive_shade.h) */
+static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
+{
+    drive_shade_suspend(1);
+    const int ok = make_light_from(tri, track, out);
+    drive_shade_suspend(0);
+    return ok;
 }
 
 /* port (lamp_pools): the CD's own light (a night's LGT) has no street lamps in it; the made pools go over it, where the lamps stand. The lamps are kept here and laid when the track's direction is

@@ -213,6 +213,23 @@ static void test_a_colour_the_night_moved_out_is_not_a_lamps(void)
     free(art);
 }
 
+/* track_shade.h: the tunnel draws a lighter copy of a texture from a slot of its own; a lamp painted on it is the same lamp */
+static void test_a_lighter_copy_of_a_lamps_texture_is_the_same_lamp(void)
+{
+    uint8_t texels[TEX * TEX], lighter[TEX * TEX];
+    TrackArt *art = make_art(texels);
+    memcpy(lighter, texels, sizeof lighter);
+    art->shade[0][0] = art->slots[0][0];
+    art->shade[0][0].bitmap.payload = lighter;
+    art->shade_of[0] = 0, art->shade_count = 1;
+    ported_view_set_tunnel_lamps(&LAMP, 1);
+    view_lamps_textures(art);
+    CHECK_EQ_INT(view_lamps_of(&art->shade[0][0].bitmap), 0);
+    CHECK_EQ_INT(view_lamps_of(&art->slots[0][0].bitmap), 0);
+    ported_view_set_tunnel_lamps(NULL, 0);
+    free(art);
+}
+
 int main(void)
 {
     test_lamp_list_and_lookup();
@@ -221,5 +238,6 @@ int main(void)
     test_a_colour_the_night_moved_out_is_not_a_lamps();
     test_a_camera_quad_lamp_gets_a_halo();
     test_flares_off_notes_and_draws_nothing();
+    test_a_lighter_copy_of_a_lamps_texture_is_the_same_lamp();
     return TEST_REPORT();
 }
