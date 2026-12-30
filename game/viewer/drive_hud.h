@@ -24,7 +24,8 @@ enum {
     DRIVE_VIEW_HEADER = 0x10,               /* drawn from as an 8-bit shape (type 0x7b) */
     DRIVE_BACK_W = 0x71, DRIVE_BACK_H = 0x8c, /* 004c2d98, high resolution (0044ca3c) */
     DRIVE_MAP_W = 0x74, DRIVE_MAP_H = 0x8e,  /* 004c2d9c, high resolution (0044ca3c) */
-    DRIVE_MAP_X = 0x206, DRIVE_MAP_Y = 0x130 /* where 00422598 / 0042270c copy it (004737d0) */
+    DRIVE_MAP_X = 0x206, DRIVE_MAP_Y = 0x130, /* where 00422598 / 0042270c copy it (004737d0) */
+    DRIVE_BACK_X = 0x208, DRIVE_BACK_Y = 0x132 /* where 00421160 grabs the map's back at 640 */
 };
 
 typedef struct {
@@ -67,6 +68,7 @@ typedef struct {
     int dash_box;               /* port: the mode's file's dash_box (DashBox), read as the race starts */
     int tach_setting;           /* port (#417): the "Rev counter" row as the race started, Restomod's alone (read through restomod) */
     int restomod;               /* port: the race starts in Restomod '26, where F7 is the HUD cycle (hud_cycle.h) */
+    int map_see_through;        /* port (BYTES-816): not Stock, the in-car map's back is the dash under it taken each frame, its windows open */
     DrivePanel panel;           /* 0044d640's two panels' words (0052b8f4 is panel.panel.redraw) */
     RaceReplayDirector *director;  /* the replay's (00513888.., 005120c8), NULL when none records */
     uint8_t shade[256];         /* 004c6604, as 00446bac fills it */

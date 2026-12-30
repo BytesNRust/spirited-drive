@@ -6,6 +6,7 @@
 #ifndef TNFS_LAYER_COMPOSE_H
 #define TNFS_LAYER_COMPOSE_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 enum { LAYER_KEY = 0xff };      /* nothing drawn: 0xff is out of the race's colours (palette_usable) */
@@ -53,5 +54,8 @@ void layer_upscale_rows(const uint8_t *layer, int width, int scale, uint8_t *pix
 /* port: `out` (w x h) as the in-car wide frame `width` wide shows the dash's art (640 x 480) from (x, y): each pixel
  * from the art's pixel screen_dash_x / _y give, the art's LAYER_KEY (the windshield) leaving `out` as it was */
 void layer_dash_grab(const uint8_t *art, int width, int x, int y, uint8_t *out, int w, int h);
+
+/* port (BYTES-816): `n` pixels of the map box's back through the shade table twice, as 00421160 shades its grab; LAYER_KEY (a window) stays */
+void layer_shade_back(uint8_t *px, size_t n, const uint8_t *shade);
 
 #endif

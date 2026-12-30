@@ -7,6 +7,8 @@
 #include "viewer/dash_box.h"
 #include "viewer/drive_replay.h"
 #include "viewer/drive_session.h"
+#include "viewer/drive_wide_private.h"
+#include "viewer/layer_compose.h"
 
 #include "game/platform/platform.h"
 #include "game/gfx/blit.h"
@@ -182,6 +184,7 @@ int drive_hud_top_hidden(const DriveHud *h) { return h->restomod != 0 && hud_cyc
 void drive_hud_cycle_start(DriveHud *h)
 {
     h->restomod = drive_hud_cycle_possible();
+    h->map_see_through = port_settings_profile() != PROFILE_STOCK;
     h->keys.cycle = h->restomod ? cycle_kept : 0;
     h->keys.tach_flip = h->restomod ? tach_flip_kept : 0;
     h->keys.map_flip = h->restomod ? map_flip_kept : 0;
@@ -585,6 +588,18 @@ static QuadTarget *map_select(void *ctx, HudSurface s)
     return ctx;
 }
 
+/* port (BYTES-816): the map's back from the dash's art as it is under the map now (the wide dash's at its own place), shaded as 00421160 shades its grab;
+ * what was grabbed at the start went stale with the wide dash's art and filled its windows */
+static void live_map_back(DriveHud *h)
+{
+    uint8_t *const back = h->back + DRIVE_VIEW_HEADER;
+    const uint8_t *const art = dash_art_layer(&h->cockpit);
+    memset(back, LAYER_KEY, DRIVE_BACK_W * DRIVE_BACK_H);
+    if (h->port_grab != NULL && drive_wide.width > DRIVE_VIEW_W) h->port_grab(h->back);
+    else for (int y = 0; y < DRIVE_BACK_H; y++) memcpy(back + y * DRIVE_BACK_W, art + (DRIVE_BACK_Y + y) * DRIVE_VIEW_W + DRIVE_BACK_X, DRIVE_BACK_W);
+    layer_shade_back(back, DRIVE_BACK_W * DRIVE_BACK_H, h->shade);
+}
+
 /* 00422ce0 into the map's surface, from the race's and the cockpit's words. */
 void drive_hud_map(DriveHud *h, const RaceState *race)
 {
@@ -597,6 +612,7 @@ void drive_hud_map(DriveHud *h, const RaceState *race)
     const Car *viewed = race->cars[race_slot(race->viewed)];
     const Car *police = race->cars[race_police_nearest(race, viewed != NULL ? viewed->node : 0)];
     const int32_t ring = race->circuit ? race->segments * 4 : 0x20000;  /* 0043e4e0 */
+    if (h->map_see_through && race->chase.kind == 0 && h->keys.dash_camera == 0 && h->cockpit_world.back_saved != 0) live_map_back(h);
     HudMapInputs in = {
         race->tri, race->circuit ? ring - 1 : -1, ring, h->cockpit_world.unknown_4f9b40, HIGH_RES,
         h->keys.use_parts, race->mirrored, race->race_type, race->track, race->track_variant,
