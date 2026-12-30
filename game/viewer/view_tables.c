@@ -493,7 +493,8 @@ void tunnel_polygon(const int32_t *const cam[4])
     for (int k = 0; k < 3; k++) a[k] = (double)cam[2][k] - cam[0][k], b[k] = (double)cam[3][k] - cam[1][k];
     const double n[3] = { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
     const double height = (double)cam[0][1] + cam[1][1] + cam[2][1] + cam[3][1];
-    wall_polygon = !(height < 0.0 && n[1] * n[1] > 0.5 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]));
+    const int by_world = track_light_xz_ok ? light_field_road(light_effects, (const int32_t (*)[3])track_light_world, cam) : -1;   /* port (the new light): by the place in the world, so a camera that looks down takes no road for a wall */
+    wall_polygon = by_world >= 0 ? !by_world : !(height < 0.0 && n[1] * n[1] > 0.5 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]));
 }
 
 /* port (walls word): the walls' light as a share of the road's, coming in over a mouth's gradient step by the step's blend */

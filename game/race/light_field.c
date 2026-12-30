@@ -184,3 +184,18 @@ const TrackNodeLight *light_field_table_view(const TrackNodeLight *light)
     }
     return &view;
 }
+
+int light_field_road(const TrackNodeLight *light, const int32_t world[4][3], const int32_t *const cam[4])
+{
+    if (!own_light(light)) return -1;
+    double a[3], b[3], c[3], d[3];
+    for (int k = 0; k < 3; k++) {
+        a[k] = (double)world[2][k] - world[0][k], b[k] = (double)world[3][k] - world[1][k];
+        c[k] = (double)cam[2][k] - cam[0][k], d[k] = (double)cam[3][k] - cam[1][k];
+    }
+    const double up = a[2] * b[0] - a[0] * b[2], side = a[1] * b[2] - a[2] * b[1], along = a[0] * b[1] - a[1] * b[0];
+    if (!(up * up > 0.5 * (side * side + up * up + along * along))) return 0;   /* steeper than 45 degrees: a wall */
+    /* the eye is above the plane when the turn of the corners, seen from the eye (camera space), runs against their turn seen from above */
+    const double seen = cam[0][0] * (c[1] * d[2] - c[2] * d[1]) + cam[0][1] * (c[2] * d[0] - c[0] * d[2]) + cam[0][2] * (c[0] * d[1] - c[1] * d[0]);
+    return up * seen < 0.0;
+}

@@ -8,6 +8,7 @@
 void (*track_light_hook)(const uint8_t corners[4]) = NULL;
 int track_light_tunnel = 0;
 double track_light_xz[4][2];
+int32_t track_light_world[4][3];
 int track_light_xz_ok;
 uint32_t track_light_node[4];
 uint32_t track_light_gradient_tones;

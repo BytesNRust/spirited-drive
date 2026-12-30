@@ -12,6 +12,7 @@
 #include "game/race/view_pick_id.h"
 
 #include <stdint.h>
+#include <string.h>
 
 typedef struct {
     void *ctx;
@@ -30,6 +31,7 @@ typedef struct {
 /* port (headlight_cone): the ground places (x, z in metres) of the polygon about to be drawn's four corners, valid (ok 1) while it is, for the sink to light inside it */
 extern double track_light_xz[4][2];
 extern int track_light_xz_ok;
+extern int32_t track_light_world[4][3];   /* and whole, height too (16.16): road or wall (light_field_road) */
 extern uint32_t track_light_gradient_tones;   /* bit id: the scene tone ids that are a tunnel mouth's gradient steps (track_node_light_gradient_ids); 0 none */
 extern uint32_t track_light_node[4];   /* and their nodes (valid with track_light_xz_ok, TRACK_NODE_LIGHT_NO_NODE when the pass has none) */
 
@@ -73,6 +75,7 @@ static inline void track_light_set(const TrackFenceInputs *in, int32_t first, co
     if (track_light_xz_ok)
         for (int k = 0; k < 4; k++) {
             track_light_xz[k][0] = in->world[first + corner[k]][0] / 65536.0, track_light_xz[k][1] = in->world[first + corner[k]][2] / 65536.0;
+            memcpy(track_light_world[k], in->world[first + corner[k]], sizeof track_light_world[k]);
             track_light_node[k] = in->node != NULL ? in->node[first + corner[k]] : TRACK_NODE_LIGHT_NO_NODE;
         }
     in->light_now[4] = 1;
