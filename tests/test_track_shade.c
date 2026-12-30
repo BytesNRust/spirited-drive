@@ -42,7 +42,7 @@ int main(void)
     lines.painted_count = 1, lines.painted[0].from = 8, lines.painted[0].to = 11;   /* segment 2 */
 
     set_up();
-    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, segment_of, NULL), 1);
+    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, NULL, 0, segment_of, NULL), 1);
     CHECK_EQ_INT(segments[0][0], 6);   /* open road */
     CHECK_EQ_INT(segments[1][0], TRACK_TEXTURE_SLOTS);
     CHECK_EQ_INT(segments[1][9], TRACK_TEXTURE_SLOTS);
@@ -67,25 +67,31 @@ int main(void)
     CHECK(track_shade_node_gain(&art, 1, segment_of, NULL) == 1.0f);
     CHECK(track_shade_node_gain(&art, 9, segment_of, NULL) == 1.0f);
 
-    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, segment_of, NULL), 0);   /* once an art */
+    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, NULL, 0, segment_of, NULL), 0);   /* once an art */
     CHECK_EQ_INT(segments[1][0], TRACK_TEXTURE_SLOTS);
 
     set_up();   /* an entry no texture of the track shows is another thing's (a car, the dash): never chosen */
     others[0] = 4;
-    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, segment_of, NULL), 1);
+    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, NULL, 0, segment_of, NULL), 1);
     copy = track_art_texture(&art, TRACK_TEXTURE_SLOTS * TRACK_TEXTURE_VARIANTS);
     CHECK(copy != NULL && copy->bitmap.payload[0] != 2);
 
     set_up();   /* the entries kept (the night lamps'): their texels stay, and nothing else becomes one */
     uint8_t keep[256] = { 0 };
     keep[2] = 1, keep[5] = 1;
-    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, keep, segment_of, NULL), 1);
+    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, keep, NULL, 0, segment_of, NULL), 1);
     copy = track_art_texture(&art, TRACK_TEXTURE_SLOTS * TRACK_TEXTURE_VARIANTS);
     CHECK(copy != NULL && copy->bitmap.payload[0] != 2 && copy->bitmap.payload[2] == 5);
 
+    set_up();   /* a lamp painted on the texture: its colours stay, and nothing else of the copy becomes one */
+    const TunnelLampTexture lamp = { 6, 1, { 5 }, { 0, 0, 0, 0 }, NULL };
+    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, &lamp, 1, segment_of, NULL), 1);
+    copy = track_art_texture(&art, TRACK_TEXTURE_SLOTS * TRACK_TEXTURE_VARIANTS);
+    CHECK(copy != NULL && copy->bitmap.payload[2] == 5 && copy->bitmap.payload[0] != 5);
+
     set_up();
     const TrackLightArt none = { 0 };
-    CHECK_EQ_INT(track_shade_apply(&art, &none, tunnel, NODES, NULL, segment_of, NULL), 0);
+    CHECK_EQ_INT(track_shade_apply(&art, &none, tunnel, NODES, NULL, NULL, 0, segment_of, NULL), 0);
     CHECK_EQ_INT(segments[1][0], 6);
     track_shade_free(&art);
     return TEST_REPORT();

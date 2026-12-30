@@ -15,7 +15,7 @@
 
 /* port (the tunnel lamps, tunnel_lamp_textures.h): the lamp textures of the frame, by their bitmaps, and the darkening tables that let their fitting's
  * colours through; remade with `lit_tables` */
-enum { LAMPS_MAX = VIEW_LAMPS_MAX, LAMP_VARIANTS = 8 };
+enum { LAMPS_MAX = VIEW_LAMPS_MAX, LAMP_VARIANTS = 2 * TRACK_TEXTURE_VARIANTS };   /* the slot's, then those of its lighter copy (track_shade.h) */
 static TunnelLampTexture lamp_spec[LAMPS_MAX];
 static int lamp_count;
 static const FshEntry *lamp_bitmap[LAMPS_MAX][LAMP_VARIANTS];
@@ -124,15 +124,27 @@ int view_lamps_of(const FshEntry *texture)
     return -1;
 }
 
+/* lamp `i`'s bitmaps: its slot's variants and, when a tunnel draws a lighter copy of it (track_shade.h), the copy's */
+static void lamp_bitmaps(const TrackArt *art, int i)
+{
+    const int slot = lamp_spec[i].slot;
+    int copy = 0;
+    while (copy < art->shade_count && art->shade_of[copy] != slot) copy++;
+    for (int v = 0; v < LAMP_VARIANTS; v++) {
+        const TrackTexture *t = NULL;
+        if (slot >= 0 && slot < TRACK_TEXTURE_SLOTS) {
+            if (v < TRACK_TEXTURE_VARIANTS) t = &art->slots[slot][v];
+            else if (copy < art->shade_count) t = &art->shade[copy][v - TRACK_TEXTURE_VARIANTS];
+        }
+        lamp_bitmap[i][v] = t != NULL && t->present ? &t->bitmap : NULL;
+    }
+}
+
 /* port (lamp_flares): the lamp textures and their colours when the light's tables are not made (the light is off but the lamps are set) */
 void view_lamps_textures(const TrackArt *art)
 {
     for (int i = 0; i < lamp_count; i++) {
-        for (int v = 0; v < LAMP_VARIANTS; v++) {
-            const TrackTexture *t = lamp_spec[i].slot >= 0 && lamp_spec[i].slot < TRACK_TEXTURE_SLOTS && v < TRACK_TEXTURE_VARIANTS
-                                        ? &art->slots[lamp_spec[i].slot][v] : NULL;
-            lamp_bitmap[i][v] = t != NULL && t->present ? &t->bitmap : NULL;
-        }
+        lamp_bitmaps(art, i);
         const FshEntry *t = lamp_bitmap[i][0];
         exempt_colours(&lamp_spec[i], t, lamp_exempt_set[i]);
         int best = -1, best_sum = -1;
@@ -151,12 +163,7 @@ void view_lamps_textures(const TrackArt *art)
 void view_lamps_make_tables(const TrackArt *art, const uint8_t (*tunnel_tables)[256])
 {
     memset(zone_lamp_made, 0, sizeof zone_lamp_made);
-    for (int i = 0; i < lamp_count; i++)   /* the lamp textures of this track, in each of their variants */
-        for (int v = 0; v < LAMP_VARIANTS; v++) {
-            const TrackTexture *t = lamp_spec[i].slot >= 0 && lamp_spec[i].slot < TRACK_TEXTURE_SLOTS && v < TRACK_TEXTURE_VARIANTS
-                                        ? &art->slots[lamp_spec[i].slot][v] : NULL;
-            lamp_bitmap[i][v] = t != NULL && t->present ? &t->bitmap : NULL;
-        }
+    for (int i = 0; i < lamp_count; i++) lamp_bitmaps(art, i);   /* the lamp textures of this track, in each of their variants */
     for (int i = 0; i < lamp_count; i++) {   /* the lamps' tables from the world's and the colours each shows (cheap: a texture and 16 tables) */
         const FshEntry *t = lamp_bitmap[i][0];
         uint8_t exempt[256];
