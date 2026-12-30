@@ -225,8 +225,16 @@ const CarPdn *drive_load(void *user, Car *car, RaceState *race)
         const int real = car_paint_race_car(m);
         if (real >= 0 && real < CAR_MODELS) slot_colours(slot, real);
     }
-    const CarPaint *traffic = is_traffic && drive_cars.colours.on && port_settings_load().profile == PROFILE_RESTOMOD
-        ? car_paint_traffic(drive_cars.colours.traffic_seed, slot) : NULL;
+    const CarPaint *traffic = NULL;
+    free(drive_cars.traffic[slot].file), drive_cars.traffic[slot].file = NULL;
+    if (is_traffic && drive_cars.colours.on && port_settings_load().profile == PROFILE_RESTOMOD) {
+        traffic = car_paint_traffic(drive_cars.colours.traffic_seed, slot, 0);
+        if (drive_cars.file[slot] != NULL && (drive_cars.traffic[slot].file = malloc(size)) != NULL) {   /* as read, before anything colours it */
+            memcpy(drive_cars.traffic[slot].file, drive_cars.file[slot], size);
+            drive_cars.traffic[slot].size = size, drive_cars.traffic[slot].comeback = 0;
+            snprintf(drive_cars.traffic[slot].stem, sizeof drive_cars.traffic[slot].stem, "%s", stem);
+        }
+    }
     drive_load_textures(race, slot, stem, size, traffic);
     drive_cars.dressed[slot] = look >= 0;
     const int32_t model = race->models[slot];
@@ -248,6 +256,28 @@ const CarPdn *drive_load(void *user, Car *car, RaceState *race)
     ported_view_set_car_objects(slot, &drive_cars.load[slot].object[0], &drive_cars.load[slot].object[1]);
     car_load_pdn_path(dir, sound_stem, path);
     return load_pdn(path, strlen(dir), &drive_cars.pdns[slot]) ? &drive_cars.pdns[slot] : NULL;
+}
+
+/* port (traffic colours): a traffic car put back onto the road since it was painted is another car: painted anew from its file as read. Its model, sizes and
+ * wheels stay (the sim's car is not touched: the setup runs on a copy). */
+void drive_traffic_recolour(void)
+{
+    RaceState *race = &drive_sim.race;
+    for (int slot = 0; slot < RACE_CARS; slot++) {
+        const int comeback = race->port_comebacks[slot];
+        if (drive_cars.traffic[slot].file == NULL || !drive_cars.loaded[slot] || race->cars[race_slot(slot)] == NULL
+            || drive_cars.traffic[slot].comeback == comeback) continue;
+        drive_cars.traffic[slot].comeback = comeback;
+        Car car = *race->cars[race_slot(slot)];
+        car_load_free(&drive_cars.load[slot]);
+        memcpy(drive_cars.file[slot], drive_cars.traffic[slot].file, drive_cars.traffic[slot].size);
+        drive_load_textures(race, slot, drive_cars.traffic[slot].stem, drive_cars.traffic[slot].size,
+                            car_paint_traffic(drive_cars.colours.traffic_seed, slot, comeback));
+        drive_cars.loaded[slot] = car_load_setup(&car, race, &drive_cars.tint, NULL, &drive_cars.load[slot], drive_cars.file[slot],
+                                                 drive_cars.traffic[slot].size, car_popup_of(car.model)) == CAR_LOAD_OK;
+        ported_view_set_car_objects(slot, drive_cars.loaded[slot] ? &drive_cars.load[slot].object[0] : NULL,
+                                    drive_cars.loaded[slot] ? &drive_cars.load[slot].object[1] : NULL);
+    }
 }
 
 /* A car model's specs (its PBS) */

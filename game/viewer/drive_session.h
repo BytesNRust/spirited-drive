@@ -41,6 +41,8 @@ typedef struct {
     /* port: what the rivals' colours are drawn from, kept for drive_load: a rival's car is known only when its file is (race_models.c decides it; the field's entries do not say) */
     struct { int on; uint32_t seed, traffic_seed; int player_slot, player_car, player_paint, racers;
              int shared, humans, host_car, host_paint; uint8_t paint[8]; } colours;   /* port (online): shared: the host's paint list rules (session_rules.h), the humans' slots and the rivals' exclusion by the host's car */
+    /* port (traffic colours): a repainted traffic slot's file as read, its size and the comeback it is painted for; NULL for a slot never repainted */
+    struct { uint8_t *file; size_t size; int comeback; char stem[16]; } traffic[RACE_CARS];
     char police_choice[33];   /* port (police_car): the mode's, "" in a replay or a link game */
     char police_track[132];   /* port (police_car): the track's cars, Restomod only and not in a replay or a link game */
     uint32_t police_seed;     /* the race's seed for "random" (police_look.h) */

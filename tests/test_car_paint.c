@@ -257,16 +257,25 @@ static void traffic(void)
     for (uint32_t seed = 1; seed <= 200; seed++) {
         const CarPaint *p[RACE_SLOTS];
         for (int slot = 0; slot < RACE_SLOTS; slot++) {
-            p[slot] = car_paint_traffic(seed, slot);
-            CHECK(p[slot] == car_paint_traffic(seed, slot));   /* the same race, the same colours */
+            p[slot] = car_paint_traffic(seed, slot, 0);
+            CHECK(p[slot] == car_paint_traffic(seed, slot, 0));   /* the same race, the same colours */
             if (p[slot] == NULL) own++; else painted++;
             for (int other = 0; other < slot; other++) CHECK(p[slot] != p[other]);   /* no two cars of a race alike */
         }
     }
     CHECK(own > 0 && painted > own);   /* some keep the factory colour, most do not */
     int differs = 0;
-    for (int slot = 0; slot < RACE_SLOTS; slot++) differs |= car_paint_traffic(1, slot) != car_paint_traffic(2, slot);
+    for (int slot = 0; slot < RACE_SLOTS; slot++) differs |= car_paint_traffic(1, slot, 0) != car_paint_traffic(2, slot, 0);
     CHECK(differs);
+    /* a slot that comes back as another car of the road: never in the colour it left with, and in time all of them */
+    for (int slot = 0; slot < RACE_SLOTS; slot++) {
+        const CarPaint *seen[12];
+        for (int back = 0; back < 12; back++) {
+            seen[back] = car_paint_traffic(7, slot, back);
+            for (int other = 0; other < back; other++) CHECK(seen[back] != seen[other]);
+        }
+        CHECK(car_paint_traffic(7, slot, 12) == seen[0]);
+    }
 }
 
 /* port (replay colours): a replay's paint comes back as it was where this machine can show it, else the car's own; nothing recorded leaves the pick to the rules */

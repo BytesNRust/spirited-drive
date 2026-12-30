@@ -1,5 +1,6 @@
 /* --drive's frame: 0044cc74's calls (frame_draw.h) on the ported renderer, the cockpit and the mirror. */
 #include "game/viewer/door_mirror.h"
+#include "viewer/track_viewer_cars.h"
 #include "viewer/drive_ghost.h"
 #include "viewer/drive_session.h"
 #include "viewer/drive_light.h"
@@ -439,6 +440,7 @@ static int tv_frame_begin(RaceState *race, PortedCamera *cam, DriveTvFrame *fram
 
 void render_drive(const Track *t, uint8_t *pixels)
 {
+    drive_traffic_recolour();   /* port (traffic colours): a car that came back onto the road, before it is drawn */
     RaceState *race = &drive_sim.race;
     render_ticked = drive_cars.ticked && car_wheels_due(&wheels_tick, race->tick);
     ported_view_set_wheels(drive_wheel_frames, drive_steer, NULL);
