@@ -226,6 +226,49 @@ static void test_engine_2_says_the_hue_of_a_tunnels_light(void)
     track_node_light_free(&light);
 }
 
+/* a quad's camera-space corners for an eye at `eye`, turned by `yaw`, pitched down by `pitch` and rolled by `roll` (radians) */
+static void seen(const int32_t world[4][3], const double eye[3], double yaw, double pitch, double roll, int32_t cam[4][3])
+{
+    for (int i = 0; i < 4; i++) {
+        const double x = world[i][0] - eye[0] * 65536.0, y = world[i][1] - eye[1] * 65536.0, z = world[i][2] - eye[2] * 65536.0;
+        const double xa = x * cos(yaw) - z * sin(yaw), za = x * sin(yaw) + z * cos(yaw);
+        const double yb = y * cos(pitch) + za * sin(pitch), zb = za * cos(pitch) - y * sin(pitch);
+        cam[i][0] = (int32_t)(xa * cos(roll) - yb * sin(roll));
+        cam[i][1] = (int32_t)(xa * sin(roll) + yb * cos(roll));
+        cam[i][2] = (int32_t)zb;
+    }
+}
+
+/* port (walls word): road or wall is said by the polygon's place in the world, not by where it lands in the picture */
+static void test_engine_2_says_road_or_wall_by_the_world(void)
+{
+    enum { M = 65536 };
+    static const int32_t ROAD[4][3] = { { -5 * M, 0, 40 * M }, { 5 * M, 0, 40 * M }, { 5 * M, 0, 46 * M }, { -5 * M, 0, 46 * M } };
+    static const int32_t ROOF[4][3] = { { -5 * M, 5 * M, 40 * M }, { 5 * M, 5 * M, 40 * M }, { 5 * M, 5 * M, 46 * M }, { -5 * M, 5 * M, 46 * M } };
+    static const int32_t SIDE[4][3] = { { -5 * M, 0, 40 * M }, { -5 * M, 5 * M, 40 * M }, { -5 * M, 5 * M, 46 * M }, { -5 * M, 0, 46 * M } };
+    static const double EYE[3] = { 0.0, 2.0, 0.0 };
+    static const double VIEW[][3] = { { 0.0, 0.0, 0.0 }, { 0.0, 0.5, 0.0 }, { 0.3, 0.5, 0.4 }, { 0.0, -0.2, 0.0 } };   /* level; looking down; turned, down and rolled; up */
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    int32_t cam[4][3], turned[4][3], other[4][3];
+    const int32_t *at[4] = { cam[0], cam[1], cam[2], cam[3] };
+    light_field_select(2);
+    for (size_t v = 0; v < sizeof VIEW / sizeof *VIEW; v++) {
+        seen(ROAD, EYE, VIEW[v][0], VIEW[v][1], VIEW[v][2], cam);
+        CHECK_EQ_INT(light_field_road(&light, ROAD, at), 1);
+        for (int i = 0; i < 4; i++) memcpy(turned[i], ROAD[3 - i], sizeof turned[i]);   /* the corners the other way round */
+        seen(turned, EYE, VIEW[v][0], VIEW[v][1], VIEW[v][2], other);
+        CHECK_EQ_INT(light_field_road(&light, turned, (const int32_t *[4]){ other[0], other[1], other[2], other[3] }), 1);
+        seen(ROOF, EYE, VIEW[v][0], VIEW[v][1], VIEW[v][2], cam);
+        CHECK_EQ_INT(light_field_road(&light, ROOF, at), 0);
+        seen(SIDE, EYE, VIEW[v][0], VIEW[v][1], VIEW[v][2], cam);
+        CHECK_EQ_INT(light_field_road(&light, SIDE, at), 0);
+    }
+    light_field_select(1);
+    CHECK_EQ_INT(light_field_road(&light, SIDE, at), -1);   /* the old light keeps its own rule */
+    track_node_light_free(&light);
+}
+
 int main(void)
 {
     test_the_engine_asked_for();
@@ -235,5 +278,6 @@ int main(void)
     test_engine_2_draws_a_tunnel_with_one_look();
     test_engine_2_says_the_hue_of_a_tunnels_light();
     test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light();
+    test_engine_2_says_road_or_wall_by_the_world();
     return TEST_REPORT();
 }
