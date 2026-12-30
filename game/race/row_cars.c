@@ -177,4 +177,9 @@ void cars_by_eye_end(const RowCarsOps *ops, RowCarsByEye *by)
     paint_by_eye(ops, by, left);
 }
 
-int cars_after_track(int follow_camera, int tv, int ahead) { return tv ? ahead : follow_camera; }
+int cars_after_track(int follow_camera, int tv, int ahead) { return (tv || follow_camera) && ahead; }
+
+int cars_by_eye_pass(int follow_camera, int tv, int chase_kind)
+{
+    return tv || (follow_camera && chase_kind != 0);
+}

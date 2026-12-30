@@ -358,11 +358,12 @@ static int draw_track(const Tri *tri, const PortedCamera *pc, TrackCamera *cam, 
         ahead = follow_off_road(pc) <= FOLLOW_EXE_BELOW;
         if (!ahead) {
             const FollowArm arm = { &render, cam, ctx, tri_is_circuit(tri), anim_tick, view_mirrored(), 0 };
-            if (tv_on) tv_cars_begin(pc->position);
+            const int by_eye = cars_by_eye_pass(shadow_race->port_follow_camera, tv_on, view_eye()->chase_kind);
+            if (by_eye) by_eye_cars_begin(pc->position);
             arm_drawing = 1;
             follow_behind_draw(&arm, follow_arm_segments(), render.draw_segments - 2);
             arm_drawing = 0;
-            if (tv_on) tv_cars_end();
+            if (by_eye) by_eye_cars_end();
         }
     }
     view_lamps_frame_start();

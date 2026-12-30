@@ -76,7 +76,7 @@ enum { ROW_CARS_BESIDE = 8 };
  * ahead reads a row behind as the end of the ring, so a car beside the eye in a wide view would vanish with half of it still in frame */
 void cars_beside_eye(const RowCarsOps *ops, const RowCarsBehindInputs *in);
 
-/* port (tv_cameras): the television's pass the two ways (follow_behind.h) calls a row at a time, the far ones first. The
+/* port (tv_cameras, and port_follow_camera with the car seen from outside): the pass the two ways (follow_behind.h) calls a row at a time, the far ones first. The
  * watched car is painted in its row with the others; cars on the same row or on adjoining ones are painted together, the
  * farthest from the eye first, when the last of their rows has been called. */
 enum { ROW_CARS_BY_EYE = 32 };
@@ -97,9 +97,11 @@ void cars_by_eye_row(const RowCarsOps *ops, RowCarsByEye *by, int32_t row);
 /* what waited for a row that was never called, and the watched car if no row of its own was */
 void cars_by_eye_end(const RowCarsOps *ops, RowCarsByEye *by);
 
-/* whether the watched car is to be painted after the track, where no row painted it: with Follow camera; in a television
- * frame only after the pass ahead, the two ways having painted it in its row */
+/* whether the watched car is to be painted after the track, where no row painted it: with Follow camera or in a television
+ * frame, only after the pass ahead: the two ways have painted it in its row (cars_by_eye_pass) */
 int cars_after_track(int follow_camera, int tv, int ahead);
+/* whether a pass the two ways (follow_behind.h) paints its cars by their distance to the eye */
+int cars_by_eye_pass(int follow_camera, int tv, int chase_kind);
 
 /* The row a car on road node `node` is drawn with, on a road of `ring` nodes. */
 int32_t car_row(const Car *car, int32_t node, int32_t ring);
