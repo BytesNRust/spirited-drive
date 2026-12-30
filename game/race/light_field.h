@@ -21,8 +21,9 @@ const LightFieldList *light_field_lamps(void);
 
 /* The colour of the light at the place x, z of the tunnel node `node`, its strongest channel 1; 0 where engine 2 has no light of its own (the open road, engine 1). */
 int light_field_hue(const TrackNodeLight *light, uint32_t node, double x, double z, float hue[3]);
-/* The same for a polygon from its four corners' nodes and places (metres): the mean of those that have one; 0 none has. */
-int light_field_polygon_hue(const TrackNodeLight *light, const uint32_t node[4], const double xz[4][2], float hue[3]);
+/* The same for a polygon from its four corners' nodes and places (metres): the mean of those that have one; 0 none has, or its tone slot `tone` (the slot plus one, 0 none) is a mouth's gradient step, part
+ * open road, which keeps the step's own tables. */
+int light_field_polygon_hue(const TrackNodeLight *light, int tone, const uint32_t node[4], const double xz[4][2], float hue[3]);
 
 uint8_t light_field_byte(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at(const TrackNodeLight *light, uint32_t node, int point);

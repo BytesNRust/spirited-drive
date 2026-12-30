@@ -435,7 +435,7 @@ void tone_lamp_tables_prime(int steps)
 /* the colour of the light over the tunnel polygon being drawn (its corners' nodes and places); 0 the old light's tables draw it */
 static int polygon_hue(float hue[3])
 {
-    return track_light_xz_ok && tables_made && light_field_polygon_hue(light_effects, track_light_node, (const double(*)[2])track_light_xz, hue);
+    return track_light_xz_ok && tables_made && light_field_polygon_hue(light_effects, track_light_tunnel >> 3, track_light_node, (const double(*)[2])track_light_xz, hue);
 }
 
 /* port (`lamp`): the heat of the lamps at the polygon being drawn's four corners (the sum of their falloffs at each corner's place in the world, 0 none; a bucket's share of 1), and the step tables of the lamps'
