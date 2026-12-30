@@ -203,17 +203,21 @@ void modern_light_tables(const uint8_t palette[768], const float tint[3], uint8_
     modern_light_tables_cast(palette, tint, neutral, out);
 }
 
+/* light_tables' `cast_full`: 0 the cast from the second level on, 1 the first too (but see as_texture), 2 the first even when the tint is 1 */
+enum { CAST_AT_FULL = 2 };
 static void light_tables(const uint8_t palette[768], const float tint[3], const float cast[3], int cast_full, const float *add, int keep_hue, uint8_t out[MODERN_FOG_LEVELS][256])
 {
     enum { CHOICES = 0xfe };   /* 0xfe and 0xff mark shadow and see-through texels: they stay */
     Candidates cand;
     candidates_gather(&cand, palette);
     const uint8_t *emissive = palette_emissive();   /* port (emissive lamps): a lamp is not darkened */
+    /* the first level of a light at full is the texture itself; a CAST_AT_FULL light's colour shows there too */
+    const int as_texture = add == NULL && tint[0] == 1.0f && tint[1] == 1.0f && tint[2] == 1.0f && (cast_full != CAST_AT_FULL || (cast[0] == 1.0f && cast[1] == 1.0f && cast[2] == 1.0f));
     for (int l = 0; l < MODERN_FOG_LEVELS; l++) {
         const float f = 1.0f - (float)l / (MODERN_FOG_LEVELS - 1);
         for (int c = 0; c < 256; c++) {
             if (rows_only != NULL && !rows_only[c]) continue;
-            if (c >= CHOICES || emissive[c] || (l == 0 && add == NULL && tint[0] == 1.0f && tint[1] == 1.0f && tint[2] == 1.0f)) {
+            if (c >= CHOICES || emissive[c] || (l == 0 && as_texture)) {
                 out[l][c] = (uint8_t)c;
                 continue;
             }
@@ -776,4 +780,9 @@ void modern_tunnel_tables_add_hue(const uint8_t palette[768], const float tint[3
 {
     const float mean = (tint[0] + tint[1] + tint[2]) / 3.0f, m = mean > min_light ? mean : min_light, grey[3] = { m, m, m };
     light_tables(palette, grey, cast, 1, add, 1, out);
+}
+
+void modern_tunnel_tables_hue(const uint8_t palette[768], const float tint[3], const float cast[3], uint8_t out[MODERN_FOG_LEVELS][256])
+{
+    light_tables(palette, tint, cast, CAST_AT_FULL, NULL, 0, out);
 }

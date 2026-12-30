@@ -514,12 +514,29 @@ static void test_fog_curve_table_is_within_a_level(void)
     modern_road_set_style(NULL);
 }
 
+/* the new light: its tables are at full light (gray 1), where the plain tunnel tables keep the first level as the texture; a colour of its own must show there too */
+static void test_hue_tables_take_the_colour_at_full_light(void)
+{
+    enum { ORANGE = 10, DIM_BLUE = 11 };
+    uint8_t palette[768];
+    memset(palette, 0, sizeof palette);
+    const uint8_t orange[3] = { 160, 90, 40 }, dim_blue[3] = { 30, 25, 40 };
+    memcpy(palette + 3 * ORANGE, orange, 3), memcpy(palette + 3 * DIM_BLUE, dim_blue, 3);
+    static uint8_t hue[MODERN_FOG_LEVELS][256], white[MODERN_FOG_LEVELS][256];
+    const float full[3] = { 1, 1, 1 }, blue[3] = { 0.17f, 0.25f, 1.0f };
+    modern_tunnel_tables_hue(palette, full, blue, hue);
+    CHECK_EQ_INT(hue[0][ORANGE], DIM_BLUE);
+    modern_tunnel_tables_hue(palette, full, full, white);
+    CHECK_EQ_INT(white[0][ORANGE], ORANGE);   /* white light keeps the texture as it is */
+}
+
 int main(void)
 {
     exe_tables_for_test();
     test_fog_curve_table_is_within_a_level();
     test_light_tables_add();
     test_lamp_tables_keep_the_hue();
+    test_hue_tables_take_the_colour_at_full_light();
     test_lit_warm();
     test_lit_steps();
     test_lit_darkness_out_of_range();

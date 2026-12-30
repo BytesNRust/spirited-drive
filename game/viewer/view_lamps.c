@@ -15,7 +15,7 @@
 
 /* port (the tunnel lamps, tunnel_lamp_textures.h): the lamp textures of the frame, by their bitmaps, and the darkening tables that let their fitting's
  * colours through; remade with `lit_tables` */
-enum { LAMPS_MAX = 4, LAMP_VARIANTS = 8 };
+enum { LAMPS_MAX = VIEW_LAMPS_MAX, LAMP_VARIANTS = 8 };
 static TunnelLampTexture lamp_spec[LAMPS_MAX];
 static int lamp_count;
 static const FshEntry *lamp_bitmap[LAMPS_MAX][LAMP_VARIANTS];
@@ -320,5 +320,9 @@ const uint8_t (*view_lamps_table_over(int lamp, int tone, const uint8_t (*base)[
     if (!zone_lamp_made[tone][lamp]) tunnel_lamp_texture_tables(lamp_exempt_set[lamp], base, MODERN_FOG_LEVELS, zone_lamp_tables[tone][lamp]);
     zone_lamp_made[tone][lamp] = 1;
     return (const uint8_t (*)[256])zone_lamp_tables[tone][lamp];
+}
+void view_lamps_table_make(int lamp, const uint8_t (*base)[256], uint8_t (*out)[256])
+{
+    tunnel_lamp_texture_tables(lamp_exempt_set[lamp], base, MODERN_FOG_LEVELS, out);
 }
 void view_lamps_frame_start(void) { tunnel_flare_count = 0, probed_count = 0, frame_open = 1; }
