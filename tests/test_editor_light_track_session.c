@@ -127,6 +127,50 @@ static void under_original_folder(void)
     CHECK(!light_track_session_open(&s, dir, "CY1", 100, why, sizeof why) && strstr(why, "original") != NULL);
 }
 
+/* the second light engine's file (<TRACK>.engine2.txt): made by the conversion the first time the engine is chosen, then opened and saved on its own */
+static void engine_file(void)
+{
+    static const char AL3[] = "# tnfs track light 2\ntrack AL3\ntunnel 616 639\n\ntime B\n  tunnel_look 80\n";
+    char dir[600], base[700], own[700], why[300], where[700];
+    LightTrackSession s;
+    snprintf(dir, sizeof dir, "%s/light", root);
+    snprintf(base, sizeof base, "%s/track_light/AL3.txt", dir);
+    snprintf(own, sizeof own, "%s/track_light/AL3.engine2.txt", dir);
+    write_file(base, AL3);
+    CHECK(light_track_session_open(&s, dir, "AL3", 2000, why, sizeof why) && s.has_file);
+    LightTrackSun sun = { 1, 1, 1, 100.0, 30.0, 80.0, 0, 0.0 };
+    CHECK(light_track_set_sun(&s.file, LT_TIME_B, &sun, why, sizeof why));
+    light_track_session_changed(&s);
+    CHECK(!light_track_session_set_engine(&s, 2, why, sizeof why) && strstr(why, "Save or Revert") != NULL);   // unsaved changes are not thrown away
+    CHECK(access(own, F_OK) != 0);
+    light_track_session_revert(&s);
+    CHECK(light_track_session_set_engine(&s, 2, why, sizeof why) && !light_track_session_dirty(&s));
+    size_t size = 0;
+    char *text = slurp(own, &size);
+    CHECK(text != NULL && strstr(text, "tunnel_look 616 639 20 ") != NULL);   // made at once: 80 by the tunnel's 0.25
+    free(text);
+    light_track_session_path(&s, where, sizeof where);
+    CHECK(strcmp(where, own) == 0);
+    CHECK(light_track_set_sun(&s.file, LT_TIME_B, &sun, why, sizeof why));
+    light_track_session_changed(&s);
+    CHECK(light_track_session_save(&s, why, sizeof why));
+    text = slurp(base, &size);
+    CHECK(text != NULL && strcmp(text, AL3) == 0);   // today's file is left alone
+    free(text);
+    CHECK(light_track_session_set_engine(&s, 1, why, sizeof why));
+    light_track_session_path(&s, where, sizeof where);
+    CHECK(strcmp(where, base) == 0);
+    CHECK(light_track_session_set_engine(&s, 2, why, sizeof why));   // there already: read, not made again
+    text = light_track_session_text(&s, &size);
+    CHECK(text != NULL && strstr(text, "sun 100 30 80") != NULL);
+    free(text);
+    light_track_session_close(&s);
+    CHECK(light_track_session_open_file(&s, base, "AL3", 2000, why, sizeof why) && light_track_session_set_engine(&s, 2, why, sizeof why));   // a file of its own name, the same rule
+    light_track_session_path(&s, where, sizeof where);
+    CHECK(strcmp(where, own) == 0);
+    light_track_session_close(&s);
+}
+
 /* the TRI's node count is what the track's file is read against: the 15 tracks' files of data/track_light/<TRACK>.txt parse over it with no line the game would refuse */
 static void nodes_of_the_tri(const char *repo, const char *cd)
 {
@@ -164,6 +208,7 @@ int main(int argc, char **argv)
     edit_save();
     under_original_folder();
     one_file();
+    engine_file();
     if (argc > 2) nodes_of_the_tri(argv[1], argv[2]);
     nftw(root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     return TEST_REPORT();

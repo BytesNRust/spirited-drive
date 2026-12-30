@@ -1,5 +1,6 @@
 /* The Track light window's test drive job (light_drive.h). */
 #include "light_drive.h"
+#include "light_engine_file.h"
 
 #include "drive_session.h"
 #include "light_photo.h"
@@ -104,7 +105,7 @@ int light_drive_command(const LightDriveSetup *s, char *const *base, RaceCommand
     for (char *const *v = base; ok && v != NULL && *v != NULL; ++v)
         if (strncmp(*v, "TNFS_", 5) != 0 && strncmp(*v, "SDL_", 4) != 0) ok = car_race_add_inherited(e, ec, RACE_ENVS, *v);
     // MIDDAY: the midday art, as the photo and a race take it; --drive alone takes the morning/evening art and its orange sky
-    ok = ok && push(e, ec, RACE_ENVS, "TNFS_LIGHT_EDIT=1") && push(e, ec, RACE_ENVS, "TNFS_MUSIC=0") && push(e, ec, RACE_ENVS, "TNFS_MIDDAY=1") && push(e, ec, RACE_ENVS, "TNFS_WEATHER=%s", WORDS[s->weather]) && push(e, ec, RACE_ENVS, "TNFS_LIGHT_TIME=%s", light_photo_time_word(s->letter)) &&
+    ok = ok && push(e, ec, RACE_ENVS, "TNFS_LIGHT_EDIT=1") && push(e, ec, RACE_ENVS, "TNFS_MUSIC=0") && push(e, ec, RACE_ENVS, "TNFS_MIDDAY=1") && push(e, ec, RACE_ENVS, "TNFS_WEATHER=%s", WORDS[s->weather]) && push(e, ec, RACE_ENVS, "TNFS_LIGHT_TIME=%s", light_photo_time_word(s->letter)) && (light_engine_pref_env() == NULL || push(e, ec, RACE_ENVS, "%s", light_engine_pref_env())) &&
          push(e, ec, RACE_ENVS, "TNFS_START_NODE=%u", s->node) && push(e, ec, RACE_ENVS, "TNFS_VIEW=%d", light_photo_view_kind(light_photo_view_clamp(s->view))) && (s->masks == NULL || s->masks[0] == '\0' || push(e, ec, RACE_ENVS, "TNFS_TRACK_MASKS=%s", s->masks)) &&
          (s->piece == NULL || push(e, ec, RACE_ENVS, "TNFS_DRIVE_STAGE=%d", s->stage)) &&
          (s->window == NULL || s->window[0] == '\0' || push(e, ec, RACE_ENVS, "TNFS_WINDOW_POS=%s", s->window));
@@ -230,6 +231,7 @@ int light_drive_start(LightDriveJob *job, const char *game, const char *cd, cons
     }
     job->node = node;
     job->weather = weather;
+    job->engine = light_engine_pref();
     job->state = LIGHT_DRIVE_RUNNING;
     return 1;
 }

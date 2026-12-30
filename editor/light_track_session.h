@@ -16,6 +16,7 @@ typedef struct {
     char dir[LIGHT_TRACK_SESSION_PATH];   /* the light folder: the one whose track_light/ is tuned */
     char track[16];
     unsigned nodes;
+    int engine;                           /* 2: the file is the second light engine's, <TRACK>.engine2.txt (light_track_session_set_engine); else today's */
     char file_path[LIGHT_TRACK_SESSION_PATH];   /* set by light_track_session_open_file: the file itself, outside a light folder (dir is "") */
     int has_file;                         /* 0 when the folder has no file for this track (TR5's light is made in code): nothing to edit or save */
     LightTrack file;                      /* the working copy; edit it with light_track_set_*; valid only with has_file */
@@ -36,6 +37,10 @@ int light_track_session_open(LightTrackSession *s, const char *dir, const char *
  * (no file there, or it is not a light file). */
 int light_track_session_open_file(LightTrackSession *s, const char *path, const char *track, unsigned nodes, char *why, size_t cap);
 void light_track_session_close(LightTrackSession *s);
+/* The file of the light engine `engine` (1 or 2) takes the place of the open one: today's <name>.txt, or <name>.engine2.txt beside it, which is made and written the first time
+ * from today's by the conversion (light_engine_file.h). 1, or 0 with `why` and the session as it was: with unsaved changes, or when the file cannot be read or made.
+ * Without a file the engine is only noted. */
+int light_track_session_set_engine(LightTrackSession *s, int engine, char *why, size_t cap);
 
 /* The folder's rules alone: 1 when `dir` is a light folder (has a track_light/, is not under original/), else 0 with `why`. */
 int light_track_session_check_folder(const char *dir, char *why, size_t cap);

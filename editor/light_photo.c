@@ -1,5 +1,6 @@
 /* The Track light window's photo job (light_photo.h). */
 #include "light_photo.h"
+#include "light_engine_file.h"
 #include "light_rows.h"
 
 #include <dirent.h>
@@ -102,7 +103,7 @@ int light_photo_command(const LightPhotoSetup *s, char *const *base, RaceCommand
         if (strncmp(*v, "TNFS_", 5) != 0 && strncmp(*v, "SDL_", 4) != 0) ok = car_race_add_inherited(e, ec, RACE_ENVS, *v);
     // MIDDAY: the midday art, as a race from the menus (and the Studio's Drive) takes it; a headless --drive alone takes the morning/evening art and its orange sky
     ok = ok && push(e, ec, RACE_ENVS, "TNFS_AUTOPILOT=1") && push(e, ec, RACE_ENVS, "TNFS_FRAMES=1") && push(e, ec, RACE_ENVS, "TNFS_MIDDAY=1") && push(e, ec, RACE_ENVS, "TNFS_WEATHER=clear") && push(e, ec, RACE_ENVS, "TNFS_VIEW=%d", light_photo_view_kind(s->view)) && (s->hud || push(e, ec, RACE_ENVS, "TNFS_NO_HUD=1")) &&
-         push(e, ec, RACE_ENVS, "TNFS_LIGHT_TIME=%s", light_photo_time_word(s->letter)) && push(e, ec, RACE_ENVS, "TNFS_START_NODE=%u", s->node) &&
+         push(e, ec, RACE_ENVS, "TNFS_LIGHT_TIME=%s", light_photo_time_word(s->letter)) && (light_engine_pref_env() == NULL || push(e, ec, RACE_ENVS, "%s", light_engine_pref_env())) && push(e, ec, RACE_ENVS, "TNFS_START_NODE=%u", s->node) &&
          (s->masks == NULL || s->masks[0] == '\0' || push(e, ec, RACE_ENVS, "TNFS_TRACK_MASKS=%s", s->masks)) && push(e, ec, RACE_ENVS, "SDL_VIDEO_DRIVER=dummy") && push(e, ec, RACE_ENVS, "SDL_AUDIO_DRIVER=dummy") && push(e, ec, RACE_ENVS, "SDL_AUDIODRIVER=dummy");
     if (ok) return 1;
     car_race_command_free(out);
