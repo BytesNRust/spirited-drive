@@ -23,6 +23,11 @@ The new things here are in Restomod. Several of the fixes are for all three mode
 
 The sixteen original tracks have a new sky for dawn, day, dusk and night, with sun, moon, clouds and stars. It turns with the road, the sun stands where the shadows are cast from and has a light lens flare (under Particle effects), and dawn and dusk colour the world to match. Mountains, city and sea stay in front of it. Rain, snow and fog have a covered sky of their own.
 
+### Rain and storms
+
+- **New rain.** The rain falls as many more thin drops, faded at the tips and tinted by the sky, the same at every render scale; at night the drops your headlights catch stand out.
+- **Storm sky.** Storms have their own heavy, dark sky, with branching lightning bolts falling in the distance. Each race places its own, and its replay and every player in a network race see the same ones.
+
 ### Door mirrors
 
 A new Mirrors setting in Customize Spirited Drive, Race screen, lets you choose Inside only, Hidden, No reflection or All. On wide screens the Supra now has a working left door mirror, and it is the first car to have one.
