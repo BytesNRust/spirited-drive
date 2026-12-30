@@ -263,9 +263,9 @@ bool value_cell(LightTrackLook &v, int which, bool hall, bool open_time, const L
     float rgb[3] = { shown.rgb[0], shown.rgb[1], shown.rgb[2] };
     if (v.has_colour) light_track_colour_rgb(v.colour, rgb);   // its own, whatever form the file wrote (RRGGBB or r/g/b, with a strength)
     const bool taken = !v.has_colour;   // the default row's, not its own: shaded
-    if (taken) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.45f);
     const bool picked = ImGui::ColorEdit3("##value", rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_PickerHueWheel);
-    if (taken) ImGui::PopStyleVar();
+    // shaded by a veil over the swatch: a faded Alpha round ColorEdit3 also draws its picker faint, which looks dead
+    if (taken) ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), ImGui::GetColorU32(ImGuiCol_WindowBg, 0.55f));
     if (picked) {
         char hex[8];
         rgb_to_hex(rgb, hex, sizeof hex);
