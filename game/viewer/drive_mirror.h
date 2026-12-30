@@ -40,6 +40,7 @@ typedef struct {
                                  * not widened, it stays on the dash on a wide screen */
     int32_t turn, narrow;       /* port (door mirrors): the camera turned (24-bit angle) and its field (0: the mirror's) */
     const void *self;           /* port (door mirrors): the Car whose own flank this picture draws */
+    int32_t level;              /* port (door mirrors): the picture's row the skyline is on */
     int own;                    /* port: drive_mirror_start_own's: drawn with wide_layout, the camera's scaled */
     /* port (render scale): the picture drawn `zoom` (16.16) times its size each way into `big`, a picture of its own
      * (drive_mirror_zoom): the same field with more pixels. `picture` then holds that sampled down, for the 2D layer's

@@ -10,7 +10,8 @@ static SkyBehind behind;
 void sky_behind_set(const SkyBehind *under)
 {
     behind = under != NULL ? *under : (SkyBehind){ 0 };
-    flat_shade_keep(under != NULL ? under->marker : -1, under != NULL ? under->mirror_marker : -1);
+    if (under != NULL) flat_shade_keep(under->marker, under->mirror_marker, under->door_marker);
+    else flat_shade_keep(-1, -1, -1);
 }
 
 const SkyBehind *sky_behind(void) { return behind.sky != NULL ? &behind : NULL; }

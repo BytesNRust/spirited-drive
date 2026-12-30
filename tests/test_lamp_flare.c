@@ -206,7 +206,7 @@ static void test_over_sky(void)
     const uint8_t *const map[LAMP_FLARE_LEVELS] = { maps[0], maps[1], maps[2] };
     memset(px, MARKER, sizeof px);
     for (int i = 0; i < W * H; i++) sky[i] = 0x00c0c010u;
-    const SkyBehind under = { .sky = sky, .width = W, .palette = palette, .marker = MARKER, .mirror_marker = -1, .black = BLACK, .white = GLOW };
+    const SkyBehind under = { .sky = sky, .width = W, .palette = palette, .marker = MARKER, .mirror_marker = -1, .door_marker = -1, .black = BLACK, .white = GLOW };
     sky_behind_set(&under);
     lamp_halo_draw(px, W, 0, 0, W - 1, H - 1, 20, 12, 8, map);
     sky_behind_set(NULL);

@@ -7,6 +7,7 @@
 #include "game/viewer/screen_layout.h"
 #include "viewer/drive_light.h"
 #include "viewer/drive_session.h"
+#include "game/viewer/gen_sky_race.h"
 #include "viewer/drive_wide_private.h"
 
 #include "game/gfx/quad.h"
@@ -150,6 +151,7 @@ void door_mirror_draw(uint8_t *canvas, int width, int drop)
     if (lit_size < (size_t)width * SCREEN_H) free(lit), lit_size = (size_t)width * SCREEN_H, lit = malloc(lit_size);
     if (lit != NULL) memset(lit, 0, (size_t)width * SCREEN_H);
     /* only the glass's box of the screen: its columns once, its rows as they come */
+    int level = -1;   /* port (generated sky): the screen row the picture's skyline lands on */
     int left = width, right = 0;
     for (int x = 0; x < width; x++) {
         const int at = dash_wide_art_at(column[x], SCREEN_H / 2, width, drop);
@@ -159,6 +161,7 @@ void door_mirror_draw(uint8_t *canvas, int width, int drop)
         const int rest = screen_dash_rest_row(y);
         const int first = dash_wide_art_at(column[left], rest, width, drop);
         if (first < 0 || first / DASH_WIDE_W < gy0 || first / DASH_WIDE_W >= gy0 + gh) continue;
+        if (level < 0 && (first / DASH_WIDE_W - gy0) * ph / gh >= own.level) level = y;
         for (int x = left; x < right; x++) {
             const int at = dash_wide_art_at(column[x], rest, width, drop);
             if (at < 0 || !glass[at]) continue;
@@ -167,5 +170,6 @@ void door_mirror_draw(uint8_t *canvas, int width, int drop)
             if (lit != NULL) lit[(size_t)y * width + x] = 1;
         }
     }
+    if (level >= 0) gen_sky_race_mirror_at(GEN_SKY_MIRROR_DOOR, (float)level / SCREEN_H);
     drive_light_world_shape(lit, width, SCREEN_H);   /* the glass shows the 3D: the whole tint, not the dash's half */
 }

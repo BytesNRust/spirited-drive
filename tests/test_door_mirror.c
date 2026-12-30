@@ -42,6 +42,7 @@ int drive_mirror_start_sized(DriveMirror *m, int32_t width, int32_t height)
     m->picture = picture, m->width = width, m->height = height;
     return 1;
 }
+void gen_sky_race_mirror_at(int mirror, float at) { (void)mirror; (void)at; }
 void drive_mirror_zoom(DriveMirror *m, int32_t zoom) { (void)m; (void)zoom; }
 void drive_mirror_free(DriveMirror *m) { m->picture = NULL; }
 int drive_mirror_begin(DriveMirror *m, const DriveMirrorWorld *w, DriveMirrorFrame *f) { (void)m; (void)w; (void)f; passes++; return 0; }

@@ -12,12 +12,16 @@ typedef struct {
     const uint8_t *palette;   /* the frame's 256 RGB, 8 bits */
     int marker;               /* the frame's */
     int mirror_marker;        /* the rear-view mirror's, its sky painted later: kept as it is; -1 none */
+    int door_marker;          /* the door mirror's, the same */
     uint8_t black, white;     /* the darkest and the lightest colour: what a table makes of them is what it makes of the sky */
 } SkyBehind;
 
 /* The frame's sky, copied (the words and the palette are not); NULL: none, every draw as the original's. */
 void sky_behind_set(const SkyBehind *under);
 const SkyBehind *sky_behind(void);   /* NULL: none */
+
+/* a mirror's marker: a draw leaves it as it is */
+static inline int sky_behind_kept(const SkyBehind *under, int index) { return index == under->mirror_marker || index == under->door_marker; }
 
 /* A light added to a word of the sky: the palette's colour `lit` less its black, each channel held at 255. */
 void sky_behind_add(uint32_t *word, int lit);

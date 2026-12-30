@@ -46,8 +46,8 @@ void flat_polygon(const QuadTarget *target, uint32_t colour, int count, const in
 void flat_polygon_merge(const QuadTarget *target, uint32_t colour, int count,
                         const int32_t *points);
 
-/* port: two indexes flat_polygon_shade leaves as they are, for the generated sky's markers; -1 none. Set between frames' draws, read by the band threads. */
-void flat_shade_keep(int a, int b);
+/* port: three indexes flat_polygon_shade leaves as they are, for the generated sky's markers; -1 none. Set between frames' draws, read by the band threads. */
+void flat_shade_keep(int a, int b, int c);
 
 /* 004827cf (points inline) and 00482794 (through a pointer), merge 0;
  * 004827b1 and 00482777, merge 1: all through 0048274c, the polygon of
