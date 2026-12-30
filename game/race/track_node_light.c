@@ -549,7 +549,7 @@ int track_node_light_lamps_near(const TrackNodeLight *light, const uint32_t node
     return n;
 }
 
-float track_node_light_lamp_at(const TrackNodeLight *light, const int idx[], int n, double x, double z, float rgb[3])
+static float lamps_at(const TrackNodeLight *light, const int idx[], int n, double x, double z, float rgb[3], int car)
 {
     float heat = 0.0f, sum[3] = { 0, 0, 0 };
     rgb[0] = rgb[1] = rgb[2] = 0.0f;   /* none where no lamp reaches */
@@ -562,6 +562,7 @@ float track_node_light_lamp_at(const TrackNodeLight *light, const int idx[], int
             const double stretched = on * l->reach / l->reach_along;
             distance = sqrt(stretched * stretched + across * across);
         }
+        if (car && l->car_reach_scale > 0.0f) distance /= l->car_reach_scale;
         const float f = track_node_light_lamp_falloff((float)distance, l->reach);
         if (f <= 0.0f) continue;
         heat += f;
@@ -572,6 +573,11 @@ float track_node_light_lamp_at(const TrackNodeLight *light, const int idx[], int
     for (int k = 0; k < 3; k++) top = sum[k] > top ? sum[k] : top;
     for (int k = 0; k < 3; k++) rgb[k] = sum[k] / top;
     return top;
+}
+
+float track_node_light_lamp_at(const TrackNodeLight *light, const int idx[], int n, double x, double z, float rgb[3])
+{
+    return lamps_at(light, idx, n, x, z, rgb, 0);
 }
 
 uint8_t track_node_light_object_lamp(const TrackNodeLight *light, uint32_t node, double x, double z, uint8_t level)
@@ -602,7 +608,7 @@ int track_node_light_lamp_car(const TrackNodeLight *light, uint32_t node, double
     const uint32_t nodes[4] = { node, node, node, node };
     const int n = track_node_light_lamps_near(light, nodes, idx, NEAR_MAX);
     float rgb[3];
-    const float top = n > 0 ? track_node_light_lamp_at(light, idx, n, x, z, rgb) : 0.0f;
+    const float top = n > 0 ? lamps_at(light, idx, n, x, z, rgb, 1) : 0.0f;
     if (top <= 0.0f) return 0;
     int changed = 0, tunnel_only = 1;   /* port (tunnel_lamps): a tunnel's lamps lift the car to full light, not to the street lamp's ceiling */
     for (int i = 0; i < n; i++) tunnel_only = tunnel_only && light->lamps[idx[i]].tunnel;

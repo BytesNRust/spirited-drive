@@ -40,6 +40,9 @@ void add_tunnel_lamps(const Tri *tri, const char *track, TrackNodeLight *made, c
         l->reach = reach * found[i].spacing;
         l->reach_along = along * found[i].spacing;
         l->along[0] = found[i].along[0], l->along[1] = found[i].along[1];
+        /* port (car in a tunnel): at night a reach written alone (no `lamps` strength) narrows the road's pools, not the car's: 0.21.0 ignored such a line, and the car between two lamps keeps that level (our pick) */
+        const int alone = (written & TRACK_LIGHT_TUNNEL_LAMP_REACH) != 0 && (written & TRACK_LIGHT_TUNNEL_LAMP_STRENGTH) == 0;
+        l->car_reach_scale = light_letter == 'N' && alone && reach > 0.0f && reach < TUNNEL_LAMP_REACH ? TUNNEL_LAMP_REACH / reach : 0.0f;
         l->rgb[0] = cast[0] * own, l->rgb[1] = cast[1] * own, l->rgb[2] = cast[2] * own;
         l->tunnel = 1;
     }
