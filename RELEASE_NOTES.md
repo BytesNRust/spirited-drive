@@ -42,7 +42,7 @@ A new Mirrors setting in Customize Spirited Drive, Race screen, lets you choose 
 - **Network races with a high ping** no longer drift apart between the players' screens. Every player needs 0.22.0 for this.
 - **Windows:** at dawn, dusk and night the whole dashboard takes the light of the time of day, not only part of it.
 - **Windows:** the background behind the credits no longer has specks on it.
-- **Replays:** the pad or wheel no longer shakes while you watch, also after rewinding. In Restomod the picture moves while you hold rewind or forward, not only when you let go.
+- **Replays:** the pad or wheel no longer shakes while you watch, also after rewinding. In Restomod the picture moves while you hold rewind or forward, not only when you let go, and stops at the moment you chose.
 - **Gear changes** are no longer silent while a crash or a horn sounds.
 - **Skid marks** are laid under the tyres, and keep their width in the television replay cameras.
 - **Night racing:** street lamps no longer leave part of the road black or turn the ground green or brown in places. Two dark buildings, on Alpine 1 and in Transtropolis, have lit windows.
