@@ -26,6 +26,7 @@ extern "C" {
 #include "perf.h"
 #include "physics_popup.h"
 #include "panels.h"
+#include "light_shade.h"
 #include "ui_textures.h"
 #include "ui_probe.h"
 #include "ui_theme.h"
@@ -670,6 +671,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         a->light_step = strcmp(step_nav_active(a), "Light") == 0;
         if (a->light_step && panel_open(PANEL_LIGHT)) {   // the Light step only: opening it is what makes the project's light file
             app_light_own_sync(a);
+            light_shade_textures(ren, a);
             light_panel(a);
         }
         app_track_masks_load(a);   // the masks of an own track: scanned and made from the PSDs once per open, and again when a PSD is saved
@@ -756,6 +758,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
             a->light_step = strcmp(step_nav_active(a), "Light") == 0;
             if (a->light_step && panel_open(PANEL_LIGHT)) {   // the Light step only: opening it is what makes a stage's light file
                 app_light_own_sync(a);
+                light_shade_textures(ren, a);
                 light_panel(a);
             }
         }
@@ -778,7 +781,10 @@ void ui_frame(SDL_Renderer *ren, App *a)
             if (!app_zip_busy(a)) app_track_masks_poll(a);   // and again when a PSD is saved
         }
         if (a->confirm == APP_ACT_NONE) light_shortcuts(a);
-        if (panel_open(PANEL_LIGHT)) light_panel(a);
+        if (panel_open(PANEL_LIGHT)) {
+            light_shade_textures(ren, a);
+            light_panel(a);
+        }
         if (tweak && panel_open(PANEL_TWEAK)) tweak_panel(a);
         if (!app_live_retouch(a) && panel_open(PANEL_LIGHT_PHOTO)) light_photo_panel(a, light_texture(ren, a));
         if (a->original_dir[0] != '\0') {
