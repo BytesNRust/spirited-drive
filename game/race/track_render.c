@@ -507,6 +507,8 @@ static void object_light_on(const Glue *g, int32_t resource)
     }
     uint8_t v = open_road ? light_field_object_node(g->r->node_light, node, cone ? at : NULL)   /* the node's terrain, but a tunnel's mouth (the portal) takes the open road's light */
                           : cone ? light_field_node_xz(g->r->node_light, node, at) : light_field_node(g->r->node_light, node);
+    if (track_port_object_at != NULL)   /* port (engine 2): a building beside a tunnel is not in it */
+        v = light_field_standing(g->r->node_light, node, cone ? at : NULL, track_port_object_at[0] / 65536.0, track_port_object_at[2] / 65536.0, v);
     if (g->r->node_light->object_floor > v) v = g->r->node_light->object_floor;   /* port (vegas_objects): the buildings stay lit while the road is dark */
     if (g->r->node_light->lamp_n > 0 && track_port_object_at != NULL)   /* port (`lamp`): the object at its own place in the lamps' pools, the rows' bake only reaching its terrain's points */
         v = light_field_object_lamp(g->r->node_light, node, track_port_object_at[0] / 65536.0, track_port_object_at[2] / 65536.0, v);
