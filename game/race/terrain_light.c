@@ -257,6 +257,34 @@ static float sun_factor(const LightPos *pts, uint32_t count, int ring, uint32_t 
     return 1.0f - (1.0f - sun->shadow) * k;
 }
 
+static const float WALL_SKY = 0.55f;   /* a wall that sees the whole sky and no sun; the sun adds the rest by its face */
+
+int terrain_light_walls(const LightPos *pts, uint32_t count, int ring, const TerrainLightSun *sun, const uint8_t *skip, uint8_t *data)
+{
+    if (pts == NULL || sun == NULL || data == NULL || count < 2) return 0;
+    TerrainLightSun beam = *sun;
+    beam.shadow = 0.0f;   /* the sun's own part is all of it or none */
+    const float flat = cosf(sun->elevation), to_sun[3] = { flat * cosf(sun->azimuth), sinf(sun->elevation), flat * sinf(sun->azimuth) };
+    int written = 0;
+    for (uint32_t n = 0; n < count; n++) {
+        if (skip != NULL && skip[n]) continue;
+        const LightPos *const centre = &pts[n * TRACK_NODE_LIGHT_POINTS];
+        for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) {
+            if (is_road_point(p)) continue;
+            LightPos face = normal_of(pts, count, ring, n, p);
+            if (face.y >= 0.5f) continue;
+            const LightPos *const at = &centre[p];
+            if (face.x * (centre->x - at->x) + face.z * (centre->z - at->z) < 0.0f) face.x = -face.x, face.z = -face.z;   /* a wall faces the road */
+            float lit = face.x * to_sun[0] + face.y * to_sun[1] + face.z * to_sun[2];
+            if (!(lit > 0.0f)) lit = 0.0f;
+            else if (beam.reach > 0.0f) lit *= sun_factor(pts, count, ring, n, p, &beam);
+            data[n * TRACK_NODE_LIGHT_POINTS + (uint32_t)p] = terrain_light_level(WALL_SKY * horizon_of(pts, count, ring, n, p, sun).sky + (1.0f - WALL_SKY) * lit);
+            written++;
+        }
+    }
+    return written;
+}
+
 int terrain_light_make_rows_sun(const LightPos *pts, uint32_t count, int ring, int time, const TerrainLightSun *sun, uint8_t *data)
 {
     if (pts == NULL || data == NULL || count < 2 || time < LIGHT_SYNTH_DAWN || time > LIGHT_SYNTH_NIGHT) return 0;

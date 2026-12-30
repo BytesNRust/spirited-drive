@@ -1,6 +1,6 @@
 #!/bin/sh
 # usage: light_engine.sh <tnfs> <repository> <scratch dir>
-# The new light engine's seam in a race: port.cfg's light_engine=2 is what the race draws with, its frame is the old light's (so far), and
+# The new light engine's seam in a race: port.cfg's light_engine=2 is what the race draws with, its own walls' light by the sun, and
 # Stock keeps the old one whatever is asked.
 set -eu
 tnfs=$1 repo=$2 work=$3
@@ -11,7 +11,7 @@ frame() {   # frame <name> <port.cfg's lines> <engine the log must name> [TNFS_L
     rm -rf "${work:?}"/user/*.cfg "${work:?}/user/logs"
     printf '%b' "$2" > "$work/user/port.cfg"
     env TNFS_LIGHT_ENGINE="${4:-}" TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
-        TNFS_FRAMES=1 TNFS_LIGHT_TIME=day "$tnfs" --data "$repo/original" --user "$work/user" --drive CY2 ${entry:---node 70} --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
+        TNFS_FRAMES=1 TNFS_LIGHT_TIME=day TNFS_SUN_SHADOW="${sun:-}" TNFS_LIGHT_ROWS_DUMP="$work/$1.rows" "$tnfs" --data "$repo/original" --user "$work/user" --drive CY2 ${entry:---node 70} --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
     grep -qh "light engine: $3" "$work"/user/logs/spirited-drive*.log || { echo "$1: the race does not draw with engine $3"; exit 1; }
 }
@@ -23,6 +23,13 @@ grep -qh "light field: [1-9][0-9]* fixed lights" "$work"/user/logs/spirited-driv
 frame old 'profile=restomod\n' 1
 if grep -qh "light field: .* fixed lights" "$work"/user/logs/spirited-drive*.log; then echo "engine 1 makes a list of lights"; exit 1; fi
 frame new 'profile=restomod\nlight_engine=2\n' 2
+# engine 2 lights the upright points of the open road itself (the sky and the sun): nothing else of the rows changes
+awk 'NR == FNR { for (i = 3; i <= NF; i++) old[$2, i] = $i; next }
+     { for (i = 3; i <= NF; i++) if (old[$2, i] != $i) { p = i - 3; if (i == NF || $NF == 1 || p == 0 || p == 1 || p == 6) bad++; else walls++ } }
+     END { if (bad || !walls) { printf "engine 2: %d wall points relit, %d other values changed\n", walls, bad; exit 1 } }' "$work/old.rows" "$work/new.rows"
+# with no sun it draws what engine 1 draws
+sun=0 frame old 'profile=restomod\n' 1
+sun=0 frame new 'profile=restomod\nlight_engine=2\n' 2
 cmp "$work/old.ppm" "$work/new.ppm" || { echo "engine 2 changes the picture"; exit 1; }
 frame stock 'profile=stock\nlight_engine=2\n' 1 2
 # phase 3: in a tunnel engine 2 draws with tables of the light's own colour; engine 1 makes none

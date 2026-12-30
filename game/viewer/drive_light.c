@@ -631,6 +631,19 @@ static int made_from_track_file(const Tri *tri, const char *track, TrackLightFil
 static uint8_t *held_text;   /* port (live view): drive_light_set_text's, in place of the track's file */
 static size_t held_size;
 
+/* port (the new light): engine 2 lights the upright points of the open road by the sky and the sun it has, whatever the made or the file's rows hold there; a tunnel's nodes keep theirs */
+static void engine2_walls(const Tri *tri, TrackNodeLight *made)
+{
+    if (light_field_engine() != 2 || !made_sun_on || made->data == NULL || made->nodes != tri->node_count) return;
+    LightPos *const points = calloc((size_t)made->nodes * TRACK_NODE_LIGHT_POINTS, sizeof *points);
+    uint8_t *const tunnel = calloc(made->nodes, 1);
+    if (points != NULL && tunnel != NULL && terrain_light_tri_points(tri, points)) {
+        for (uint32_t n = 0; n < made->nodes; n++) tunnel[n] = track_node_light_tunnel(made, n) != 0;   /* asked before any row is written, the test reading the rows */
+        port_log("light field: %d wall points lit by the sun\n", terrain_light_walls(points, made->nodes, tri_is_circuit(tri), &made_sun, tunnel, made->data));
+    }
+    free(points), free(tunnel);
+}
+
 static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
 {
     const char *off = getenv("TNFS_TRACK_LIGHT_FILE");
@@ -669,6 +682,7 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
             if (file.row_set[n]) memcpy(&made.data[(size_t)n * TRACK_NODE_LIGHT_POINTS], &file.light.data[(size_t)n * TRACK_NODE_LIGHT_POINTS], TRACK_NODE_LIGHT_POINTS);
         snprintf(track_light_status, sizeof track_light_status, "%s", drive_light_edit_source(have));
     }
+    engine2_walls(tri, &made);   /* before the file's retouches, which go over it */
     if (have) {
         (authored ? track_light_apply : track_light_apply_over)(&file.tweaks, &made, port_light_effects() && light_letter == 'N', tri_is_circuit(tri));   /* a file's own retouches (the code's light has none); its `lamp` lines with track_light_lamp, at night only: the lamps do nothing in the dawn, day and dusk files */
         if (authored || file.tweaks.lamp_count > 0) place_lamps(tri, &made);   /* over_made with no `lamp` line: the made lamps stay as they are */
