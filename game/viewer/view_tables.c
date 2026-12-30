@@ -305,11 +305,18 @@ static const uint8_t (*lamp_add_get(const float rgb[3], int bucket, int steps, i
 /* port (the new light, phase 3): in a tunnel engine 2's tables are a look of the light's own colour at the polygon, not a tone's: one set a colour (to 1/HUE_STEPS a channel), made when a polygon asks and kept until
  * the table block is made again */
 enum { HUE_CACHE = 64, HUE_STEPS = 12 };
-typedef struct { uint8_t key[3], lamp_made; uint8_t tables[MODERN_FOG_LEVELS][256], lamp[VIEW_LAMPS_MAX][MODERN_FOG_LEVELS][256]; } HueSlot;
+typedef struct { uint8_t key[3], lamp_made; float gain; uint8_t tables[MODERN_FOG_LEVELS][256], lamp[VIEW_LAMPS_MAX][MODERN_FOG_LEVELS][256]; } HueSlot;
 static HueSlot hue_cache[HUE_CACHE];
 static int hue_used, hue_next;
 
 void hue_tables_forget(void) { hue_used = hue_next = 0; }
+
+static const HueSlot *hue_of(const uint8_t (*tables)[256])
+{
+    for (int i = 0; i < hue_used; i++)
+        if (tables == (const uint8_t (*)[256])hue_cache[i].tables) return &hue_cache[i];
+    return NULL;
+}
 
 static void hue_make(HueSlot *slot)
 {
@@ -319,6 +326,7 @@ static void hue_make(HueSlot *slot)
     zone_look(&look, grey, cast);
     const uint64_t t0 = frame_stats_tables_now_ns();
     modern_tunnel_tables_hue(tone_palette, grey, cast, slot->tables);
+    slot->gain = grey[0];
     frame_stats_tables_note(TABLES_TONE, t0);
 }
 
@@ -541,6 +549,8 @@ void tunnel_beam(const uint8_t (**tables)[256], float dark[4])
         float grey[3], cast[3];
         zone_look(&table_light->tone[tone - 1], grey, cast);
         share = grey[0] / full_gain(), full = (const uint8_t (*)[256])tone_get_unlit(tone - 1);
+    } else if (hue_of(*tables) != NULL) {   /* port (the new light): the tables of the light's own colour are at full light or over it */
+        share = fmaxf(hue_of(*tables)->gain / full_gain(), 1.0f), full = *tables;
     } else {
         return;   /* a texture of its own (a lamp, a window): it keeps its tables */
     }
