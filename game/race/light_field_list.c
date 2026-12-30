@@ -68,7 +68,7 @@ void light_field_list_free(LightFieldList *list)
     memset(list, 0, sizeof *list);
 }
 
-static void add_one(const LightFieldPoint *p, float x, float z, float light[3])
+static void add_one(const LightFieldPoint *p, float x, float z, float open, float light[3])
 {
     double dx = x - p->x, dz = z - p->z, distance;
     if (p->reach_along > 0.0f) {   /* an ellipse: the distance along the road counts as reach / reach_along times as far */
@@ -78,13 +78,14 @@ static void add_one(const LightFieldPoint *p, float x, float z, float light[3])
         distance = sqrt(dx * dx + dz * dz);
     const float f = track_node_light_lamp_falloff((float)distance, p->reach);
     if (f <= 0.0f) return;
+    const float through = p->tunnel ? 1.0f : open;
     for (int k = 0; k < 3; k++) {
-        const float own = fminf(p->colour[k] * p->strength * f, 1.0f), room = 1.0f - light[k];
+        const float own = through * fminf(p->colour[k] * p->strength * f, 1.0f), room = 1.0f - light[k];
         if (room > 0.0f) light[k] += room * own;
     }
 }
 
-void light_field_list_add(const LightFieldList *list, uint32_t node, float x, float z, float light[3])
+void light_field_list_add(const LightFieldList *list, uint32_t node, float x, float z, float open, float light[3])
 {
     if (list->count == 0 || list->nodes == 0) return;
     const int64_t size = (int64_t)list->nodes, at = (int64_t)(node % list->nodes);
@@ -98,6 +99,6 @@ void light_field_list_add(const LightFieldList *list, uint32_t node, float x, fl
             if ((int64_t)list->point[mid].node < lo) a = mid + 1;
             else b = mid;
         }
-        for (int i = a; i < list->count && (int64_t)list->point[i].node <= hi; i++) add_one(&list->point[i], x, z, light);
+        for (int i = a; i < list->count && (int64_t)list->point[i].node <= hi; i++) add_one(&list->point[i], x, z, open, light);
     }
 }

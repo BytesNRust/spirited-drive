@@ -109,6 +109,31 @@ static void test_engine_2_gives_a_files_tunnel_its_fill(void)
     track_node_light_free(&light);
 }
 
+/* the fixed lamps are added to a tunnel's points by the one rule: a tunnel with no fill is lit only where a lamp stands */
+static void test_engine_2_lights_a_dark_tunnel_only_at_its_lamps(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    light.look_light = 0;
+    light.tone[0].light = light.tone[1].light = 0;
+    track_node_light_set_time_mean(1.0f);
+    LightFieldPoint lamp = { .node = 3, .x = 0.0f, .z = 0.0f, .strength = 1.0f, .colour = { 1, 1, 1 }, .reach = 10.0f, .tunnel = 1 };
+    const LightFieldList list = { .point = &lamp, .count = 1, .nodes = NODES, .window = 2 };
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
+    for (int i = 0; i < NODES * TRACK_NODE_LIGHT_POINTS; i++) ground[i][0] = 100.0f, ground[i][1] = 0.0f;
+    ground[3 * TRACK_NODE_LIGHT_POINTS + 0][0] = 0.0f;   /* point 0 of node 3 is under the lamp */
+    light_field_select(2);
+    CHECK_EQ_INT(light_field_at(&light, 3, 0), 0);
+    light_field_set_lamps(&list, (const float(*)[2])ground);
+    CHECK(light_field_at(&light, 3, 0) > 200 / track_node_light_wall_gain(&light));
+    CHECK_EQ_INT(light_field_at(&light, 3, 1), 0);
+    CHECK_EQ_INT(light_field_at(&light, 0, 3), track_node_light_at(&light, 0, 3));   /* the open road: the old light (its lamps are in its rows) */
+    light_field_select(1);
+    CHECK_EQ_INT(light_field_at(&light, 3, 0), track_node_light_at(&light, 3, 0));
+    light_field_set_lamps(NULL, NULL);
+    track_node_light_free(&light);
+}
+
 static void test_engine_2_draws_a_tunnel_with_one_look(void)   /* the fill and the sky are in the points' light: the tables are the whole light's, the same on every node in */
 {
     TrackNodeLight light;
@@ -137,6 +162,7 @@ int main(void)
     test_the_engine_asked_for();
     test_both_engines_answer_alike();
     test_engine_2_gives_a_files_tunnel_its_fill();
+    test_engine_2_lights_a_dark_tunnel_only_at_its_lamps();
     test_engine_2_draws_a_tunnel_with_one_look();
     return TEST_REPORT();
 }

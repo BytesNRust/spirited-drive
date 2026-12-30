@@ -36,7 +36,7 @@ static LightFieldList make(const TunnelLamp *tunnel, size_t n, int ring)
 static float at(const LightFieldList *list, uint32_t node, float x, float z, float base, int channel)
 {
     float rgb[3] = { base, base, base };
-    light_field_list_add(list, node, x, z, rgb);
+    light_field_list_add(list, node, x, z, 1.0f, rgb);
     return rgb[channel];
 }
 
@@ -58,6 +58,25 @@ static void test_a_lamp_line(void)
     CHECK(near_to(at(&list, 4, 40, 0, 1.0f, 0), 1.0f));
     light_field_list_free(&list);
     CHECK_EQ_INT(list.count, 0);
+}
+
+/* a lamp in the open air reaches a tunnel's point only as far as the sky does (the mouth's fade); a tunnel's own lamp is not held back */
+static void test_an_open_air_lamp_enters_by_the_mouth(void)
+{
+    static const char *const LINES[] = { "lamp 4 100 ff0000 2", NULL };
+    read_lines(LINES, 0);
+    LightFieldList list = make(NULL, 0, 0);
+    float rgb[3] = { 0, 0, 0 };
+    light_field_list_add(&list, 4, 40, 0, 0.5f, rgb);
+    CHECK(near_to(rgb[0], 0.5f));
+    rgb[0] = 0.0f;
+    light_field_list_add(&list, 4, 40, 0, 0.0f, rgb);
+    CHECK(near_to(rgb[0], 0.0f));
+    list.point[0].tunnel = 1;
+    rgb[0] = 0.0f;
+    light_field_list_add(&list, 4, 40, 0, 0.0f, rgb);
+    CHECK(near_to(rgb[0], 1.0f));
+    light_field_list_free(&list);
 }
 
 /* two lamps: the sum is the same in either order and never passes full light */
@@ -157,6 +176,7 @@ static void test_one_list(void)
 int main(void)
 {
     test_a_lamp_line();
+    test_an_open_air_lamp_enters_by_the_mouth();
     test_two_lamps();
     test_the_start();
     test_tunnel_lamps();
