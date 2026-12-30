@@ -5,6 +5,7 @@
 #include "viewer/drive_palette.h"
 #include "viewer/ported_view.h"
 #include "viewer/sky_art_draw.h"
+#include "game/race/light_field.h"
 #include "game/race/psx_sky.h"
 #include "game/platform/platform.h"
 #include "game/race/psx_lgs.h"
@@ -53,7 +54,7 @@ int drive_light_file_state(char *path, size_t path_size, uint32_t *hash)
 {
     if (made_tri == NULL || !synth_on) return 0;
     char found[1024];
-    const int have = track_light_track_find(made_track, found, sizeof found);
+    const int have = track_light_track_find_engine(made_track, light_field_engine(), found, sizeof found);
     if (hash != NULL) *hash = have ? hash_file(found, 2166136261u) : 0;
     if (path != NULL && path_size > 0) snprintf(path, path_size, "%s", have ? found : "");
     return 1;
