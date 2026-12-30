@@ -1,6 +1,7 @@
 /* The viewers' track loading (track_load.h): the TRI and FAM, the art, the INFO's sky and tint, the scenery's models and
  * a car parked ahead. */
 #include "race/track_shade.h"
+#include "viewer/drive_shade.h"
 #include "viewer/track_load.h"
 #include "game/viewer/scenery_dump.h"
 #include "game/viewer/track_sky.h"
@@ -315,6 +316,7 @@ const Tri *track_cars_tri(const Track *t) { return t->tri_plain_file != NULL ? &
 void track_viewer_free(Track *t)
 {
     ported_view_forget_track();
+    drive_shade_forget();
     track_shade_free(&t->art);
     platform_free_file(t->car_file);
     platform_free_file(t->tri_file);
