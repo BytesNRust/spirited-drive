@@ -30,13 +30,44 @@ static int own_light(const TrackNodeLight *light) { return engine == 2 && light 
 /* the light the tunnel tables are made for, of full light */
 static double table_unit(const TrackNodeLight *light) { return light->look_light > 100.0 ? light->look_light / 100.0 : 1.0; }
 
-/* The one sum of a point's light in engine 2, 0..1 a channel of what is seen: the sky's layer, then the fixed lamps at the point's ground place. */
+/* the tunnel's colour at `node`: its own look's when it has one, else the file's; the strongest channel 1 (how much light there is, the sum says) */
+static void node_cast(const TrackNodeLight *light, uint32_t node, float cast[3])
+{
+    const float *from = light->look_cast;
+    const int id = light->tone_id != NULL && light->nodes > 0 ? light->tone_id[node % light->nodes] : 0;
+    if (id > 0 && id <= light->tone_count && id <= TRACK_NODE_LIGHT_TONES && light->tone[id - 1].look) from = light->tone[id - 1].cast;
+    const float top = fmaxf(from[0], fmaxf(from[1], from[2]));
+    for (int k = 0; k < 3; k++) cast[k] = top > 0.0f ? from[k] / top : 1.0f;
+}
+
+/* The one sum of a point's light in engine 2, 0..1 a channel of what is seen: the sky's layer (white where the sky reaches, the tunnel's colour where it does not), then the fixed lamps at the place x, z. */
+static void light_at_place(const TrackNodeLight *light, uint32_t node, int point, double x, double z, int with_lamps, float rgb[3])
+{
+    const float sky = light_field_sky(light, node, point), share = light_field_sky_share(light, node);
+    float cast[3];
+    node_cast(light, node, cast);
+    for (int k = 0; k < 3; k++) rgb[k] = sky * (share + (1.0f - share) * cast[k]);
+    if (with_lamps) light_field_list_add(lamps, node, (float)x, (float)z, share, rgb);
+}
+
+/* the same at the point's own ground place */
 static void point_light(const TrackNodeLight *light, uint32_t node, int point, float rgb[3])
 {
-    rgb[0] = rgb[1] = rgb[2] = light_field_sky(light, node, point);
-    if (lamps == NULL || lamp_ground == NULL || lamps->nodes == 0 || point < 0 || point >= TRACK_NODE_LIGHT_POINTS) return;
-    const float *const at = lamp_ground[(size_t)(node % lamps->nodes) * TRACK_NODE_LIGHT_POINTS + (size_t)point];
-    light_field_list_add(lamps, node, at[0], at[1], light_field_sky_share(light, node), rgb);
+    const int with_lamps = lamps != NULL && lamp_ground != NULL && lamps->nodes != 0 && point >= 0 && point < TRACK_NODE_LIGHT_POINTS;
+    const float *const at = with_lamps ? lamp_ground[(size_t)(node % lamps->nodes) * TRACK_NODE_LIGHT_POINTS + (size_t)point] : NULL;
+    light_at_place(light, node, point, with_lamps ? at[0] : 0.0, with_lamps ? at[1] : 0.0, with_lamps, rgb);
+}
+
+int light_field_hue(const TrackNodeLight *light, uint32_t node, double x, double z, float hue[3])
+{
+    if (!own_light(light) || !track_node_light_tunnel(light, node)) return 0;
+    float rgb[3];
+    light_at_place(light, node, 0, x, z, lamps != NULL && lamps->nodes != 0, rgb);
+    const float top = fmaxf(rgb[0], fmaxf(rgb[1], rgb[2]));
+    if (top <= 0.0f) node_cast(light, node, hue);
+    else
+        for (int k = 0; k < 3; k++) hue[k] = rgb[k] / top;
+    return 1;
 }
 
 /* `old` (the old light's byte) on the open road; in a tunnel the sum, as the byte its tables show so */

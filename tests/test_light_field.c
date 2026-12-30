@@ -5,6 +5,7 @@
 #include "test.h"
 
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 
 enum { NODES = 6, TRAILER = 12, SIZE = 8 + NODES * TRACK_NODE_LIGHT_POINTS + TRAILER };
@@ -157,6 +158,31 @@ static void test_engine_2_draws_a_tunnel_with_one_look(void)   /* the fill and t
     track_node_light_free(&light);
 }
 
+/* the hue of the light at a place of a tunnel: the fill's colour, a lamp's where the lamp gives more, the sky's white where the sky reaches */
+static void test_engine_2_says_the_hue_of_a_tunnels_light(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    track_node_light_set_time_mean(1.0f);
+    light.look_cast[0] = 1.0f, light.look_cast[1] = 0.5f, light.look_cast[2] = 0.25f;
+    light.tone_id[2] = light.tone_id[1] = 0;
+    LightFieldPoint blue = { .node = 3, .x = 100.0f, .z = 100.0f, .colour = { 0.0f, 0.0f, 1.0f }, .strength = 1.0f, .reach = 30.0f, .tunnel = 1 };
+    LightFieldList list = { .point = &blue, .count = 1, .nodes = NODES, .window = 4 };
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
+    light_field_select(2);
+    light_field_set_lamps(&list, (const float(*)[2])ground);
+    float hue[3] = { 9, 9, 9 };
+    CHECK(light_field_hue(&light, 3, -500.0, -500.0, hue));   /* no lamp near: the fill's colour */
+    CHECK(hue[0] == 1.0f && fabsf(hue[1] - 0.5f) < 0.01f && fabsf(hue[2] - 0.25f) < 0.01f);
+    CHECK(light_field_hue(&light, 3, 100.0, 100.0, hue));   /* under the blue lamp */
+    CHECK(hue[2] == 1.0f && hue[0] < 0.6f);
+    CHECK(!light_field_hue(&light, 0, 0.0, 0.0, hue));   /* the open road: the old light's */
+    light_field_select(1);
+    CHECK(!light_field_hue(&light, 3, 0.0, 0.0, hue));
+    light_field_set_lamps(NULL, NULL);
+    track_node_light_free(&light);
+}
+
 int main(void)
 {
     test_the_engine_asked_for();
@@ -164,5 +190,6 @@ int main(void)
     test_engine_2_gives_a_files_tunnel_its_fill();
     test_engine_2_lights_a_dark_tunnel_only_at_its_lamps();
     test_engine_2_draws_a_tunnel_with_one_look();
+    test_engine_2_says_the_hue_of_a_tunnels_light();
     return TEST_REPORT();
 }
