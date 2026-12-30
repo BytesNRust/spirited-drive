@@ -91,4 +91,7 @@ typedef struct {
 void sky_ring_draw(const SkyRing *ring, const TrackInfo *info, const SkyFrame *frame, const FshEntry *horz,
                    const SkySink *sink);
 
+/* port (generated sky): the rows from the ring's line down to its picture's foot, level; `scale` as sky_ring_draw's */
+int32_t sky_ring_foot(const TrackInfo *info, int32_t scale);
+
 #endif

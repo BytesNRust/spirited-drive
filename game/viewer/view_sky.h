@@ -31,4 +31,6 @@ typedef struct {
 extern SkyRing sky_ring;
 void sky_stage_band(void *user, int top, int bottom);
 int view_mirrored(void);
+/* port (generated sky): sky_ring_foot() at this frame's viewport */
+int view_sky_ring_foot(const TrackInfo *info);
 #endif

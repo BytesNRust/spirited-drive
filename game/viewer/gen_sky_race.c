@@ -143,7 +143,7 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
     if (land == NULL) return 0;
     port_log("generated sky: %s cut by %s\n", sky.track, name);
     const size_t n = (size_t)horz->width * horz->height;
-    uint8_t *const texels = malloc(n);
+    uint8_t *const texels = malloc(n + (size_t)horz->width);   /* a row more: gen_sky_foot_row */
     uint8_t *const lit = texels != NULL ? malloc(n) : NULL;
     uint8_t *const clean = lit != NULL ? malloc(n) : NULL;
     if (clean != NULL) {   /* the edge is cleaned on the noon picture, before the night darkens it */
@@ -187,6 +187,8 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
     }
     free(sky.texels);
     sky.texels = texels, sky.marker = marker, sky.art = *horz, sky.art.payload = texels;
+    gen_sky_foot_row(texels, horz->width, horz->height, marker);
+    sky.art.height++, sky.art.payload_size = n + (size_t)horz->width;
     for (int m = 0; m < GEN_SKY_MIRRORS; m++) {
         free(sky.mirror[m].texels);
         sky.mirror[m].texels = behind[m], sky.mirror[m].marker = under_it[m], sky.mirror[m].art = *horz, sky.mirror[m].art.payload = behind[m];
@@ -217,7 +219,7 @@ const FshEntry *gen_sky_race_art(const FshEntry *horz, const uint8_t palette[768
 
 const uint8_t *gen_sky_race_edge(int *rows, unsigned *serial)
 {
-    *rows = sky.art.height, *serial = sky.edge_serial;
+    *rows = sky.art.height - 1, *serial = sky.edge_serial;   /* the row of gen_sky_foot_row is not the picture's */
     return sky.state > 0 ? sky.edge : NULL;
 }
 
@@ -515,7 +517,7 @@ static const PlatformOverlay *behind(int mirror, const uint8_t *pixels, int widt
     const float at = sky.mirror[mirror].at;
     const int line = at >= 0.0f ? (int)(at * (float)height) : box.top + (int)((int64_t)sky.mirror[mirror].row * shown / wide);
     const GenSkyShot shot = { sky.hour, width, height, line, sky.yaw + (1 << 23), sky.rear, sky.rear_body[0], sky.rear_body[1] + line - sky.line,
-                              sky.cover, NULL, 0, 0, NULL, sky.focal, city(), NULL, NULL, 0 };
+                              sky.cover, NULL, 0, 0, NULL, sky.focal, city(), NULL, NULL, -1 };   /* no ground: a band above its picture otherwise */
     paint(&shot, sky.mirror[mirror].plane, box.top, box.bottom + 1);
     under[mirror] = (GenSkyUnder){ pixels, sky.mirror[mirror].plane, width, height, (uint8_t)marker, next, width / 2 + box.left + shown / 2 };
     overlay[mirror] = gen_sky_under(&under[mirror]);

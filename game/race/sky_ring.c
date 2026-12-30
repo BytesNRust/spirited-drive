@@ -329,3 +329,9 @@ void sky_ring_draw(const SkyRing *ring, const TrackInfo *info, const SkyFrame *f
         draw_quad(sink, horz, uv, q, f->screen_shift);
     }
 }
+
+int32_t sky_ring_foot(const TrackInfo *info, int32_t scale)
+{
+    const int32_t foot = fx_mul_round(add(info->ring_height, info->ring_y_offset), scale);   /* slice_quad's lower corners */
+    return foot > 0 ? foot : 0;
+}

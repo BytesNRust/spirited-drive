@@ -88,6 +88,22 @@ if brown > 140 * 3:   # a few dots of the dither
     sys.exit('restomod: %s has %d brown pixels on its sea horizon' % (sys.argv[2], brown))
 PY
 done
+# and no band of the hour's flat ground colour under the mirror's horizon: below it the mirror carries the picture's foot on, as the view ahead does
+track=CL1
+view=1
+node=100
+frame band restomod 0
+view=0
+node=
+track=
+python3 -I - "$work/band.ppm" <<'PY'
+import sys
+_, size, _, pixels = open(sys.argv[1], 'rb').read().split(b'\n', 3)
+# the day's flat ground, and CL1's picture's foot (the sea)
+ground = sum(pixels[i:i + 3] in (bytes((96, 100, 84)), bytes((23, 53, 110))) for i in range(0, len(pixels), 3))
+if ground > 100:
+    sys.exit("restomod: %d pixels of a ground colour: a band at the mirror's horizon" % ground)
+PY
 # with the door mirrors on, the inside mirror's sky stays where it was (the door's own picture has a sky of its own), and the door's shows one too
 track=CL1
 cfg=mirrors=inside

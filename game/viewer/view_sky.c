@@ -61,6 +61,12 @@ void ported_view_set_sky_off(int off)
 
 SkyRing sky_ring;   /* built once a frame by the caller, read by every band */
 
+int view_sky_ring_foot(const TrackInfo *info)
+{
+    const int32_t rs = view_viewport.render_scale > 0 ? view_viewport.render_scale : 1;
+    return sky_ring_foot(info, (int32_t)((uint32_t)view_viewport.scale * (uint32_t)view_viewport.width) / (view_screen_w / rs));
+}
+
 static void draw_sky_ring(const SkyTargets *targets, const View *view, const FshEntry *horz, const TrackInfo *info,
                           const TrackCamera *cam, int32_t yaw, int32_t roll)
 {

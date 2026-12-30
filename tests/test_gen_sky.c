@@ -1,5 +1,6 @@
 /* viewer/gen_sky.h: the generated sky's colours, clouds and sun. */
 #include "viewer/gen_sky.h"
+#include "game/race/horizon.h"
 #include "game/race/weather.h"
 #include "test.h"
 
@@ -897,6 +898,43 @@ static void test_the_sun_stands_where_the_light_has_it(void)
     CHECK(w[0] < -900000 && abs(w[1] - (1 << 19)) <= 1 && abs(w[2]) <= 1);
 }
 
+/* what fills the frame under the picture takes its last pixel: with the foot's row that is the marker, so the ground that fades shows there */
+static uint8_t under_fill;
+static void keep_fill(void *user, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t colour) { (void)user, (void)x, (void)y, (void)w, (void)h; under_fill = colour; }
+static void no_band(void *user, const FshEntry *horz, int32_t x_offset, int32_t first_row, int32_t x, int32_t y) { (void)user, (void)horz, (void)x_offset, (void)first_row, (void)x, (void)y; }
+
+static void test_under_the_picture_is_marked(void)
+{
+    uint8_t texels[4 * 3] = { 9, 9, 9, 9, 1, 2, 3, 4 };
+    gen_sky_foot_row(texels, 4, 2, 9);
+    CHECK(texels[4] == 1 && texels[7] == 4);
+    FshEntry art = { 0 };
+    art.width = 4, art.height = 3, art.payload = texels, art.payload_size = sizeof texels;
+    const HorizonBox box = { 0, 0, 100, 100 };
+    const HorizonFlatSink sink = { NULL, keep_fill, no_band };
+    horizon_flat(&art, 0, 0, 0, 1 << 16, &box, 50, &sink);
+    CHECK(under_fill == 9);
+
+    /* a picture with a flat skirt under its texture: the skirt is marked too, the ground fades from the texture */
+    uint8_t skirt[4 * 4] = { 1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5 };
+    gen_sky_foot_row(skirt, 4, 3, 9);
+    CHECK(skirt[0] == 1 && skirt[3] == 4);
+    CHECK(skirt[4] == 9 && skirt[11] == 9 && skirt[15] == 9);
+}
+
+/* a mirror's sky has no ground of its own: the horizon's colour goes on under it, to its picture */
+static void test_no_ground_behind(void)
+{
+    static uint8_t cover[N];
+    static uint32_t px[W * H];
+    const GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, 0, NULL, NULL, -1 };
+    gen_sky_paint(&shot, px, 0, H);
+    CHECK(memcmp(px + (size_t)(LINE + 1) * W, px + (size_t)LINE * W, W * sizeof *px) == 0);
+    CHECK(memcmp(px + (size_t)(H - 1) * W, px + (size_t)LINE * W, W * sizeof *px) == 0);
+    gen_sky_paint(&shot, px, LINE + 10, H);   /* a mirror whose rows are all under the line */
+    CHECK(memcmp(px + (size_t)(LINE + 10) * W, px + (size_t)LINE * W, W * sizeof *px) == 0);
+}
+
 int main(void)
 {
     test_dusk_is_purple_over_orange();
@@ -907,6 +945,8 @@ int main(void)
     test_the_edge_is_cleaned_of_sky();
     test_the_edge_has_its_shares_of_sky();
     test_the_frame_is_painted_by_the_horizon();
+    test_under_the_picture_is_marked();
+    test_no_ground_behind();
     test_the_clouds_turn_with_the_view();
     test_the_sky_turns_as_the_lens_sees();
     test_the_covered_sky_turns_as_the_lens_sees();
