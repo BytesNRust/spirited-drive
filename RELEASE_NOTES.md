@@ -46,6 +46,7 @@ Rain now falls as many more thin drops, tinted by the sky, and at night the ones
 - **Skid marks** are laid under the tyres, and keep their width in the television replay cameras.
 - **Night racing:** street lamps no longer leave part of the road black or turn the ground green or brown in places. Two dark buildings, on Alpine 1 and in Transtropolis, have lit windows.
 - **Tunnels:** your headlights work inside by day too, the pale band some tunnel entrances showed at dawn and dusk is gone, street lamps no longer stop short of a tunnel, and City's tunnels at dawn and dusk are one clean orange.
+- **In-car map box:** in Restored and Restomod it shows what is really behind it, so on wide screens a stale piece of dashboard no longer hides the road.
 - **Mirror:** the horizon no longer sits too high in the bumper view or in Restomod, and at night it no longer shows a light grey sky.
 - **Night and cars:** bright speckles no longer appear over the rev counter and other instruments, exhaust vapour is no longer near white, and the lamps of a car close to you keep their glow.
 - **Rain** no longer falls towards the road on some uphill stretches.
