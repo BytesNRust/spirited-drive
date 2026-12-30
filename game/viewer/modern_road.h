@@ -83,6 +83,8 @@ void modern_tunnel_tables_add_hue(const uint8_t palette[768], const float tint[3
 /* The tunnel's tables: the same cast, but the tint only as its brightness (the mean of its channels, no hue; at least min_light, a
  * tunnel's own lamps keep it lit when the night's tint is darker), the cast on every level the tint darkens: a tunnel is as warm at
  * dusk or night as by day, not the red the dusk tint times the cast makes, nor the black the night's ceiling leaves. */
+/* the new light's: the same (no least light), the colour taken at the first level too, which the plain ones keep as the texture when the tint is 1 */
+void modern_tunnel_tables_hue(const uint8_t palette[768], const float tint[3], const float cast[3], uint8_t out[MODERN_FOG_LEVELS][256]);
 void modern_tunnel_tables(const uint8_t palette[768], const float tint[3], const float cast[3], float min_light, uint8_t out[MODERN_FOG_LEVELS][256]);
 
 #endif

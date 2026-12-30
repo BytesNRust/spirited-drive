@@ -302,6 +302,54 @@ static const uint8_t (*lamp_add_get(const float rgb[3], int bucket, int steps, i
     return cache[slot].tables[0];
 }
 
+/* port (the new light, phase 3): in a tunnel engine 2's tables are a look of the light's own colour at the polygon, not a tone's: one set a colour (to 1/HUE_STEPS a channel), made when a polygon asks and kept until
+ * the table block is made again */
+enum { HUE_CACHE = 64, HUE_STEPS = 12 };
+typedef struct { uint8_t key[3], lamp_made; uint8_t tables[MODERN_FOG_LEVELS][256], lamp[VIEW_LAMPS_MAX][MODERN_FOG_LEVELS][256]; } HueSlot;
+static HueSlot hue_cache[HUE_CACHE];
+static int hue_used, hue_next;
+
+void hue_tables_forget(void) { hue_used = hue_next = 0; }
+
+static void hue_make(HueSlot *slot)
+{
+    TrackNodeLightTone look = { .look = 1, .own = 1, .light = (float)table_light->look_light };
+    for (int k = 0; k < 3; k++) look.cast[k] = (float)slot->key[k] / HUE_STEPS;
+    float grey[3], cast[3];
+    zone_look(&look, grey, cast);
+    const uint64_t t0 = frame_stats_tables_now_ns();
+    modern_tunnel_tables_hue(tone_palette, grey, cast, slot->tables);
+    frame_stats_tables_note(TABLES_TONE, t0);
+}
+
+static HueSlot *hue_slot(const float hue[3])
+{
+    uint8_t key[3];
+    for (int k = 0; k < 3; k++) key[k] = (uint8_t)(hue[k] * HUE_STEPS + 0.5f);
+    for (int i = 0; i < hue_used; i++)
+        if (memcmp(hue_cache[i].key, key, sizeof key) == 0) return &hue_cache[i];
+    HueSlot *const slot = &hue_cache[hue_used < HUE_CACHE ? hue_used++ : (hue_next++ % HUE_CACHE)];
+    memcpy(slot->key, key, sizeof key);
+    slot->lamp_made = 0;
+    hue_make(slot);
+    static int said;
+    if (!said) port_log("light hue: tables made\n"), said = 1;
+    return slot;
+}
+
+/* a lamp texture's tables of that colour: the fixtures' dim parts take it as the walls do */
+static const uint8_t (*hue_lamp_tables(const float hue[3], int lamp))[256]
+{
+    HueSlot *const slot = hue_slot(hue);
+    if (!((slot->lamp_made >> lamp) & 1)) {
+        view_lamps_table_make(lamp, (const uint8_t (*)[256])slot->tables, slot->lamp[lamp]);
+        slot->lamp_made |= (uint8_t)(1u << lamp);
+        static int said;
+        if (!said) port_log("light hue: lamp tables made\n"), said = 1;
+    }
+    return (const uint8_t (*)[256])slot->lamp[lamp];
+}
+
 /* the palette moved only in entries the searches cannot pick (view_light_tables.c): the rows of `rows` of every table made so far again, the builders and inputs the lazy path has (the
  * tone_palette already the new one), so each table is what a full rebuild and a new request make. Each set is made again where it is. */
 void tone_lamp_tables_patch(const uint8_t rows[256])
@@ -321,6 +369,7 @@ void tone_lamp_tables_patch(const uint8_t rows[256])
             for (int s = 1; s <= LAMP_STEPS; s++)
                 if (cache[i].made >> s & 1) lamp_step_make(&cache[i], s, tunnel);
     }
+    for (int i = 0; i < hue_used; i++) hue_make(&hue_cache[i]), hue_cache[i].lamp_made = 0;
     modern_tables_rows_only(NULL);
 }
 
@@ -381,35 +430,6 @@ void tone_lamp_tables_prime(int steps)
     }
     for (int i = 0; i < light_effects->lamp_n; i++)
         if (!light_effects->lamps[i].tunnel) prime_stepped_lamp(&light_effects->lamps[i], steps);
-}
-
-/* port (the new light, phase 3): in a tunnel engine 2's tables are a look of the light's own colour at the polygon, not a tone's: one set a colour (to 1/HUE_STEPS a channel), made when a polygon asks and kept until
- * the table block is made again */
-enum { HUE_CACHE = 64, HUE_STEPS = 12 };
-typedef struct { uint8_t key[3]; uint8_t tables[MODERN_FOG_LEVELS][256]; } HueSlot;
-static HueSlot hue_cache[HUE_CACHE];
-static int hue_used, hue_next;
-
-void hue_tables_forget(void) { hue_used = hue_next = 0; }
-
-static uint8_t (*hue_tables(const float hue[3]))[256]
-{
-    uint8_t key[3];
-    for (int k = 0; k < 3; k++) key[k] = (uint8_t)(hue[k] * HUE_STEPS + 0.5f);
-    for (int i = 0; i < hue_used; i++)
-        if (memcmp(hue_cache[i].key, key, sizeof key) == 0) return hue_cache[i].tables;
-    HueSlot *const slot = &hue_cache[hue_used < HUE_CACHE ? hue_used++ : (hue_next++ % HUE_CACHE)];
-    memcpy(slot->key, key, sizeof key);
-    TrackNodeLightTone look = { .look = 1, .own = 1, .light = (float)table_light->look_light };
-    for (int k = 0; k < 3; k++) look.cast[k] = (float)key[k] / HUE_STEPS;
-    float grey[3], cast[3];
-    zone_look(&look, grey, cast);
-    const uint64_t t0 = frame_stats_tables_now_ns();
-    modern_tunnel_tables(tone_palette, grey, cast, 0.0f, slot->tables);
-    frame_stats_tables_note(TABLES_TONE, t0);
-    static int said;
-    if (!said) port_log("light hue: tables made\n"), said = 1;
-    return slot->tables;
 }
 
 /* the colour of the light over the tunnel polygon being drawn (its corners' nodes and places); 0 the old light's tables draw it */
@@ -564,7 +584,7 @@ static uint8_t (*light_tables(void))[256]
 {
     const int base = track_light_tunnel & 7, tone = track_light_tunnel >> 3;
     float hue[3];
-    if (base == 1 && polygon_hue(hue)) return hue_tables(hue);
+    if (base == 1 && polygon_hue(hue)) return hue_slot(hue)->tables;
     if (tone > 0) {
         uint8_t (*t)[256] = tone_get(tone - 1, base == 1);
         if (t != NULL) return t;
@@ -582,6 +602,8 @@ const uint8_t (*lit_tables_for(const FshEntry *texture))[256]
     for (int i = 0; i < window_count; i++)
         if (window_bitmap[i] != NULL && texture == window_bitmap[i]) return window_tables;
     if (lamp < 0) return light_tables();
+    float hue[3];
+    if ((track_light_tunnel & 7) == 1 && polygon_hue(hue)) return hue_lamp_tables(hue, lamp);
     const int base = track_light_tunnel & 7, tone = base == 1 ? own_look_tone(track_light_tunnel >> 3) : 0;
     return tone > 0 ? view_lamps_table_over(lamp, tone - 1, (const uint8_t (*)[256])tone_get(tone - 1, 1)) : (const uint8_t (*)[256])view_lamps_table(lamp);
 }
