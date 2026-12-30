@@ -233,8 +233,8 @@ static void test_switches_follow_the_mode(void)
     CHECK_EQ_INT(port_vegas_lift(), 1);
 }
 
-/* dep49: the nose under the wipers (dash_nose.h) follows the wipers' switch through a change of mode with no restart: Restomod has them on, Stock off, and back in Restomod
- * the nose is made again; one row (wipers=0) inside Restomod turns it off too */
+/* dep49: the nose under the wipers (dash_nose.h) follows the wipers' switch through a change of mode with no restart: off by default, on with the row (wipers=1) in Restomod, off in
+ * Stock, and back in Restomod the nose is made again; the row at 0 turns it off too */
 static void test_wiper_nose_follows_the_mode(void)
 {
     enum { NW = 8, NH = 6 };
@@ -250,6 +250,11 @@ static void test_wiper_nose_follows_the_mode(void)
     unsetenv("TNFS_WIPERS");
     mode(PROFILE_RESTOMOD);
     DashNoseKey k = dash_nose_key(art, mask, palette);
+    CHECK(dash_nose_cached(&c, &k, art, mask, NW, NH, 0xff) == NULL);   /* off by default */
+    PortSettings s = port_settings_load();
+    s.wipers = 1;
+    CHECK(port_settings_save(&s));
+    k = dash_nose_key(art, mask, palette);
     CHECK(dash_nose_cached(&c, &k, art, mask, NW, NH, 0xff) != NULL);
     const unsigned first = c.builds;
     mode(PROFILE_STOCK);   /* no restart: the key read now has the wipers off */
@@ -259,7 +264,7 @@ static void test_wiper_nose_follows_the_mode(void)
     k = dash_nose_key(art, mask, palette);
     CHECK(dash_nose_cached(&c, &k, art, mask, NW, NH, 0xff) != NULL);
     CHECK(c.builds > first);   /* made again, not kept from before */
-    PortSettings s = port_settings_load();   /* the row alone */
+    s = port_settings_load();   /* the row alone */
     s.wipers = 0;
     CHECK(port_settings_save(&s));
     k = dash_nose_key(art, mask, palette);
