@@ -33,6 +33,7 @@ out=$(run "$kit" --steps "$open,ui-click:pipes_default,save") || fail "back to t
 mkdir -p "$work/repo/core/formats" "$work/own"
 cp -R "$repo/data" "$work/repo/data" && cp "$repo/core/formats/car_paint.c" "$work/repo/core/formats/" || { fail "a copy of the repo"; exit "$failures"; }
 data="$work/repo/data"
+printf 'pipes=0.50,0.22,0.55\n' > "$data/car_pipes/TSupra.txt"   # the test's own value: the game's is tuned
 orun() { "$editor" --workspace "$ws" --user "$work/u" --cd "$repo/original" --port-data "$data" --window 1440x900 --frames 10 "$@" 2>&1; }
 out=$("$editor" --export-car TSupra --into "$work/own" --cd "$repo/original" --port-data "$data" --frames 1 --user "$work/u" 2>&1) || fail "Export original car: $out"
 own="$work/own/$(ls "$work/own" | head -n 1)"
