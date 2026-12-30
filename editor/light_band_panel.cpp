@@ -102,11 +102,6 @@ void ruler(const App *a, ImDrawList *dl, ImVec2 at, float width, unsigned nodes)
         const float x0 = node_x(at.x, t.from), x1 = node_x(at.x, t.to + 1.0);
         if (x1 > at.x && x0 < at.x + width) dl->AddRectFilled(ImVec2(x0 > at.x ? x0 : at.x, base - 4), ImVec2(x1 < at.x + width ? x1 : at.x + width, base - 1), TUNNEL);
     }
-    LightTrackPainted p;
-    for (int i = 0; a->light.session.engine == 2 && light_track_get_painted(&f, i, &p); ++i) {   // left as painted: over the tunnel's bar
-        const float x0 = node_x(at.x, p.from), x1 = node_x(at.x, p.to + 1.0);
-        if (x1 > at.x && x0 < at.x + width) dl->AddRectFilled(ImVec2(x0 > at.x ? x0 : at.x, base - 4), ImVec2(x1 < at.x + width ? x1 : at.x + width, base - 1), IM_COL32(240, 150, 60, 255));
-    }
     LightTrackLamp l;
     for (int i = 0; light_track_get_lamp(&f, a->light.time, i, &l); ++i) {
         const float x = node_x(at.x, l.node + 0.5);

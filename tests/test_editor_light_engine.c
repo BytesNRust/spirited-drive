@@ -87,14 +87,14 @@ static void test_parts_and_halls(void)
     light_track_free(&f);
 }
 
-/* the conversion writes the track's texture gains and painted stretches once; a gallery left as painted keeps its Light */
+/* the conversion writes the track's texture gains once; a gallery is lowered like any tunnel, one path for all */
 static void test_the_art_lines_are_written(void)
 {
     static const char text[] = "track AL3\ntunnel 616 639\ntunnel 1488 1560\ntexture_gain 6 2\ntime B\n  tunnel_look 80\n";
     LightTrack f;
     char why[LT_WHY];
     CHECK(light_track_parse(text, strlen(text), 2000, &f, why, sizeof why));
-    CHECK_EQ_INT(light_engine_file_convert(&f, why, sizeof why), 1);
+    CHECK_EQ_INT(light_engine_file_convert(&f, why, sizeof why), 2);
     LightTrackGain g;
     int gains = 0, six = 0, last = 0;
     for (int i = 0; light_track_get_gain(&f, i, &g); i++, gains++) {
@@ -103,21 +103,14 @@ static void test_the_art_lines_are_written(void)
     }
     CHECK_EQ_INT(gains, 12);
     CHECK(six && last);   /* one already written is kept */
-    LightTrackPainted p;
-    CHECK(light_track_get_painted(&f, 0, &p) && p.from == 1488 && p.to == 1560);
-    CHECK(light_track_get_painted(&f, 1, &p) && p.from == 1680 && p.to == 1692);
     LightTrackLook v;
-    CHECK(!look_of(&f, LT_TIME_B, 1488, 1560, &v));
+    CHECK(look_of(&f, LT_TIME_B, 1488, 1560, &v) && near(v.light, 80 * 0.25));
     CHECK(look_of(&f, LT_TIME_B, 616, 639, &v));
     CHECK_EQ_INT(light_track_first_bad(&f), 0);
-    light_track_free(&f);
-
-    /* a road too short for a stretch goes without it */
-    static const char cut[] = "track AL3\ntunnel 616 639\n";
-    CHECK(light_track_parse(cut, strlen(cut), 1600, &f, why, sizeof why));
-    CHECK_EQ_INT(light_engine_file_convert(&f, why, sizeof why), 1);
-    CHECK(light_track_get_painted(&f, 0, &p) && p.from == 1488);
-    CHECK(!light_track_get_painted(&f, 1, &p));
+    size_t size = 0;
+    char *const out = light_track_format(&f, &size);
+    CHECK(out != NULL && strstr(out, "as_painted") == NULL);
+    free(out);
     light_track_free(&f);
 }
 

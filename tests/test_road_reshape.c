@@ -770,8 +770,8 @@ static void test_splice_twice(void)
     free(out);
     free(tri);
 
-    static const char lines[] = "texture_gain 36 2\nas_painted 36 60\ntime A\n  lamp 36 150 ff2000 8\ntunnel 32 39 lit\nbrightness 20 60 50\ntunnel 36 60 lit";
-    static const char want[] = "texture_gain 36 2\nas_painted 36 39\nas_painted 44 47\nas_painted 52 76\ntime A\n  lamp 36 150 ff2000 8\n  lamp 44 150 ff2000 8\n  lamp 52 150 ff2000 8\ntunnel 32 55 lit\nbrightness 20 76 50\ntunnel 36 39 lit\ntunnel 44 47 lit\ntunnel 52 76 lit";
+    static const char lines[] = "texture_gain 36 2\ntime A\n  lamp 36 150 ff2000 8\ntunnel 32 39 lit\nbrightness 20 60 50\ntunnel 36 60 lit";
+    static const char want[] = "texture_gain 36 2\ntime A\n  lamp 36 150 ff2000 8\n  lamp 44 150 ff2000 8\n  lamp 52 150 ff2000 8\ntunnel 32 55 lit\nbrightness 20 76 50\ntunnel 36 39 lit\ntunnel 44 47 lit\ntunnel 52 76 lit";
     size_t len = 0;
     char *got = road_reshape_remap(&list, lines, sizeof lines - 1, &len);
     CHECK(got != NULL);
