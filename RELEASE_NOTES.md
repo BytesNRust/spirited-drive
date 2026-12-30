@@ -29,7 +29,7 @@ Rain now falls as many more thin drops, tinted by the sky, and at night the ones
 
 ### Replays
 
-- **VHS replay.** Watch your replays with the look and sound of a video tape, Soft or Full, in Customize Spirited Drive, Miscellaneous. Its on-screen counter shows the race clock, and the display can stay or fade. It starts off.
+- **VHS replay.** Watch your replays with the look and sound of a video tape, Soft or Full. Its on-screen counter shows the race clock, and the display can stay or fade. It is off by default; turn it on in Customize Spirited Drive, Miscellaneous.
 - **Helicopter shots that breathe.** The replay's helicopter cameras now go from close shots of the car to wide ones full of scenery, and back.
 
 ### Also new
