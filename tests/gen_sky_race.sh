@@ -77,8 +77,10 @@ track=CL1
 cfg=mirrors=inside
 frame inner restomod 0
 cfg=mirrors=doors
+export TNFS_DOOR_MIRRORS=1   # the door mirrors are hidden from players without it
 frame doors restomod 0
 frame doors_plain restomod 1
+unset TNFS_DOOR_MIRRORS
 cfg=
 track=
 python3 -I - "$work/inner.ppm" "$work/doors.ppm" "$work/doors_plain.ppm" <<'PY'
