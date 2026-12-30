@@ -246,7 +246,7 @@ enum {
 };
 
 enum { STRIP_BACK_X = 258 };
-enum { GRAB_X = 0x208, GRAB_Y = 0x132 };  /* where 00421160 grabs the map's back at 640 */  /* a column of the 640 strip with nothing on it, between its first two groups */
+enum { GRAB_X = DRIVE_BACK_X, GRAB_Y = DRIVE_BACK_Y };  /* a column of the 640 strip with nothing on it, between its first two groups */
 
 /* port: the strip between the scoreboard's groups, each line as the 640 strip's bare column (black, and the grey
  * edge on its last two lines) */
@@ -521,6 +521,11 @@ static void class_row(const ClassJob *j, int y, uint8_t *out)
             const uint8_t v = frame[y * SCREEN_W + x];
             if (v == LAYER_KEY) {   /* nothing drawn: the 3D's, whatever the rest says (every test below is on a drawn pixel) */
                 out[x] = LAYER_KEY;
+                continue;
+            }
+            if (in_car && map_on && drive_hud.map_see_through && in_rect(x, y, DRIVE_BACK_X, DRIVE_BACK_Y, DRIVE_BACK_W, DRIVE_BACK_H)
+                && v == drive_hud.back[DRIVE_VIEW_HEADER + (y - DRIVE_BACK_Y) * DRIVE_BACK_W + x - DRIVE_BACK_X]) {
+                out[x] = LIGHT_CLASS_DASH;   /* port (BYTES-816): the map's back is the dash's, lit with it (its lines stay the HUD's) */
                 continue;
             }
             int hud = !in_car || y < HUD_BAR_HEIGHT || (map_on && in_rect(x, y, DRIVE_MAP_X, DRIVE_MAP_Y, DRIVE_MAP_W, DRIVE_MAP_H));

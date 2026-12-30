@@ -301,8 +301,20 @@ static void test_wide_dash(void)
     CHECK_EQ_INT(wide[(480 - 6 - 1) * W + column], 9);
 }
 
+/* BYTES-816: the in-car map box's back is the dash under it, shaded as the original shades its grab; the windows stay keyed */
+static void test_the_back_is_shaded_and_windows_stay(void)
+{
+    uint8_t shade[256], px[3] = { 7, LAYER_KEY, 40 };
+    for (int i = 0; i < 256; i++) shade[i] = (uint8_t)(i + 1);
+    layer_shade_back(px, 3, shade);
+    CHECK_EQ_INT(px[0], 9);
+    CHECK_EQ_INT(px[1], LAYER_KEY);
+    CHECK_EQ_INT(px[2], 42);
+}
+
 int main(void)
 {
+    test_the_back_is_shaded_and_windows_stay();
     test_upscale();
     test_wide_dash();
     /* a dash pixel, a piece, and nothing drawn elsewhere */

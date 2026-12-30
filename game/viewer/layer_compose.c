@@ -99,6 +99,12 @@ void layer_dash_grab(const uint8_t *art, int width, int x, int y, uint8_t *out, 
     }
 }
 
+void layer_shade_back(uint8_t *px, size_t n, const uint8_t *shade)
+{
+    for (size_t i = 0; i < n; i++)
+        if (px[i] != LAYER_KEY) px[i] = shade[shade[px[i]]];
+}
+
 /* port (perf): the source column of each output column x of a piece, made once for the piece and not by a division at every pixel; PIECE_COLUMNS_MAX covers any frame the port makes, and a
  * wider piece falls back to the division */
 enum { PIECE_COLUMNS_MAX = 4096 };
