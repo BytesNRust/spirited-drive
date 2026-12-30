@@ -34,7 +34,6 @@ Rain now falls as many more thin drops, tinted by the sky, and at night the ones
 
 ### Also new
 
-- A tournament of your own has its own card, with your picture if you put one beside its file.
 - The Rev counter row is now called Rev counter gauge.
 - A new setting, Dash view mirrors, in Customize Spirited Drive, Race screen: choose Hidden to drive with no mirror in the cockpit view.
 
