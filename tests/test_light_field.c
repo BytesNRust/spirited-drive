@@ -295,6 +295,24 @@ static void test_engine_2_walls_over_100_leave_what_stands_alone(void)
     track_node_light_free(&light);
 }
 
+/* a mouth's piece with an open end is drawn with the road's tables: its corners on the tunnel's node are read without the headroom the tunnel's bytes keep */
+static void test_engine_2_walls_over_100_leave_an_open_piece_alone(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    light.wall_percent = light.wall_peak = 100;
+    track_node_light_set_time_mean(1.0f);
+    light_field_select(2);
+    uint8_t at_100[TRACK_NODE_LIGHT_POINTS];
+    for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) at_100[p] = light_field_at_xz(&light, 3, p, NULL);
+    light.wall_percent = light.wall_peak = 150;
+    CHECK(light_field_at_xz(&light, 3, 3, NULL) < at_100[3]);   /* the tunnel's own polygons: down, their tables give it back */
+    TrackNodeLight plain;
+    for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) CHECK_EQ_INT(light_field_at_xz(light_field_open_view(&light, &plain), 3, p, NULL), at_100[p]);
+    CHECK(light.wall_percent == 150);
+    track_node_light_free(&light);
+}
+
 int main(void)
 {
     test_the_engine_asked_for();
@@ -306,5 +324,6 @@ int main(void)
     test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light();
     test_engine_2_says_road_or_wall_by_the_world();
     test_engine_2_walls_over_100_leave_what_stands_alone();
+    test_engine_2_walls_over_100_leave_an_open_piece_alone();
     return TEST_REPORT();
 }
