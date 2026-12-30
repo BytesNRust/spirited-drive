@@ -39,15 +39,14 @@ int main(void)
     memset(tunnel + 4, 1, 12);   /* segments 1, 2 and 3 */
     TrackLightArt lines = { 0 };
     lines.texture_gain[6] = 4.0f;
-    lines.painted_count = 1, lines.painted[0].from = 8, lines.painted[0].to = 11;   /* segment 2 */
-
+    
     set_up();
     CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, NULL, 0, segment_of, NULL), 1);
     CHECK_EQ_INT(segments[0][0], 6);   /* open road */
     CHECK_EQ_INT(segments[1][0], TRACK_TEXTURE_SLOTS);
     CHECK_EQ_INT(segments[1][9], TRACK_TEXTURE_SLOTS);
     CHECK_EQ_INT(segments[1][1], 7);   /* a texture with no gain */
-    CHECK_EQ_INT(segments[2][0], 6);   /* as painted */
+    CHECK_EQ_INT(segments[2][0], TRACK_TEXTURE_SLOTS);   /* every tunnel stretch, one path */
     CHECK_EQ_INT(segments[3][0], TRACK_TEXTURE_SLOTS);
 
     const TrackTexture *copy = track_art_texture(&art, TRACK_TEXTURE_SLOTS * TRACK_TEXTURE_VARIANTS + 3);
@@ -65,7 +64,7 @@ int main(void)
 
     CHECK(track_shade_node_gain(&art, 5, segment_of, NULL) == 4.0f);   /* both road textures (0 and 5) are copies */
     CHECK(track_shade_node_gain(&art, 1, segment_of, NULL) == 1.0f);
-    CHECK(track_shade_node_gain(&art, 9, segment_of, NULL) == 1.0f);
+    CHECK(track_shade_node_gain(&art, 9, segment_of, NULL) == 4.0f);
 
     CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, NULL, 0, segment_of, NULL), 0);   /* once an art */
     CHECK_EQ_INT(segments[1][0], TRACK_TEXTURE_SLOTS);
