@@ -54,6 +54,9 @@ const WeatherTables *weather_tables_for(const TrackArt *art, int weather, int sn
     for (int l = 0; l < MODERN_FOG_LEVELS; l++) rows_copy(wt.levels[l], scratch[l], rows);
     modern_fog_tables(art->palette, rain, scratch);
     for (int l = 0; l < WEATHER_RAIN_LEVELS; l++) rows_copy(wt.rain4[l], scratch[weather_rain_level_fog(l)], rows);
+    { uint8_t drop_c[3];   /* port (rain_fx): the streaks take the scene's colour */
+      weather_rain_ramp_colour(sky, drop_c);
+      modern_fog_tables(art->palette, drop_c, scratch); }
     for (int l = 0; l < MODERN_FOG_LEVELS; l++) rows_copy(wt.rain_ramp[l], scratch[l], rows);
     { const uint8_t dark_c[3] = { 20, 26, 36 };
       modern_fog_tables(art->palette, dark_c, scratch);

@@ -94,24 +94,21 @@ static int rain_pixels(uint8_t *px, int scale, int night, int storm, uint32_t ti
     return wet;
 }
 
-/* BYTES-789: 1x keeps its hard streaks of one tone; 2x and 3x have soft edges and a fading tail, no more of the picture wet than 1x has, and the rain less than the storm */
+/* BYTES-789: at every scale the streaks are graded (soft tips), thin (at 2x and 3x about as many pixels across as at 1x), and the rain less than the storm */
 static void test_rain_streaks(void)
 {
     static uint8_t px[640 * 3 * 480 * 3];
-    int steps = 0;
-    int one = 0, storm_one = 0;
-    for (uint32_t tick = 0; tick < 100; tick += 10) one += rain_pixels(px, 1, 0, 0, tick, &steps), storm_one += rain_pixels(px, 1, 0, 1, tick, NULL);
-    CHECK_EQ_INT(steps, 1);
-    CHECK(one > 0 && one < storm_one);
-    for (int scale = 2; scale <= 3; scale++) {
-        int wet = 0, storm = 0;
+    int one = 0;
+    for (int scale = 1; scale <= 3; scale++) {
+        int wet = 0, storm = 0, steps = 0;
         for (uint32_t tick = 0; tick < 100; tick += 10) {
             wet += rain_pixels(px, scale, 0, 0, tick, &steps);
-            CHECK(steps >= 4);
+            CHECK(steps >= 3);
             storm += rain_pixels(px, scale, 0, 1, tick, NULL);
         }
         CHECK(wet > 0 && wet < storm);
-        CHECK(wet < one * scale * scale * 3 / 2);   /* the same share of the picture as at 1x, give or take the soft edges */
+        if (scale == 1) one = wet;
+        else CHECK(wet < one * scale * 3 / 2);   /* longer by the scale, not wider */
     }
 }
 

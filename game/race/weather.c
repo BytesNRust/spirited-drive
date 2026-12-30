@@ -9,8 +9,8 @@
 #include <string.h>
 
 enum {
-    DROPS_FX_640x480 = 45,      /* the count in a 640 x 480 view, more pixels more drops; few, a hint of rain and not its main element (the references' streaks are barely there) */
-    DROPS_MAX = 2000,
+    DROPS_FX_640x480 = 900,     /* the count in a 640 x 480 view, more pixels more drops: many thin ones */
+    DROPS_MAX = 4000,
     FALL_MIN = 5200,           /* a streak's fall a tick, of 65536 box heights: 7 to 12 ticks across */
     FALL_RANGE = 3600,
     LENGTH_MIN = 28,           /* a streak's length in 480ths of the box height */
@@ -120,6 +120,17 @@ void weather_rain_colour(uint8_t out[3])
     out[0] = 214, out[1] = 220, out[2] = 232;
 }
 
+float weather_rain_tip(float t)
+{
+    const float tail = t / 0.45f, head = (1.0f - t) / 0.3f, v = tail < head ? tail : head;
+    return v >= 1.0f ? 1.0f : v > 0.15f ? v : 0.15f;
+}
+
+void weather_rain_ramp_colour(const uint8_t sky[3], uint8_t out[3])
+{
+    for (int k = 0; k < 3; k++) out[k] = (uint8_t)(sky[k] + (255 - sky[k]) * 60 / 100);
+}
+
 /* a 32-bit hash (the finaliser of murmur3) of a drop and which of its numbers it is */
 static uint32_t hash(uint32_t drop, uint32_t which)
 {
@@ -133,11 +144,6 @@ int weather_rain_count_fx(int32_t box_w, int32_t box_h)
     if (box_w <= 0 || box_h <= 0) return 0;
     const int64_t n = (int64_t)DROPS_FX_640x480 * box_w * box_h / (640 * 480);
     return n > DROPS_MAX ? DROPS_MAX : n < 1 ? 1 : (int)n;
-}
-
-int weather_rain_width(int scale)
-{
-    return scale < 1 ? 1 : scale;
 }
 
 static int view_scale(int scale) { return scale < 1 ? 1 : scale; }
@@ -155,9 +161,9 @@ int weather_lens_drops(int32_t box_w, int32_t box_h, int scale)
 void weather_rain_drop_look(int drop, int scale, float *width, float *length, float *alpha)
 {
     const float r = (float)(hash((uint32_t)drop, 10) & 0xffff) / 65536.0f, near = r * r;   /* few near ones */
-    *width = (float)view_scale(scale) * (0.75f + near);
+    *width = fmaxf(1.0f, (float)view_scale(scale) * (0.35f + 0.2f * near));
     *length = 0.6f + 0.9f * near;
-    *alpha = 1.6f + 0.8f * near;
+    *alpha = 1.8f + 0.8f * near;
 }
 
 /* ---- rain_fx: streaks by speed and light ---- */

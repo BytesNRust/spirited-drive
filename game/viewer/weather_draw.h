@@ -29,7 +29,7 @@ void weather_snow_lens_draw(uint8_t *pixels, int32_t pitch, const int32_t box[4]
 
 /* port (rain_fx): the streaks of weather_rain_spoke: speed (the followed car's, 16.16 m/s), the vanishing point (vx, vy) in box pixels, the lens's focal in pixels, `night` for the
  * cone's light; `open` (0..16) how much of the rain falls here (0 in a tunnel, the drops thinned out by it at its mouths); `ramp` the MODERN_FOG_LEVELS steps toward the rain's colour (a drop's is weather_rain_drop_fog's); `storm` the storm's streaks (weather_rain_drops).
- * At `scale` 1 a streak is a hard line of one tone; at 2 and 3 each has its own depth (weather_rain_drop_look), soft edges and a tail that fades. */
+ * Each streak has its own depth (weather_rain_drop_look), thin, faded at both tips. */
 void weather_rain_draw_fx(uint8_t *pixels, int32_t pitch, const int32_t box[4], int scale, uint32_t tick, int32_t speed, int32_t vx, int32_t vy, float focal, int night,
                           int open, const uint8_t ramp[][256], int storm, int v2);
 
