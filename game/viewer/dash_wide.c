@@ -1,4 +1,5 @@
 #include "game/viewer/dash_wide.h"
+#include "game/viewer/layer_compose.h"
 
 #include "game/race/dash_mask.h"
 #include "game/viewer/screen_layout.h"
@@ -158,7 +159,7 @@ void dash_wide_grab(const DashWide *d, uint8_t *out, int x, int y, int w, int h,
         for (int i = 0; i < w; i++) {
             if (x + i < 0 || x + i >= width) continue;
             const int at = under(column[x + i], screen_dash_rest_row(y + j), width, drop);
-            if (at >= 0) over(d, out + j * w + i, at, 0);
+            if (at >= 0) over(d, out + j * w + i, at, out[j * w + i] == LAYER_KEY);   /* a window: no colour to blend with */
         }
 }
 

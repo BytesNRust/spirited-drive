@@ -333,6 +333,10 @@ int main(void)
     CHECK_EQ_INT(box[0], RED);     /* frame (1, 0) */
     CHECK_EQ_INT(box[3], GREY);    /* (4, 0): a soft white over grey, still grey */
     CHECK_EQ_INT(box[4], GREY);    /* (1, 1): no art */
+    memset(box, KEY, sizeof box);  /* BYTES-816: over a window the soft edge does not blend with the key's colour */
+    dash_wide_grab(&art, box, 1, 0, 4, 2, width, drop);
+    CHECK_EQ_INT(box[2], WHITE);   /* (3, 0): more than half */
+    CHECK_EQ_INT(box[3], KEY);     /* (4, 0): less than half, still the window */
 
     /* the mirror's place, from the car's text file: centre x and top y in the art's pixels */
     int x = -1, y = -1, w = -1;
