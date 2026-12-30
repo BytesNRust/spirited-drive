@@ -52,12 +52,16 @@ static void take_window_time(App *a)
     }
 }
 
+static unsigned rows_key(const LiveView *v) { return v->lights * 8u + (unsigned)v->sent_time + 1u; }
+
+int app_live_rows_due(const App *a) { return app_live_retouch(a) && (a->live.time != a->live.sent_time || rows_key(&a->live) != a->live_rows_key); }
+
 /* the rows the game made for the light it has drawn: the band's and the Rows tab's values; read once for each light and time */
 static void take_rows(App *a)
 {
     const LiveView *v = &a->live;
     if (v->state != LIVE_VIEW_RUNNING || v->client.frames == 0 || live_view_light_pending(v) || live_client_busy(&v->client) || v->time != v->sent_time) return;
-    const unsigned key = v->lights * 8u + (unsigned)v->sent_time + 1u;
+    const unsigned key = rows_key(v);
     if (key == a->live_rows_key) return;
     for (int t = 0; t < LIGHT_UI_TIMES; ++t)
         if (GAME_TIME[t] == v->sent_time && light_photo_keep_rows(&a->light.photo, a->light.session.track, light_ui_time_letter(t), a->light.session.file.nodes, v->rows)) {

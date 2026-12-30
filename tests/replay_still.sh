@@ -10,7 +10,13 @@ mkdir -p "$WORK"
 WORK=$(mktemp -d "$WORK/run.XXXXXX")
 trap 'rc=$?; if [ "$rc" -ne 0 ] && [ "${TNFS_KEEP_RUN:-0}" = 1 ]; then echo "kept: $WORK" >&2; else find "$WORK" -delete; fi' EXIT
 mkdir -p "$WORK/user" "$WORK/mods" "$WORK/shots"
-fail() { echo "FAIL: $1"; exit 1; }
+. "$(dirname "$0")/gate_note.sh"   # which check failed, in the public CI log
+fail() {
+    echo "FAIL: $1"
+    gate_note replay_still "$1" "${rc_run:-0}" "$WORK/run.out" "$WORK/user/logs/spirited-drive.log"
+    [ ! -s "$WORK/check.err" ] || grep -a 'AssertionError' "$WORK/check.err" | sed 's/^/GATE-LOG: replay_still: /'
+    exit 1
+}
 
 export TNFS_NO_SEND=1 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_RENDER_SCALE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 TNFS_INPUT_CLICK_HOLD_MS=300 \
     SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -31,13 +37,15 @@ cp "$replay" "$WORK/still.rpl"
 S="0:WAIT:mark:trace=30:120,0:CLICK:520:463,0:CLICK:419:462,4000:SHOT:a,700:SHOT:b,300:SHOT:c,300:CLICK:345:462"
 # played on until the cars are at speed, paused again, then wound to the start (|<) and played
 S="$S,0:WAIT:mark:trace=900:120,0:CLICK:419:462,1500:SHOT:g,700:SHOT:h,300:CLICK:166:459,4000:SHOT:d,700:SHOT:e,300:CLICK:345:462,4000:SHOT:f,500:ESC"
+gate_start
 TNFS_INPUT_SETTLE_CAP_MS=1000 TNFS_REPLAY_EXIT=1 TNFS_INPUT_SCRIPT="$S" TNFS_SHOT_DIR="$WORK/shots" \
     timeout -k 5 290 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --replay "$WORK/still.rpl" > "$WORK/run.out" 2>&1
+rc_run=$?
 grep -aq "replay: camera pan" "$WORK/run.out" || fail "the camera button did not reach TV PAN"
 LOG=$WORK/user/logs/spirited-drive.log
 grep -a 'bad TNFS_INPUT_SCRIPT item' "$LOG" "$WORK/run.out" && fail "the script has a bad item"
 for shot in a b c d e f g h; do [ -f "$WORK/shots/$shot.ppm" ] || fail "no picture $shot: $(grep -a 'input script' "$LOG" | tail -2) $(tail -2 "$WORK/run.out")"; done
-python3 - "$WORK/shots" <<'P' || fail "the paused replay is not right"
+python3 - "$WORK/shots" 2>"$WORK/check.err" <<'P' || { cat "$WORK/check.err" >&2; fail "the paused replay is not right"; }
 import sys
 def view(name, x0, y0, x1, y1):
     d = open(f"{sys.argv[1]}/{name}.ppm", "rb").read().split(b"\n", 3)
