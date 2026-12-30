@@ -19,6 +19,7 @@
 
 #include <SDL3/SDL.h>
 #include <cfloat>
+#include <stdio.h>
 
 namespace {
 
@@ -61,15 +62,47 @@ bool page_shown(int page)
     return true;
 }
 
+// the menu as last drawn (screen pixels): its rows shrink together where they would not all fit above the status block
+static struct {
+    float shrink, text, step, column, names_end, exit_bottom, footer;   // text: the names' size, smaller still where one would not fit the column
+} g_menu = { 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+
+static float menu_column(float scale) { return MENU_W * menu_factor() * scale; }
+
+
+// every page's rows and EXIT fit between the menu's top and the status block; where they shrink, the column is only as wide as its names
+static void fit_menu(float scale)
+{
+    int rows = 1;   // EXIT
+    for (int i = 0; i < PAGE_COUNT; ++i) rows += page_shown(i) ? 1 : 0;
+    menu_narrow(1.0f);
+    g_menu.footer = manager_footer_top();
+    const float room = g_menu.footer - ImGui::GetMainViewport()->WorkPos.y - content_top(scale);
+    g_menu.step = SDL_min(MENU_STEP * scale, room / rows);
+    g_menu.shrink = g_menu.step / (MENU_STEP * scale);
+    float widest = 0.0f;
+    for (int i = 0; i < PAGE_COUNT; ++i) {
+        if (!page_shown(i)) continue;
+        char shown[48];
+        upper(shown, sizeof shown, NAMES[i]);
+        widest = SDL_max(widest, manager_font_display()->CalcTextSizeA(MENU_PT * scale * g_menu.shrink, FLT_MAX, 0.0f, shown).x);
+    }
+    const float needed = widest + 2.0f * LEFT * scale;
+    if (g_menu.shrink < 1.0f && needed < menu_column(scale)) menu_narrow(needed / menu_column(scale));
+    g_menu.column = menu_column(scale);
+    g_menu.text = g_menu.shrink * SDL_min(1.0f, (g_menu.column - 2.0f * LEFT * scale) / widest);
+    g_menu.names_end = LEFT * scale + widest * g_menu.text / g_menu.shrink;
+}
+
 // one row of the text menu, `row` counted from its top: true when it was pressed
 bool menu_row(const char *label, const char *name, const char *probe, int row, bool on, bool locked, float scale)
 {
     ImDrawList *const d = ImGui::GetWindowDrawList();
     ImFont *const font = manager_font_display();
-    const float size = MENU_PT * scale;
+    const float k = g_menu.shrink * scale, size = MENU_PT * g_menu.text * scale;
     char shown[48];
     upper(shown, sizeof shown, label);
-    const ImVec2 at(ImGui::GetMainViewport()->WorkPos.x, ImGui::GetMainViewport()->WorkPos.y + content_top(scale) + MENU_STEP * row * scale);
+    const ImVec2 at(ImGui::GetMainViewport()->WorkPos.x, ImGui::GetMainViewport()->WorkPos.y + content_top(scale) + g_menu.step * row);
     // the row's shade stays MENU_IN inside the menu's box; ImGui draws it half the items' spacing wider on each side
     const float reach = SDL_floorf(ImGui::GetStyle().ItemSpacing.x * 0.5f);
     ImGui::SetCursorScreenPos(ImVec2(at.x + MENU_IN * scale + reach, at.y));
@@ -79,7 +112,7 @@ bool menu_row(const char *label, const char *name, const char *probe, int row, b
     ImGui::PushStyleColor(ImGuiCol_NavCursor, 0);
     ImGui::BeginDisabled(locked);
     take_focus(probe);
-    const bool pressed = ImGui::Selectable(name, on, 0, ImVec2((MENU_W * menu_factor() - 2.0f * MENU_IN) * scale - 2.0f * reach, MENU_ROW * scale));
+    const bool pressed = ImGui::Selectable(name, on, 0, ImVec2(menu_column(scale) - 2.0f * MENU_IN * scale - 2.0f * reach, MENU_ROW * k));
     ui_probe(probe);
     nav_item(probe, NAV_MENU, on);
     const bool hovered = ImGui::IsItemHovered(), focused = ImGui::IsItemFocused() && ImGui::GetIO().NavVisible;
@@ -89,11 +122,12 @@ bool menu_row(const char *label, const char *name, const char *probe, int row, b
     ImGui::EndDisabled();
     if (locked) why_disabled("Set up first.");
     ImGui::PopStyleColor(4);
-    const ImVec2 text(at.x + LEFT * scale, at.y + (MENU_ROW * scale - size) * 0.5f);
+    const ImVec2 text(at.x + LEFT * scale, at.y + (MENU_ROW * k - size) * 0.5f);
     if (!on) d->AddText(font, size, ImVec2(text.x + shadow_of(MENU_PT) * scale, text.y + shadow_of(MENU_PT) * scale), SHADOW, shown);
     d->AddText(font, size, text, on ? ON_BAR : locked ? LINE : lit ? LIT : CREAM, shown);
-    const float y = at.y + (MENU_ROW + 5) * scale;
-    d->AddRectFilled(ImVec2(at.x + LEFT * scale, y), ImVec2(at.x + (MENU_W * menu_factor() - LEFT) * scale, y + scale), LINE);
+    const float y = at.y + (MENU_ROW + 5) * k;
+    g_menu.exit_bottom = y + scale;   // EXIT is the last row drawn
+    d->AddRectFilled(ImVec2(at.x + LEFT * scale, y), ImVec2(at.x + menu_column(scale) - LEFT * scale, y + scale), LINE);
     return pressed;
 }
 
@@ -448,6 +482,8 @@ void draw_art(SDL_Texture *art, const ImVec2 &at, const ImVec2 &size, float scal
     }
 }
 
+void manager_menu_print(void) { printf("menu column: %.0f|%.0f|%.0f|%.0f\n", g_menu.column, g_menu.names_end, g_menu.exit_bottom, g_menu.footer); }
+
 void manager_ui_frame(Manager *m)
 {
     if (m->copy.state == SETUP_COPY_RUNNING) {   // the CD being checked and copied: the whole window is the progress screen
@@ -476,6 +512,7 @@ void manager_ui_frame(Manager *m)
     if (m->background != nullptr) draw_art(m->background, view->WorkPos, view->WorkSize, scale);
     // the menu sits on a shade of its own, the page on a shaded panel at its right
     const ImVec2 at = view->WorkPos;
+    fit_menu(scale);
     ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + content_top(scale) - gap * 0.5f),
                                               ImVec2(at.x + MENU_W * menu_factor() * scale, m->page == PAGE_PLAY && m->setup.installed ? manager_footer_top() : at.y + view->WorkSize.y - gap), IM_COL32(0x18, 0, 0, 165));
     pages_by_pad(m);

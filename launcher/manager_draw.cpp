@@ -80,10 +80,14 @@ int nav_target(int from, ImGuiDir dir)
 
 }
 
+static float g_narrow = 1.0f;
+
+void menu_narrow(float share) { g_narrow = share; }
+
 float menu_factor(void)
 {
     const ImGuiViewport *const view = ImGui::GetMainViewport();
-    return SDL_clamp(view->WorkSize.x / (DESIGN_W * ImGui::GetStyle().FontScaleDpi), 0.8f, 1.0f);
+    return SDL_clamp(view->WorkSize.x / (DESIGN_W * ImGui::GetStyle().FontScaleDpi), 0.8f, 1.0f) * g_narrow;
 }
 
 Page page_of()
