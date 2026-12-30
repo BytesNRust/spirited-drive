@@ -807,8 +807,29 @@ static void test_the_sea_fills_the_haze_and_takes_the_skys_low_colour(void)
     CHECK(texels[4 * 30] == 50);   /* the near sea as drawn */
     for (int y = 14; y < 40; y++) memset(texels + 4 * y, 20 + y, 4);
     gen_sky_sea(texels, 4, 40, 2, 14, palette, usable, (const uint8_t[3]){ 240, 240, 240 }, 0.0f);
-    for (int y = 2; y < 14; y++) CHECK(texels[4 * y] >= 34 && texels[4 * y] <= 39);   /* a tall haze: only the far rows, over and back */
-    CHECK(texels[4 * 2] == 34 && texels[4 * 7] == 39 && texels[4 * 8] == 39);
+    for (int y = 2; y < 14; y++) CHECK(texels[4 * y] >= 34 && texels[4 * y] <= 39);   /* a tall haze: only the far rows */
+}
+
+/* a haze taller than the far water (CL3's): no drawing shows twice in it, each row is one of the far rows slid along */
+static void test_a_tall_haze_takes_the_far_rows_without_repeating(void)
+{
+    enum { W = 64, H = 40, TOP = 2, SEA = 23 };
+    static uint8_t palette[768], usable[256], texels[W * H];
+    for (int i = 0; i < 256; i++) palette[3 * i] = palette[3 * i + 1] = palette[3 * i + 2] = (uint8_t)i, usable[i] = 1;
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) texels[W * y + x] = (uint8_t)((y * 41 + x * x * 7 + x) % 251);
+    gen_sky_sea(texels, W, H, TOP, SEA, palette, usable, (const uint8_t[3]){ 0, 0, 0 }, 0.0f);
+    for (int y = TOP; y < SEA; y++) {
+        int found = 0;
+        for (int from = SEA; from < SEA + 6 && !found; from++)
+            for (int shift = 0; shift < W && !found; shift++) {
+                int x = 0;
+                while (x < W && texels[W * y + x] == texels[W * from + (x + shift) % W]) x++;
+                found = x == W;
+            }
+        CHECK(found);
+        for (int other = TOP; other < y; other++) CHECK(memcmp(texels + W * y, texels + W * other, W) != 0);
+    }
 }
 
 /* a mirror's sky is the rear one turned over: column x takes column flip - x, kept inside the picture */
@@ -896,6 +917,7 @@ int main(void)
     test_the_art_is_cut_to_its_land();
     test_a_second_marker_stays_below_the_ceiling();
     test_the_sea_fills_the_haze_and_takes_the_skys_low_colour();
+    test_a_tall_haze_takes_the_far_rows_without_repeating();
     test_the_mirror_takes_its_sky_turned_over();
     test_the_mirror_is_found_by_its_marker();
     test_dawn_and_dusk_light_the_world();
