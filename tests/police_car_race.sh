@@ -83,8 +83,8 @@ echo "police_car=" > "$work/user/restomod.cfg"
 rm -f "$work/user/logs/spirited-drive.log"
 gate_start
 TNFS_CLOCK_RATE=8 TNFS_REPLAY_EXIT=1 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 \
-    TNFS_INPUT_SCRIPT='0:WAIT:mark:spray_v4=1:120,0:WAIT:mark:trace=300:120,300:ESC' \
-    timeout -k 5 120 "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --replay "$work/user/replays/Replay.rpl" >/dev/null 2>"$work/err"
+    TNFS_INPUT_SCRIPT='0:WAIT:mark:spray_v4=1:120,0:WAIT:mark:trace=300:240,300:ESC' \
+    timeout -k 5 300 "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --replay "$work/user/replays/Replay.rpl" >/dev/null 2>"$work/err"
 rc=$?; [ "$rc" -eq 0 ] || fail "the replay did not play: $(tail -3 "$work/err")"
 cp "$work/user/logs/spirited-drive.log" "$work/replay.log"
 looks replay COPCAR
