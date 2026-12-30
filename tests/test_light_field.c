@@ -190,6 +190,14 @@ static void test_engine_2_says_the_hue_of_a_tunnels_light(void)
     light.tone[0].look = 1;   /* a zone's own look is the tunnel's */
     CHECK(light_field_polygon_hue(&light, 1, nodes, xz, hue));
     light.tone[0] = kept, light.tone_count = count;
+    light_field_set_lamps(NULL, NULL);
+    light.reversed = 1;   /* the zones are written as the file runs: a race node asks at its old place */
+    light.tone_id[2] = 1, light.tone_count = 1;
+    light.tone[0] = (TrackNodeLightTone){ .look = 1, .cast = { 0.0f, 0.0f, 1.0f }, .light = 40 };
+    CHECK(light_field_hue(&light, NODES - 2, 0.0, 0.0, hue));   /* file node 2 */
+    CHECK(hue[2] == 1.0f && hue[0] < 0.6f);
+    light.reversed = 0, light.tone_id[2] = 0;
+    light.tone[0] = kept, light.tone_count = count;
     light_field_select(1);
     CHECK(!light_field_hue(&light, 3, 0.0, 0.0, hue));
     light_field_set_lamps(NULL, NULL);

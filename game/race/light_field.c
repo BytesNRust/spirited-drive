@@ -34,7 +34,7 @@ static double table_unit(const TrackNodeLight *light) { return light->look_light
 static void node_cast(const TrackNodeLight *light, uint32_t node, float cast[3])
 {
     const float *from = light->look_cast;
-    const int id = light->tone_id != NULL && light->nodes > 0 ? light->tone_id[node % light->nodes] : 0;
+    const int id = light->tone_id != NULL && light->nodes > 0 ? light->tone_id[track_node_light_old_node(light, node) % light->nodes] : 0;   /* the zones are as the file runs */
     if (id > 0 && id <= light->tone_count && id <= TRACK_NODE_LIGHT_TONES && light->tone[id - 1].look) from = light->tone[id - 1].cast;
     const float top = fmaxf(from[0], fmaxf(from[1], from[2]));
     for (int k = 0; k < 3; k++) cast[k] = top > 0.0f ? from[k] / top : 1.0f;
