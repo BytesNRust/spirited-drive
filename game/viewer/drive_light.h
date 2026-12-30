@@ -29,7 +29,7 @@ void drive_light_set_direction(int reversed);
 /* port: the light of a track that runs the other way round (tri_reverse.h), after drive_light_load: the nodes and the sides asked as the new
  * file has them. */
 void drive_light_set_reversed(int reversed);
-/* port (tunnel texture gain): after the two above, the tunnels' textures lighter as the light's file says (drive_shade.h) */
+/* port (tunnel texture gain): the tunnels' textures lighter as the light's file says (drive_shade.h), once the race's palette is built (it remaps the textures) */
 void drive_light_shade_art(TrackArt *art, const Tri *tri);
 
 /* After drive_light_load, with the CD's data root: the PC's alternative sky for a dawn or dusk without a console one (drive_light.c) */
@@ -45,6 +45,8 @@ int drive_light_night_lamps(const TunnelLampTexture **out);
  * draw those colours there. */
 void drive_light_lamp_pool(const uint8_t entry[], int n);
 void drive_light_lamps_night(TrackArt *art);
+/* port: marks in `keep` the palette entries set aside for the lamps' colours (drive_light_lamp_pool) */
+void drive_light_lamp_entries(uint8_t keep[256]);
 /* port (night, headlight_beams): the entries more the pool needs for the street lamp's flare (street_lamp.h; City's first track), else 0. */
 int drive_light_street_lamp_entries(void);
 void drive_light_palette(const uint8_t palette[768], uint8_t out[768]);

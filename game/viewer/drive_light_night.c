@@ -141,6 +141,11 @@ int drive_light_night_lamps(const TunnelLampTexture **out)
 
 static uint8_t lamp_pool[16];
 
+void drive_light_lamp_entries(uint8_t keep[256])
+{
+    for (int i = 0; i < lamp_pool_count; i++) keep[lamp_pool[i]] = 1;
+}
+
 void drive_light_lamp_pool(const uint8_t entry[], int n)
 {
     lamp_pool_count = n < (int)sizeof lamp_pool ? n : (int)sizeof lamp_pool;
