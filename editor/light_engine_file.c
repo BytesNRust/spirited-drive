@@ -45,6 +45,61 @@ static const struct { const char *track; unsigned from, to; double ratio; } RATI
     { "TR7", 1011, 1023, 0.61 },
 };
 
+/* Textures too dark even with the tunnel's Light lowered: the gain the second engine paints each with (dev2's table, notes: twin gain, else the dark road gain of its tunnel). */
+static const struct { const char *track; unsigned slot; double gain; } GAINS[] = {
+    { "AL1", 21, 3 },    { "AL1", 22, 2.5 },  { "AL1", 23, 3 },    { "AL1", 25, 3 },    { "AL1", 27, 3.03 },
+    { "AL2", 12, 1.35 }, { "AL2", 13, 1.35 },
+    { "AL3", 6, 4 },     { "AL3", 7, 4 },     { "AL3", 9, 4 },     { "AL3", 10, 4 },    { "AL3", 16, 4 },    { "AL3", 18, 4 },
+    { "AL3", 19, 4 },    { "AL3", 20, 4 },    { "AL3", 30, 4 },    { "AL3", 31, 4 },    { "AL3", 32, 4 },    { "AL3", 39, 1.47 },
+    { "CL2", 12, 1.45 }, { "CL2", 13, 1.11 }, { "CL2", 39, 1.11 }, { "CL2", 40, 1.11 }, { "CL2", 46, 1.11 },
+    { "CY1", 6, 1.79 },  { "CY1", 7, 1.92 },  { "CY1", 10, 1.43 }, { "CY1", 18, 4.17 }, { "CY1", 19, 1.79 }, { "CY1", 20, 1.79 },
+    { "CY1", 36, 1.43 }, { "CY1", 37, 1.43 }, { "CY1", 38, 1.43 }, { "CY1", 45, 4.17 },
+    { "CY2", 6, 1.72 },  { "CY2", 7, 1.82 },  { "CY2", 9, 1.56 },  { "CY2", 11, 1.41 }, { "CY2", 13, 1.41 }, { "CY2", 24, 1.72 },
+    { "CY2", 25, 1.72 }, { "CY2", 26, 1.72 }, { "CY2", 36, 1.41 }, { "CY2", 37, 1.41 },
+    { "TR3", 22, 3.24 }, { "TR3", 33, 3.24 }, { "TR3", 34, 3.24 }, { "TR3", 35, 3.24 }, { "TR3", 36, 3.24 }, { "TR3", 37, 3.24 },
+    { "TR6", 9, 4.64 },  { "TR6", 10, 4.64 }, { "TR6", 21, 4.64 }, { "TR6", 27, 4.64 }, { "TR6", 28, 4.64 }, { "TR6", 29, 4.64 },
+    { "TR6", 30, 4.64 }, { "TR6", 31, 4.64 },
+    { "TR7", 6, 1.65 },  { "TR7", 7, 1.65 },  { "TR7", 9, 1.65 },  { "TR7", 10, 1.65 }, { "TR7", 11, 1.65 }, { "TR7", 12, 1.65 },
+    { "TR7", 13, 1.65 }, { "TR7", 14, 1.65 }, { "TR7", 15, 1.65 },
+};
+
+/* The open galleries: left with the CD's art and their Light as written. 0 lights them like any other tunnel. */
+#define GALLERIES_AS_PAINTED 1
+
+static const struct { const char *track; unsigned from, to; } PAINTED[] = {
+    { "AL3", 1488, 1560 }, { "AL3", 1680, 1692 }, { "CL2", 1144, 1175 }, { "CL2", 1464, 1575 }, { "TR3", 76, 107 }, { "TR3", 328, 351 },
+};
+
+/* the track's gains and painted stretches that the file does not have yet; 1, or 0 with `why` */
+static int write_art(LightTrack *f, char *why, size_t cap)
+{
+    for (size_t i = 0; i < sizeof GAINS / sizeof GAINS[0]; i++) {
+        if (strcmp(GAINS[i].track, f->track) != 0) continue;
+        LightTrackGain g;
+        int has = 0;
+        for (int k = 0; !has && light_track_get_gain(f, k, &g); k++) has = g.slot == GAINS[i].slot;
+        g.slot = GAINS[i].slot, g.gain = GAINS[i].gain;
+        if (!has && !light_track_set_gain(f, -1, &g, why, cap)) return 0;
+    }
+    for (size_t i = 0; GALLERIES_AS_PAINTED && i < sizeof PAINTED / sizeof PAINTED[0]; i++) {
+        if (strcmp(PAINTED[i].track, f->track) != 0 || (f->nodes > 0 && PAINTED[i].to >= (unsigned)f->nodes)) continue;
+        LightTrackPainted p;
+        int has = 0;
+        for (int k = 0; !has && light_track_get_painted(f, k, &p); k++) has = p.from <= PAINTED[i].to && p.to >= PAINTED[i].from;
+        p.from = PAINTED[i].from, p.to = PAINTED[i].to;
+        if (!has && !light_track_set_painted(f, -1, &p, why, cap)) return 0;
+    }
+    return 1;
+}
+
+static int painted(const LightTrack *f, unsigned from, unsigned to)
+{
+    LightTrackPainted p;
+    for (int i = 0; light_track_get_painted(f, i, &p); i++)
+        if (p.from <= to && p.to >= from) return 1;
+    return 0;
+}
+
 /* the ratio of the table's row that shares the most nodes with the tunnel, 1 with none */
 static double ratio_of(const char *track, unsigned from, unsigned to)
 {
@@ -96,11 +151,11 @@ int light_engine_file_convert(LightTrack *f, char *why, size_t cap)
     size_t size = 0;
     char *const before = light_track_format(f, &size);
     if (before == NULL) return snprintf(why, cap, "out of memory"), -1;
-    int lowered = 0, ok = 1;
+    int lowered = 0, ok = write_art(f, why, cap);
     LightTrackTunnel t;
     for (int i = 0; ok && light_track_get_tunnel(f, i, &t); i++) {
         const double ratio = ratio_of(f->track, t.from, t.to);
-        if (ratio >= 1.0) continue;
+        if (ratio >= 1.0 || painted(f, t.from, t.to)) continue;
         for (int time = 0; ok && time < LT_TIMES; time++)
             if (light_track_has_time(f, time)) ok = lower(f, time, &t, ratio, why, cap);
         lowered++;
