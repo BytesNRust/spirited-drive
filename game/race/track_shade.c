@@ -94,20 +94,13 @@ static int copy_slot(TrackArt *art, const uint8_t *night, const TunnelLampTextur
     return 1;
 }
 
-static int painted(const TrackLightArt *lines, uint32_t node)
-{
-    for (int i = 0; i < lines->painted_count; i++)
-        if (node >= lines->painted[i].from && node <= lines->painted[i].to) return 1;
-    return 0;
-}
-
 int track_shade_apply(TrackArt *art, const TrackLightArt *lines, const uint8_t *tunnel, uint32_t nodes, const uint8_t *keep, const TunnelLampTexture *lamps, int lamp_count, TrackShadeSegment segment, void *ctx)
 {
     if (art == NULL || lines == NULL || tunnel == NULL || !art->has_palette || art->shade_count > 0) return 0;
     int copy_of[TRACK_TEXTURE_SLOTS] = { 0 };   /* 1 + the copy's index */
     for (uint32_t s = 0; s < nodes / SEGMENT_NODES; s++) {
         const uint32_t node = s * SEGMENT_NODES;
-        if (!tunnel[node] || painted(lines, node)) continue;
+        if (!tunnel[node]) continue;
         uint8_t *const texture = segment(ctx, s);
         for (int i = 0; texture != NULL && i < SEGMENT_TEXTURES; i++) {
             const int slot = texture[i];
