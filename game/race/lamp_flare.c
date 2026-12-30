@@ -202,7 +202,7 @@ void lamp_halo_draw_pct(uint8_t *pixels, int pitch, int x0, int y0, int x1, int 
             const SkyBehind *const sky = sky_behind();
             if (sky != NULL && *p == sky->marker)
                 sky_behind_add(sky->sky + (size_t)y * (size_t)sky->width + (size_t)x, map[level - 1][sky->black]);
-            else if (sky == NULL || *p != sky->mirror_marker)
+            else if (sky == NULL || !sky_behind_kept(sky, *p))
                 *p = map[level - 1][*p];
         }
     }

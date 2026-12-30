@@ -72,6 +72,37 @@ grey = sum(pixels[i + 2] - pixels[i] < 45 for y in range(420, 465) for i in rang
 if grey:
     sys.exit('restomod: %d grey pixels on the sea horizon' % grey)
 PY
+# with the door mirrors on, the inside mirror's sky stays where it was (the door's own picture has a sky of its own), and the door's shows one too
+track=CL1
+cfg=mirrors=inside
+frame inner restomod 0
+cfg=mirrors=doors
+frame doors restomod 0
+frame doors_plain restomod 1
+cfg=
+track=
+python3 -I - "$work/inner.ppm" "$work/doors.ppm" "$work/doors_plain.ppm" <<'PY'
+import sys
+def box(path, x0, y0, x1, y1):
+    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
+    width = int(size.split()[0])
+    return b''.join(pixels[3 * (y * width + x0):3 * (y * width + x1)] for y in range(y0, y1))
+def differing(a, b):
+    return sum(a[i:i + 3] != b[i:i + 3] for i in range(0, len(a), 3))
+inside = (1340, 208, 1540, 240)
+moved = differing(box(sys.argv[1], *inside), box(sys.argv[2], *inside))
+if moved > 100:
+    sys.exit("restomod: the door mirrors move the inside mirror's sky (%d pixels)" % moved)
+door = (20, 555, 150, 600)
+changed = differing(box(sys.argv[2], *door), box(sys.argv[3], *door))
+if changed < 300:
+    sys.exit('restomod: the door mirror keeps the CD sky (%d pixels changed)' % changed)
+# down to its horizon: no band of the sky's below-the-horizon colour over the sea (the sky's words are bluer than green)
+low = box(sys.argv[2], 90, 630, 160, 648)
+band = sum(low[i + 2] < low[i + 1] for i in range(0, len(low), 3))
+if band > len(low) // 30:
+    sys.exit('restomod: the door mirror\'s sky ends above its horizon (%d pixels)' % band)
+PY
 # at dusk the road takes the sky's own light too
 hour=dusk
 frame dusk restomod 0

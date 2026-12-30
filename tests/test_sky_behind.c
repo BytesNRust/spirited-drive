@@ -9,7 +9,7 @@
 
 #include <string.h>
 
-enum { W = 8, H = 4, BLACK = 0, WHITE = 1, GREY = 2, LAND = 3, LIT_LAND = 4, DUST = 5, MARKER = 9, MIRROR = 8, DARK_WHITE = 10 };
+enum { W = 8, H = 4, BLACK = 0, WHITE = 1, GREY = 2, LAND = 3, LIT_LAND = 4, DUST = 5, MARKER = 9, MIRROR = 8, DOOR = 7, DARK_WHITE = 10 };
 
 static uint8_t pixels[W * H], palette[768], table[256][256];
 static uint32_t sky[W * H];
@@ -49,7 +49,7 @@ static void fill(void)
     for (int i = 0; i < W * H; i++) sky[i] = 0x00608090u;
 }
 
-static const SkyBehind under = { .sky = sky, .width = W, .palette = palette, .marker = MARKER, .mirror_marker = MIRROR, .black = BLACK, .white = WHITE };
+static const SkyBehind under = { .sky = sky, .width = W, .palette = palette, .marker = MARKER, .mirror_marker = MIRROR, .door_marker = DOOR, .black = BLACK, .white = WHITE };
 
 static void test_blend_over_the_sky(int recorded)
 {
@@ -69,11 +69,11 @@ static void test_blend_over_the_sky(int recorded)
 static void test_blend_keeps_the_mirror_marker(void)
 {
     fill();
-    pixels[W + 1] = MIRROR;
+    pixels[W + 1] = MIRROR, pixels[W + 2] = DOOR;
     sky_behind_set(&under);
-    draw(BLACK, GREY, BLACK, BLACK, 0);
+    draw(BLACK, GREY, DUST, GREY, 0);
     sky_behind_set(NULL);
-    CHECK_EQ_INT(pixels[W + 1], MIRROR);
+    CHECK_EQ_INT(pixels[W + 1], MIRROR); CHECK_EQ_INT(pixels[W + 2], DOOR);
 }
 
 static void test_blend_without_a_sky(void)

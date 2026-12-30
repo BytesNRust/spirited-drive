@@ -70,19 +70,19 @@ int ported_view_mirror_weather(const TrackArt *art)
 }
 
 /* the mirror's own sky, drawn by now: toward the weather's colour, meeting the fog at its horizon (its camera `matrix`) */
-void ported_view_mirror_sky(const TrackArt *art, const QuadTarget *target, const View *view, const int32_t matrix[9])
+void ported_view_mirror_sky(int mirror, const TrackArt *art, const QuadTarget *target, const View *view, const int32_t matrix[9])
 {
     if (!ported_view_mirror_weather(art)) return;
     const WeatherTables *wt = weather_tables(art);
     static WeatherTables kept;
-    const int marker = gen_sky_race_mirror_marker(), flash = storm_flash_level();
+    const int marker = gen_sky_race_mirror_marker(mirror), flash = storm_flash_level();
     const WeatherSky sky = weather_sky(target->pixels, target->pitch, target->clip_left, target->clip_right,
                                        marker >= 0 ? weather_keeping(wt, marker, &kept) : wt, view, matrix, flash);
     weather_sky_band((void *)&sky, target->clip_top, target->clip_bottom);
     if (marker >= 0) {   /* port (generated sky): the same covered sky as ahead */
         const int32_t box[4] = { target->clip_left, target->clip_top, target->clip_right, target->clip_bottom };
         drive_light_set_flash(0);
-        gen_sky_race_mirror_overcast(target->pixels, target->pitch, box, view_screen_w, wt->fog, wt->sky, anim_tick, flash > 0 ? wt->flash[gen_sky_flash_level(flash)] : NULL);
+        gen_sky_race_mirror_overcast(mirror, target->pixels, target->pitch, box, view_screen_w, wt->fog, wt->sky, anim_tick, flash > 0 ? wt->flash[gen_sky_flash_level(flash)] : NULL);
         drive_light_set_flash(flash);
     }
 }

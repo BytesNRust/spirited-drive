@@ -327,8 +327,9 @@ static void sky_op(void *ctx)
     Frame *f = ctx;
     const FshEntry *sky = sky_horizon(f->w);
     if (sky == NULL) return;
-    /* port (generated sky): the same cut as the view's, with a marker of the mirror's own */
-    const FshEntry *const cut = f->w->art->has_horizon ? gen_sky_race_mirror(&f->w->art->horizon, f->w->art->palette, f->target.clip_right, f->target.clip_bottom,
+    /* port (generated sky): the same cut as the view's, with a marker of this mirror's own */
+    const int which = f->m->narrow != 0 ? GEN_SKY_MIRROR_DOOR : GEN_SKY_MIRROR_INSIDE;
+    const FshEntry *const cut = f->w->art->has_horizon ? gen_sky_race_mirror(which, &f->w->art->horizon, f->w->art->palette, f->target.clip_right, f->target.clip_bottom,
                                                                                    f->w->port_modern && ported_view_mirror_weather_on()) : NULL;
     if (cut != NULL) sky = cut;
     sky_drawn = sky;
@@ -351,6 +352,7 @@ static void sky_op(void *ctx)
         mat3_apply(level, f->m->matrix, cam);
         view_project(&f->m->view, cam, screen);
         in.pitch = 0, in.view_top = screen[1] - f->layout->height / 2;
+        f->m->level = screen[1];
     }
     const MirrorSkyOps ops = { f, node_property, sky_fill, sky_rect, sky_quad };
     mirror_sky(&ops, &in);
@@ -358,7 +360,7 @@ static void sky_op(void *ctx)
     /* port (weather): the sky toward the weather's colour before the road covers it; the recorded sky is drawn first */
     const int recording = raster_active == &mirror_recorder;
     if (recording) raster_record_end(&mirror_recorder);
-    ported_view_mirror_sky(f->w->art, &f->target, &f->m->view, f->m->matrix);
+    ported_view_mirror_sky(which, f->w->art, &f->target, &f->m->view, f->m->matrix);
     if (recording) raster_record_begin(&mirror_recorder, f->target.pixels);
 }
 
