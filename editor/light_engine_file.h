@@ -1,6 +1,6 @@
 /* The second light engine's own light file (track_light/<TRACK>.engine2.txt, game/race/track_light_track.h): made once from the track's file, then the player's to tune. The engine draws the tunnels'
  * textures lighter, so their Light and lamps fall by the same ratio and the inside keeps its look; the textures still
- * too dark get a `texture_gain` line, and the open galleries stay `as_painted`. Pure C, no window, no file access. */
+ * too dark get a `texture_gain` line. Every tunnel is converted alike, galleries too. Pure C, no window, no file access. */
 #ifndef TNFS_EDITOR_LIGHT_ENGINE_FILE_H
 #define TNFS_EDITOR_LIGHT_ENGINE_FILE_H
 
@@ -8,7 +8,7 @@
 
 #include <stddef.h>
 
-/* Writes the track's `texture_gain` and `as_painted` lines that `f` does not have, then lowers its tunnels (not the painted ones) by their ratio,
+/* Writes the track's `texture_gain` lines that `f` does not have, then lowers its tunnels by their ratio,
  * in every time that has a block. Returns the tunnels lowered (0: nothing changed), -1 with `why` when a line is refused (`f` is then as it was). */
 int light_engine_file_convert(LightTrack *f, char *why, size_t cap);
 

@@ -208,14 +208,6 @@ static const char *p_gain(const Words *w, LightTrackGain *out)
     return NULL;
 }
 
-static const char *p_painted(const Words *w, unsigned nodes, LightTrackPainted *out)
-{
-    LightTrackPainted v;
-    if (w->n != 3 || !number(w->w[1], &v.from) || !number(w->w[2], &v.to) || v.from > v.to || v.to >= nodes) return "as_painted FROM TO";
-    if (out != NULL) *out = v;
-    return NULL;
-}
-
 static const char *p_sun(const Words *w, LightTrackSun *out)
 {
     LightTrackSun v;
@@ -460,7 +452,6 @@ int light_track_classify(LightTrack *f)
     double base_light = 0.0;
     float base_cast[3] = { 1.0f, 1.0f, 1.0f };
     unsigned char gained[LT_SNOW_SLOTS] = { 0 };
-    int painted = 0;
     for (int li = 0; li < f->count; li++) {
         LightTrackLine *ln = &f->lines[li];
         Words w;
@@ -502,10 +493,6 @@ int light_track_classify(LightTrack *f)
                 why = p_gain(&w, &g);
                 if (why == NULL && gained[g.slot]++) why = "a slot has one texture_gain line";
                 if (why == NULL) ln->kind = LT_GAIN;
-            } else if (strcmp(key, "as_painted") == 0) {
-                why = p_painted(&w, f->nodes, NULL);
-                if (why == NULL && ++painted > LT_MAX_PER_TIME) why = "too many as_painted stretches (64)";
-                if (why == NULL) ln->kind = LT_PAINTED;
             } else if (strcmp(key, "snow_map") == 0) {
                 why = p_snow_map(&w, NULL);
                 if (why == NULL) ln->kind = LT_SNOW_MAP;
@@ -565,7 +552,7 @@ int light_track_classify(LightTrack *f)
         } else if (strcmp(key, "paint") == 0) {
             why = light_track_parse_paint(&w, f->nodes, NULL);
             if (why == NULL) ln->kind = LT_PAINT;
-        } else if (strcmp(key, "tunnel") == 0 || strcmp(key, "snow") == 0 || strcmp(key, "snow_map") == 0 || strcmp(key, "over_made") == 0 || strcmp(key, "texture_gain") == 0 || strcmp(key, "as_painted") == 0) {
+        } else if (strcmp(key, "tunnel") == 0 || strcmp(key, "snow") == 0 || strcmp(key, "snow_map") == 0 || strcmp(key, "over_made") == 0 || strcmp(key, "texture_gain") == 0) {
             why = "a fact after a time line";
         } else {
             why = "a word the game does not know";
@@ -715,12 +702,6 @@ int light_track_get_gain(const LightTrack *f, int i, LightTrackGain *out)
 {
     Words w;
     return words_of(f, LT_TIME_FACTS, LT_GAIN, i, &w) && p_gain(&w, out) == NULL;
-}
-
-int light_track_get_painted(const LightTrack *f, int i, LightTrackPainted *out)
-{
-    Words w;
-    return words_of(f, LT_TIME_FACTS, LT_PAINTED, i, &w) && p_painted(&w, f->nodes, out) == NULL;
 }
 
 int light_track_get_sun(const LightTrack *f, int time, LightTrackSun *out)
