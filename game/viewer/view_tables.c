@@ -383,12 +383,49 @@ void tone_lamp_tables_prime(int steps)
         if (!light_effects->lamps[i].tunnel) prime_stepped_lamp(&light_effects->lamps[i], steps);
 }
 
+/* port (the new light, phase 3): in a tunnel engine 2's tables are a look of the light's own colour at the polygon, not a tone's: one set a colour (to 1/HUE_STEPS a channel), made when a polygon asks and kept until
+ * the table block is made again */
+enum { HUE_CACHE = 64, HUE_STEPS = 12 };
+typedef struct { uint8_t key[3]; uint8_t tables[MODERN_FOG_LEVELS][256]; } HueSlot;
+static HueSlot hue_cache[HUE_CACHE];
+static int hue_used, hue_next;
+
+void hue_tables_forget(void) { hue_used = hue_next = 0; }
+
+static uint8_t (*hue_tables(const float hue[3]))[256]
+{
+    uint8_t key[3];
+    for (int k = 0; k < 3; k++) key[k] = (uint8_t)(hue[k] * HUE_STEPS + 0.5f);
+    for (int i = 0; i < hue_used; i++)
+        if (memcmp(hue_cache[i].key, key, sizeof key) == 0) return hue_cache[i].tables;
+    HueSlot *const slot = &hue_cache[hue_used < HUE_CACHE ? hue_used++ : (hue_next++ % HUE_CACHE)];
+    memcpy(slot->key, key, sizeof key);
+    TrackNodeLightTone look = { .look = 1, .own = 1, .light = (float)table_light->look_light };
+    for (int k = 0; k < 3; k++) look.cast[k] = (float)key[k] / HUE_STEPS;
+    float grey[3], cast[3];
+    zone_look(&look, grey, cast);
+    const uint64_t t0 = frame_stats_tables_now_ns();
+    modern_tunnel_tables(tone_palette, grey, cast, 0.0f, slot->tables);
+    frame_stats_tables_note(TABLES_TONE, t0);
+    static int said;
+    if (!said) port_log("light hue: tables made\n"), said = 1;
+    return slot->tables;
+}
+
+/* the colour of the light over the tunnel polygon being drawn (its corners' nodes and places); 0 the old light's tables draw it */
+static int polygon_hue(float hue[3])
+{
+    return track_light_xz_ok && tables_made && light_field_polygon_hue(light_effects, track_light_node, (const double(*)[2])track_light_xz, hue);
+}
+
 /* port (`lamp`): the heat of the lamps at the polygon being drawn's four corners (the sum of their falloffs at each corner's place in the world, 0 none; a bucket's share of 1), and the step tables of the lamps'
  * colour at the strength the polygon's strongest corner takes (as many as its hottest corner reaches). 0 when no lamp reaches it, or it is a tunnel's or a tone's: those keep their own tables. The light then
  * grades per pixel through the steps as the heat does between the corners. */
 static int lamp_polygon_in(int tunnel, float heat[4], const uint8_t (**top)[256])
 {
     if (light_effects == NULL || light_effects->lamp_n <= 0 || !track_light_xz_ok || ((track_light_tunnel & 7) == 1) != (tunnel != 0) || !tables_made) return 0;
+    float hue[3];
+    if (tunnel && polygon_hue(hue)) return 0;   /* port (the new light): the lamps are in the sum and its colour, no pool over it */
     int idx[LAMP_NEAR];
     int n = light_field_lamps_near(light_effects, track_light_node, idx, LAMP_NEAR);
     if (tunnel) {   /* port (tunnel_lamps): a tunnel's polygons take the tunnel's lamps only (the street lamps' light stays out of it) */
@@ -526,6 +563,8 @@ int lamp_polygon_tunnel(float heat[4], const uint8_t (**top)[256]) { return lamp
 static uint8_t (*light_tables(void))[256]
 {
     const int base = track_light_tunnel & 7, tone = track_light_tunnel >> 3;
+    float hue[3];
+    if (base == 1 && polygon_hue(hue)) return hue_tables(hue);
     if (tone > 0) {
         uint8_t (*t)[256] = tone_get(tone - 1, base == 1);
         if (t != NULL) return t;
