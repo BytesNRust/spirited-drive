@@ -789,6 +789,28 @@ static void test_a_second_marker_stays_below_the_ceiling(void)
     CHECK(gen_sky_cut(art, land, 3, out, 253) == 252 && out[0] == 252 && out[1] == 253);
 }
 
+/* a sea horizon: the rows the drawing hazes over take the sea's own, turned over, and at dawn and dusk the far sea leans to the sky's low colour */
+static void test_the_sea_fills_the_haze_and_takes_the_skys_low_colour(void)
+{
+    static uint8_t palette[768], usable[256], texels[4 * 40];
+    for (int i = 0; i < 256; i++) palette[3 * i] = palette[3 * i + 1] = palette[3 * i + 2] = (uint8_t)i, usable[i] = 1;
+    for (int y = 0; y < 40; y++) memset(texels + 4 * y, y < 10 ? 250 : y < 14 ? 200 : 20 + y, 4);   /* sky, haze, sea from row 14 */
+    gen_sky_sea(texels, 4, 40, 10, 14, palette, usable, (const uint8_t[3]){ 240, 240, 240 }, 0.0f);
+    CHECK(texels[4 * 9] == 250);
+    for (int y = 10; y < 14; y++) CHECK(texels[4 * y] == 20 + (27 - y));   /* row 13 is row 14's, row 12 row 15's */
+    CHECK(texels[4 * 14] == 34 && texels[4 * 39] == 59);
+    gen_sky_sea(texels, 4, 40, 10, 14, palette, usable, (const uint8_t[3]){ 240, 240, 240 }, 0.6f);
+    CHECK(texels[4 * 9] == 250);
+    const int horizon = texels[4 * 10] + texels[4 * 10 + 1] + texels[4 * 10 + 2] + texels[4 * 10 + 3];
+    CHECK(horizon > 4 * 120 && horizon < 4 * 200);   /* 0.6 of the way from about 37 to 240 */
+    CHECK(texels[4 * 18] > 38 && texels[4 * 18] < horizon / 4);   /* fading */
+    CHECK(texels[4 * 30] == 50);   /* the near sea as drawn */
+    for (int y = 14; y < 40; y++) memset(texels + 4 * y, 20 + y, 4);
+    gen_sky_sea(texels, 4, 40, 2, 14, palette, usable, (const uint8_t[3]){ 240, 240, 240 }, 0.0f);
+    for (int y = 2; y < 14; y++) CHECK(texels[4 * y] >= 34 && texels[4 * y] <= 39);   /* a tall haze: only the far rows, over and back */
+    CHECK(texels[4 * 2] == 34 && texels[4 * 7] == 39 && texels[4 * 8] == 39);
+}
+
 /* a mirror's sky is the rear one turned over: column x takes column flip - x, kept inside the picture */
 static void test_the_mirror_takes_its_sky_turned_over(void)
 {
@@ -873,6 +895,7 @@ int main(void)
     test_the_sun_and_the_stars();
     test_the_art_is_cut_to_its_land();
     test_a_second_marker_stays_below_the_ceiling();
+    test_the_sea_fills_the_haze_and_takes_the_skys_low_colour();
     test_the_mirror_takes_its_sky_turned_over();
     test_the_mirror_is_found_by_its_marker();
     test_dawn_and_dusk_light_the_world();

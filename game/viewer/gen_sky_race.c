@@ -101,6 +101,34 @@ static void lit_texels(const FshEntry *horz, const uint8_t palette[768], uint8_t
     sky_art_draw_free(&night);
 }
 
+/* the row where a coast's horizon drawing starts its water; 0 for any other track */
+static int coast_sea(void)
+{
+    static const struct { char track[4]; int sea; } COASTS[] = { { "CL1", 64 }, { "CL2", 81 }, { "CL3", 86 } };
+    for (size_t c = 0; c < sizeof COASTS / sizeof *COASTS; c++)
+        if (strcmp(COASTS[c].track, sky.track) == 0) return COASTS[c].sea;
+    return 0;
+}
+
+/* The coast's horizons (BYTES-820): the sea of the drawing from `sea` down. Under the mask's edge, the rows above it (CL2's and CL3's brown
+ * haze) take that water, and at dawn and dusk the far sea leans to the sky's low colour */
+static void sea(uint8_t *texels, const FshEntry *horz, const uint8_t *land, const uint8_t palette[768], int marker, const int under_it[GEN_SKY_MIRRORS])
+{
+    const int from = coast_sea();
+    if (from == 0) return;
+    int top = 0;
+    while (top < horz->height && land[(size_t)top * horz->width] == 0) top++;
+    uint8_t shown[768], usable[256], low[3];
+    drive_light_palette(palette, shown);
+    memcpy(usable, palette_usable(), sizeof usable);
+    usable[marker] = 0;
+    for (int m = 0; m < GEN_SKY_MIRRORS; m++)
+        if (under_it[m] >= 0) usable[under_it[m]] = 0;
+    gen_sky_colour(sky.hour, 0.0f, low);
+    gen_sky_sea(texels, horz->width, horz->height, top, from, shown, usable, low,
+                sky.hour == GEN_SKY_DAWN || sky.hour == GEN_SKY_DUSK ? 0.6f : 0.0f);
+}
+
 static int cut(const FshEntry *horz, const uint8_t palette[768])
 {
     if (!wanted()) return 0;
@@ -138,8 +166,11 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
         if (land[i] == 0) sky.cd[((const uint8_t *)horz->payload)[i]]++;
     free(sky.edge);
     sky.edge = NULL, sky.edge_serial++;
-    /* the wider dither is the hills': City's skylines and TR7's thin shapes keep the one-texel outline */
-    if (marker > 0 && !city() && !((sky.track[0] | 32) == 't' && (sky.track[1] | 32) == 'r' && sky.track[2] == '7') && (sky.edge = malloc(n)) != NULL) gen_sky_edge_cover(land, horz->width, horz->height, sky.edge);
+    /* the wider dither is the hills': City's skylines, TR7's thin shapes and the coast's sea line keep the one-texel outline */
+    if (marker > 0 && !city() && !coast_sea() && !((sky.track[0] | 32) == 't' && (sky.track[1] | 32) == 'r' && sky.track[2] == '7') && (sky.edge = malloc(n)) != NULL) gen_sky_edge_cover(land, horz->width, horz->height, sky.edge);
+    if (marker > 0) sea(texels, horz, land, palette, marker, under_it);
+    for (int m = 0; m < GEN_SKY_MIRRORS; m++)
+        if (under_it[m] >= 0) sea(behind[m], horz, land, palette, marker, under_it);
     free(land);
     free(lit);
     port_log_detail("generated sky: markers %d %d %d\n", marker, under_it[0], under_it[1]);

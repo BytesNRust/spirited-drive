@@ -72,6 +72,22 @@ grey = sum(pixels[i + 2] - pixels[i] < 45 for y in range(420, 465) for i in rang
 if grey:
     sys.exit('restomod: %d grey pixels on the sea horizon' % grey)
 PY
+# CL2 and CL3 draw a brown haze over their sea: Restomod shows sky and water meeting, with no brown and no band of ground between them
+for coast in CL2 CL3; do
+track=$coast
+view=2
+frame "sea_$coast" restomod 0
+view=0
+track=
+python3 -I - "$work/sea_$coast.ppm" "$coast" <<'PY'
+import sys
+_, size, _, pixels = open(sys.argv[1], 'rb').read().split(b'\n', 3)
+width = int(size.split()[0])
+brown = sum(pixels[i + 2] - pixels[i] < 20 for y in range(400, 465) for i in range(3 * (y * width + 1500), 3 * (y * width + 1640), 3))
+if brown > 140 * 3:   # a few dots of the dither
+    sys.exit('restomod: %s has %d brown pixels on its sea horizon' % (sys.argv[2], brown))
+PY
+done
 # with the door mirrors on, the inside mirror's sky stays where it was (the door's own picture has a sky of its own), and the door's shows one too
 track=CL1
 cfg=mirrors=inside
