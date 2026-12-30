@@ -281,7 +281,8 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
         const int u = (int)(column.ca * distance) & (GEN_SKY_CLOUD_SIDE - 1), v = (int)(column.sa * distance) & (GEN_SKY_CLOUD_SIDE - 1);
         float a = (float)s->cover[(size_t)v * GEN_SKY_CLOUD_SIDE + u] * fade;
         if (city) {   /* broader banks under the layer's own clouds */
-            const int bu = (u / 3 + 40) & (GEN_SKY_CLOUD_SIDE - 1), bv = (v / 3 + 170) & (GEN_SKY_CLOUD_SIDE - 1);
+            /* a third of the point before it wraps: a third of u or v would leap back where those do */
+            const int bu = ((int)(column.ca * distance / 3) + 40) & (GEN_SKY_CLOUD_SIDE - 1), bv = ((int)(column.sa * distance / 3) + 170) & (GEN_SKY_CLOUD_SIDE - 1);
             const float bank = (float)s->cover[(size_t)bv * GEN_SKY_CLOUD_SIDE + bu] * fade;
             a = (a > bank ? a : bank) * 1.3f + 0.3f;
             a = a > 0.85f ? 0.85f : a;

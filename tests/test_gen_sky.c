@@ -181,6 +181,25 @@ static void test_a_cloudy_noon_is_near_white(void)
     CHECK(memcmp(clear, cloudy, sizeof clear) == 0);   /* noon only */
 }
 
+/* City's broad banks are the cover read three times as large: where the cover comes round to its start they go on, with
+ * no edge down the sky (BYTES-831). The columns walk a texel each across that place on one row. */
+static void test_a_cloudy_noon_has_no_seam(void)
+{
+    static uint8_t cover[N];
+    static uint32_t out[H][W];
+    static GenSkyColumn columns[W];
+    for (int i = 0; i < N; i++)
+        cover[i] = (uint8_t)lroundf(50.0f - 50.0f * cosf((float)(i % GEN_SKY_CLOUD_SIDE) * 6.2831853f / GEN_SKY_CLOUD_SIDE));
+    const int y = LINE / 2;
+    const float focal = W * 0.714f, distance = focal / ((float)(LINE - y) + 0.035f * focal) * 64.0f;
+    for (int x = 0; x < W; x++) columns[x] = (GenSkyColumn){ (float)(GEN_SKY_CLOUD_SIDE - W / 2 + x) / distance, 0 };
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, focal, 1, columns };
+    gen_sky_paint(&shot, &out[0][0], y, y + 1);
+    int left = 0, right = 0;   /* eight columns each side: two of the dots' periods */
+    for (int x = 0; x < 8; x++) left += (int)(out[y][W / 2 - 8 + x] & 255), right += (int)(out[y][W / 2 + x] & 255);
+    CHECK(abs(left - right) <= 8 * 4);
+}
+
 /* rain and snow: a covered sky of the weather's own colour, which it is at the horizon; no sun, and it drifts */
 static void test_the_overcast_takes_the_weathers_colour(void)
 {
@@ -784,6 +803,7 @@ int main(void)
     test_the_covered_sky_turns_as_the_lens_sees();
     test_the_covered_sky_drifts_slowly_and_evenly();
     test_the_clear_sky_is_a_few_flat_colours();
+    test_a_cloudy_noon_has_no_seam();
     test_the_storm_sky_is_darker_with_a_pale_horizon();
     test_a_bolt_falls_to_the_horizon();
     test_a_bolt_keeps_to_the_compass();
