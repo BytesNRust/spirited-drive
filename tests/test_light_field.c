@@ -179,10 +179,17 @@ static void test_engine_2_says_the_hue_of_a_tunnels_light(void)
     CHECK(!light_field_hue(&light, 0, 0.0, 0.0, hue));   /* the open road: the old light's */
     const uint32_t nodes[4] = { 3, 3, 0, 0 };
     const double xz[4][2] = { { -500, -500 }, { -500, -500 }, { -500, -500 }, { -500, -500 } };
-    CHECK(light_field_polygon_hue(&light, nodes, xz, hue));   /* the corners in the tunnel say it, the open ones do not */
+    CHECK(light_field_polygon_hue(&light, 0, nodes, xz, hue));   /* the corners in the tunnel say it, the open ones do not */
     CHECK(hue[0] == 1.0f && fabsf(hue[1] - 0.5f) < 0.01f);
     const uint32_t open[4] = { 0, 0, 0, 0 };
-    CHECK(!light_field_polygon_hue(&light, open, xz, hue));
+    CHECK(!light_field_polygon_hue(&light, 0, open, xz, hue));
+    const TrackNodeLightTone kept = light.tone[0];
+    const int count = light.tone_count;
+    light.tone[0].look = 2, light.tone_count = 1;   /* a mouth's gradient step: part open road, its own tables */
+    CHECK(!light_field_polygon_hue(&light, 1, nodes, xz, hue));
+    light.tone[0].look = 1;   /* a zone's own look is the tunnel's */
+    CHECK(light_field_polygon_hue(&light, 1, nodes, xz, hue));
+    light.tone[0] = kept, light.tone_count = count;
     light_field_select(1);
     CHECK(!light_field_hue(&light, 3, 0.0, 0.0, hue));
     light_field_set_lamps(NULL, NULL);
