@@ -334,6 +334,21 @@ int gen_sky_body_row(int line, float focal, const int32_t way[3])
     return line - (int)lrintf(focal * (float)way[1] / hypotf((float)way[0], (float)way[2]));
 }
 
+/* a row under the horizon: the picture's foot colour down to where the picture ends, then fading to a calmer, darker one of it over a quarter of the frame */
+static void ground_row(const GenSkyShot *s, uint32_t *row, int y)
+{
+    static const float DARK[3] = { 0.55f, 0.58f, 0.65f };   /* leaning to blue: snow goes blue-grey */
+    const float grey = ((float)s->edge[0] + (float)s->edge[1] + (float)s->edge[2]) / 3.0f;
+    const float k = clamp01((float)(y - s->line - s->foot) / (float)(s->height / 4));
+    float c[3];
+    for (int i = 0; i < 3; i++) {
+        const float from = (float)s->edge[i];
+        c[i] = from + ((from + (grey - from) * 0.3f) * DARK[i] - from) * k;
+    }
+    const uint32_t word = xrgb(c, 0.0f);
+    for (int x = 0; x < s->width; x++) row[x] = word;
+}
+
 void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last)
 {
     const int step = block_of(shot->height);
@@ -344,7 +359,8 @@ void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last)
             if (shot->overcast != NULL) {
                 const float under[3] = { shot->overcast[0], shot->overcast[1], shot->overcast[2] };
                 for (int x = 0; x < shot->width; x++) row[x] = xrgb(under, 0.0f);
-            } else
+            } else if (shot->edge != NULL) ground_row(shot, row, y);
+            else
                 for (int x = 0; x < shot->width; x++) row[x] = xrgb(ground, 0.0f);
         }
         else if (y > first && y % step != 0)   /* the block's colour again (the discs go on after) */

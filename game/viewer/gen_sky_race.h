@@ -22,8 +22,10 @@ const uint8_t *gen_sky_race_edge(int *rows, unsigned *serial);
 
 int gen_sky_race_sun(int32_t way[3]);
 /* paints the frame's sky (width x height, the horizon on `line`, the view's `yaw` and its lens's `focal`, in pixels);
- * `body` (NULL: none in view) the sun's place on it, `rear_body` its place for a camera turned half round */
-void gen_sky_race_paint(int width, int height, int line, float focal, int32_t yaw, const int32_t body[2], const int32_t rear_body[2]);
+ * `body` (NULL: none in view) the sun's place on it, `rear_body` its place for a camera turned half round. `tilt` (sky_tilt_offsets', `most` its largest) turns
+ * it with a banked road, NULL: level; the picture ends `foot` rows under the horizon, and the ground fades from its colour */
+void gen_sky_race_paint(int width, int height, int line, float focal, int32_t yaw, const int32_t body[2], const int32_t rear_body[2],
+                        const int *tilt, int most, int foot);
 /* the two mirrors, each with a marker of its own: the inside one and the left door's */
 enum { GEN_SKY_MIRROR_INSIDE, GEN_SKY_MIRROR_DOOR, GEN_SKY_MIRRORS };
 /* a mirror's horizon picture, cut with its marker, for a mirror picture width x height; NULL when this race has no generated sky.

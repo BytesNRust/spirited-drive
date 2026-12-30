@@ -15,6 +15,8 @@
 #include "game/sys/fixed_math.h"
 #include "viewer/gen_sky.h"
 #include "viewer/gen_sky_race.h"
+#include "viewer/sky_tilt.h"
+#include "sys/port_profile.h"
 #include "viewer/sky_art_draw.h"
 #include "game/sys/port_log.h"
 #include "game/sys/palette.h"
@@ -323,6 +325,17 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
     smooth.cover_top = cut != NULL ? (int16_t)stage.horz->misc[1] - (int16_t)cut->misc[1] : 0;
     smooth.cover_last = smooth.cover != NULL ? horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix) : 0;
     bands_rows(box[1] < 0 ? 0 : box[1], box[3] < view_screen_h ? box[3] : view_screen_h, sky_stage_band, &stage);
+    /* port (banked road): the flat sky and the generated one turn with the camera's roll, as the ring does by itself; Stock keeps them level */
+    static int tilt[HORIZON_WIDE_WIDTH + 1];
+    const int most = port_settings_profile() != PROFILE_STOCK && (stage.flat || cut != NULL) && view_screen_w <= HORIZON_WIDE_WIDTH + 1
+                         ? sky_tilt_offsets(view, WORLD_SHIFT, pc->yaw, pc->roll, cam->matrix, view_screen_w, tilt) : 0;
+    static int said;   /* once a run, the log: a report of a tilted sky says so */
+    if (most > 0 && !said) port_log("sky: turned with the road, %d rows\n", most), said = 1;
+    if (most > 0 && stage.flat) {
+        const int32_t in[4] = { ctx->clip.x0 < 0 ? 0 : ctx->clip.x0, ctx->clip.y0 < 0 ? 0 : ctx->clip.y0,
+                                ctx->clip.x1 > view_screen_w ? view_screen_w : ctx->clip.x1, ctx->clip.y1 > view_screen_h ? view_screen_h : ctx->clip.y1 };
+        sky_tilt_bytes(pixels, view_screen_w, in, tilt);
+    }
     if (cut != NULL) {
         int32_t way[3], at[3], body[2], rear_body[2];
         int seen = !view_mirrored() && gen_sky_race_sun(way), rear = seen;
@@ -331,7 +344,8 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
         if (seen) mat3_apply(way, cam->matrix, at), seen = view_project(view, at, body), body[1] = gen_sky_body_row(line, focal, way);
         if (rear) way[0] = -way[0], way[2] = -way[2], mat3_apply(way, cam->matrix, at), rear = view_project(view, at, rear_body), rear_body[1] = gen_sky_body_row(line, focal, way);
         gen_sky_race_paint(view_screen_w, view_screen_h, line, focal, view_mirrored() ? -pc->yaw : pc->yaw,
-                           seen ? body : NULL, rear ? rear_body : NULL);
+                           seen ? body : NULL, rear ? rear_body : NULL, most > 0 ? tilt : NULL, most,
+                           stage.flat ? (int)(((int64_t)(cut->height - 1 - (int16_t)cut->misc[1]) * horizon->scale) >> 16) : 0);
     }
 }
 

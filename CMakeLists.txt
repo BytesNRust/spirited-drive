@@ -1075,6 +1075,7 @@ add_executable(tnfs
     game/viewer/view_tags.c
     game/viewer/view_sky.c
     game/viewer/gen_sky.c
+    game/viewer/sky_tilt.c
     game/viewer/sun_flare.c
     game/viewer/gen_sky_race.c
     game/viewer/view_frame.c
@@ -2956,6 +2957,11 @@ foreach(name replay_vhs car_horn hud_place wheel_forces spikes police_radio give
     target_link_libraries(test_gen_sky PRIVATE tnfs_game)
     target_compile_options(test_gen_sky PRIVATE ${TNFS_WARNINGS})
     add_test(NAME gen_sky COMMAND test_gen_sky)
+    add_executable(test_sky_tilt tests/test_sky_tilt.c game/viewer/sky_tilt.c)
+    target_include_directories(test_sky_tilt PRIVATE game)
+    target_link_libraries(test_sky_tilt PRIVATE tnfs_game)
+    target_compile_options(test_sky_tilt PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME sky_tilt COMMAND test_sky_tilt)
     add_executable(test_sky_smooth tests/test_sky_smooth.c game/viewer/sky_smooth.c game/viewer/horizon_smooth.c game/sys/band_index.c game/platform/frame_stats.c)
     target_include_directories(test_sky_smooth PRIVATE game)
     target_link_libraries(test_sky_smooth PRIVATE tnfs_game)
