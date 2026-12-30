@@ -304,7 +304,7 @@ void drive_wide_map_grab(uint8_t *back)
 /* port: the widened mirror over its frame's two halves (drive_wide_compose): the frame's middle column drawn across the
  * gap between them, then the whole picture, enlarged as the frame */
 static void wide_mirror(const uint8_t *frame, const DriveMirror *m, const LayerRect *r, ScreenPoint at,
-                        const CockpitScale *cs)
+                        const CockpitScale *cs, uint8_t *into)
 {
     const int mid = drive_hud.mirror_x + (m->width - m->extra) / 2;
     const int x0 = at.x + (int)((int64_t)(mid - r->left) * cs->scale >> 16);
@@ -316,7 +316,7 @@ static void wide_mirror(const uint8_t *frame, const DriveMirror *m, const LayerR
         const int sy = r->top + (int)(((int64_t)y << 16) / cs->scale), dy = at.y + y;
         const uint8_t p = frame[sy * SCREEN_W + mid];
         if (p == LAYER_KEY || dy < 0 || dy >= SCREEN_H) continue;
-        for (int x = x0; x < x0 + gap && x < drive_wide.width; x++) if (x >= 0) drive_wide_canvas()[(size_t)dy * drive_wide.width + x] = p;
+        for (int x = x0; x < x0 + gap && x < drive_wide.width; x++) if (x >= 0) into[(size_t)dy * drive_wide.width + x] = p;
     }
     /* the picture's ends from the piece's origin, as the frame's pieces are placed: each scaled on its own, the last
      * column fell short of the frame's edge and the world showed through it */
@@ -335,7 +335,7 @@ static void wide_mirror(const uint8_t *frame, const DriveMirror *m, const LayerR
             const int dx = px + x;
             if (sx >= m->width) sx = m->width - 1;
             if (dx >= 0 && dx < drive_wide.width)
-                drive_wide_canvas()[(size_t)dy * drive_wide.width + dx] = m->picture[DRIVE_VIEW_HEADER + sy * m->width + sx];
+                into[(size_t)dy * drive_wide.width + dx] = m->picture[DRIVE_VIEW_HEADER + sy * m->width + sx];
         }
     }
 }
@@ -368,23 +368,6 @@ static LayerPiece wide_box_piece(int map_on, ScreenPoint map_at)
     if (!map_on && drive_hud.cockpit.gate != NULL) gate_rect(drive_hud.cockpit.gate, dash_art_layer(&drive_hud.cockpit), &r);
     return wide_piece(r.left, r.top, r.right - r.left, r.bottom - r.top,
                       (ScreenPoint){ map_at.x + r.left - DRIVE_MAP_X, map_at.y + r.top - DRIVE_MAP_Y }, 0);
-}
-
-/* port (BYTES-815): the sun's flare asks what of the car lies over the sun: the layer's rows there, composed by themselves on a keyed frame */
-static void sun_cover(const LayerCompose *c, const uint8_t *frame)
-{
-    int top, bottom;
-    static uint8_t *cover;
-    static size_t cover_size;
-    const size_t size = (size_t)c->width * (size_t)c->layer_h;
-    if (!gen_sky_race_sun_rows(&top, &bottom)) return;
-    if (cover_size < size) free(cover), cover_size = size, cover = malloc(size);
-    if (cover == NULL) { cover_size = 0; return; }
-    top = top / drive_wide.scale, bottom = bottom / drive_wide.scale + 1;
-    top = top < 0 ? 0 : top, bottom = bottom > c->layer_h ? c->layer_h : bottom;
-    if (bottom > top) memset(cover + (size_t)top * (size_t)c->width, LAYER_KEY, (size_t)(bottom - top) * (size_t)c->width);
-    layer_compose_rows(c, frame, cover, top, bottom);
-    gen_sky_race_sun_cover(cover, c->width, c->layer_h, LAYER_KEY);
 }
 
 void drive_wide_sun_cover_plain(const RaceState *race)
@@ -761,7 +744,7 @@ static int mirror_pieces(const WideFrame *w, LayerPiece *pieces)
 }
 
 /* the left border turned over past the picture's right end */
-static void mirror_border(const WideFrame *w, const uint8_t *frame)
+static void mirror_border(const WideFrame *w, const uint8_t *frame, uint8_t *into)
 {
     ScreenPoint at;
     const LayerRect body = mirror_body(w, &at), *r = &body;
@@ -775,7 +758,7 @@ static void mirror_border(const WideFrame *w, const uint8_t *frame)
             int sx = r->left + (int)(((int64_t)(to - 1 - x) << 16) / scale);
             if (sx >= drive_hud.mirror_x) sx = drive_hud.mirror_x - 1;
             const uint8_t p = frame[sy * SCREEN_W + sx];
-            if (p != LAYER_KEY && x >= 0 && x < drive_wide.width) drive_wide_canvas()[(size_t)dy * drive_wide.width + x] = p;
+            if (p != LAYER_KEY && x >= 0 && x < drive_wide.width) into[(size_t)dy * drive_wide.width + x] = p;
         }
     }
 }
@@ -824,8 +807,8 @@ static void wide_mirror_and_strips(const WideFrame *w, const uint8_t *frame)
         drive_light_world_rect(drive_wide.width * s, (at.x + left) * s, (at.y + top) * s, out_w * s, out_h * s);
     }
     if (w->in_car && m->on_dash && m->picture != NULL && m->state != 0) drive_wide_dash_hires_place(m, drive_hud.mirror_x, drive_hud.mirror_y);
-    if (w->mirror_on && m->extra != 0) wide_mirror(frame, m, &body, at, &mirror_cs);
-    if (w->mirror_on && w->border > 0) mirror_border(w, frame);
+    if (w->mirror_on && m->extra != 0) wide_mirror(frame, m, &body, at, &mirror_cs, drive_wide_canvas());
+    if (w->mirror_on && w->border > 0) mirror_border(w, frame, drive_wide_canvas());
     if (w->lights) {  /* the strip between the lights */
         for (int i = 0; i + 1 < LIGHT_COUNT; i++)
             wide_strip_gap(frame, screen_light_x(drive_wide.width, i) + LIGHT_WIDTH, screen_light_x(drive_wide.width, i + 1));
@@ -833,6 +816,32 @@ static void wide_mirror_and_strips(const WideFrame *w, const uint8_t *frame)
         wide_strip_gap(frame, a->bar_start.x + BAR_MIDDLE_640, a->bar_middle.x);
         wide_strip_gap(frame, a->bar_middle.x + BAR_END_640 - BAR_MIDDLE_640, a->bar_end.x);
     }
+}
+
+/* port (BYTES-815): the sun's flare asks what of the car lies over the sun: the layer's rows there, composed by themselves on a keyed frame */
+static void sun_cover(const WideFrame *w, const LayerCompose *c, const uint8_t *frame, const uint8_t *shown)
+{
+    int top, bottom;
+    static uint8_t *cover;
+    static size_t cover_size;
+    const size_t size = (size_t)c->width * (size_t)c->layer_h;
+    if (!gen_sky_race_sun_rows(&top, &bottom)) return;
+    if (cover_size < size) free(cover), cover_size = size, cover = malloc(size);
+    if (cover == NULL) { cover_size = 0; return; }
+    top = top / drive_wide.scale, bottom = bottom / drive_wide.scale + 1;
+    top = top < 0 ? 0 : top, bottom = bottom > c->layer_h ? c->layer_h : bottom;
+    if (bottom > top) memset(cover + (size_t)top * (size_t)c->width, LAYER_KEY, (size_t)(bottom - top) * (size_t)c->width);
+    layer_compose_rows(c, shown, cover, top, bottom);
+    /* and what is drawn over the composition: the widened mirror's middle, its border, the door mirror */
+    if (w->mirror_on && w->m->extra != 0) {
+        ScreenPoint at;
+        const LayerRect body = mirror_body(w, &at);
+        const CockpitScale cs = { w->mirror_scale, screen_cockpit_scale(drive_wide.width).crop_top };
+        wide_mirror(frame, w->m, &body, at, &cs, cover);
+    }
+    if (w->mirror_on && w->border > 0) mirror_border(w, frame, cover);
+    door_mirror_draw(cover, drive_wide.width, DASH_DROP);
+    gen_sky_race_sun_cover(cover, c->width, c->layer_h, LAYER_KEY);
 }
 
 static ScreenPoint placed_map;   /* port (#417): drive_wide_map_at's */
@@ -898,7 +907,7 @@ void drive_wide_compose(const RaceState *race, const uint8_t *frame)
     const int wipers_on = w.in_car && ported_view_wipers_active();
     const uint8_t *const shown = wipers_on || drive_wide_dash_has_blade() || drive_wide_dash_has_hide() ? blades_hidden(frame, wipers_on) : frame;   /* port (wipers): the dash art's own blades are not there when ours sweep (dep49: nor the nose, the 3D's under them) */
     compose_banded(&c, shown);
-    if (w.in_car) sun_cover(&c, shown);
+    if (w.in_car) sun_cover(&w, &c, frame, shown);
     else gen_sky_race_sun_cover(NULL, 0, 0, LAYER_KEY);
     if (drive_light_active()) compose_classes(&c, wipers_on ? nose_classed(shown) : shown, w.in_car, w.in_car && w.box_on ? &map : NULL, w.map_on);   /* the nose keeps the dash's light */
     wide_mirror_and_strips(&w, frame);
