@@ -251,13 +251,18 @@ static void car_open_tunnel(const TrackNodeLight *light, uint32_t at, uint32_t n
     double percent;
     float cast[3];
     if (!track_node_light_zone_look_blend(light, n, mean, &percent, cast)) return;
+    /* port (car in a tunnel): the car's own share of the zone's Light (LIGHT_SYNTH_CAR_LOOK_PER_128), a mouth's step by its blend */
+    const float share = (float)LIGHT_SYNTH_CAR_LOOK_PER_128 / 128.0f;
+    double zone_percent;
+    float zone_cast[3];
+    if (track_node_light_zone_look_at(light, n, &zone_percent, zone_cast)) percent += zone_percent * (share - 1.0f) * (step ? (float)light->tone[id - 1].blend / 100.0f : 1.0f);
     track_node_light_hue_back(hue_weight(light, n), cast);
     float gap = 1.0f;
     if (in_tunnel) {
         const float lamp_gap = (float)LIGHT_SYNTH_LAMP_GAP_PERCENT / 100.0f, smooth = (float)LIGHT_SYNTH_LAMP_GAP_SMOOTH_PERCENT / 100.0f;
         const int unlit = light->lamps_off != NULL && light->lamps_off[n];
         const float alternation = unlit ? 1.0f : (match >= 1 && light->tunnel_lamp_n > 0) ? smooth : (node & 1u) ? (match >= 1 ? smooth : lamp_gap) : 1.0f;
-        const float lamps = light->lamp_pct != NULL && light->lamp_pct[n] >= 1 && light->lamp_pct[n] < 100 ? (float)light->lamp_pct[n] / 100.0f : 1.0f;
+        const float lamps = light->lamp_pct != NULL && light->lamp_pct[n] >= 1 && light->lamp_pct[n] < LIGHT_SYNTH_CAR_LAMPS_FULL_PERCENT ? (float)light->lamp_pct[n] / (float)LIGHT_SYNTH_CAR_LAMPS_FULL_PERCENT : 1.0f;
         gap = 1.0f + (alternation - 1.0f) * lamps;
     }
     const float tint = mean > 0.05f ? mean : 1.0f;
@@ -272,7 +277,7 @@ static void car_open_tunnel(const TrackNodeLight *light, uint32_t at, uint32_t n
             track_node_light_hue_back(hue_weight(light, n), look_cast);
             const float level = (outer[0] + outer[1] + outer[2]) / 3.0f, f = (float)light->tone[id - 1].blend / 100.0f;
             const float open = (mean > 0.0f ? mean * 100.0f : 100.0f) * (level < 1.0f ? level : 1.0f);   /* the blend's start: the outer step's level, not the open road's */
-            const float shown = open + ((float)look_percent - open) * f;
+            const float shown = open + ((float)look_percent * share - open) * f;
             if (shown < (float)percent)
                 for (int k = 0; k < 3; k++) out[k] = shown / 100.0f * cast[k] / tint * gap;
         }

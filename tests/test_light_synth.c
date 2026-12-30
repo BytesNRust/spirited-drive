@@ -152,6 +152,8 @@ static void open_tunnel_fixture(TrackNodeLight *light, uint8_t *tunnel, uint8_t 
     light->tone[3] = (TrackNodeLightTone){ .look = 3, .blend = 20, .share = 75, .own = 1, .light = (float)look, .cast = { 1.0f, 1.0f, 1.0f } };
 }
 
+static const float SHARE = (float)LIGHT_SYNTH_CAR_LOOK_PER_128 / 128.0f;
+
 static void test_open_tunnel_car_is_the_world_look(void)
 {
     enum { N = 64 };
@@ -174,11 +176,11 @@ static void test_open_tunnel_car_is_the_world_look(void)
                 if (node >= 20 && node <= 22) {   /* an inner step starts from the car's level on the last outer step (19), not from full light: no rise at the mouth */
                     float outer[3];
                     light_synth_car_tunnel_match(&light, 19, match, mean, outer);
-                    const float f = (float)light.tone[node - 20].blend / 100.0f, deep = (float)(TIMES[t].look / 100.0) / mean;
+                    const float f = (float)light.tone[node - 20].blend / 100.0f, deep = (float)(TIMES[t].look / 100.0) * SHARE / mean;
                     CHECK(fabsf(out[0] - (outer[0] + (deep - outer[0]) * f)) < 1e-4f);
                     CHECK(out[0] <= outer[0] + 1e-5f);
                 } else
-                    CHECK(fabsf(out[0] - (in_look ? (float)(percent / 100.0) / mean : 1.0f)) < 1e-4f);
+                    CHECK(fabsf(out[0] - (in_look ? (float)((percent + TIMES[t].look * (SHARE - 1.0f) * (node == 19 ? 0.2f : 1.0f)) / 100.0) / mean : 1.0f)) < 1e-4f);
                 CHECK(out[0] <= prev[0] + 1e-5f);   /* going in: never brighter than the node before */
                 prev[0] = out[0];
             }
@@ -189,11 +191,36 @@ static void test_open_tunnel_car_is_the_world_look(void)
                 back = out[0];
             }
             light_synth_car_tunnel_match(&light, 30, match, mean, out);   /* deep: the look itself over the tint */
-            CHECK(fabsf(out[0] - (float)(TIMES[t].look / 100.0) / mean) < 1e-4f);
+            CHECK(fabsf(out[0] - (float)(TIMES[t].look / 100.0) * SHARE / mean) < 1e-4f);
             light_synth_car_tunnel_match(&light, 12, match, mean, out);   /* the open road: untouched */
             CHECK(out[0] == 1.0f && out[1] == 1.0f && out[2] == 1.0f);
         }
     }
+}
+
+/* port (car in a tunnel, as in 0.21.0): the shipped tunnel lines say their Light by 1.28 and their Lamps by 2/3 of what they did (the road keeps its look); the car takes the Light by 100/128 and
+ * a written Lamps of 66.67 as the full alternation, so City's long tunnel by day is 1.0 under a lamp and 0.75 between (of a 128 line) and its underpasses 0.7 (of an 89.6 line, lamps 0). */
+static void test_open_tunnel_car_is_darker_than_the_road_and_alternates(void)
+{
+    enum { N = 64 };
+    uint8_t tunnel[N], data[N * TRACK_NODE_LIGHT_POINTS], off[N], tone_id[N], pct[N];
+    uint16_t tone_mask[N];
+    TrackNodeLight light;
+    float even[3], odd[3];
+    open_tunnel_fixture(&light, tunnel, data, off, tone_id, tone_mask, 89.6, 0);
+    for (int match = 0; match <= 1; match++) {
+        light_synth_car_tunnel_match(&light, 30, match, 1.0f, even);
+        light_synth_car_tunnel_match(&light, 31, match, 1.0f, odd);
+        CHECK(fabsf(even[0] - 0.7f) < 1e-4f && fabsf(odd[0] - 0.7f) < 1e-4f);
+        light_synth_car_tunnel_match(&light, 12, match, 1.0f, even);   /* the open road: untouched */
+        CHECK(even[0] == 1.0f);
+    }
+    open_tunnel_fixture(&light, tunnel, data, off, tone_id, tone_mask, 128.0, 0);
+    memset(off, 0, N), memset(pct, 67, N);
+    light.lamp_pct = pct;
+    light_synth_car_tunnel_match(&light, 30, 1, 1.0f, even);
+    light_synth_car_tunnel_match(&light, 31, 1, 1.0f, odd);
+    CHECK(fabsf(even[0] - 1.0f) < 1e-4f && fabsf(odd[0] - 0.75f) < 1e-4f);
 }
 
 /* the world's bytes of a file's tunnel: every point's row taken down by the walls' gain (the walls' own share is given to the wall polygons as they are drawn), and the lane reads the row itself */
@@ -806,6 +833,7 @@ int main(void)
     test_car_ramp_in_shade_is_not_lifted();
     test_car_does_not_rise_at_the_mouth_node();
     test_open_tunnel_car_is_the_world_look();
+    test_open_tunnel_car_is_darker_than_the_road_and_alternates();
     test_open_tunnel_bytes_and_lane();
     test_wall_percent_of_a_light();
     test_open_tunnel_car_reversed();
