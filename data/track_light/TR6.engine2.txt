@@ -2,6 +2,14 @@
 # tunnel looks: percent of the open road (light_tunnel_scale.py)
 track TR6
 tunnel 199 546
+texture_gain 9 4.64
+texture_gain 10 4.64
+texture_gain 21 4.64
+texture_gain 27 4.64
+texture_gain 28 4.64
+texture_gain 29 4.64
+texture_gain 30 4.64
+texture_gain 31 4.64
 
 time A
   tunnel_look 33.7987 ffffff walls 100

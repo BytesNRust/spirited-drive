@@ -10,20 +10,32 @@ tunnel 1240 1303 gradient 3
 tunnel 1488 1560 gradient 1
 tunnel 1680 1692 gradient 1
 tunnel 1811 1852 gradient 3
+texture_gain 6 4
+texture_gain 7 4
+texture_gain 9 4
+texture_gain 10 4
+texture_gain 16 4
+texture_gain 18 4
+texture_gain 19 4
+texture_gain 20 4
+texture_gain 30 4
+texture_gain 31 4
+texture_gain 32 4
+texture_gain 39 1.47
+as_painted 1488 1560
+as_painted 1680 1692
 
 time A
   tunnel_look 86.1867 ffffff lamps 60 reach 1 walls 100
   tunnel_look 616 639 21.546675 lamps 15
   tunnel_look 1080 1119 21.546675 lamps 15
   tunnel_look 1240 1303 21.546675 lamps 15
-  tunnel_look 1488 1560 35.336547 lamps 24.6
-  tunnel_look 1680 1692 45.678951 lamps 31.8
   tunnel_look 1811 1852 21.546675 lamps 15
 
 time B
   tunnel_look 12.8 ffffff lamps 33.33 reach 1 walls 100
-  tunnel_look 1488 1560 41.984 lamps 13.6653
-  tunnel_look 1680 1692 74.624 lamps 17.6649
+  tunnel_look 1488 1560 102.4
+  tunnel_look 1680 1692 140.8
   rows 1077 1077 200 255 162 50 50 0 255 152 50 50 50
   rows 1078 1078 150 140 146 40 40 40 140 128 40 40 40
   rows 1076 1076 255 255 182 11 99 99 193 182 25 99 99
@@ -44,8 +56,6 @@ time C
   tunnel_look 616 639 20.16 lamps 15
   tunnel_look 1080 1119 20.16 lamps 15
   tunnel_look 1240 1303 20.16 lamps 15
-  tunnel_look 1488 1560 33.0624 lamps 24.6
-  tunnel_look 1680 1692 42.7392 lamps 31.8
   tunnel_look 1811 1852 20.16 lamps 15
 
 time N
@@ -53,6 +63,4 @@ time N
   tunnel_look 616 639 19.2 lamps 7.5
   tunnel_look 1080 1119 19.2 lamps 7.5
   tunnel_look 1240 1303 19.2 lamps 7.5
-  tunnel_look 1488 1560 31.488 lamps 12.3
-  tunnel_look 1680 1692 40.704 lamps 15.9
   tunnel_look 1811 1852 19.2 lamps 7.5

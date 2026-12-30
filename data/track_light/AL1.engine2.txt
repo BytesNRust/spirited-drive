@@ -3,6 +3,11 @@
 track AL1
 tunnel 1596 1607 gradient 1
 tunnel 1836 1847 gradient 1
+texture_gain 21 3
+texture_gain 22 2.5
+texture_gain 23 3
+texture_gain 25 3
+texture_gain 27 3.03
 
 time A
   tunnel_look 19.2 lamps 0 walls 100
