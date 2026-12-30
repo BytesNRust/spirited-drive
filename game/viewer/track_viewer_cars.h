@@ -14,6 +14,8 @@ extern const ReplayRace *replay_of;   /* the replay played back, its file replay
 
 void drive_slide(void *user, int32_t picture, int32_t car);
 const CarPdn *drive_load(void *user, Car *car, RaceState *race);
+/* port (traffic colours): once a frame, before drawing: repaints the traffic cars that came back onto the road (race->port_comebacks) */
+void drive_traffic_recolour(void);
 int load_specs(const char *data_root, int model, CarSpecs *specs);
 PortExtras race_extras(void);
 void race_stand_in(void *user, int32_t player);

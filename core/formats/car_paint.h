@@ -67,9 +67,10 @@ int car_paint_race_car(int32_t race_model);
 /* port (traffic colours, Restomod): 1 when a slot's race model is one of the 12 traffic cars (race_models.c: 0..11, neither a racer's set nor the police's). */
 int car_paint_is_traffic(int32_t race_model);
 
-/* port (traffic colours): the colour a traffic car takes in this race, NULL for its own: from the race's seed and the slot alone, so a replay and every machine of a
- * link race give the same and the game's random stream is not drawn from. Slots 0..11 of one race never take the same one. */
-const CarPaint *car_paint_traffic(uint32_t seed, int slot);
+/* port (traffic colours): the colour a traffic car takes in this race, NULL for its own: from the race's seed, the slot and how many times the slot has come back
+ * onto the road as another car (`comeback`, the race's port_comebacks), so a replay and every machine of a link race give the same and the game's random stream is
+ * not drawn from. Slots 0..11 at the same comeback never take the same one, and a slot never comes back in the colour it left with. */
+const CarPaint *car_paint_traffic(uint32_t seed, int slot, int comeback);
 
 /* port (replay colours): a paint a replay recorded for a car (PAINT_OWN, PAINT_SECOND, PAINT_CATALOGUE + k), as this machine can show it: the same one, or PAINT_OWN when the console version livery's files are not
  * here (`second` 0) or the catalogue has no such paint for the car now. -1 for `saved` not a paint (nothing recorded): the caller's own pick stands. */

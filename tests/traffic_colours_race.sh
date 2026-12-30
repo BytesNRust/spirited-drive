@@ -13,21 +13,26 @@ export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy TN
 
 [ -f "$orig/SIMDATA/MISC/CY1.TRI" ] || { echo "skip: no CY1.TRI"; exit 77; }
 
-race() {   # NAME PROFILE KEYS: the traffic's paint lines of a head-to-head, in $work/NAME.paint
+race() {   # NAME PROFILE KEYS [TICKS]: the traffic's paint lines of a head-to-head, in $work/NAME.paint
     mkdir -p "$work/$1"
     echo "profile=$2" > "$work/$1/port.cfg"
     [ -z "$3" ] || printf '%b' "$3" > "$work/$1/$2.cfg"
-    timeout -k 5 200 "$tnfs" --data "$orig" --user "$work/$1" --drive CY1 --racers 2 --type 1 --node 500 --screenshot "$work/$1.ppm" >"$work/out" 2>"$work/err" ||
+    TNFS_AUTOPILOT=1 timeout -k 5 200 "$tnfs" --data "$orig" --user "$work/$1" --drive CY1 --racers 2 --type 1 --node "${4:-500}" --screenshot "$work/$1.ppm" >"$work/out" 2>"$work/err" ||
         fail "$1 did not race: $(tail -3 "$work/err")"
     grep "traffic_paint: " "$work/$1/logs/spirited-drive.log" | sed 's/^.*traffic_paint: //' > "$work/$1.paint"
 }
 
 race first restomod ""
-painted=$(grep -c . "$work/first.paint")
+awk '!seen[$2]++' "$work/first.paint" > "$work/first.grid"   # as they line up: the ones that came back since are painted anew
+painted=$(grep -c . "$work/first.grid")
 [ "$painted" -ge 3 ] || fail "most of the 6 traffic cars are painted, got $painted: $(cat "$work/first.paint")"
-[ "$(sed 's/.* painted \([0-9,]*\).*/\1/' "$work/first.paint" | sort -u | grep -c .)" -eq "$painted" ] || fail "two traffic cars of one race alike: $(cat "$work/first.paint")"
+[ "$(sed 's/.* painted \([0-9,]*\).*/\1/' "$work/first.grid" | sort -u | grep -c .)" -eq "$painted" ] || fail "two traffic cars of one race alike: $(cat "$work/first.grid")"
 grep -qi copmust "$work/first.paint" && fail "the police car was painted"
 grep -q " (0 body texels)" "$work/first.paint" && fail "a traffic car's masks painted nothing: $(cat "$work/first.paint")"
+
+# a car of the road that is left behind and comes back ahead is another one: another colour (the player driven, far enough for the slots to come round)
+race far restomod "" 6000
+awk '{ if (($2 in last) && last[$2] != $5) n++; last[$2] = $5 } END { exit n == 0 }' "$work/far.paint" || fail "no traffic car came back in another colour: $(cat "$work/far.paint")"
 
 race again restomod ""
 cmp -s "$work/first.paint" "$work/again.paint" || fail "the same race, other colours: $(diff "$work/first.paint" "$work/again.paint")"

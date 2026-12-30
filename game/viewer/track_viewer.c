@@ -509,6 +509,7 @@ static void free_drive(void)
         drive_cars.loaded[i] = 0;
         platform_free_file(drive_cars.file[i]);
         drive_cars.file[i] = NULL;
+        free(drive_cars.traffic[i].file), drive_cars.traffic[i].file = NULL;
         shine_class_drop_slot(i);
     }
     drive_lamps_clear_all();   /* port (emissive lamps): their texels point into the files just freed */

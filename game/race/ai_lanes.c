@@ -461,6 +461,7 @@ void ai_find_spawn(Car *car, RaceState *race)
 {
     if (!respawns(car, race)) return;
     if (!(flags_of(car) & AI_COP)) {
+        if (!(flags_of(car) & AI_RACER) && car->index >= 0 && car->index < RACE_CARS) race->port_comebacks[car->index]++;
         while (car->zone < ZONES) {
             ai_place_car(car, race, 0);
             if (!in_sight(race, car->node)) break;

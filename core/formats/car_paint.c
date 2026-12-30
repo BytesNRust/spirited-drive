@@ -301,12 +301,12 @@ static const CarPaint TRAFFIC_PAINTS[] = {
     { "Dark Green", { 24, 76, 52 } }, { "Beige", { 184, 166, 132 } }, { "Yellow", { 208, 168, 32 } },
 };
 
-const CarPaint *car_paint_traffic(uint32_t seed, int slot)
+const CarPaint *car_paint_traffic(uint32_t seed, int slot, int comeback)
 {
-    enum { N = (int)(sizeof TRAFFIC_PAINTS / sizeof *TRAFFIC_PAINTS) + 1 };   /* + the car's own colour. 12: coprime with the slot step 5, so no two slots of a race meet */
+    enum { N = (int)(sizeof TRAFFIC_PAINTS / sizeof *TRAFFIC_PAINTS) + 1 };   /* + the car's own colour. 12: coprime with the slot step 5 and the comeback step 7, so no two slots of a race meet */
     uint32_t h = seed * 2654435761u;
     h ^= h >> 16;
-    const uint32_t k = (h + (uint32_t)slot * 5u) % (uint32_t)N;
+    const uint32_t k = (h + (uint32_t)slot * 5u + (uint32_t)comeback * 7u) % (uint32_t)N;
     return k == 0 ? NULL : &TRAFFIC_PAINTS[k - 1];
 }
 
