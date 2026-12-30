@@ -107,9 +107,10 @@ void gen_sky_edge_cover(const uint8_t *land, int width, int height, uint8_t *cov
 /* `art` (n texels) with the sky cut out into `out`: where `land` is 0 the marker, the highest palette index up to `ceiling` no land texel has, which is
  * returned; -1 and nothing written when the land uses them all */
 int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out, int ceiling);
-/* marks a row more under the picture's `height` rows (`texels` has the room), since the fill under the picture is
- * its last pixel, and the single-colour rows at its foot: the ground fades from the last row with texture */
-void gen_sky_foot_row(uint8_t *texels, size_t width, size_t height, int marker);
+/* marks a row more under the picture's `height` rows (`texels` has the room), since the fill under the picture is its last pixel, and the
+ * single-colour rows at its foot, unless they reach above its `level` row (they are land then, Lost Vegas' black city): the ground fades
+ * from the last row with texture */
+void gen_sky_foot_row(uint8_t *texels, size_t width, size_t height, size_t level, int marker);
 
 /* A sea horizon (the coast's): rows [top, sea) of the picture's `texels` (where the drawing hazes over between the horizon and its water) take the
  * far water just below them, with no row showing twice; then the rows from `top` lean `strength` of the way to `low`, fading to none GEN_SKY_SEA_FADE rows down, dithered

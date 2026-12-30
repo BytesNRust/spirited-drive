@@ -424,14 +424,13 @@ int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out,
     return marker;
 }
 
-void gen_sky_foot_row(uint8_t *texels, size_t width, size_t height, int marker)
+void gen_sky_foot_row(uint8_t *texels, size_t width, size_t height, size_t level, int marker)
 {
     memset(texels + width * height, marker, width);
-    for (size_t y = height; y-- > 1;) {   /* the flat rows at the foot: a row of one colour */
-        uint8_t *const row = texels + y * width;
-        if (memcmp(row, row + 1, width - 1) != 0) return;
-        memset(row, marker, width);
-    }
+    size_t first = height;   /* the flat rows at the foot: a row of one colour */
+    while (first > 1 && memcmp(texels + (first - 1) * width, texels + (first - 1) * width + 1, width - 1) == 0) first--;
+    if (first <= level) return;   /* they reach above the level row: land, Lost Vegas' black city */
+    for (size_t y = first; y < height; y++) memset(texels + y * width, marker, width);
 }
 
 /* the far water's own rows: the haze takes these, so it stays as light as the far sea and not the deep blue below */

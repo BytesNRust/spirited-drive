@@ -906,7 +906,7 @@ static void no_band(void *user, const FshEntry *horz, int32_t x_offset, int32_t 
 static void test_under_the_picture_is_marked(void)
 {
     uint8_t texels[4 * 3] = { 9, 9, 9, 9, 1, 2, 3, 4 };
-    gen_sky_foot_row(texels, 4, 2, 9);
+    gen_sky_foot_row(texels, 4, 2, 0, 9);
     CHECK(texels[4] == 1 && texels[7] == 4);
     FshEntry art = { 0 };
     art.width = 4, art.height = 3, art.payload = texels, art.payload_size = sizeof texels;
@@ -917,9 +917,16 @@ static void test_under_the_picture_is_marked(void)
 
     /* a picture with a flat skirt under its texture: the skirt is marked too, the ground fades from the texture */
     uint8_t skirt[4 * 4] = { 1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5 };
-    gen_sky_foot_row(skirt, 4, 3, 9);
+    gen_sky_foot_row(skirt, 4, 3, 0, 9);
     CHECK(skirt[0] == 1 && skirt[3] == 4);
     CHECK(skirt[4] == 9 && skirt[11] == 9 && skirt[15] == 9);
+
+    /* flat rows that reach above the picture's level row are land (Lost Vegas' black city under its mountains): none is marked; wholly under it, they are */
+    uint8_t town[4 * 5] = { 1, 2, 3, 4, 1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5 };
+    gen_sky_foot_row(town, 4, 4, 3, 9);
+    CHECK(town[8] == 5 && town[15] == 5 && town[16] == 9);
+    gen_sky_foot_row(town, 4, 4, 1, 9);
+    CHECK(town[4] == 1 && town[8] == 9 && town[15] == 9);
 }
 
 /* a mirror's sky has no ground of its own: the horizon's colour goes on under it, to its picture */

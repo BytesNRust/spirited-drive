@@ -379,4 +379,21 @@ print('dawn rain: sky %d %d %d, the CD sky %d %d %d' % (*ours, *cd))
 if len(changed) < width * 400 // 20 or not ours[0] > ours[1] > ours[2] or saturation(ours) > 0.6 * saturation(cd):
     sys.exit("restomod: the rain's covered sky at dawn is not a warm grey")
 PY
+# Lost Vegas' black city, the flat rows at the foot of TR4's picture, is land: no sky between the mountains and the road
+track=TR4 view=2 node=70
+frame vegas restomod 0
+view=0 node= track=CY1
+python3 -I - "$work/vegas.ppm" <<'PY'
+import sys
+_, size, _, pixels = open(sys.argv[1], 'rb').read().split(b'\n', 3)
+width, height = map(int, size.split())
+blue = 0
+for y in range(height * 36 // 100, height * 47 // 100):
+    for x in range(width * 2 // 5, width * 3 // 5):
+        r, g, b = pixels[3 * (y * width + x):3 * (y * width + x) + 3]
+        blue += b > 150 and b > r + 30
+print('vegas: %d sky pixels under the mountains' % blue)
+if blue > 3000:   # a few hundred are the signs and lamps; the hole was 25000
+    sys.exit("restomod: the sky shows through Lost Vegas' black city")
+PY
 fi
