@@ -284,6 +284,46 @@ grep '^light:' "$work/tabs" | tail -1 | grep -q "sun 120 30 70$" || fail "the hi
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 --steps ui-rect:add_brightness > "$work/tabs2" 2>&1 &&
     fail "Brightness is drawn under the Sun tab"
 left fx_d
+# a cell that takes the default's colour is shaded, its picker is not: the swatch is dim, and the hue ring of the picker it opens has its full green
+mkdir -p "$work/light_pick/track_light"
+printf '# tnfs track light 2\ntrack AL1\ntunnel 10 20\ntunnel 60 71\n\ntime B\n  sun 150 50 55\n  tunnel_look 100 1/0.8/0.15\n' > "$work/light_pick/track_light/AL1.txt"
+pick() { "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light_pick" --ask light --window 1280x800 --frames 4 --steps "ui-click:time_B,ui-click:tab_tunnels,ui-click:show_colour,$1" --shot "$work/$2.png" > "$work/$2" 2>&1 || fail "the colour picker flow $2: $(tail -3 "$work/$2")"; }
+pick ui-rect:tunnel0_day,patience:5 shaded
+pick ui-click:tunnel0_day,patience:10 picker
+python3 - "$work/shaded.png" "$work/picker.png" "$(sed -n 's/^ui rect: tunnel0_day //p' "$work/shaded")" <<'PY' || fail "the shaded cell's colour picker (see above)"
+import sys, struct, zlib
+def read(path):
+    d = open(path, "rb").read(); at = 8; idat = b""
+    while at < len(d):
+        n = struct.unpack(">I", d[at:at+4])[0]; t = d[at+4:at+8]; b = d[at+8:at+8+n]; at += 12 + n
+        if t == b"IHDR": w, h, depth, kind = struct.unpack(">IIBB", b[:10])
+        if t == b"IDAT": idat += b
+    assert depth == 8 and kind in (2, 6), "unexpected PNG form"
+    bpp = 3 if kind == 2 else 4; raw = zlib.decompress(idat); stride = w * bpp; prev = bytearray(stride); rows = []
+    for y in range(h):
+        f = raw[y * (stride + 1)]; line = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0; b = prev[i]; c = prev[i - bpp] if i >= bpp else 0
+            if f == 1: line[i] = (line[i] + a) & 255
+            elif f == 2: line[i] = (line[i] + b) & 255
+            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
+            elif f == 4:
+                p = a + b - c; pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append(line); prev = line
+    return w, h, bpp, rows
+def green(img):
+    w, h, bpp, rows = img
+    return sum(1 for r in rows for x in range(0, w * bpp, bpp) if r[x] < 60 and r[x+1] > 230 and r[x+2] < 60)
+shaded, picker = read(sys.argv[1]), read(sys.argv[2])
+x, y, cw, ch = (int(float(v)) for v in sys.argv[3].split())
+at = (y + ch // 2, (x + cw // 2) * shaded[2])
+px = tuple(shaded[3][at[0]][at[1]:at[1]+3])
+ok = True
+if not 20 < px[0] < 190: print("the inherited cell's swatch is not shaded: %s" % (px,)); ok = False
+if green(picker) - green(shaded) < 20: print("the picker is drawn faint: %d full green pixels, %d without it" % (green(picker), green(shaded))); ok = False
+sys.exit(0 if ok else 1)
+PY
 # the Colour column: a tunnel with no colour of its own shows the default row's (here written r/g/b, which a six-digit reading would turn white) and says so; a colour of its own has an x that gives it back
 mkdir -p "$work/light2/track_light"
 cat > "$work/light2/track_light/AL1.txt" <<'TXT'
