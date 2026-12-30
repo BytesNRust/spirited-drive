@@ -28,6 +28,13 @@ grep -q "^status: the game is running with the car's tweak" "$work/log" || fail 
 grep -q '^race log: race car: slot 0 is ' "$work/log" || fail "the game's log has no car of the race: $(grep '^race' "$work/log")"
 grep -q '^race end: Stopped.' "$work/log" || fail "Stop did not end the game: $(grep '^race' "$work/log")"
 
+# the bar's Drive (and Cmd+R) of an original car is the Drive panel's: the panel comes forward and the run starts with the tweak, not the Drive dialog,
+# which asks for a zip of the car that an original never has
+studio "$car" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 6 --steps ui-click:drive,,,,,,ui-rect:test_drive,status,race-log,race-stop || fail "Drive from the bar: $(cat "$work/log")"
+grep -q "^status: the game is running with the car's tweak" "$work/log" || fail "the bar's Drive did not start the run with the car's tweak: $(grep '^status' "$work/log")"
+grep -q "^ui rect: test_drive " "$work/log" || fail "the bar's Drive did not bring the Drive panel forward: $(grep "^ui" "$work/log")"
+grep -q '^race end: Stopped.' "$work/log" || fail "Stop did not end the game of the bar's Drive: $(grep '^race' "$work/log")"
+
 # the Sheet of a car you drive takes the tweak too: its photos are of the car as it was changed, not of the CD's car. The game is run through a wrapper that notes
 # each run's arguments and whether the mask variables reached it.
 rx="$work/ws/cars/mrx7"

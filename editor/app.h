@@ -402,6 +402,7 @@ typedef struct App {
     AppAb ab;                    /* "A/B with the original": the pair of photos */
     DriveChoice drive;           /* the Drive dialog's choice (track and car) for the open project: <project>/studio/drive.ini, read by app_drive_open, written by a Test drive */
     int drive_dialog;            /* the Drive dialog is up */
+    int race_front;              /* Drive of one of the game's own cars: the docked Drive panel comes forward and its run starts */
     DashDriveChoice dash_choice; /* the car page's dash view shortcuts (app_dash_drive.h): the choice of the project in dash_choice_dir */
     char dash_choice_dir[APP_PATH], dash_drive_dir[APP_PATH];   /* dash_drive_dir: the project whose build the shortcut waits for */
     int dash_drive_pending;
