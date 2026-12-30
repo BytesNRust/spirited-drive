@@ -13,6 +13,16 @@ tunnel 1476 1479 gradient 1
 tunnel 1540 1543 gradient 1
 tunnel 1548 1551 gradient 1
 tunnel 1572 1575 gradient 1
+texture_gain 6 1.72
+texture_gain 7 1.82
+texture_gain 9 1.56
+texture_gain 11 1.41
+texture_gain 13 1.41
+texture_gain 24 1.72
+texture_gain 25 1.72
+texture_gain 26 1.72
+texture_gain 36 1.41
+texture_gain 37 1.41
 
 time A
   tunnel_look 91.2475 1.0000/0.7604/0.3438 reach 1 walls 100

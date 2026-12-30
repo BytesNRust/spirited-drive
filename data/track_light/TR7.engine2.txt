@@ -8,6 +8,15 @@ tunnel 682 695
 tunnel 1011 1023
 tunnel 1 62 lit
 tunnel 1011 1023 lit
+texture_gain 6 1.65
+texture_gain 7 1.65
+texture_gain 9 1.65
+texture_gain 10 1.65
+texture_gain 11 1.65
+texture_gain 12 1.65
+texture_gain 13 1.65
+texture_gain 14 1.65
+texture_gain 15 1.65
 
 time A
   tunnel_look 33.7987 1/0.8/0.15 walls 100

@@ -4,6 +4,14 @@ track TR3
 tunnel 76 107
 tunnel 328 351
 tunnel 525 540
+texture_gain 22 3.24
+texture_gain 33 3.24
+texture_gain 34 3.24
+texture_gain 35 3.24
+texture_gain 36 3.24
+texture_gain 37 3.24
+as_painted 76 107
+as_painted 328 351
 
 time A
   tunnel_look 42.2483 1/0.62/0.12 walls 100
@@ -25,8 +33,6 @@ time A
   brightness 934 934 85
   brightness 184 195 70 road
   brightness 600 615 70 road
-  tunnel_look 76 107 13.096973 lamps 31
-  tunnel_look 328 351 13.096973 lamps 31
 
 time B
   tunnel_look 62.7451 1/0.62/0.12 walls 100
@@ -48,8 +54,6 @@ time B
   brightness 934 934 85
   brightness 184 195 70 road
   brightness 600 615 70 road
-  tunnel_look 76 107 19.450981 lamps 31
-  tunnel_look 328 351 19.450981 lamps 31
 
 time C
   tunnel_look 39.5295 1/0.62/0.12 walls 100
@@ -71,8 +75,6 @@ time C
   brightness 934 934 85
   brightness 184 195 70 road
   brightness 600 615 70 road
-  tunnel_look 76 107 12.254145 lamps 31
-  tunnel_look 328 351 12.254145 lamps 31
 
 time N
   tunnel_look 30.1176 1/0.42/0.08 walls 100
@@ -119,5 +121,3 @@ time N
   brightness 934 934 85
   brightness 184 195 70 road
   brightness 600 615 70 road
-  tunnel_look 76 107 9.336456 lamps 31
-  tunnel_look 328 351 9.336456 lamps 31
