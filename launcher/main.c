@@ -667,6 +667,7 @@ int main(int argc, char **argv)
             if (m.page == PAGE_CATALOGUE) printf("page title: %s\ncatalogue note: %s\n", MANAGER_TITLE_CATALOGUE, MANAGER_CATALOGUE_NOTE);
             if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
             if (m.page == PAGE_PLAY) printf("about: %s\n", manager_profile_about(&m));
+            if (m.page == PAGE_PLAY) manager_play_print();
             if (m.page == PAGE_PLAY || m.page == PAGE_SETUP) {   // the two pages with the status block
                 const char *v[MANAGER_STATUS_VALUES];
                 manager_status_values(&m, v);
