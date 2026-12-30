@@ -225,17 +225,27 @@ static void test_round_the_ring(void)
     CHECK_ORDER(0, 1);
 }
 
-/* the watched car is painted after the track only where no row painted it: never after a television pass the two ways,
- * Follow camera on or off */
+/* the watched car is painted after the track only where no row painted it: with Follow camera, the pass ahead; never after
+ * a pass the two ways, the television's or Follow camera's */
 static void test_when_the_watched_car_goes_after_the_track(void)
 {
     for (int follow = 0; follow <= 1; follow++) {
         CHECK_EQ_INT(cars_after_track(follow, 1, 0), 0);
         CHECK_EQ_INT(cars_after_track(follow, 1, 1), 1);
     }
-    CHECK_EQ_INT(cars_after_track(1, 0, 0), 1);
+    CHECK_EQ_INT(cars_after_track(1, 0, 0), 0);
     CHECK_EQ_INT(cars_after_track(1, 0, 1), 1);
     CHECK_EQ_INT(cars_after_track(0, 0, 1), 0);
+}
+
+/* which passes the two ways paint the cars by their distance to the eye: the television's, and Follow camera's when the
+ * car is seen from outside (spun, sideways, looking back). From inside the car it is not painted at all */
+static void test_which_passes_paint_by_eye(void)
+{
+    CHECK_EQ_INT(cars_by_eye_pass(0, 1, 0), 1);   /* television */
+    CHECK_EQ_INT(cars_by_eye_pass(1, 0, 1), 1);   /* Follow camera, a chase view */
+    CHECK_EQ_INT(cars_by_eye_pass(1, 0, 0), 0);   /* Follow camera, inside the car */
+    CHECK_EQ_INT(cars_by_eye_pass(0, 0, 1), 0);   /* the original's views */
 }
 
 static void test_each_car_once_whatever_is_called(void)
@@ -263,6 +273,7 @@ int main(void)
     test_round_the_ring();
     test_each_car_once_whatever_is_called();
     test_when_the_watched_car_goes_after_the_track();
+    test_which_passes_paint_by_eye();
     test_seen_from_another_node();
     test_flags();
     test_a_row_behind();

@@ -429,14 +429,14 @@ static void row_unseen(void *ctx, Car *car)
 static RowCarsByEye by_eye;
 static int by_eye_on;
 
-void tv_cars_begin(const int32_t eye[3])
+void by_eye_cars_begin(const int32_t eye[3])
 {
     if (shadow_race == NULL || shadow_remap == NULL) return;
     cars_by_eye_begin(&by_eye, shadow_race->drawn, shadow_race->drawn_count, shadow_race->segments, eye, followed_car());
     by_eye_on = 1;
 }
 
-void tv_cars_end(void)
+void by_eye_cars_end(void)
 {
     if (!by_eye_on) return;
     const RowCarsOps ops = { NULL, row_prepare, row_draw, row_unseen };
