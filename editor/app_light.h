@@ -51,6 +51,8 @@ char *app_light_game_text(App *a, size_t *size);   /* the working light as the g
 int app_light_drive(App *a);
 void app_light_drive_stop(App *a);
 int app_light_drive_running(const App *a);
+/* The light engine of the Track light window's switch (1 old, 2 new), when it is shown (LightUi.engine): the file edited and saved, the photo, Drive and Live view follow. */
+void app_light_set_engine(App *a, int engine);
 void app_light_set_weather(App *a, int weather);
 /* the look switches of the Retouch's Drive window */
 RaceLook *app_retouch_look(App *a);

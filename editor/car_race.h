@@ -163,6 +163,8 @@ void car_race_set_player(const char *dir);
 int car_race_player_shine_soft(void);
 /* the render_scale (1..3) the player's port.cfg / restomod.cfg say, Restomod's 2 when none: the Model window starts at it (the game's own setting; the window may change it for itself, never the files) */
 int car_race_player_render_scale(void);
+/* The light engine the player's port.cfg names (the hidden setting light_engine=), 0 with none. */
+int car_race_player_light_engine(void);
 int car_race_player_dir(const char *user, const char *pref, char *out, size_t cap);
 /* Studio's own game settings: a folder of its own ("" or NULL: none), apart from the player's, that the test drives and the Live view start from and that keeps what the game saved in a drive. */
 void car_race_set_studio(const char *dir);

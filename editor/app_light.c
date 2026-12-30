@@ -1,4 +1,6 @@
 /* The Track light window's side of the App (app.h, light_ui.h): the mode's session, the photo and its auto-refresh. */
+#include "car_race.h"
+#include "light_engine_file.h"
 #include "app.h"
 #include "formats/tri.h"
 #include "kit_art.h"
@@ -85,6 +87,19 @@ void app_set_light_dir(App *a, const char *dir)
     snprintf(a->light_dir, sizeof a->light_dir, "%s", dir != NULL ? dir : "");
 }
 
+/* a session just opened takes the engine in use; 0 with `why`, and the session is closed */
+static int open_engine(LightUi *ui, LightTrackSession *next, char *why, size_t cap)
+{
+    if (!ui->engine_read) {
+        ui->engine_read = 1;
+        ui->engine = car_race_player_light_engine();
+        light_engine_pref_set(ui->engine);
+    }
+    if (ui->engine == 0 || light_track_session_set_engine(next, ui->engine, why, cap)) return 1;
+    light_track_session_close(next);
+    return 0;
+}
+
 /* opens the track's light file of the light folder into `ui`'s session (one file holds the four times; `time` is the one the window shows), the old one closed only when this
  * opens; the node count is the game's TRI's, so `cd` must be known; 1, or 0 with `why` */
 static int open_session(LightUi *ui, const char *dir, const char *cd, int track, int time, char *why, size_t cap)
@@ -95,7 +110,7 @@ static int open_session(LightUi *ui, const char *dir, const char *cd, int track,
     if (!light_track_session_check_folder(dir, why, cap)) return 0;   /* the folder's own reason first */
     if (cd == NULL || cd[0] == '\0') return snprintf(why, cap, "the game's files (the CD data) are not known: the track's node count is read from them (start the editor with --cd DIR)"), 0;
     if (!original_track_nodes(cd, light_ui_track(track), &nodes, why, cap)) return 0;
-    if (!light_track_session_open(&next, dir, light_ui_track(track), nodes, why, cap)) return 0;
+    if (!light_track_session_open(&next, dir, light_ui_track(track), nodes, why, cap) || !open_engine(ui, &next, why, cap)) return 0;
     if (ui->open) light_track_session_close(&ui->session);
     ui->session = next;
     ui->open = 1;
@@ -465,6 +480,22 @@ void app_light_drive_stop(App *a)
     a->light.photo_serial = a->light.edit_serial - 1;   /* the photo is made again now that the game is free */
 }
 
+void app_light_set_engine(App *a, int engine)
+{
+    LightUi *ui = &a->light;
+    if (!ui->open || ui->engine == 0 || engine == ui->engine || (engine != 1 && engine != 2)) return;
+    char why[APP_MSG] = "";
+    if (!light_track_session_set_engine(&ui->session, engine, why, sizeof why)) {
+        set_error(a, why);
+        return;
+    }
+    ui->engine = engine;
+    light_engine_pref_set(engine);
+    ui->error[0] = '\0';
+    changed(a);   /* the photo is made again and a running drive restarts */
+    if (a->live.state == LIVE_VIEW_RUNNING || a->live.state == LIVE_VIEW_INSTALLING) (void)app_live_start(a);   /* the game takes its engine when it starts */
+}
+
 void app_light_set_weather(App *a, int weather)
 {
     a->light.weather = light_drive_weather_clamp(weather);
@@ -478,7 +509,7 @@ static void drive_follow(App *a, double now)
     LightUi *ui = &a->light;
     const LightDriveJob *d = &ui->drive;
     if (ui->edit_serial == ui->drive_serial) return;
-    const int moved = strcmp(d->track, ui->session.track) != 0 || d->letter != light_ui_time_letter(ui->time) || d->node != drive_node(a) || d->weather != ui->weather;
+    const int moved = strcmp(d->track, ui->session.track) != 0 || d->letter != light_ui_time_letter(ui->time) || d->node != drive_node(a) || d->weather != ui->weather || d->engine != light_engine_pref();
     if (moved && now - ui->edit_at < LIGHT_UI_SETTLE) return;
     if (moved) {
         app_light_drive(a);
@@ -643,7 +674,7 @@ static void kit_open(App *a, int stage, int time, int node)
         return;
     }
     LightTrackSession next;
-    if (!own_default(file, root, why, sizeof why) || !light_track_session_open_file(&next, file, root, nodes, why, sizeof why)) {
+    if (!own_default(file, root, why, sizeof why) || !light_track_session_open_file(&next, file, root, nodes, why, sizeof why) || !open_engine(ui, &next, why, sizeof why)) {
         set_error(a, why);
         return;
     }
@@ -695,7 +726,7 @@ void app_light_own_sync(App *a)
     LightTrackSession next;
     int ok = (mkdir(folder, 0777) == 0 || errno == EEXIST) && (mkdir(sub, 0777) == 0 || errno == EEXIST);
     if (!ok) snprintf(why, sizeof why, "cannot make %s: %s", sub, strerror(errno));
-    ok = ok && own_default(path, root, why, sizeof why) && light_track_session_open(&next, folder, root, nodes, why, sizeof why);
+    ok = ok && own_default(path, root, why, sizeof why) && light_track_session_open(&next, folder, root, nodes, why, sizeof why) && open_engine(ui, &next, why, sizeof why);
     if (ui->open) light_track_session_close(&ui->session);
     ui->open = 0;
     ui->own_tried = nodes + 1;

@@ -141,6 +141,24 @@ static void ab_button(App *a)
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Your light and the game's own, photographed at this node, time and camera. Space flips between them.");
 }
 
+// shown only when the player's port.cfg names a light engine: which one draws Live view and Drive, and whose file is edited and saved
+void engine_row(App *a)
+{
+    const LightUi &ui = a->light;
+    if (ui.engine == 0) return;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Light engine:");
+    ImGui::SameLine();
+    if (ImGui::RadioButton("old", ui.engine == 1)) app_light_set_engine(a, 1);
+    ui_probe("light_engine_old");
+    ImGui::SameLine();
+    if (ImGui::RadioButton("new", ui.engine == 2)) app_light_set_engine(a, 2);
+    ui_probe("light_engine_new");
+    ImGui::SameLine();
+    help_marker("Which of the game's two light engines draws Live view, the photo and Drive, and whose light file is edited and saved: each engine has its own. "
+                "The new engine's file is made from the old one the first time, with the tunnels' light lowered where their textures are darker.");
+}
+
 // the test drive: the game in a window beside Studio on this track, time and node, following every edit; the weather is its own choice
 void drive_row(App *a)
 {
@@ -184,8 +202,8 @@ void file_buttons(App *a)
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (dirty) ImGui::TextDisabled("unsaved changes");
-    else if (ui.session.has_file && a->kind == APP_KIND_KIT) ImGui::TextDisabled("stage%d/light.txt", ui.stage + 1);
-    else if (ui.session.has_file) ImGui::TextDisabled("%s.txt", ui.session.track);
+    else if (ui.session.has_file && a->kind == APP_KIND_KIT) ImGui::TextDisabled("stage%d/light%s.txt", ui.stage + 1, ui.session.engine == 2 ? ".engine2" : "");
+    else if (ui.session.has_file) ImGui::TextDisabled("%s%s.txt", ui.session.track, ui.session.engine == 2 ? ".engine2" : "");
     if (ui.copy_note[0] != '\0') {   // what the last Copy to... did, the detail hour by hour in its (?)
         ImGui::SameLine();
         ImGui::TextDisabled("%s", ui.copy_note);
@@ -233,6 +251,7 @@ void light_panel(App *a)
             ImGui::End();
             return;
         }
+        engine_row(a);
         picker(a);
         if (!ui.session.has_file) {
             ImGui::TextDisabled("No light file for this track");

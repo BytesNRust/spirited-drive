@@ -32,7 +32,7 @@ cat > "$work/fake_game" <<'SH'
 #!/bin/sh
 shot= mods=
 while [ $# -gt 0 ]; do case $1 in --screenshot) shot=$2; shift;; --mods) mods=$2; shift;; esac; shift; done
-{ echo "time=$TNFS_LIGHT_TIME view=$TNFS_VIEW nohud=${TNFS_NO_HUD:-0}"; head -2 "$mods"/track_light/*.txt; } > "$FAKE_RECORD"
+{ echo "time=$TNFS_LIGHT_TIME view=$TNFS_VIEW nohud=${TNFS_NO_HUD:-0}${TNFS_LIGHT_ENGINE:+ engine=$TNFS_LIGHT_ENGINE}"; head -2 "$mods"/track_light/*.txt; } > "$FAKE_RECORD"
 cp "$FAKE_PICTURE" "$shot"
 SH
 chmod +x "$work/fake_game"
@@ -509,6 +509,19 @@ grep -q '^  sun ' "$f" && fail "a sun with every part auto is still a line in th
 grep '^light:' "$work/sunout" | head -1 | grep -q ' sun ' && fail "the window's model still has a sun with every part auto: $(grep '^light:' "$work/sunout")"
 sun_flow ui-click:azimuth_tick,ui-click:shadow_tick,ui-click:save
 grep -Eq '^  sun 180 - 55$' "$f" || fail "ticking Direction and Shadow strength from no sun at Day did not start from the generator's own values (sun 180 - 55): $(grep '  sun' "$f")"
+fi
+if runs b; then
+# the light engine switch: shown only when the player's port.cfg names a light engine; "new" makes that engine's file beside the track's, edits and saves go to it, the photo is taken with that engine
+mkdir -p "$work/engine/track_light" "$work/plain_user" "$work/user"
+printf '# tnfs track light 2\ntrack AL1\ntunnel 10 20\n\ntime B\n  tunnel_look 100\n' > "$work/engine/track_light/AL1.txt"
+today=$(cksum < "$work/engine/track_light/AL1.txt")
+engine_flow() { "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/engine" --user "$1" --ask light --window 1280x800 --frames 4 --steps "$2" > "$work/eout" 2>&1; }
+engine_flow "$work/plain_user" ui-absent:light_engine_new || fail "the light engine switch is shown with no light_engine in port.cfg: $(tail -3 "$work/eout")"
+printf 'light_engine=1\n' > "$work/user/port.cfg"
+engine_flow "$work/user" ui-click:light_engine_new,ui-click:tab_tunnels,ui-click:show_lamps,ui-click:tunnel0_day,ui-text:130,key:Return,patience:30,ui-click:save || fail "the light engine flow: $(tail -3 "$work/eout")"
+grep -q 'lamps 130' "$work/engine/track_light/AL1.engine2.txt" 2>/dev/null || fail "the edit made with the new engine is not in AL1.engine2.txt: $(ls "$work/engine/track_light")"
+[ "$(cksum < "$work/engine/track_light/AL1.txt")" = "$today" ] || fail "the edit made with the new engine reached AL1.txt"
+grep -q ' engine=2$' "$FAKE_RECORD" || fail "the photo was not taken with the new engine: $(head -1 "$FAKE_RECORD")"
 fi
 [ "$failures" = 0 ] && echo "ok"
 exit "$failures"
