@@ -75,6 +75,7 @@ static void light_tables_make(const TrackArt *art, const TrackNodeTunnelLook *lo
         tunnel_lamp_cache_used = tunnel_lamp_cache_next = 0;   /* port (tunnel_lamps): and the tunnel's */
     }
     memcpy(tone_palette, art->palette, sizeof tone_palette);
+    hue_tables_forget();
     memcpy(tone_lit_tint, lit_tint, sizeof tone_lit_tint), memcpy(tone_tunnel_tint, look->tint, sizeof tone_tunnel_tint);
     tone_have_cast = look->cast_on, tone_min_light = look->min_light;
     memcpy(tone_cast, look->cast, sizeof tone_cast);
