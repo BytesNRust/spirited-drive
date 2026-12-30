@@ -43,4 +43,7 @@ int light_field_lamp_car(const TrackNodeLight *light, uint32_t node, double x, d
 int light_field_lamps_near(const TrackNodeLight *light, const uint32_t node[4], int out[], int max);
 float light_field_lamp_at(const TrackNodeLight *light, const int idx[], int n, double x, double z, float rgb[3]);
 
+/* port (walls word): 1 the polygon of these corners (16.16, y up; `cam` the same ones in camera space) is a tunnel's road, flat and under the eye, 0 a wall or the ceiling; -1 the old light, which says it itself */
+int light_field_road(const TrackNodeLight *light, const int32_t world[4][3], const int32_t *const cam[4]);
+
 #endif
