@@ -1,2 +1,2 @@
 # Exhaust pipes: the side pipes, ahead of the rear wheels (x,y,z; docs/modding.md, Exhaust pipes)
-pipes=-0.95,0.18,-0.45;0.95,0.18,-0.45
+pipes=-1.05,0.10,-0.75;1.05,0.10,-0.75
