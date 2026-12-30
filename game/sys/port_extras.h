@@ -22,6 +22,8 @@ typedef enum { DASH_BOX_MAP = 0, DASH_BOX_CLEAR = 1, DASH_BOX_LEVER = 2, DASH_BO
 typedef enum { TACH_DIAL = 0, TACH_HIDDEN = 1 } TachStyle;
 /* the mirrors in the race: the inside one alone (the original's), none at all, or with the door mirrors of a car whose wide dash art has them, their glass plain or reflecting */
 typedef enum { MIRRORS_INSIDE = 0, MIRRORS_HIDDEN = 1, MIRRORS_DOORS_PLAIN = 2, MIRRORS_DOORS = 3 } MirrorsShown;
+/* BYTES-829: the door mirrors (the two DOORS values) are offered to nobody while one car has their art; TNFS_DOOR_MIRRORS=1 brings them back to try them */
+int port_door_mirrors_on(void);
 
 /* port: Customize Spirited Drive's Lunar Gravity: where the moon's pull applies (lunar_springs.h's lunar_gravity_active) */
 typedef enum { LUNAR_GRAVITY_OFF = 0, LUNAR_GRAVITY_SPRINGS = 1, LUNAR_GRAVITY_ALL = 2 } LunarGravity;

@@ -460,9 +460,10 @@ static int traffic_after(int amount, int step)
     return BY_AMOUNT[(at + step + 4) % 4];
 }
 
-/* port: the mirrors a press leads to, rightwards more of them: Hidden, Inside only, No reflection, All and round */
+/* port: the mirrors a press leads to, rightwards more of them: Hidden, Inside only and round (BYTES-829: with the hidden switch, No reflection and All after them) */
 static MirrorsShown mirrors_after(MirrorsShown shown, int step)
 {
+    if (!port_door_mirrors_on()) return shown == MIRRORS_HIDDEN ? MIRRORS_INSIDE : MIRRORS_HIDDEN;
     static const MirrorsShown BY_AMOUNT[4] = { MIRRORS_HIDDEN, MIRRORS_INSIDE, MIRRORS_DOORS_PLAIN, MIRRORS_DOORS };
     int at = 0;
     while (at < 3 && BY_AMOUNT[at] != shown) at++;
