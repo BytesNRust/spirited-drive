@@ -183,6 +183,22 @@ int light_track_set_snow_map(LightTrack *f, int i, const LightTrackSnowMap *v, c
     return change(f, LT_TIME_FACTS, LT_SNOW_MAP, i, body, why, cap);
 }
 
+int light_track_set_gain(LightTrack *f, int i, const LightTrackGain *v, char *why, size_t cap)
+{
+    if (v->slot >= LT_SNOW_SLOTS || !(v->gain >= 1.0 && v->gain <= 8.0)) return light_track_fail(why, cap, "a texture slot is 0..143 and its gain 1..8");
+    char body[48];
+    snprintf(body, sizeof body, "texture_gain %u %.10g", v->slot, v->gain);
+    return change(f, LT_TIME_FACTS, LT_GAIN, i, body, why, cap);
+}
+
+int light_track_set_painted(LightTrack *f, int i, const LightTrackPainted *v, char *why, size_t cap)
+{
+    if (v->from > v->to) return light_track_fail(why, cap, "a stretch runs from a node to a later one");
+    char body[48];
+    snprintf(body, sizeof body, "as_painted %u %u", v->from, v->to);
+    return change(f, LT_TIME_FACTS, LT_PAINTED, i, body, why, cap);
+}
+
 static void put_real(char *body, size_t cap, double v, int has)
 {
     if (has) snprintf(body + strlen(body), cap - strlen(body), " %.10g", v);
