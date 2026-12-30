@@ -1,4 +1,5 @@
 #include "live_client.h"
+#include "light_engine_file.h"
 
 #include "live/live_frame.h"
 #include "live/live_wire.h"
@@ -29,7 +30,7 @@ static char **environment(char *const *base, char *stage, const LiveConditions *
     const size_t owned = sizeof own / sizeof *own;
     size_t n = 0;
     while (base != NULL && base[n] != NULL) ++n;
-    char **const envp = malloc((n + owned + 9) * sizeof *envp);
+    char **const envp = malloc((n + owned + 10) * sizeof *envp);
     if (envp == NULL) return NULL;
     size_t kept = 0;
     for (size_t i = 0; i < n; ++i)
@@ -42,6 +43,7 @@ static char **environment(char *const *base, char *stage, const LiveConditions *
     envp[kept++] = weathers[conditions->weather & 3];
     if (conditions->mirror) envp[kept++] = "TNFS_MIRROR=1";
     if (conditions->rally) envp[kept++] = rally[0], envp[kept++] = rally[1];
+    if (light_engine_pref_env() != NULL) envp[kept++] = light_engine_pref_env();
     envp[kept] = NULL;
     return envp;
 }

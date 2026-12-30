@@ -67,6 +67,7 @@ typedef struct {
     char letter;
     unsigned node;
     int weather;
+    int engine;              /* light_engine_pref() when it started: a running game keeps its engine */
     char masks[EXPORT_PATH]; /* set before light_drive_start: a folder of this track's mask PNGs (flat, <name>.png) the drive shows instead of the game's own; "" for none */
     char window[24];         /* set before light_drive_start: "X,Y" for the game's window, "" for its own place */
     int car, race;           /* set before light_drive_start, as LightDriveSetup's */

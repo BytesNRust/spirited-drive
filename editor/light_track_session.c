@@ -1,6 +1,8 @@
 /* The Track light window's session on the new light file (light_track_session.h). */
 #include "light_track_session.h"
 
+#include "light_engine_file.h"
+
 #include <ctype.h>
 #include <errno.h>
 #include <stdarg.h>
@@ -79,11 +81,23 @@ static char *read_all(const char *path, size_t *size)
     return text;
 }
 
+static int engine_is_second(int engine) { return engine == 2; }
+
+/* the file of `engine`; 1 when it fits */
+static int engine_path(const LightTrackSession *s, int engine, char *out, size_t cap)
+{
+    char today[LIGHT_TRACK_SESSION_PATH + 64];
+    const int n = s->file_path[0] != '\0' ? snprintf(today, sizeof today, "%s", s->file_path) : snprintf(today, sizeof today, "%s/track_light/%s.txt", s->dir, s->track);
+    if (n < 0 || n >= (int)sizeof today) return 0;
+    const int stem = n >= 4 && strcmp(today + n - 4, ".txt") == 0 ? n - 4 : n;
+    const int made = engine == 2 ? snprintf(out, cap, "%.*s.engine2.txt", stem, today) : snprintf(out, cap, "%s", today);
+    return made >= 0 && made < (int)cap;
+}
+
 void light_track_session_path(const LightTrackSession *s, char *out, size_t cap)
 {
     if (cap == 0) return;
-    const int n = !s->has_file ? -1 : s->file_path[0] != '\0' ? snprintf(out, cap, "%s", s->file_path) : snprintf(out, cap, "%s/track_light/%s.txt", s->dir, s->track);
-    if (n < 0 || n >= (int)cap) out[0] = '\0';
+    if (!s->has_file || !engine_path(s, s->engine, out, cap)) out[0] = '\0';
 }
 
 int light_track_session_open(LightTrackSession *s, const char *dir, const char *track, unsigned nodes, char *why, size_t cap)
@@ -247,6 +261,71 @@ static int write_temp(const char *tmp, const char *text, size_t size, char *why,
     return ok;
 }
 
+/* `text` as `path`, by way of a temporary file next to it; 1, or 0 with the reason and the file as it was */
+static int write_file_whole(const char *path, const char *text, size_t size, char *why, size_t cap)
+{
+    char tmp[LIGHT_TRACK_SESSION_PATH + 72];
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    int ok = write_temp(tmp, text, size, why, cap);
+    if (ok && rename(tmp, path) != 0) ok = refuse(why, cap, "cannot write %s: %s", path, strerror(errno));
+    if (!ok) unlink(tmp);
+    return ok;
+}
+
+/* the second engine's file at `path`, converted from today's */
+static int make_engine_file(const LightTrackSession *s, const char *path, char *why, size_t cap)
+{
+    char today[LIGHT_TRACK_SESSION_PATH + 64];
+    size_t size = 0;
+    char *const text = engine_path(s, 1, today, sizeof today) ? read_all(today, &size) : NULL;
+    if (text == NULL) return refuse(why, cap, "cannot read %s: %s", today, strerror(errno));
+    LightTrack file;
+    const int parsed = light_track_parse(text, size, s->nodes, &file, why, cap);
+    free(text);
+    if (!parsed) return 0;
+    int ok = light_engine_file_convert(&file, why, cap) >= 0;
+    size_t n = 0;
+    char *const out = ok ? light_track_format(&file, &n) : NULL;
+    if (ok && out == NULL) ok = refuse(why, cap, "out of memory");
+    ok = ok && write_file_whole(path, out, n, why, cap);
+    free(out);
+    light_track_free(&file);
+    return ok;
+}
+
+int light_track_session_set_engine(LightTrackSession *s, int engine, char *why, size_t cap)
+{
+    if (!s->has_file) {
+        s->engine = engine;
+        return 1;
+    }
+    if (engine_is_second(s->engine) == engine_is_second(engine)) {
+        s->engine = engine;
+        return 1;
+    }
+    if (light_track_session_dirty(s)) return refuse(why, cap, "the light has unsaved changes: Save or Revert before another light engine");
+    char path[LIGHT_TRACK_SESSION_PATH + 64];
+    if (!engine_path(s, engine, path, sizeof path)) return refuse(why, cap, "the light file's path is too long");
+    if (engine_is_second(engine) && access(path, F_OK) != 0 && !make_engine_file(s, path, why, cap)) return 0;
+    size_t size = 0;
+    char *const text = read_all(path, &size);
+    if (text == NULL) return refuse(why, cap, "cannot read %s: %s", path, strerror(errno));
+    LightTrack file;
+    if (!light_track_parse(text, size, s->nodes, &file, why, cap)) {
+        free(text);
+        return 0;
+    }
+    light_track_free(&s->file);
+    s->file = file;
+    free(s->loaded);
+    s->loaded = text, s->loaded_size = size;
+    s->engine = engine;
+    light_undo_clear(&s->undo);
+    light_track_session_seen(s);
+    s->dirty_known = 0;
+    return 1;
+}
+
 int light_track_session_save(LightTrackSession *s, char *why, size_t cap)
 {
     if (!s->has_file) return refuse(why, cap, "there is no file to save: this track's light is made in code");
@@ -254,13 +333,9 @@ int light_track_session_save(LightTrackSession *s, char *why, size_t cap)
     size_t size = 0;
     char *text = light_track_format(&s->file, &size);
     if (text == NULL) return refuse(why, cap, "out of memory");
-    char path[LIGHT_TRACK_SESSION_PATH + 64], tmp[LIGHT_TRACK_SESSION_PATH + 72];
+    char path[LIGHT_TRACK_SESSION_PATH + 64];
     light_track_session_path(s, path, sizeof path);
-    snprintf(tmp, sizeof tmp, "%s.tmp", path);
-    int ok = write_temp(tmp, text, size, why, cap);
-    if (ok && rename(tmp, path) != 0) ok = refuse(why, cap, "cannot write %s: %s", path, strerror(errno));
-    if (!ok) {
-        unlink(tmp);
+    if (!write_file_whole(path, text, size, why, cap)) {
         free(text);
         return 0;
     }

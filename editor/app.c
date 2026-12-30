@@ -391,9 +391,10 @@ void app_select_node(App *a, int node)
 
 void app_title(const App *a, char *out, size_t cap)
 {
+    const char *const engine = !a->light.open || a->light.engine == 0 ? "" : a->light.engine == 2 ? " [new light engine]" : " [old light engine]";
     const char *name = a->kind == APP_KIND_TRACK ? a->project.id : a->kind == APP_KIND_CAR ? (a->car.info.id[0] != '\0' ? a->car.info.id : a->car.folder) : a->kind == APP_KIND_LIGHT ? "Track light" : a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT ? a->kit_info.id : "";
     if (name[0] == '\0') snprintf(out, cap, "Spirited Drive Studio");
-    else snprintf(out, cap, "Spirited Drive Studio \xe2\x80\x94 %s%s", name, app_modified(a) ? " *" : "");
+    else snprintf(out, cap, "Spirited Drive Studio \xe2\x80\x94 %s%s%s", name, app_modified(a) ? " *" : "", engine);
 }
 
 void app_track_commit(App *a)

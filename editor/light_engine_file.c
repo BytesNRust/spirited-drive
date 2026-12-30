@@ -113,3 +113,14 @@ int light_engine_file_convert(LightTrack *f, char *why, size_t cap)
     free(before);
     return ok ? lowered : -1;
 }
+
+static int chosen;
+
+void light_engine_pref_set(int engine) { chosen = engine == 1 || engine == 2 ? engine : 0; }
+int light_engine_pref(void) { return chosen; }
+
+char *light_engine_pref_env(void)
+{
+    static char *const ENV[] = { NULL, "TNFS_LIGHT_ENGINE=1", "TNFS_LIGHT_ENGINE=2" };
+    return ENV[chosen];
+}

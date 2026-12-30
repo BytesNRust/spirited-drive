@@ -158,6 +158,12 @@ int car_race_player_shine_soft(void)
     return player_digit("shine_soft", 1) == 1;   /* Restomod's default is on; a line in the player's files says otherwise */
 }
 
+int car_race_player_light_engine(void)
+{
+    const int engine = player_digit("light_engine", 0);
+    return engine == 1 || engine == 2 ? engine : 0;
+}
+
 int car_race_player_render_scale(void)
 {
     const int scale = player_digit("render_scale", 2);   /* Restomod's default; the setting is 1..3 */

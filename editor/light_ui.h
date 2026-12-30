@@ -41,6 +41,7 @@ typedef struct {
     LightPhotoJob photo;         /* the photo's job, running or last run */
     LightPhotoJob ab;            /* "A/B with the original" (app_ab.c): the working light's photo, then the game's own */
     LightDriveJob drive;         /* the test drive's job (light_drive.h): the game in a window of its own, running or last run */
+    int engine, engine_read;     /* the light engine switch: 1 old, 2 new, 0 not shown (no light_engine= in the player's port.cfg, read at the first open) */
     int weather;                 /* the test drive's weather, 0..LIGHT_DRIVE_WEATHERS-1: kept as light_drive_weather_pref */
     unsigned drive_serial;       /* the edit_serial the running drive's copy was written for */
     double drive_wrote;          /* the clock of that write: a slider dragged for a second is ten writes, not sixty */
