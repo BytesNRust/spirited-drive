@@ -52,7 +52,7 @@ static struct {
     uint32_t cd[256];          /* how many of the CD sky's texels have each colour: the picture's, or the hour's own sky's */
     int *tilt;                 /* the frame's columns moved with the camera's roll; `most` 0: level */
     int most, body_down;       /* and the sun's */
-    uint8_t edge[3];           /* the picture's foot colour */
+    uint8_t foot_rgb[3];       /* the picture's foot colour */
     int flare;                 /* how much of the sun's flare shows, percent; -1 before the race's first frame */
     int open;                  /* percent of the sun the cockpit leaves open (gen_sky_race_sun_cover) */
 } sky;
@@ -468,7 +468,7 @@ void gen_sky_race_paint(int width, int height, int line, float focal, int32_t ya
     sky.body_down = sky.most > 0 && body != NULL && body[0] >= 0 && body[0] < width ? sky.tilt[body[0]] : 0;
     sky.yaw = yaw, sky.line = line, sky.focal = focal, sky.rear = rear_body != NULL;
     if (sky.rear) sky.rear_body[0] = rear_body[0], sky.rear_body[1] = rear_body[1];
-    sky.shot = (GenSkyShot){ sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover, NULL, 0, 0, NULL, focal, city(), NULL, foot_colour(sky.edge), foot };
+    sky.shot = (GenSkyShot){ sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover, NULL, 0, 0, NULL, focal, city(), NULL, foot_colour(sky.foot_rgb), foot };
     paint_sky(0);
     sky.painted = 1;
     sky_under_frame(sky.palette);

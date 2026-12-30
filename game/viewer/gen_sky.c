@@ -354,7 +354,7 @@ void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last)
     const int step = block_of(shot->height);
     const float ground[3] = { GROUND[shot->hour][0], GROUND[shot->hour][1], GROUND[shot->hour][2] };
     for (int y = first; y < last; y++) {
-        uint32_t *const row = out + (size_t)y * shot->width;
+        uint32_t *const row = out + (ptrdiff_t)y * shot->width;
         if (shot->line - y < 0) {
             if (shot->foot < 0 && shot->overcast == NULL) {   /* a mirror's: the horizon's colour goes on, no band */
                 if (y > first && y - 1 > shot->line) memcpy(row, row - shot->width, (size_t)shot->width * sizeof *row);
@@ -371,7 +371,7 @@ void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last)
         else if (shot->overcast != NULL) overcast_row(shot, row, y - y % step, step);
         else sky_row(shot, row, y - y % step, step);
     }
-    for (int y = first; y < last && y <= shot->line && shot->overcast == NULL; y++) disc_row(shot, out + (size_t)y * shot->width, y);
+    for (int y = first; y < last && y <= shot->line && shot->overcast == NULL; y++) disc_row(shot, out + (ptrdiff_t)y * shot->width, y);
 }
 
 int gen_sky_tint(GenSkyHour hour, float tint[3])

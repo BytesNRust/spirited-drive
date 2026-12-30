@@ -935,6 +935,17 @@ static void test_no_ground_behind(void)
     CHECK(memcmp(px + (size_t)(LINE + 10) * W, px + (size_t)LINE * W, W * sizeof *px) == 0);
 }
 
+/* the margin a tilted sky is sheared from: rows above the frame's top, painted before `out` */
+static void test_rows_above_the_frame(void)
+{
+    static uint8_t cover[N];
+    static uint32_t px[W * (H + 12)], plain[W * H];
+    const GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, 0, NULL, NULL, 0 };
+    gen_sky_paint(&shot, px + 12 * W, -12, H);
+    gen_sky_paint(&shot, plain, 0, H);
+    CHECK(memcmp(px + 12 * W, plain, sizeof plain) == 0);
+}
+
 int main(void)
 {
     test_dusk_is_purple_over_orange();
@@ -947,6 +958,7 @@ int main(void)
     test_the_frame_is_painted_by_the_horizon();
     test_under_the_picture_is_marked();
     test_no_ground_behind();
+    test_rows_above_the_frame();
     test_the_clouds_turn_with_the_view();
     test_the_sky_turns_as_the_lens_sees();
     test_the_covered_sky_turns_as_the_lens_sees();
