@@ -675,6 +675,34 @@ static void shown_in_empty_cells(void)
     light_track_free(&f);
 }
 
+/* `texture_gain SLOT G` and `as_painted FROM TO`: the second engine's art, facts like snow_map */
+static void art_lines(void)
+{
+    LightTrack f;
+    char why[LT_WHY];
+    CHECK(parse(CY1, NODES, &f));
+    CHECK(light_track_first_bad(&f) == 0);
+    const LightTrackGain six = { 6, 4.0 }, seven = { 7, 1.5 };
+    CHECK(light_track_set_gain(&f, -1, &six, why, sizeof why));
+    CHECK(light_track_set_gain(&f, -1, &seven, why, sizeof why));
+    const LightTrackPainted p = { 20, 30 };
+    CHECK(light_track_set_painted(&f, -1, &p, why, sizeof why));
+    char *t = text_of(&f);
+    CHECK(strstr(t, "texture_gain 6 4\ntexture_gain 7 1.5\n") != NULL && strstr(t, "as_painted 20 30\n") != NULL && strstr(t, "as_painted 20 30\n") < strstr(t, "time A\n"));
+    free(t);
+    CHECK(!light_track_set_gain(&f, -1, &six, why, sizeof why));   /* a slot has one line */
+    CHECK(!light_track_set_gain(&f, -1, &(LightTrackGain){ 144, 2 }, why, sizeof why));
+    CHECK(!light_track_set_gain(&f, 0, &(LightTrackGain){ 6, 8.5 }, why, sizeof why));
+    CHECK(!light_track_set_painted(&f, -1, &(LightTrackPainted){ 30, 20 }, why, sizeof why));
+    LightTrackGain g;
+    CHECK(light_track_set_gain(&f, 0, &(LightTrackGain){ 6, 3 }, why, sizeof why) && light_track_get_gain(&f, 0, &g) && g.slot == 6 && g.gain == 3);
+    CHECK(light_track_remove(&f, LT_TIME_FACTS, LT_GAIN, 0, why, sizeof why) && light_track_count(&f, LT_TIME_FACTS, LT_GAIN) == 1);
+    LightTrackPainted q;
+    CHECK(light_track_get_painted(&f, 0, &q) && q.from == 20 && q.to == 30);
+    CHECK(light_track_first_bad(&f) == 0);
+    light_track_free(&f);
+}
+
 // the tunnel table's cells are narrow: a percent the Studio shows has one decimal at most, or the scaled files' 23.5294 is cut mid-number
 static void cell_numbers(void)
 {
@@ -705,6 +733,7 @@ int main(int argc, char **argv)
     long_comment();
     walls_word();
     snow_maps();
+    art_lines();
     cell_numbers();
     shown_in_empty_cells();
 #ifndef _WIN32
