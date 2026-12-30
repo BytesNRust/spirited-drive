@@ -7,8 +7,9 @@
 # Esc once it races, and TNFS_REPLAY_EXIT=1 ends the process there instead of holding the last picture: a clean exit, not the timeout.
 # The mode too (replay mode): a replay plays in the mode it was recorded in, over the player's, and leaves port.cfg as it was; an older file
 # with rain, which only Restomod starts, plays in Restomod; the wet grip and reversed rows are the record's.
-# usage: replay_conditions.sh TNFS REPO WORK cd|recorded|extras|extras_old|mode_old|mode_recorded|mode_grip [DATA]
+# usage: replay_conditions.sh TNFS REPO WORK cd|recorded|extras|extras_old|mode_old|mode_recorded|mode_grip|storm [DATA]
 set -u
+UNSEEDED=1195   # the first strike with seed 0
 TNFS=$1 REPO=$2 WORK=$3 CASE=$4 DATA=${5:-$2/original}
 RPL=$DATA/GAMEDATA/REPLAY/REPLAY1.RPL
 [ -f "$RPL" ] || { echo "skip (no $RPL)"; exit 77; }
@@ -99,6 +100,14 @@ extras_old)   # an older port's record (no extras), the mode's file's gravity on
     got=$(PICK="replay extras" play "$WORK/old.rpl" day clear 2) || { echo "$got"; exit 1; }
     case $got in "replay extras (now): moon 0, gravity 1, gravel "*) ;; *) fail "an older record with the gravity on now: '$got'" ;; esac
     ;;
-*) fail "no case $CASE (cd, recorded, extras, extras_old, mode_old, mode_recorded or mode_grip)" ;;
+storm)   # a record of a storm: its lightning is placed by the replay's own seed, not where a race without one has it, the same each time it plays
+    with_record "$WORK/storm.rpl" "[0, 3, 0, 0, 0, 0, 0, 0]"
+    got=$(PICK="storm: first strike" play "$WORK/storm.rpl" day clear) || { echo "$got"; exit 1; }
+    case $got in "storm: first strike at tick "[0-9]*) ;; *) fail "no storm line: '$got'" ;; esac
+    [ "$got" != "storm: first strike at tick $UNSEEDED" ] || fail "the strikes are not placed by the race's seed: '$got'"
+    again=$(PICK="storm: first strike" play "$WORK/storm.rpl" day clear) || { echo "$again"; exit 1; }
+    [ "$again" = "$got" ] || fail "the replay's strikes moved between two plays: '$got', '$again'"
+    ;;
+*) fail "no case $CASE (cd, recorded, extras, extras_old, mode_old, mode_recorded, mode_grip or storm)" ;;
 esac
 echo PASS

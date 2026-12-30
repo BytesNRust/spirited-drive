@@ -521,6 +521,32 @@ static void test_vapour_level_follows_the_light(void)
     }
 }
 
+/* the race's seed places the strikes: each race has its own, the same seed (a replay, the other players) the same ones */
+static uint32_t first_strikes(uint32_t seed, uint32_t at[8])
+{
+    weather_storm_seed(seed);
+    uint32_t n = 0, sum = 0;
+    for (uint32_t t = 1; t < 60 * WEATHER_STORM_SLOT && n < 8; t++)
+        if (weather_thunder_strike(t)) at[n++] = t, sum += (uint32_t)weather_thunder_delay(t);
+    CHECK_EQ_INT(n, 8);
+    return sum;
+}
+
+static void test_storm_seed(void)
+{
+    uint32_t a[8] = { 0 }, b[8] = { 0 }, again[8] = { 0 };
+    const uint32_t sum = first_strikes(1798612345u, a);
+    first_strikes(1798612346u, b);   /* the next second's race */
+    CHECK(memcmp(a, b, sizeof a) != 0);
+    CHECK_EQ_INT(first_strikes(1798612345u, again), sum);
+    CHECK(memcmp(a, again, sizeof a) == 0);
+    for (int i = 0; i < 8; i++) {   /* the lightning drawn is the same strike the thunder follows */
+        uint32_t strike = 0;
+        CHECK_EQ_INT(weather_strike_age(a[i], &strike), 0);
+    }
+    weather_storm_seed(0);
+}
+
 int main(void)
 {
     test_vapour_level_follows_the_light();
@@ -529,6 +555,7 @@ int main(void)
     test_reflection_weight();
     test_storm_clock();
     test_storm_strike_age();
+    test_storm_seed();
     test_rain_spray_plume();
     test_rain_spokes_follow_the_speed();
     test_rain_slope_follows_the_climb();

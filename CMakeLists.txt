@@ -4824,7 +4824,7 @@ if(NOT EMSCRIPTEN)
         # a replay plays with the conditions it was recorded with (a CD's demo: day and clear), not the settings'
         # (and the moon, its gravity and the gravel it had: replay extras)
         # (a case per test, so they run in parallel; each ends its replay with Esc and TNFS_REPLAY_EXIT=1)
-        foreach(replay_case cd recorded extras extras_old mode_old mode_recorded mode_grip)
+        foreach(replay_case cd recorded extras extras_old mode_old mode_recorded mode_grip storm)
             add_test(NAME replay_conditions_${replay_case} COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_conditions.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_conditions ${replay_case})
             set_tests_properties(replay_conditions_${replay_case} PROPERTIES TIMEOUT 60)
         endforeach()
@@ -5055,7 +5055,7 @@ set(TNFS_SKIP_TESTS light_rows_game
     editor_e2e_cockpit editor_e2e_kit manager_catalogue_drive editor_import_race car_new car_card model_build mod_install_game_cars mod_install_game_tweak mod_install_game_before mod_install_game_tri mod_install_game_stock
     car_import_game car_resize_game car_texture_game car_kit_cli car_kit_migrate car_export_kits migration_acceptance reference_mod car_mask_psd track_mask_psd track_starter_psds dash_mask_psd
     dash_psd_update dash_color_draft spirited_logo spirited_icon replay_conditions_cd replay_conditions_recorded replay_conditions_extras replay_conditions_extras_old replay_conditions_mode_old
-    replay_conditions_mode_recorded replay_conditions_mode_grip replay_window_resizes_stock_to_restomod replay_window_resizes_same_shape
+    replay_conditions_mode_recorded replay_conditions_mode_grip replay_conditions_storm replay_window_resizes_stock_to_restomod replay_window_resizes_same_shape
     replay_bare_game replay_pointer_wide replay_pointer_stock pause_replay pause_menu_sounds time_of_day_tint two_tracks_reflectors trail_frame_skip wipers)
 foreach(t IN LISTS TNFS_SKIP_TESTS)
     if(TEST ${t})

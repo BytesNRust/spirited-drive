@@ -344,6 +344,15 @@ int weather_vapour_level(int fog, int night, int open, int shaded)
 /* the lightning's brightness a tick after its strike: full at once, then decaying (of WEATHER_FLASH_PEAK) */
 static const uint8_t FLASH_DECAY[WEATHER_FLASH_TICKS] = { 15, 15, 14, 14, 11, 11, 8, 8, 6, 6, 4, 4, 3, 3, 2, 2, 1, 1, 1, 1 };
 
+static uint32_t storm_seed;   /* the race's, scrambled: 0 with none */
+
+void weather_storm_seed(uint32_t seed)
+{
+    storm_seed = seed != 0 ? hash(seed, 12) : 0;
+}
+
+static uint32_t slot_hash_of(uint32_t slot) { return hash(slot ^ storm_seed, 11); }
+
 static uint32_t strike_start(uint32_t slot_hash)
 {
     return (slot_hash >> 4) % (WEATHER_STORM_SLOT - WEATHER_STORM_DOUBLE - WEATHER_FLASH_TICKS - 1);
@@ -353,7 +362,7 @@ int weather_rain_flash(uint32_t tick)
 {
     if (tick < WEATHER_STORM_QUIET) return 0;
     const uint32_t slot = tick / WEATHER_STORM_SLOT, at = tick - slot * WEATHER_STORM_SLOT;
-    const uint32_t h = hash(slot, 11);
+    const uint32_t h = slot_hash_of(slot);
     if ((h & 3) == 0) return 0;                                     /* one slot in four is quiet */
     const uint32_t start = strike_start(h);
     const int twice = (h >> 12) % 3 == 0;                           /* one strike in three flashes a second time, a little weaker */
@@ -371,7 +380,7 @@ int weather_strike_age(uint32_t tick, uint32_t *strike)
 {
     if (weather_rain_flash(tick) == 0) return -1;
     const uint32_t slot = tick / WEATHER_STORM_SLOT;
-    *strike = slot * WEATHER_STORM_SLOT + strike_start(hash(slot, 11));
+    *strike = slot * WEATHER_STORM_SLOT + strike_start(slot_hash_of(slot));
     const uint32_t at = tick - *strike;
     return (int)(at >= WEATHER_STORM_DOUBLE ? at - WEATHER_STORM_DOUBLE : at);
 }
