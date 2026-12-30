@@ -1,10 +1,12 @@
 #include "game/viewer/replay_vhs.h"
+#include "game/race/hud.h"
 #include "game/race/race_replay_seek.h"
 
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
-enum { SPAN = 256, STEPS_A_SECOND = 30 };
+enum { SPAN = 256, STEPS_A_SECOND = 60 };
 
 typedef struct {
     int luma;         /* the brightness filter's width, taps at 480 lines: about 240 lines of detail */
@@ -51,6 +53,7 @@ static const struct { char c; uint8_t row[7]; } glyphs[] = {
     { 'U', { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e } }, { 'S', { 0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e } },
     { '<', { 0x01, 0x03, 0x07, 0x0f, 0x07, 0x03, 0x01 } }, { '|', { 0x1b, 0x1b, 0x1b, 0x1b, 0x1b, 0x1b, 0x1b } },
     { '>', { 0x10, 0x18, 0x1c, 0x1e, 0x1c, 0x18, 0x10 } }, { ':', { 0x00, 0x04, 0x00, 0x00, 0x00, 0x04, 0x00 } },
+    { '-', { 0x00, 0x00, 0x00, 0x1f, 0x00, 0x00, 0x00 } },
     { '0', { 0x0e, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0e } }, { '1', { 0x04, 0x0c, 0x04, 0x04, 0x04, 0x04, 0x0e } },
     { '2', { 0x0e, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1f } }, { '3', { 0x1f, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0e } },
     { '4', { 0x02, 0x06, 0x0a, 0x12, 0x1f, 0x02, 0x02 } }, { '5', { 0x1f, 0x10, 0x1e, 0x01, 0x01, 0x11, 0x0e } },
@@ -68,20 +71,27 @@ static int written(const char *text, int tx, int ty, int s, int x, int y)
     return 0;
 }
 
+void vhs_counter(uint32_t step, char *out, size_t size)
+{
+    /* a part of a second counts as none after the green light and as a whole one before it, so 0:00:00 starts at the green */
+    const int before = step < HUD_START_TICKS;
+    const uint32_t t = before ? (HUD_START_TICKS - step + STEPS_A_SECOND - 1) / STEPS_A_SECOND : (step - HUD_START_TICKS) / STEPS_A_SECOND;
+    snprintf(out, size, "%s%u:%u%u:%u%u", before ? "-" : "", t / 3600 % 10, t / 600 % 6, t / 60 % 10, t / 10 % 6, t % 10);
+}
+
 static void letters(const VhsPicture *v, uint32_t *px, int x, int y, int n)
 {
     const int s = v->height >= 320 ? v->height / 160 : 1, margin = v->height / 16;
     const int top = v->height / 7, bottom = top + 10 * s;
     if (!(y >= top && y < top + 8 * s) && !(y >= bottom && y < bottom + 8 * s)) return;
-    const uint32_t t = v->step / STEPS_A_SECOND;
-    const char time[] = { (char)('0' + t / 3600 % 10), ':', (char)('0' + t / 600 % 6), (char)('0' + t / 60 % 10), ':',
-                          (char)('0' + t / 10 % 6), (char)('0' + t % 10), '\0' };
+    char time[16];
+    vhs_counter(v->step, time, sizeof time);
     const int shadow = (s + 1) / 2;
     static const char *const LABELS[] = {
-        [VHS_PLAYING] = "PLAY >", [VHS_CATCHING] = "PLAY >", [VHS_PAUSED] = "PAUSE ||", [VHS_REWINDING] = "REW <<", [VHS_FORWARDING] = "FF >>",
+        [VHS_PLAYING] = "PLAY >", [VHS_CATCHING] = "PLAY >", [VHS_PAUSED] = "PAUSE |",   /* the '|' glyph is the pause mark, two bars */ [VHS_REWINDING] = "REW <<", [VHS_FORWARDING] = "FF >>",
     };
     const char *label = LABELS[v->deck];
-    const int end = margin + 8 * 6 * s + shadow;   /* "PAUSE ||", the longest line */
+    const int end = margin + 8 * 6 * s + shadow;   /* "-0:00:05", the longest line */
     for (int i = margin > x ? margin - x : 0; i < n && x + i < end; i++) {
         if (written(label, margin, top, s, x + i, y) || written(time, margin, bottom, s, x + i, y)) px[i] = 0xfff0f0f0u;
         else if (written(label, margin + shadow, top + shadow, s, x + i, y) || written(time, margin + shadow, bottom + shadow, s, x + i, y))
