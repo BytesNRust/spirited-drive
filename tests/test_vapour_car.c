@@ -29,7 +29,7 @@ static void on_the_body(const Car *body)
     e.forward[0] = -e.right[1], e.forward[1] = e.right[0];
     const CarPipes own = { 1, { { 0.5f, 0.3f, 0.6f } } };
     vapour_car(&race, 0, 0, 1, &own, &e);
-    const float want[3] = { 0.5f, 0.3f - 0.3125f, -(1.375f + 0.6f) };   /* from the centre: the wheels are 1.375 m back and 0.3125 m down */
+    const float want[3] = { 0.5f, 0.3f, -(1.375f + 0.6f) };   /* from the car's origin, which is on the road: the pipe's height is above the road, the rear wheels 1.375 m back */
     for (int row = 0; row < 3; row++) {
         float got = 0.0f;
         for (int k = 0; k < 3; k++) got += (e.pipe[0][k] - (float)at[k] / 65536.0f) * ((float)m[row * 3 + k] / 65536.0f);
@@ -85,7 +85,7 @@ int main(void)
     e = emit_of(0.0f, 50.0f);
     vapour_car(&race, 0, 0, 2, &twin, &e);
     CHECK_EQ_INT(e.pipes, 2);
-    CHECK(fabsf(e.pipe[0][0] - 0.5f) < 1e-4f && fabsf(e.pipe[0][1] - 1.3f) < 1e-4f && fabsf(e.pipe[0][2] - 49.1f) < 1e-4f);
+    CHECK(fabsf(e.pipe[0][0] - 0.5f) < 1e-4f && fabsf(e.pipe[0][1] - (1.0f + 0.3125f + 0.3f)) < 1e-4f /* 0.3 m above the road, 0.3125 m under the wheels' centres */ && fabsf(e.pipe[0][2] - 49.1f) < 1e-4f);
     CHECK(fabsf(e.pipe[1][0] + 0.5f) < 1e-4f && fabsf(e.pipe[1][2] - 49.1f) < 1e-4f);
     slopes();
     return TEST_REPORT();
