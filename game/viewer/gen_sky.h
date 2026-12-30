@@ -93,6 +93,11 @@ void gen_sky_bolt(const GenSkyShot *shot, const GenSkyBolt *bolt, uint32_t *plan
 /* the way to the sun (or moon) from the eye, 1 << 20 long: `azimuth` 0 toward +x and a quarter turn toward +z, `elevation` up, radians */
 void gen_sky_sun_way(float azimuth, float elevation, int32_t way[3]);
 
+/* the land's edge cleaned of the sky the picture's soft edge left in it, before the cut: in each column, a land texel one or two under the sky whose colour is
+ * more than a quarter of the way from the hill's (three under the sky) to the sky's (the texel over the edge) takes the hill's index. A column whose land is
+ * thinner than that stays, and the outline does not move */
+void gen_sky_clean_edge(uint8_t *art, const uint8_t *land, int width, int height, const uint8_t palette[768]);
+
 /* `art` (n texels) with the sky cut out into `out`: where `land` is 0 the marker, the highest palette index up to `ceiling` no land texel has, which is
  * returned; -1 and nothing written when the land uses them all */
 int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out, int ceiling);

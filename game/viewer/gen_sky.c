@@ -362,6 +362,24 @@ int gen_sky_tint(GenSkyHour hour, float tint[3])
     return 1;
 }
 
+void gen_sky_clean_edge(uint8_t *art, const uint8_t *land, int width, int height, const uint8_t palette[768])
+{
+    for (int x = 0; x < width; x++)
+        for (int y = 1; y + 2 < height; y++) {
+            const size_t at = (size_t)y * width + x;
+            if (land[at - width] || !land[at] || !land[at + width] || !land[at + 2 * (size_t)width]) continue;   /* not an edge with three texels of land under it */
+            const uint8_t *const sky = palette + 3 * art[at - width], *const hill = palette + 3 * art[at + 2 * (size_t)width];
+            int span = 0;
+            for (int i = 0; i < 3; i++) span += (sky[i] - hill[i]) * (sky[i] - hill[i]);
+            for (int row = 0; row < 2; row++) {
+                uint8_t *const texel = &art[at + (size_t)row * width];
+                int toward = 0;
+                for (int i = 0; i < 3; i++) toward += (palette[3 * *texel + i] - hill[i]) * (sky[i] - hill[i]);
+                if (4 * toward > span) *texel = art[at + 2 * (size_t)width];
+            }
+        }
+}
+
 int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out, int ceiling)
 {
     uint8_t used[256] = { 0 };
