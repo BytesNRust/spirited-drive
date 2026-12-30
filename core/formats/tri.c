@@ -201,6 +201,13 @@ TriResult tri_segment(const Tri *tri, uint32_t index, TriSegment *out)
     return TRI_OK;
 }
 
+uint8_t *tri_segment_textures(const Tri *tri, uint32_t index)
+{
+    if (index >= tri->segment_count) return NULL;
+    const uint32_t offset = read_u32(tri->data + SEGMENT_TABLE_OFFSET + 4 * (size_t)index);
+    return (uint8_t *)(tri->data + tri->terrain_offset + offset + 0xE);
+}
+
 TriResult tri_brightness(const Tri *tri, uint32_t index, uint8_t out[3])
 {
     if (index >= TRI_SEGMENT_CAPACITY) return TRI_ERR_BOUNDS;

@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include "race/track_shade.h"
 #include "game/race/light_field.h"
 #include "game/race/track_render.h"
 
@@ -362,10 +363,9 @@ int track_visible_far(const ClipRect *clip, const int32_t s[8], int strip, int m
  * texture's variants, as in the original. */
 static const FshEntry *texture_of(const TrackArt *art, int texture, int variant)
 {
-    const int flat = texture * TRACK_TEXTURE_VARIANTS + variant;
-    if (flat < 0 || flat >= TRACK_TEXTURE_SLOTS * TRACK_TEXTURE_VARIANTS) return NULL;
-    const TrackTexture *t = &art->slots[flat / TRACK_TEXTURE_VARIANTS][flat % TRACK_TEXTURE_VARIANTS];
-    return t->present ? &t->bitmap : NULL;
+    const int from = variant < TRACK_TEXTURE_VARIANTS ? texture : track_shade_source(art, texture);   /* port: a lighter copy's variants run into the painted slot's neighbour (track_shade.h) */
+    const TrackTexture *t = track_art_texture(art, from * TRACK_TEXTURE_VARIANTS + variant);
+    return t != NULL ? &t->bitmap : NULL;
 }
 
 enum { SCREEN_LIMIT = 0x801 };

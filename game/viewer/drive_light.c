@@ -1,3 +1,4 @@
+#include "viewer/drive_shade.h"
 #include "viewer/mouth_ratio.h"
 #include "formats/night_tone.h"
 #include "viewer/drive_light.h"
@@ -295,6 +296,8 @@ static void lay_cd_pools(void);
 static int run_reversed;   /* the track about to be made runs the other way round: its file's nodes are mirrored (track_light_mirror.h) */
 
 void drive_light_set_direction(int reversed) { run_reversed = reversed != 0; }
+
+void drive_light_shade_art(TrackArt *art, const Tri *tri) { drive_shade_apply(art, tri, synth_on ? &light : NULL); }
 
 void drive_light_set_reversed(int reversed)
 {
@@ -703,6 +706,7 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
         }
     }
     rows_dump(&made, "TNFS_LIGHT_ROWS_DUMP", 0);
+    drive_shade_set_lines(have && light_field_engine() == 2 ? &file.art : NULL);
     track_light_file_free(&file);
     if (port_settings_profile() == PROFILE_RESTOMOD && getenv("TNFS_CAR_ROW") != NULL && atoi(getenv("TNFS_CAR_ROW")) != 0) made.car_row = 1;   /* port (cars read the row): our drive on a light with no file, Restomod '26 only */
     *out = made;

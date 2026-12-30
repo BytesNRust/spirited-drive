@@ -3,6 +3,7 @@
 #include "viewer/mouth_ratio.h"
 
 #include "race/track_geometry.h"
+#include "race/track_shade.h"
 
 static const Tri *mouth_tri;
 static const TrackArt *mouth_art;
@@ -19,7 +20,7 @@ static float node_road_lum(uint32_t tri_node)
     double sum = 0.0;
     size_t n = 0;
     for (int k = 0; k < 2; k++) {
-        const int slot = seg.texture[k * 5];
+        const int slot = track_shade_source(mouth_art, seg.texture[k * 5]);   /* a lighter copy reads as the painted one (track_shade.h) */
         const FshEntry *const t = slot < TRACK_TEXTURE_SLOTS && mouth_art->slots[slot][0].present ? &mouth_art->slots[slot][0].bitmap : NULL;
         for (size_t i = 0; t != NULL && t->payload != NULL && i < (size_t)t->width * (size_t)t->height; i++, n++) {
             const uint8_t *const c = mouth_art->palette + 3 * (size_t)t->payload[i];
