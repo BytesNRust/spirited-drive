@@ -69,7 +69,10 @@ enum {
 /* How many streaks a view box_w x box_h (pixels) has, and their width at a render scale. The box is in the pixels of the buffer drawn, so at a render scale
  * the same drop is the same fraction of the box and its length grows with the box; only its width is `scale` pixels. */
 int weather_rain_count_fx(int32_t box_w, int32_t box_h);
-int weather_rain_width(int scale);   /* pixels across */
+/* BYTES-789: how much of a drop's tone there is at `t` of its length (0 the tail, 1 the head): faded at both tips */
+float weather_rain_tip(float t);
+/* BYTES-789: the drops' colour in this scene: its sky's, lighter */
+void weather_rain_ramp_colour(const uint8_t sky[3], uint8_t out[3]);
 
 /* BYTES-789: the same rain at every render scale. The box is in the buffer's pixels, `scale` times the view's each way, so the streaks (and the lens's drops) are counted by
  * the view's own pixels: at x2 and x3 their length and width grow with the scale, their number does not. */

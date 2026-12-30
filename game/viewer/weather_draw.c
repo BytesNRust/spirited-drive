@@ -145,36 +145,19 @@ typedef struct {
     const uint8_t (*ramp)[256];
 } RainPass;
 
-/* x1: a hard line `width` pixels across, of one tone */
-static void rain_line(const RainPass *r, const int32_t s[4], int32_t steps, int width, const uint8_t table[256])
-{
-    for (int32_t k = 0; k <= steps; k++) {
-        const int32_t x = s[0] + (int32_t)((int64_t)(s[2] - s[0]) * k / steps), y = s[1] + (int32_t)((int64_t)(s[3] - s[1]) * k / steps);
-        if (y < 0 || y >= r->h || rain_thinned(x, y, r->vx, r->vy, r->turned, r->fade_r)) continue;
-        for (int j = 0; j < width; j++) {
-            const int32_t px = x + j;
-            if (px < 0 || px >= r->w) continue;
-            uint8_t *p = r->pixels + (size_t)(r->top + y) * (size_t)r->pitch + (size_t)(r->left + px);
-            *p = table[*p];
-        }
-    }
-}
-
-/* BYTES-789, x2 and x3: `width` pixels across the streak, each edge pixel by how much of it is covered, the tone `tone` (a ramp step) at the head fading out toward the tail */
-static void rain_soft(const RainPass *r, const int32_t s[4], int32_t steps, float width, float tone)
+/* BYTES-789: a crisp line of `width` (rounded to whole pixels: a soft edge only reads as a thicker drop), the tone `tone` (a ramp step) faded at both tips (weather_rain_tip) */
+static void rain_streak(const RainPass *r, const int32_t s[4], int32_t steps, float width, float tone)
 {
     const int steep = abs(s[3] - s[1]) >= abs(s[2] - s[0]);   /* the width runs across the streak's main direction */
     const float du = (float)(s[2] - s[0]) / (float)steps, dv = (float)(s[3] - s[1]) / (float)steps;
+    const int across = (int)(width + 0.5f);
     for (int32_t k = 0; k <= steps; k++) {
-        const float fx = (float)s[0] + du * (float)k, fy = (float)s[1] + dv * (float)k;
-        const int32_t along = (int32_t)floorf((steep ? fy : fx) + 0.5f);
-        const float centre = (steep ? fx : fy) + 0.5f * width, low = centre - 0.5f * width, high = centre + 0.5f * width;
-        const float fade = tone * (0.25f + 0.75f * (float)k / (float)steps);
-        for (int32_t c = (int32_t)floorf(low); (float)c < high; c++) {
-            const int32_t x = steep ? c : along, y = steep ? along : c;
-            if (x < 0 || x >= r->w || y < 0 || y >= r->h) continue;
-            const int step = (int)(fade * (fminf((float)(c + 1), high) - fmaxf((float)c, low)) + 0.5f);
-            if (step <= 0 || rain_thinned(x, y, r->vx, r->vy, r->turned, r->fade_r)) continue;
+        const int32_t along_x = (int32_t)floorf((float)s[0] + du * (float)k + 0.5f), along_y = (int32_t)floorf((float)s[1] + dv * (float)k + 0.5f);
+        const int step = (int)(tone * weather_rain_tip((float)k / (float)steps) + 0.5f);
+        if (step <= 0) continue;
+        for (int j = 0; j < across; j++) {
+            const int32_t x = steep ? along_x + j : along_x, y = steep ? along_y : along_y + j;
+            if (x < 0 || x >= r->w || y < 0 || y >= r->h || rain_thinned(x, y, r->vx, r->vy, r->turned, r->fade_r)) continue;
             uint8_t *p = r->pixels + (size_t)(r->top + y) * (size_t)r->pitch + (size_t)(r->left + x);
             *p = r->ramp[step < MODERN_FOG_LEVELS ? step : MODERN_FOG_LEVELS - 1][*p];
         }
@@ -195,14 +178,11 @@ void weather_rain_draw_fx(uint8_t *pixels, int32_t pitch, const int32_t box[4], 
         if (level < 0) continue;   /* a drop of the wedge straight down that has gone */
         const int fog = weather_rain_drop_fog(level, night);
         float width = 1.0f, length = 1.0f, alpha = 1.0f;
-        if (scale > 1) {
-            weather_rain_drop_look(i, scale, &width, &length, &alpha);
-            s[0] = s[2] - (int32_t)((float)(s[2] - s[0]) * length), s[1] = s[3] - (int32_t)((float)(s[3] - s[1]) * length);
-        }
+        weather_rain_drop_look(i, scale, &width, &length, &alpha);
+        s[0] = s[2] - (int32_t)((float)(s[2] - s[0]) * length), s[1] = s[3] - (int32_t)((float)(s[3] - s[1]) * length);
         const int32_t steps = abs(s[2] - s[0]) > abs(s[3] - s[1]) ? abs(s[2] - s[0]) : abs(s[3] - s[1]);
         if (steps <= 0) continue;
-        if (scale > 1) rain_soft(&pass, s, steps, width, (float)fog * alpha);
-        else rain_line(&pass, s, steps, weather_rain_width(scale), ramp[fog]);
+        rain_streak(&pass, s, steps, width, (float)fog * alpha);
     }
 }
 

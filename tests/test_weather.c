@@ -24,12 +24,10 @@ static void test_names(void)
 
 static void test_rain_bounds_and_scale(void)
 {
-    CHECK_EQ_INT(weather_rain_width(2), 2);
-    CHECK_EQ_INT(weather_rain_width(0), 1);
     CHECK_EQ_INT(weather_rain_count_fx(0, 480), 0);
     CHECK(weather_rain_count_fx(1280, 960) == 4 * weather_rain_count_fx(640, 480) && weather_rain_count_fx(640, 480) > 0);
     CHECK(weather_rain_blend(0) == 0.0f && weather_rain_blend(WEATHER_SPOKE_TURNED << 16) == 1.0f && weather_rain_blend(6 << 16) > 0.0f);
-    CHECK(weather_rain_count_fx(1, 1) >= 1 && weather_rain_count_fx(100000, 100000) <= 2000);
+    CHECK(weather_rain_count_fx(1, 1) >= 1 && weather_rain_count_fx(100000, 100000) <= 4000);
 }
 
 /* port (rain_fx): the rain streams from where the car is heading: the slope of its velocity (rise over run), eased so a hop or a crash does not jerk the centre */
@@ -371,23 +369,48 @@ static void test_rain_is_the_same_at_every_scale(void)
     CHECK_EQ_INT(weather_lens_drops(1920, 960, 2), weather_lens_count(960, 480));
 }
 
-/* BYTES-789: at 2x and 3x each drop has a depth of its own: many thin, faint, short ones and a few thick, bright, long ones */
+/* BYTES-789: each drop has a depth of its own, and at every scale it is a thin one: about a pixel at 1x and 2x, under two at 3x */
 static void test_rain_drops_have_a_depth(void)
 {
-    for (int scale = 2; scale <= 3; scale++) {
-        int thin = 0, thick = 0;
+    for (int scale = 1; scale <= 3; scale++) {
+        int near = 0;
         for (int drop = 0; drop < 300; drop++) {
             float w, l, a, w2, l2, a2;
             weather_rain_drop_look(drop, scale, &w, &l, &a);
             weather_rain_drop_look(drop, scale, &w2, &l2, &a2);
             CHECK(w == w2 && l == l2 && a == a2);
-            CHECK(w >= 0.75f * (float)scale && w <= 1.75f * (float)scale);
-            CHECK(l >= 0.6f && l <= 1.5f && a >= 1.6f && a <= 2.4f);
-            if (w < (float)scale) thin++;
-            if (w > 1.5f * (float)scale) thick++;
+            CHECK(w >= 1.0f && w <= fmaxf(1.0f, 0.6f * (float)scale));
+            CHECK(l >= 0.6f && l <= 1.5f && a >= 1.8f && a <= 2.6f);
+            near += l > 1.2f;
         }
-        CHECK(thin > 120 && thick > 15 && thick < 80);
+        CHECK(near > 15 && near < 80);
     }
+}
+
+/* BYTES-789: a drop fades at both tips, whole in between */
+static void test_rain_fades_at_both_ends(void)
+{
+    CHECK(weather_rain_tip(0.0f) < 0.25f && weather_rain_tip(1.0f) < 0.25f);
+    CHECK(weather_rain_tip(0.55f) == 1.0f);
+    CHECK(weather_rain_tip(0.2f) > weather_rain_tip(0.05f) && weather_rain_tip(0.85f) > weather_rain_tip(0.97f));
+}
+
+/* BYTES-789: the drops take the scene's colour: the sky's, lighter */
+static void test_rain_takes_the_scenes_colour(void)
+{
+    const uint8_t dusk[3] = { 140, 80, 50 }, night[3] = { 20, 26, 40 };
+    uint8_t c[3], n[3];
+    weather_rain_ramp_colour(dusk, c);
+    CHECK(c[0] > dusk[0] && c[1] > dusk[1] && c[2] > dusk[2]);
+    CHECK(c[0] > c[1] && c[1] > c[2]);
+    weather_rain_ramp_colour(night, n);
+    CHECK(n[2] > n[0] && n[0] < c[0]);
+}
+
+/* BYTES-789: enough drops to read as rain */
+static void test_rain_is_plentiful(void)
+{
+    CHECK(weather_rain_drops(640, 480, 1, 0, 1) >= 400);
 }
 
 /* BYTES-789: at night a drop outside the headlights' cone is almost gone; the lit ones and the day's are as before */
@@ -567,5 +590,8 @@ int main(void)
     test_rain_is_the_same_at_every_scale();
     test_rain_drops_have_a_depth();
     test_rain_unlit_at_night();
+    test_rain_fades_at_both_ends();
+    test_rain_takes_the_scenes_colour();
+    test_rain_is_plentiful();
     return TEST_REPORT();
 }
