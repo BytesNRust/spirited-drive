@@ -79,8 +79,9 @@ static void add_one(const LightFieldPoint *p, float x, float z, float open, floa
     const float f = track_node_light_lamp_falloff((float)distance, p->reach);
     if (f <= 0.0f) return;
     const float through = p->tunnel ? 1.0f : open;
+    const float amount = through * fminf(p->strength * f, 1.0f);   /* clipped before the colour: a strong lamp is brighter near, not whiter */
     for (int k = 0; k < 3; k++) {
-        const float own = through * fminf(p->colour[k] * p->strength * f, 1.0f), room = 1.0f - light[k];
+        const float own = p->colour[k] * amount, room = 1.0f - light[k];
         if (room > 0.0f) light[k] += room * own;
     }
 }

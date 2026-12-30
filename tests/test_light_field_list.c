@@ -173,6 +173,16 @@ static void test_one_list(void)
     light_field_list_free(&list);
 }
 
+/* a strong lamp is brighter, not whiter: its colour is kept however near */
+static void test_a_strong_lamp_keeps_its_colour(void)
+{
+    LightFieldPoint amber = { .node = 1, .colour = { 1.0f, 0.5f, 0.25f }, .strength = 3.0f, .reach = 30.0f, .tunnel = 1 };
+    const LightFieldList list = { .point = &amber, .count = 1, .nodes = 8, .window = 4 };
+    float light[3] = { 0.0f, 0.0f, 0.0f };
+    light_field_list_add(&list, 1, 0.0f, 0.0f, 1.0f, light);
+    CHECK(light[0] == 1.0f && light[1] == 0.5f && light[2] == 0.25f);
+}
+
 int main(void)
 {
     test_a_lamp_line();
@@ -184,5 +194,6 @@ int main(void)
     test_a_tunnel_lit_by_hand();
     test_one_list();
     track_node_light_free(&light);
+    test_a_strong_lamp_keeps_its_colour();
     return TEST_REPORT();
 }
