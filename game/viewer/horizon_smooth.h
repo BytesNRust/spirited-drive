@@ -20,6 +20,12 @@ typedef struct {
     uint8_t target[768];                        /* horizon_smooth_sky: the palette the screen takes its colours from */
     int ready;
     int hole;                                   /* 0 none; else a marker texel's index + 1 (gen_sky's sky): never blended, its outline with the rest dithered */
+    /* the hole's share of the land texels about its outline (NULL none), 0..255: the bitmap's rows cover_top .. cover_top + cover_rows, its width a row. `serial`
+     * changes with the content (the bands kept are compared by it) */
+    const uint8_t *cover;
+    int cover_top, cover_rows;
+    int cover_last;                             /* the last screen row the cover opens: the horizon, under it the sky behind is ground */
+    unsigned cover_serial;
 } HorizonSmooth;
 
 /* The table for `palette` (768 bytes, 0..255 a channel), remade only when it changed; 0xfe and 0xff, the mappers'

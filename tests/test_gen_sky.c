@@ -770,6 +770,16 @@ static void test_the_edge_is_cleaned_of_sky(void)
     CHECK(art[0][0] == 1 && art[3][0] == 3);             /* the sky and the hill under are not touched */
 }
 
+/* the wider dither's shares: three rows of land under the sky, none where the land is thinner */
+static void test_the_edge_has_its_shares_of_sky(void)
+{
+    static const uint8_t land[5][2] = { { 0, 0 }, { 1, 1 }, { 1, 1 }, { 1, 0 }, { 1, 0 } };
+    uint8_t cover[5][2];
+    gen_sky_edge_cover(&land[0][0], 2, 5, &cover[0][0]);
+    CHECK(cover[0][0] == 0 && cover[1][0] == 153 && cover[2][0] == 89 && cover[3][0] == 38 && cover[4][0] == 0);
+    CHECK(cover[1][1] == 0 && cover[2][1] == 0);
+}
+
 /* a second marker under a ceiling: the mirror's, apart from the view's */
 static void test_a_second_marker_stays_below_the_ceiling(void)
 {
@@ -832,6 +842,7 @@ int main(void)
     test_the_sun_has_a_soft_edge();
     test_the_sky_shows_through_the_marker();
     test_the_edge_is_cleaned_of_sky();
+    test_the_edge_has_its_shares_of_sky();
     test_the_frame_is_painted_by_the_horizon();
     test_the_clouds_turn_with_the_view();
     test_the_sky_turns_as_the_lens_sees();

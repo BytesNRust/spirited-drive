@@ -17,6 +17,9 @@ const FshEntry *gen_sky_race_art(const FshEntry *horz, const uint8_t palette[768
 /* dawn and dusk: the CD's sky is another picture, the hour's own (in the track's palette): the rain's sky takes its hue from that one */
 void gen_sky_race_hour_art(const FshEntry *art);
 /* the way to the frame's sun or moon (gen_sky_sun_way), where the shadows are cast from; 0 when the sky has none (rain, snow) */
+/* gen_sky_edge_cover of the picture gen_sky_race_art gave, `rows` of its width, and a number that changes with each cut; NULL none */
+const uint8_t *gen_sky_race_edge(int *rows, unsigned *serial);
+
 int gen_sky_race_sun(int32_t way[3]);
 /* paints the frame's sky (width x height, the horizon on `line`, the view's `yaw` and its lens's `focal`, in pixels);
  * `body` (NULL: none in view) the sun's place on it, `rear_body` its place for a camera turned half round */
