@@ -24,6 +24,9 @@ int track_light_track_parse(const char *text, size_t size, const char *track, ch
 /* where the track file `<TRACK>.txt` is (a mod's first, then the data folders), 1 when there is one; and its parse for a time, as track_light_load is for the old files */
 int track_light_track_find(const char *track, char *out, size_t out_size);
 int track_light_track_load(const char *track, char letter, uint32_t nodes, TrackLightFile *out, char *path, size_t path_size);
+/* The same for a light engine: 2 takes `<TRACK>.engine2.txt` where there is one (the second engine's own light), folder by folder, so a mod's file still goes before the game's engine file. */
+int track_light_track_find_engine(const char *track, int engine, char *out, size_t out_size);
+int track_light_track_load_engine(const char *track, int engine, char letter, uint32_t nodes, TrackLightFile *out, char *path, size_t path_size);
 
 /* the track's facts (its tunnels, snow and snow_map: the same at every time of day) of its file into `out`, which has no tunnel array: 1 when there is a file and it is well-formed */
 int track_light_track_places(const char *track, uint32_t nodes, TrackNodeLight *out);
