@@ -3951,6 +3951,8 @@ if(NOT EMSCRIPTEN)
             add_test(NAME linux_user_dirs COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tests/linux_user_dirs.py $<TARGET_FILE:tnfs>)
             set_tests_properties(linux_user_dirs PROPERTIES TIMEOUT 300)
         endif()
+        # the shipped light files' tunnels without lamps are dark at night at all four times, and open road is no tunnel; stdlib python only
+        add_test(NAME track_light_unlit COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tests/track_light_unlit.py ${CMAKE_SOURCE_DIR})
         # tools/light_photo.sh: the 2x2 sheet and the arguments, no game and no CD data; stdlib python only
         add_test(NAME light_photo_sheet COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tests/light_photo_check.py ${CMAKE_SOURCE_DIR})
         if(WIN32)   # it runs tools/light_photo.sh (a developer's script, with a fake game binary of its own): not part of the Windows version

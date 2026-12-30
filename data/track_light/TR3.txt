@@ -7,6 +7,7 @@ tunnel 525 540
 
 time A
   tunnel_look 42.2483 1/0.62/0.12 walls 100
+  tunnel_look 525 540 42.2 ffffff lamps 0
   brightness 852 852 85
   brightness 853 853 70
   brightness 854 854 55
@@ -28,6 +29,7 @@ time A
 
 time B
   tunnel_look 62.7451 1/0.62/0.12 walls 100
+  tunnel_look 525 540 62.7 ffffff lamps 0
   brightness 852 852 85
   brightness 853 853 70
   brightness 854 854 55
@@ -49,6 +51,7 @@ time B
 
 time C
   tunnel_look 39.5295 1/0.62/0.12 walls 100
+  tunnel_look 525 540 39.5 1.0000/0.6250/0.5227 lamps 0
   brightness 852 852 85
   brightness 853 853 70
   brightness 854 854 55
@@ -70,6 +73,7 @@ time C
 
 time N
   tunnel_look 30.1176 1/0.42/0.08 walls 100
+  tunnel_look 525 540 20 ffffff lamps 0
   lamp 132 100
   lamp 134 100
   lamp 365 100
