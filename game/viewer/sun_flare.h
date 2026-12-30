@@ -8,6 +8,10 @@
 /* percent (0..100) of the disc of radius `r` at (x, y) that shows the sky (the frame's `marker` pixels); what is outside `box` is hidden */
 int sun_flare_seen(const uint8_t *pixels, int pitch, const int32_t box[4], int x, int y, int r, uint8_t marker);
 
+/* percent of that disc the 2D layer drawn over the frame leaves open (its `key` pixels): the layer is `width` x `height`, one of its pixels over
+ * `scale` x `scale` of the frame's; past the layer there is nothing over the sun */
+int sun_flare_open(const uint8_t *layer, int width, int height, int scale, int x, int y, int r, uint8_t key);
+
 typedef struct {
     uint8_t *pixels;            /* the frame's, in palette entries */
     int pitch;

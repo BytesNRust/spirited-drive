@@ -6,7 +6,7 @@
 
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); return 1; } } while (0)
 
-enum { W = 320, H = 240, MARKER = 200 };
+enum { W = 320, H = 240, MARKER = 200, KEY = 255 };
 
 static uint8_t pixels[W * H], palette[768], usable[256];
 static uint32_t plane[W * H];
@@ -22,6 +22,16 @@ int main(void)
     CHECK(half > 25 && half < 75);
     CHECK(sun_flare_seen(pixels, W, BOX, 160, 120, 6, MARKER) == 0);
     CHECK(sun_flare_seen(pixels, W, BOX, -20, 20, 6, MARKER) == 0);
+
+    /* port (BYTES-815): and how much of it the cockpit leaves open: the 2D layer drawn over the 3D, one pixel to the 3D's 2 x 2 */
+    static uint8_t layer[W / 2 * H / 2];
+    memset(layer, KEY, sizeof layer);
+    CHECK(sun_flare_open(layer, W / 2, H / 2, 2, 160, 60, 6, KEY) == 100);
+    memset(layer, 3, 30 * (W / 2));   /* a roof down to the sun's middle */
+    const int under_roof = sun_flare_open(layer, W / 2, H / 2, 2, 160, 60, 6, KEY);
+    CHECK(under_roof > 25 && under_roof < 75);
+    CHECK(sun_flare_open(layer, W / 2, H / 2, 2, 160, 30, 6, KEY) == 0);
+    CHECK(sun_flare_open(layer, W / 2, H / 2, 2, -40, 30, 6, KEY) == 100);   /* past the layer: nothing of the cockpit there */
 
     /* the flare: the sky brightens round the sun, the land near it takes a brighter entry of the palette, what is far stays */
     for (int i = 0; i < 256; i++) palette[3 * i] = palette[3 * i + 1] = palette[3 * i + 2] = (uint8_t)i, usable[i] = 1;

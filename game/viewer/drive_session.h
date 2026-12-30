@@ -127,6 +127,8 @@ void drive_wide_set_viewport(const RaceState *race);
 PortedViewport drive_wide_viewport(const RaceState *race);
 void drive_wide_key_box(const RaceState *race, uint8_t *surface);
 void drive_wide_compose(const RaceState *race, const uint8_t *frame);
+/* port (BYTES-815): without a wide frame the cockpit is drawn straight over the 640 view: its own art is what lies over the sun for the flare */
+void drive_wide_sun_cover_plain(const RaceState *race);
 /* port (wipers): the dash view's wiper blades (wiper.h) in the 3D buffer's pixels, up to WIPER_BLADES, how many: 0 unless wipers are on and the view is the dash (either path) */
 struct WiperBlade;
 int drive_wide_wiper_scene(const RaceState *race, struct WiperBlade *out);
