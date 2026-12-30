@@ -205,6 +205,40 @@ printf 'PK' > "$work/a mod.zip"
 ! grep -q '^page: Mods' "$work/out" || fail "a dropped zip opened the hidden Mods page"
 [ ! -e "$work/player/mods" ] || fail "a dropped zip was installed with no Mods page"
 
+# Drive: the boxes never reach DRIVE's letters, the profiles' box grows with the window, and an edition's long name is cut with "..." before the list's arrow
+mkdir -p "$work/drive/editions"
+printf 'profile=restomod\n' > "$work/drive/port.cfg"
+printf 'name=New Edition\ncars=rx7\ntracks=city\n' > "$work/drive/editions/new.ini"
+printf 'name=WWWWWWWWWWWW\ncars=rx7\ntracks=city\n' > "$work/drive/editions/wide.ini"
+for size in 960x640 960x480 640x480 800x600 1280x800 1800x700; do
+    for edition in new wide; do
+        "$content" --data "$work" --user "$work/drive" --game "$work/a game" --frames 3 --click "size:$size" --click edition --click "edition_$edition" \
+            > "$work/out" 2>&1 || fail "the Manager did not run at $size"
+        boxes=$(sed -n 's/^drive boxes: //p' "$work/out" | tail -1)
+        name=$(sed -n 's/^edition shown: //p' "$work/out" | tail -1)
+        python3 -I - "$size" "$edition" "$boxes" "$name" <<'EOF' || fail "the Drive page at $size with '$edition': boxes $boxes, name $name"
+import sys
+size, edition, boxes, name = sys.argv[1:]
+panel, left, about, about_right, letters, letters_left = (float(v) for v in boxes.split("|"))
+shown, end, triangle = name.split("|")
+if not (about <= letters - 11.5 or about_right <= letters_left - 11.5):
+    sys.exit("the explanation's box reaches DRIVE")
+if size in ("960x640", "640x480") and abs(panel - 240) > 0.5:
+    sys.exit("the profiles' box is not 240")
+if size in ("1280x800", "1800x700") and not panel > 260:
+    sys.exit("the profiles' box did not grow")
+if size == "960x640" and (abs(left - 388) > 0.5 or abs(about - 388) > 0.5):
+    sys.exit("at the design size both boxes end at 388")
+if float(end) > float(triangle) - 9.5:
+    sys.exit("the name reaches the arrow")
+if edition == "new" and shown != "NEW EDITION":
+    sys.exit("a name with room is cut")
+if edition == "wide" and size == "960x640" and not (shown.endswith("...") and shown.startswith("WWW")):
+    sys.exit("twelve W are not cut with ...")
+EOF
+    done
+done
+
 # a click on a widget that is not there fails the run
 if "$manager" --data "$work" --user "$work/player" --frames 3 --click page_nowhere > "$work/out" 2>&1; then fail "a click on nothing passed"; fi
 echo "ok"
