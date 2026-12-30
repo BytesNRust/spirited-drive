@@ -40,6 +40,10 @@ void gen_sky_race_bake(uint8_t *pixels, int pitch, const int32_t box[4], const u
 /* the sun's flare (sun_flare.h) over the frame's 3D in `box`, as strong as the sun is seen on the generated sky; none at night, under a covered sky or
  * with «Particle effects» off. Clear weather only */
 void gen_sky_race_flare(uint8_t *pixels, int pitch, const int32_t box[4]);
+/* port (BYTES-815): and no more of it than the cockpit leaves: the 3D rows the sun's disc is on (0 with no flare to draw), and the 2D layer drawn over that
+ * frame (sun_flare_open: `width` x `height`, `key` where the 3D shows), looked at after each frame for the next one's flare; NULL: nothing over the sun */
+int gen_sky_race_sun_rows(int *top, int *bottom);
+void gen_sky_race_sun_cover(const uint8_t *layer, int width, int height, uint8_t key);
 /* the overlay to present `pixels` with: the sky under it and `next` over it; `next` itself when the frame has no generated sky */
 const PlatformOverlay *gen_sky_race_overlay(const uint8_t *pixels, int width, int height, const PlatformOverlay *next);
 

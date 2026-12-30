@@ -477,6 +477,7 @@ void render_drive(const Track *t, uint8_t *pixels)
                        && drive_bumper_mirror_render(&f.mirror, drive_frame.mirror_count);
     drive_wide_set_palette(t->art.palette);
     if (drive_wide_active()) drive_wide_compose(race, pixels);
+    else drive_wide_sun_cover_plain(race);
     drive_bumper_draw(race, pixels, bumper);
     drive_wide_finish();   /* port (render scale): the 2D layer over the enlarged 3D, bumper pieces and all */
     if (f.held != NULL) {

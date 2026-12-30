@@ -16,7 +16,7 @@ frame() {   # frame <name> <profile> <TNFS_CD_SKY>
     printf 'profile=%s\n' "$2" > "$work/user/port.cfg"
     printf 'render_scale=2\nformat=16:9\n%s\n' "${cfg:-}" > "$work/user/$2.cfg"
     env TNFS_CD_SKY="$3" ${art:-TNFS_MIDDAY=1} TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
-        TNFS_VIEW="${view:-0}" TNFS_FRAMES=1 TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive "${track:-CY1}" --node "${node:-70}" --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
+        TNFS_VIEW="${view:-0}" TNFS_FRAMES="${frames:-1}" TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive "${track:-CY1}" --node "${node:-70}" ${car:+--car "$car"} --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
 }
 
@@ -149,6 +149,39 @@ if box(sys.argv[1], *mirror) != box(sys.argv[2], *mirror):
     sys.exit('restomod: the rear-view mirror shows the flare')
 if box(sys.argv[3], *around) != box(sys.argv[4], *around):
     sys.exit('restomod: the moon has a flare')
+PY
+# nor has a sun behind the car's own roof (BYTES-815): a wide dash art that is a roof down past CL1's dawn sun; its ghosts, below the roof, are gone too
+mkdir -p "$work/roof"
+python3 -I - "$work/roof/P911.png" <<'PY'
+import struct, sys, zlib
+w, h, roof = 1344, 576, 260
+def chunk(kind, data):
+    return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+rows = b''.join(b'\0' + (b'\x10\x10\x10\xff' if y < roof else b'\0\0\0\0') * w for y in range(h))
+open(sys.argv[1], 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
+PY
+track=CL1 node=450 hour=dawn car=2 frames=40
+frame open restomod 0
+cfg=sparks=0
+frame open_off restomod 0
+export TNFS_DASH_WIDE="$work/roof"
+cfg=
+frame roof restomod 0
+cfg=sparks=0
+frame roof_off restomod 0
+unset TNFS_DASH_WIDE node car frames
+cfg= hour=day track=CY1
+grep -q 'wide dash: P911.png' "$work/roof.log" || { echo "restomod: the test's roof was not loaded"; exit 1; }
+python3 -I - "$work/open.ppm" "$work/open_off.ppm" "$work/roof.ppm" "$work/roof_off.ppm" <<'PY'
+import sys
+def ghosts(path):   # the windshield below the roof, on the line from the sun through the frame's middle
+    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
+    width = int(size.split()[0])
+    return b''.join(pixels[3 * (y * width + 780):3 * (y * width + 940)] for y in range(400, 480))
+if ghosts(sys.argv[1]) == ghosts(sys.argv[2]):
+    sys.exit('restomod: the box holds no ghost of the open sun')
+if ghosts(sys.argv[3]) != ghosts(sys.argv[4]):
+    sys.exit('restomod: the flare stays with the sun behind the roof')
 PY
 # the masks are the noon art's: over the track's own evening art (a race with no light effects) the CD's sky stays
 art=TNFS_EVENING=1

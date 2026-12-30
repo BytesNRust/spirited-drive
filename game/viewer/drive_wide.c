@@ -7,6 +7,7 @@
 #include "game/sys/mod_set.h"
 #include "game/gfx/blit.h"
 #include "game/sys/backdrop.h"
+#include "viewer/gen_sky_race.h"
 #include "viewer/layer_compose.h"
 #include "viewer/class_cache.h"
 #include "viewer/dial_ellipse.h"
@@ -367,6 +368,29 @@ static LayerPiece wide_box_piece(int map_on, ScreenPoint map_at)
     if (!map_on && drive_hud.cockpit.gate != NULL) gate_rect(drive_hud.cockpit.gate, dash_art_layer(&drive_hud.cockpit), &r);
     return wide_piece(r.left, r.top, r.right - r.left, r.bottom - r.top,
                       (ScreenPoint){ map_at.x + r.left - DRIVE_MAP_X, map_at.y + r.top - DRIVE_MAP_Y }, 0);
+}
+
+/* port (BYTES-815): the sun's flare asks what of the car lies over the sun: the layer's rows there, composed by themselves on a keyed frame */
+static void sun_cover(const LayerCompose *c, const uint8_t *frame)
+{
+    int top, bottom;
+    static uint8_t *cover;
+    static size_t cover_size;
+    const size_t size = (size_t)c->width * (size_t)c->layer_h;
+    if (!gen_sky_race_sun_rows(&top, &bottom)) return;
+    if (cover_size < size) free(cover), cover_size = size, cover = malloc(size);
+    if (cover == NULL) { cover_size = 0; return; }
+    top = top / drive_wide.scale, bottom = bottom / drive_wide.scale + 1;
+    top = top < 0 ? 0 : top, bottom = bottom > c->layer_h ? c->layer_h : bottom;
+    if (bottom > top) memset(cover + (size_t)top * (size_t)c->width, LAYER_KEY, (size_t)(bottom - top) * (size_t)c->width);
+    layer_compose_rows(c, frame, cover, top, bottom);
+    gen_sky_race_sun_cover(cover, c->width, c->layer_h, LAYER_KEY);
+}
+
+void drive_wide_sun_cover_plain(const RaceState *race)
+{
+    const int in_car = race->chase.camera != NULL && race->chase.camera->layout == 0 && drive_hud.cockpit_ready;
+    gen_sky_race_sun_cover(in_car ? dash_art_layer(&drive_hud.cockpit) : NULL, SCREEN_W, SCREEN_H, LAYER_KEY);
 }
 
 /* port: the 640 frame (the race's 2D, LAYER_KEY where the 3D goes) over the wide 3D view: inside the car the dash
@@ -879,6 +903,8 @@ void drive_wide_compose(const RaceState *race, const uint8_t *frame)
     const int wipers_on = w.in_car && ported_view_wipers_active();
     const uint8_t *const shown = wipers_on || drive_wide_dash_has_blade() || drive_wide_dash_has_hide() ? blades_hidden(frame, wipers_on) : frame;   /* port (wipers): the dash art's own blades are not there when ours sweep (dep49: nor the nose, the 3D's under them) */
     compose_banded(&c, shown);
+    if (w.in_car) sun_cover(&c, shown);
+    else gen_sky_race_sun_cover(NULL, 0, 0, LAYER_KEY);
     if (drive_light_active()) compose_classes(&c, wipers_on ? nose_classed(shown) : shown, w.in_car, w.in_car && w.box_on ? &map : NULL, w.map_on);   /* the nose keeps the dash's light */
     wide_mirror_and_strips(&w, frame);
     if (w.in_car) door_mirror_draw(drive_wide_canvas(), drive_wide.width, DASH_DROP);

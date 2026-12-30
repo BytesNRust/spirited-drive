@@ -21,6 +21,19 @@ int sun_flare_seen(const uint8_t *pixels, int pitch, const int32_t box[4], int x
     return all > 0 ? sky * 100 / all : 0;
 }
 
+int sun_flare_open(const uint8_t *layer, int width, int height, int scale, int x, int y, int r, uint8_t key)
+{
+    int all = 0, open = 0;
+    for (int dy = -r; dy <= r; dy++)
+        for (int dx = -r; dx <= r; dx++) {
+            if (dx * dx + dy * dy > r * r) continue;
+            const int px = x + dx, py = y + dy, lx = px / scale, ly = py / scale;
+            all++;
+            if (px < 0 || py < 0 || lx >= width || ly >= height || layer[(size_t)ly * (size_t)width + (size_t)lx] == key) open++;
+        }
+    return all > 0 ? open * 100 / all : 100;
+}
+
 /* one round part of the flare: its centre, radius, strength (0..1 of the colour) and colour; `glow` falls off from the middle, else a disc with a soft rim */
 typedef struct {
     float x, y, r, strength;
