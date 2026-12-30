@@ -163,6 +163,7 @@ static void test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light(v
 {
     TrackNodeLight light;
     make_file_tunnel(&light);
+    light.wall_percent = light.wall_peak = 100;
     track_node_light_set_time_mean(1.0f);
     static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
     memset(ground, 0, sizeof ground);
@@ -269,6 +270,31 @@ static void test_engine_2_says_road_or_wall_by_the_world(void)
     track_node_light_free(&light);
 }
 
+/* walls over 100 take every tunnel byte down for headroom the tunnel's tables give back: what stands is drawn with the road's, so it gets it back here */
+static void test_engine_2_walls_over_100_leave_what_stands_alone(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    light.wall_percent = light.wall_peak = 100;
+    track_node_light_set_time_mean(1.0f);
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
+    memset(ground, 0, sizeof ground);
+    for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) ground[3 * TRACK_NODE_LIGHT_POINTS + p][0] = p < 6 ? (float)(2 * p) : -(float)(2 * (p - 5));
+    LightFieldList none = { .count = 0, .nodes = NODES, .window = 4 };
+    light_field_select(2);
+    light_field_set_lamps(&none, (const float(*)[2])ground);
+    const uint8_t inside = light_field_standing(&light, 3, NULL, 9.0, 0.0, light_field_object_node(&light, 3, NULL));
+    const uint8_t beside = light_field_standing(&light, 3, NULL, 0.0, 63.0, light_field_object_node(&light, 3, NULL));
+    light.wall_percent = 150;
+    const uint8_t inside_at = light_field_standing(&light, 3, NULL, 9.0, 0.0, light_field_object_node(&light, 3, NULL));
+    const uint8_t beside_at = light_field_standing(&light, 3, NULL, 0.0, 63.0, light_field_object_node(&light, 3, NULL));
+    CHECK(inside > 0 && beside > 0);
+    CHECK_EQ_INT(inside_at, inside);
+    CHECK_EQ_INT(beside_at, beside);
+    light_field_set_lamps(NULL, NULL);
+    track_node_light_free(&light);
+}
+
 int main(void)
 {
     test_the_engine_asked_for();
@@ -279,5 +305,6 @@ int main(void)
     test_engine_2_says_the_hue_of_a_tunnels_light();
     test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light();
     test_engine_2_says_road_or_wall_by_the_world();
+    test_engine_2_walls_over_100_leave_what_stands_alone();
     return TEST_REPORT();
 }
