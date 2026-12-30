@@ -11,7 +11,7 @@ frame() {   # frame <name> <port.cfg's lines> <engine the log must name> [TNFS_L
     rm -rf "${work:?}"/user/*.cfg "${work:?}/user/logs"
     printf '%b' "$2" > "$work/user/port.cfg"
     env TNFS_LIGHT_ENGINE="${4:-}" TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
-        TNFS_FRAMES=1 TNFS_LIGHT_TIME=day TNFS_SUN_SHADOW="${sun:-}" TNFS_LIGHT_ROWS_DUMP="$work/$1.rows" "$tnfs" --data "$repo/original" --user "$work/user" --drive CY2 ${entry:---node 70} --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
+        TNFS_FRAMES=1 TNFS_LIGHT_TIME=day TNFS_SUN_SHADOW="${sun:-}" TNFS_HEADLIGHTS_OFF="${off:-0}" TNFS_LIGHT_ROWS_DUMP="$work/$1.rows" "$tnfs" --data "$repo/original" --user "$work/user" --drive CY2 ${entry:---node 70} --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
     grep -qh "light engine: $3" "$work"/user/logs/spirited-drive*.log || { echo "$1: the race does not draw with engine $3"; exit 1; }
 }
@@ -39,3 +39,18 @@ grep -qh "light hue: tables made" "$work"/user/logs/spirited-drive*.log || { ech
 grep -qh "light hue: lamp tables made" "$work"/user/logs/spirited-drive*.log || { echo "engine 2: the lamp textures keep the time's colour in a tunnel"; exit 1; }
 TNFS_START_NODE=665 entry='--entry 120' frame hue_old 'profile=restomod\n' 1
 if grep -qh "light hue" "$work"/user/logs/spirited-drive*.log; then echo "engine 1 makes hue tables"; exit 1; fi
+# phase 4: the headlights act in a tunnel drawn with the light's own colour, as in the old light: the road ahead is lighter with them than without
+road() { python3 -I -c 'import sys
+d = open(sys.argv[1], "rb").read().split(b"\n", 3); w, h = map(int, d[1].split()); px = d[3]
+v = [px[(y * w + x) * 3 + k] for y in range(int(h * .55), int(h * .75)) for x in range(int(w * .3), int(w * .7)) for k in range(3)]
+print(round(100 * sum(v) / len(v)))' "$1"; }
+for e in old new; do
+    line='profile=restomod\n'
+    [ $e = old ] || line='profile=restomod\nlight_engine=2\n'
+    n=1; [ $e = old ] || n=2
+    TNFS_START_NODE=665 entry='--entry 120' frame ${e}_lit "$line" $n
+    off=1; TNFS_START_NODE=665 entry='--entry 120' frame ${e}_unlit "$line" $n; off=0
+    lit=$(road "$work/${e}_lit.ppm") unlit=$(road "$work/${e}_unlit.ppm")
+    echo "$e light: road $unlit without headlights, $lit with (x100)"
+    [ "$lit" -gt $((unlit + 30)) ] || { echo "$e light: the headlights do not light the tunnel's road"; exit 1; }
+done
