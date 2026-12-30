@@ -192,7 +192,7 @@ static void test_tables(void)
     CHECK_EQ_INT(s.rally_spray, 1);   /* on in Restomod (2026-11-08): every car throws the tinted trail in a rally */
     CHECK_EQ_INT(s.lamp_halos, 1);   /* on in Restomod (2026-11-08): the street lamps' halo; Stock and Restored keep 0 */
     CHECK_EQ_INT(s.shine_soft, 1);   /* on in Restomod (2026-11-23): the shine's soft edges; Stock and Restored keep 0 */
-    CHECK_EQ_INT(s.wipers, 1);   /* on in Restomod (2026-11-08) */
+    CHECK_EQ_INT(s.wipers, 0);   /* off in every mode for now (BYTES-830) */
     CHECK_EQ_INT(s.spray_v4, 1);   /* on in Restomod (2026-11-09, "bastante bien"): the generated spray; Stock and Restored keep 0 */
     CHECK_EQ_INT(s.weather_fog, 1);   /* the whiter, denser snow fog and the denser storm fog, no dark mood over snow (2026-11-09) */
     CHECK_EQ_INT(s.menu_pad_cancel, 1);   /* B cancels (2026-11-10) */
