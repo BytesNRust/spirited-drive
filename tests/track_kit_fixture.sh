@@ -30,6 +30,7 @@ for n in 1 2; do
     cp "$work/art.fam" "$data/SIMDATA/NTRACKFM/CL${n}_T01.FAM"
 done
 printf '# tnfs track light 2\ntrack CL1\ntunnel 2 3\n' > "$port/track_light/CL1.txt"
+printf '# tnfs track light 2\ntrack CL1\ntunnel 2 3\ntime B\n  tunnel_look 25\n' > "$port/track_light/CL1.engine2.txt"
 printf '# places\ntrack CL1\n' > "$port/track/CL1.txt"
 cp "$work/p.png" "$port/track_masks/CL1/scenery_00.png"
 

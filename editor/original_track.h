@@ -69,6 +69,9 @@ int original_track_publish_plan(const char *dir, const char *data_dir, OriginalP
 /* Copies the files of the plan that are changed or new into data/. `written` gets how many. 1, or 0 with `why` (the files before the failing one are written). */
 int original_track_publish(const char *dir, const char *data_dir, int *written, char *why, size_t cap);
 
+/* the second light engine's file beside the light file `light` ("CL1.txt": "CL1.engine2.txt"). 0 when `light` is no ".txt" or `out` is too small. */
+int original_track_engine2_path(const char *light, char *out, size_t cap);
+
 /* the line of a light file whose tunnel looks are percent of the open road (tools/light_tunnel_scale.py, which converts an older file) */
 #define ORIGINAL_LIGHT_SCALE_MARK "# tunnel looks: percent of the open road (light_tunnel_scale.py)"
 

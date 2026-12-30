@@ -61,6 +61,7 @@ static const TrackKitPart TRACK_KIT_PARTS[] = {
     { "light.txt", "track_light/%s.txt", 0, 0, 1, 0 },
     { "places.txt", "track/%s.txt", 0, 0, 1, 0 },
     { "masks", "track_masks/%s", 0, 0, 1, 1 },
+    { "light.engine2.txt", "track_light/%s.engine2.txt", 0, 0, 1, 0 },   /* the second light engine's own file, when the port has one */
 };
 
 enum { TRACK_KIT_PART_COUNT = sizeof TRACK_KIT_PARTS / sizeof TRACK_KIT_PARTS[0], TRACK_KIT_DUSK = 4 };

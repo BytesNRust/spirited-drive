@@ -39,7 +39,8 @@ grep -q '^  track_light/CY1.txt: changed' "$work/log" || fail "the reopened twea
 
 studio $opts --frames 4 --steps tweak-open-row:CY1,sun:140,50,85,save,poll-wait:1,tweak-shown || fail "CY1 second change: $(tail -3 "$work/log")"
 same "$t/track_light/CY1.txt" "$work/cy1.first" && fail "a second change in a reopened tweak did not reach its light file"
-[ "$(ls "$t/track_light" | wc -l)" -eq 1 ] || fail "the reopened tweak has more than one light file: $(ls "$t/track_light")"
+[ "$(ls "$t/track_light" | tr '\n' ' ')" = "CY1.engine2.txt CY1.txt " ] || fail "the reopened tweak has other light files than the track's two: $(ls "$t/track_light")"
+same "$t/track_light/CY1.engine2.txt" "$work/r/data/track_light/CY1.engine2.txt" || fail "a change of today's light reached the second engine's file"
 cp "$t/track_light/CY1.txt" "$work/cy1.second"
 
 # ---- 3: a mask of the track changed from outside, then Apply by its buttons

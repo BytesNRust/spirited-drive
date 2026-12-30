@@ -72,6 +72,31 @@ int main(void)
     CHECK(!text_is("tweak/car_popup/TSupra.txt", "popup="), "no lids on the card, none in the tweak");
     CHECK(!text_is("tweak/car_pipes/TSupra.txt", "pipes="), "no pipes on the card, none in the tweak");
 
+    {   // a track tweak carries the second light engine's file beside today's: listed, checked, zipped and applied
+        static const char *const MORE[] = { "ws", "repo/data/track_light" };
+        for (int i = 0; i < 2; ++i) path_of(path, sizeof path, MORE[i]), mkdir(path, 0777);
+        static const char *const PUT[][2] = { { "repo/data/track_light/CL1.txt", "# tnfs track light 2\ntrack CL1\n" },
+                                              { "ws/CL1.txt", "# tnfs track light 2\ntrack CL1\ntime B\n  sun 1 2 3\n" },
+                                              { "ws/CL1.engine2.txt", "# tnfs track light 2\ntrack CL1\ntime B\n  sun 4 5 6\n" } };
+        for (int i = 0; i < 3; ++i) {
+            path_of(path, sizeof path, PUT[i][0]);
+            f = fopen(path, "wb");
+            if (f != NULL) fputs(PUT[i][1], f), fclose(f);
+        }
+        char light[512], zip[512];
+        path_of(dir, sizeof dir, "cl1"), path_of(light, sizeof light, "ws/CL1.txt"), path_of(zip, sizeof zip, "cl1.zip");
+        CHECK(tweak_make_track(dir, "CL1", light, masks, masks, why, sizeof why), "make track: %s", why);
+        CHECK(text_is("cl1/track_light/CL1.engine2.txt", "sun 4 5 6"), "the tweak carries the engine's file");
+        CHECK(tweak_check(dir, report, sizeof report), "check the track: %s", report);
+        CHECK(tweak_status(dir, repo, &st, why, sizeof why), "status: %s", why);
+        int both = 0;
+        for (int i = 0; i < st.count; ++i) both += st.item[i].state != TWEAK_SAME && strncmp(st.item[i].file, "track_light/CL1", 15) == 0;
+        CHECK(both == 2, "status lists both light files (%d)", both);
+        CHECK(tweak_pack(dir, repo, zip, 0, report, sizeof report), "pack: %s", report);
+        CHECK(tweak_apply_skipping(dir, repo, &done, why, sizeof why) && done.light == 2, "apply: %d %s", done.light, why);
+        CHECK(text_is("repo/data/track_light/CL1.engine2.txt", "sun 4 5 6") && text_is("repo/data/track_light/CL1.txt", "sun 1 2 3"), "each in its own file");
+    }
+
     if (g_fail == 0) puts("tweak pipes: ok");
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_root);

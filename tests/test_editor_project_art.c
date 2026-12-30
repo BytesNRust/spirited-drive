@@ -9,6 +9,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <sys/stat.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -115,6 +116,38 @@ static void check_flow(void)
     free(before), free(fam), free(t.points), free(t.keys);
 }
 
+static int holds(const uint8_t *zip, size_t n, const char *name)
+{
+    const size_t len = strlen(name);
+    for (size_t i = 0; zip != NULL && i + len <= n; ++i)
+        if (memcmp(zip + i, name, len) == 0) return 1;
+    return 0;
+}
+
+/* the project's light files go into the piece: today's and the second light engine's */
+static void check_light_files(void)
+{
+    char dir[600], path[900], name[2][64], text[200], why[256] = "";
+    snprintf(dir, sizeof dir, "%s/lit", root);
+    CHECK(project_create(dir, "lit", generic, why, sizeof why));
+    Project p;
+    Trace t;
+    CHECK(project_open(dir, &p, &t, why, sizeof why));
+    snprintf(path, sizeof path, "%s/light", dir), mkdir(path, 0777);
+    snprintf(path, sizeof path, "%s/light/track_light", dir), mkdir(path, 0777);
+    snprintf(name[0], sizeof name[0], "track_light/%s1.txt", p.stem);
+    snprintf(name[1], sizeof name[1], "track_light/%s1.engine2.txt", p.stem);
+    for (int i = 0; i < 2; ++i) {
+        snprintf(path, sizeof path, "%s/light/%s", dir, name[i]);
+        snprintf(text, sizeof text, "# tnfs track light 2\ntrack %s1\n", p.stem);
+        spit(path, (const uint8_t *)text, strlen(text));
+    }
+    size_t n;
+    uint8_t *zip = built(dir, &p, &t, &n);
+    CHECK(holds(zip, n, name[0]) && holds(zip, n, name[1]));
+    free(zip), free(t.points), free(t.keys);
+}
+
 /* art= pointing at another FAM (a newer GENERIC.FAM, say): an untouched folder follows it, a changed one does not */
 static void check_newer_art(void)
 {
@@ -165,6 +198,7 @@ int main(int argc, char **argv)
     snprintf(root, sizeof root, "%s/tnfs-project-art-XXXXXX", tmp != NULL && tmp[0] != '\0' ? tmp : "/tmp");
     CHECK(mkdtemp(root) != NULL);
     check_flow();
+    check_light_files();
     check_newer_art();
     return TEST_REPORT();
 }
