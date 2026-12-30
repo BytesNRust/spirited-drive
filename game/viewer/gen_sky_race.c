@@ -187,7 +187,7 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
     }
     free(sky.texels);
     sky.texels = texels, sky.marker = marker, sky.art = *horz, sky.art.payload = texels;
-    gen_sky_foot_row(texels, horz->width, horz->height, marker);
+    gen_sky_foot_row(texels, horz->width, horz->height, (int16_t)horz->misc[1] > 0 ? (size_t)(int16_t)horz->misc[1] : 0, marker);
     sky.art.height++, sky.art.payload_size = n + (size_t)horz->width;
     for (int m = 0; m < GEN_SKY_MIRRORS; m++) {
         free(sky.mirror[m].texels);
