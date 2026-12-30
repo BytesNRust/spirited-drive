@@ -213,7 +213,7 @@ static void test_a_cloudy_noon_has_no_seam(void)
     const int y = LINE / 2;
     const float focal = W * 0.714f, distance = focal / ((float)(LINE - y) + 0.035f * focal) * 64.0f;
     for (int x = 0; x < W; x++) columns[x] = (GenSkyColumn){ (float)(GEN_SKY_CLOUD_SIDE - W / 2 + x) / distance, 0 };
-    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, focal, 1, columns };
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, focal, 1, columns, NULL, 0 };
     gen_sky_paint(&shot, &out[0][0], y, y + 1);
     int left = 0, right = 0;   /* eight columns each side: two of the dots' periods */
     for (int x = 0; x < 8; x++) left += (int)(out[y][W / 2 - 8 + x] & 255), right += (int)(out[y][W / 2 + x] & 255);
@@ -226,7 +226,7 @@ static void test_a_cloudy_noons_dots_do_not_repeat(void)
 {
     static uint8_t cover[N];   /* none: the banks' own even half tone */
     static uint32_t out[H][W];
-    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, 1, NULL };
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, 1, NULL, NULL, 0 };
     gen_sky_paint(&shot, &out[0][0], 0, H);
     const int y = LINE / 2;
     for (int apart = 2; apart <= 8; apart += apart) {
