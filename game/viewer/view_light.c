@@ -12,6 +12,7 @@
 #include "viewer/live_run.h"
 #include "viewer/drive_lamps.h"
 #include "viewer/drive_light.h"
+#include "viewer/drive_shade.h"
 #include "viewer/view_light.h"
 #include "viewer/view_shared.h"
 
@@ -61,6 +62,7 @@ void ported_view_set_light_synth(int on) { synth_on = on; }
  * viewer's, the port its own node's), the one factor of the cars and the dash; 0 and `out` untouched when there is no light script. A context's colour is
  * its own tunnel's tint, and a RAMP context's odd / even nodes are the lamps' alternation. */
 static int ratio_of(int32_t node, float out[3]);
+static int ratio_of_light(int32_t node, float out[3]);
 
 /* port (headlight_beams): the nodes the road itself marks a tunnel (its property bit, runs of LIGHT_SYNTH_MIN_RUN and more: the wooden tunnels and sheds the CD's light
  * rows do not all mark), made once for the track; NULL when it has no data */
@@ -375,6 +377,14 @@ int ratio_of_car(const Car *car, float out[3])
 static const float CANYON_SHADE_FACTOR = 0.70f;   /* port (canyon_shade): our pick, 30 % darker */
 
 static int ratio_of(int32_t node, float out[3])
+{
+    const int found = ratio_of_light(node, out);
+    const float gain = found && node >= 0 ? drive_shade_gain((uint32_t)node) : 1.0f;   /* port (tunnel texture gain): a car keeps the light the road had before its texture was made lighter */
+    for (int k = 0; gain != 1.0f && k < 3; k++) out[k] *= gain;
+    return found;
+}
+
+static int ratio_of_light(int32_t node, float out[3])
 {
     if (synth_on && light_effects != NULL) {   /* port: a light made from the road (light_synth.h): no script, the tunnel's lamp alternation */
         const uint32_t at = light_tint_ring_node(node, light_effects->nodes);

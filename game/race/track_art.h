@@ -27,6 +27,7 @@ enum {
     TRACK_TEXTURE_IDS = 48,
     TRACK_TEXTURE_SLOTS = TRACK_TEXTURE_IDS * 3,  /* 0x90 */
     TRACK_TEXTURE_VARIANTS = 8,
+    TRACK_SHADE_SLOTS = 256 - TRACK_TEXTURE_SLOTS,   /* port (track_shade.h): a segment's texture is a byte */
     TRACK_SCENERY_TEXTURES = 64,  /* 005100c4, 0x10 bytes each */
     TRACK_TEXTURE_TRANSPARENT_TYPE = 0x45  /* 0044c290 retypes such bitmaps */
 };
@@ -44,7 +45,15 @@ typedef struct {
     TrackTexture scenery[TRACK_SCENERY_TEXTURES];  /* by descriptor resource id / 4 */
     FshEntry horizon;      /* "horz" of the horizon child */
     int has_horizon;
+    /* port (track_shade.h): slot TRACK_TEXTURE_SLOTS + i is shade[i], a lighter copy of slot shade_of[i] */
+    TrackTexture shade[TRACK_SHADE_SLOTS][TRACK_TEXTURE_VARIANTS];
+    uint8_t shade_of[TRACK_SHADE_SLOTS];
+    float shade_gain[TRACK_SHADE_SLOTS];
+    int shade_count;   /* the copies' pixels are owned (track_shade_free) */
 } TrackArt;
+
+/* port (track_shade.h): the texture at texture * 8 + variant, the lighter copies included; NULL for none. A variant past 7 runs into the next slot's, as in the original. */
+const TrackTexture *track_art_texture(const TrackArt *art, int flat);
 
 /* root: the FAM file's top "wwww" chunk; the bitmaps point into its data,
  * which must outlive the TrackArt. Returns 0 when the layout is unexpected. */

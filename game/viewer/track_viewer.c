@@ -249,6 +249,7 @@ static void drive_light_world(int time)
     drive_light_load_synth(&lit_track->tri, lit_name);   /* port: Burnt Sienna and Transtropolis, which the CD has no light for */
     drive_light_load_alt_sky(lit_data_root, lit_name);
     drive_light_set_reversed(lit_track->reversed);   /* port: the light's nodes and sides of the file's own direction */
+    drive_light_shade_art((TrackArt *)&lit_track->art, &lit_track->tri);   /* port (tunnel texture gain): the race's own copy of the track, freed with it */
     gen_sky_race_start(lit_noon ? lit_name : NULL, time, lit_mirrored);
     float tint[3];
     if (gen_sky_race_tint(tint)) drive_light_set_tint(tint);

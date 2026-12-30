@@ -367,9 +367,8 @@ static void sky_op(void *ctx)
 static const FshEntry *scene_texture(void *ctx, int32_t flat)
 {
     const TrackArt *art = ((Frame *)ctx)->w->art;
-    if (flat < 0 || flat >= TRACK_TEXTURE_SLOTS * TRACK_TEXTURE_VARIANTS) return NULL;
-    const TrackTexture *t = &art->slots[flat / TRACK_TEXTURE_VARIANTS][flat % TRACK_TEXTURE_VARIANTS];
-    return t->present ? &t->bitmap : NULL;
+    const TrackTexture *t = track_art_texture(art, flat);
+    return t != NULL ? &t->bitmap : NULL;
 }
 
 static void draw_uv(void *user, const FshEntry *texture, const int32_t uv[8], const int32_t screen[8])
