@@ -27,10 +27,6 @@ The sixteen original tracks have a new sky for dawn, day, dusk and night, with s
 
 Rain now falls as many more thin drops, tinted by the sky, and at night the ones your headlights catch stand out. Rain, snow and fog have covered skies of their own, with clouds that drift and turn with the road. Storms are heavy and dark, with lightning bolts falling in the distance.
 
-### Door mirrors
-
-A new setting, Dash view mirrors, in Customize Spirited Drive, Race screen, lets you choose Inside only, Hidden, No reflection or All. On wide screens the Supra now has a working left door mirror, and it is the first car to have one.
-
 ### Replays
 
 - **VHS replay.** Watch your replays with the look and sound of a video tape, Soft or Full, in Customize Spirited Drive, Miscellaneous. Its on-screen counter shows the race clock, and the display can stay or fade. It starts off.
@@ -40,6 +36,7 @@ A new setting, Dash view mirrors, in Customize Spirited Drive, Race screen, lets
 
 - A tournament of your own has its own card, with your picture if you put one beside its file.
 - The Rev counter row is now called Rev counter gauge.
+- A new setting, Dash view mirrors, in Customize Spirited Drive, Race screen: choose Hidden to drive with no mirror in the cockpit view.
 
 ### Fixed
 
