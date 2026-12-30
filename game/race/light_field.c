@@ -70,9 +70,10 @@ int light_field_hue(const TrackNodeLight *light, uint32_t node, double x, double
     return 1;
 }
 
-int light_field_polygon_hue(const TrackNodeLight *light, const uint32_t node[4], const double xz[4][2], float hue[3])
+int light_field_polygon_hue(const TrackNodeLight *light, int tone, const uint32_t node[4], const double xz[4][2], float hue[3])
 {
     float sum[3] = { 0.0f, 0.0f, 0.0f }, one[3];
+    if (tone > 0 && tone <= light->tone_count && light->tone[tone - 1].look >= 2) return 0;   /* a mouth's gradient step */
     int said = 0;
     for (int i = 0; i < 4; i++) {
         if (!light_field_hue(light, node[i], xz[i][0], xz[i][1], one)) continue;
