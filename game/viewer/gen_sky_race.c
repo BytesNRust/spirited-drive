@@ -421,7 +421,7 @@ void gen_sky_race_mirror_overcast(int mirror, uint8_t *pixels, int pitch, const 
     if (plane == NULL) return;
     /* a mirror draws before the first view ahead, when no lens is known yet: a lens of 0 has no direction for the middle column */
     const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog, rain), gen_sky_drift(tick), port_weather(), &deck,
-                              sky.focal > 0.0f ? sky.focal : (float)width * 0.714f, 0, NULL, NULL, 0 };
+                              sky.focal > 0.0f ? sky.focal : (float)width * 0.714f, NULL, NULL, NULL, 0 };
     paint(&shot, plane, box[1], box[3]);
     bolt_over(&shot, plane, box[1], box[3]);
     bake(pixels, pitch, box, plane, width, (width - (box[2] - box[0])) / 2 - box[0], sky.mirror[mirror].marker, flash);
@@ -468,7 +468,7 @@ void gen_sky_race_paint(int width, int height, int line, float focal, int32_t ya
     sky.body_down = sky.most > 0 && body != NULL && body[0] >= 0 && body[0] < width ? sky.tilt[body[0]] : 0;
     sky.yaw = yaw, sky.line = line, sky.focal = focal, sky.rear = rear_body != NULL;
     if (sky.rear) sky.rear_body[0] = rear_body[0], sky.rear_body[1] = rear_body[1];
-    sky.shot = (GenSkyShot){ sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover, NULL, 0, 0, NULL, focal, city(), NULL, foot_colour(sky.foot_rgb), foot };
+    sky.shot = (GenSkyShot){ sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover, NULL, 0, 0, NULL, focal, gen_sky_mood(sky.track), NULL, foot_colour(sky.foot_rgb), foot };
     paint_sky(0);
     sky.painted = 1;
     sky_under_frame(sky.palette);
@@ -517,7 +517,7 @@ static const PlatformOverlay *behind(int mirror, const uint8_t *pixels, int widt
     const float at = sky.mirror[mirror].at;
     const int line = at >= 0.0f ? (int)(at * (float)height) : box.top + (int)((int64_t)sky.mirror[mirror].row * shown / wide);
     const GenSkyShot shot = { sky.hour, width, height, line, sky.yaw + (1 << 23), sky.rear, sky.rear_body[0], sky.rear_body[1] + line - sky.line,
-                              sky.cover, NULL, 0, 0, NULL, sky.focal, city(), NULL, NULL, -1 };   /* no ground: a band above its picture otherwise */
+                              sky.cover, NULL, 0, 0, NULL, sky.focal, gen_sky_mood(sky.track), NULL, NULL, -1 };   /* no ground: a band above its picture otherwise */
     paint(&shot, sky.mirror[mirror].plane, box.top, box.bottom + 1);
     under[mirror] = (GenSkyUnder){ pixels, sky.mirror[mirror].plane, width, height, (uint8_t)marker, next, width / 2 + box.left + shown / 2 };
     overlay[mirror] = gen_sky_under(&under[mirror]);

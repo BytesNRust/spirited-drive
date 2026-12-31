@@ -180,6 +180,61 @@ static void test_the_gradient_is_dithered(void)
     CHECK(mixed > LINE / 4);
 }
 
+/* a mood per track (BYTES-821): the tracks the owner named have their own sky, the others today's */
+static void test_moods(void)
+{
+    static const char *const OWN[] = { "CL1", "cl2", "CL3", "CY1", "CY2", "CY3", "TR3", "TR4", "TR6", "TR7" };
+    static const char *const PLAIN[] = { "AL1", "AL2", "AL3", "TR1", "TR2", "TR5", "", "TR10" };
+    for (size_t i = 0; i < sizeof OWN / sizeof *OWN; i++) CHECK(gen_sky_mood(OWN[i]) != NULL);
+    for (size_t i = 0; i < sizeof PLAIN / sizeof *PLAIN; i++) CHECK(gen_sky_mood(PLAIN[i]) == NULL);
+}
+
+static void mood_paint(uint32_t *px, const char *track, GenSkyHour hour, const uint8_t *cover)
+{
+    GenSkyShot shot = { hour, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, NULL, NULL, NULL, 0 };
+    shot.mood = track != NULL ? gen_sky_mood(track) : NULL;
+    gen_sky_paint(&shot, px, 0, H);
+}
+
+/* how far a pixel is from grey */
+static int chroma(uint32_t p)
+{
+    const int r = (int)(p >> 16 & 255), g = (int)(p >> 8 & 255), b = (int)(p & 255);
+    const int hi = r > g ? r > b ? r : b : g > b ? g : b, lo = r < g ? r < b ? r : b : g < b ? g : b;
+    return hi - lo;
+}
+
+static void test_mood_skies(void)
+{
+    static uint8_t cover[N];
+    static uint32_t plain[H][W], mood[H][W];
+    gen_sky_clouds(GEN_SKY_DAY, cover);
+    /* Vertigo Ridge's and Industrial's are grey, day and dawn: no blue, no pink */
+    static const char *const GREY[] = { "TR3", "TR7" };
+    for (int t = 0; t < 2; t++)
+        for (GenSkyHour hour = GEN_SKY_DAWN; hour <= GEN_SKY_DAY; hour++) {
+            mood_paint(&mood[0][0], GREY[t], hour, cover);
+            int most = 0;
+            for (int y = 0; y <= LINE; y++)
+                for (int x = 0; x < W; x++) most = chroma(mood[y][x]) > most ? chroma(mood[y][x]) : most;
+            CHECK(most <= 48);
+        }
+    /* Coastal: banks low over the sea, the sky above as it was */
+    mood_paint(&plain[0][0], NULL, GEN_SKY_DAY, cover);
+    mood_paint(&mood[0][0], "CL1", GEN_SKY_DAY, cover);
+    CHECK(memcmp(plain, mood, (size_t)(LINE - H * 9 / 64 - 8) * W * sizeof(uint32_t)) == 0);
+    CHECK(memcmp(plain[LINE - H * 9 / 64], mood[LINE - H * 9 / 64], (size_t)(H * 9 / 64) * W * sizeof(uint32_t)) != 0);
+    /* Lost Vegas: a darker night; its day is as it was */
+    mood_paint(&mood[0][0], "TR4", GEN_SKY_DAY, cover);
+    CHECK(memcmp(plain, mood, sizeof plain) == 0);
+    mood_paint(&plain[0][0], NULL, GEN_SKY_NIGHT, cover);
+    mood_paint(&mood[0][0], "TR4", GEN_SKY_NIGHT, cover);
+    long before = 0, after = 0;
+    for (int y = 0; y <= LINE; y++)
+        for (int x = 0; x < W; x++) before += (long)(plain[y][x] & 255), after += (long)(mood[y][x] & 255);
+    CHECK(after < before);
+}
+
 /* City's noon: the CD's is a covered, near white sky; a cloudy shot's banks leave no clear blue, whatever the hour's cover */
 static void test_a_cloudy_noon_is_near_white(void)
 {
@@ -187,7 +242,7 @@ static void test_a_cloudy_noon_is_near_white(void)
     static uint32_t clear[H][W], cloudy[H][W];
     GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, 0, NULL, NULL, 0 };
     gen_sky_paint(&shot, &clear[0][0], 0, H);
-    shot.cloudy = 1;
+    shot.mood = gen_sky_mood("CY1");
     gen_sky_paint(&shot, &cloudy[0][0], 0, H);
     for (int y = 0; y <= LINE; y++)
         for (int x = 0; x < W; x++) {
@@ -197,9 +252,10 @@ static void test_a_cloudy_noon_is_near_white(void)
     CHECK(clear[0][0] != cloudy[0][0]);
     shot.hour = GEN_SKY_DUSK;
     gen_sky_paint(&shot, &cloudy[0][0], 0, H);
-    shot.cloudy = 0;
+    shot.mood = NULL;
     gen_sky_paint(&shot, &clear[0][0], 0, H);
-    CHECK(memcmp(clear, cloudy, sizeof clear) == 0);   /* noon only */
+    CHECK(memcmp(clear, cloudy, sizeof clear) != 0);   /* its own dusk (BYTES-821), not the noon's near white */
+    CHECK((cloudy[0][0] >> 16 & 255) < 160);
 }
 
 /* City's broad banks are the cover read three times as large: where the cover comes round to its start they go on, with
@@ -214,7 +270,7 @@ static void test_a_cloudy_noon_has_no_seam(void)
     const int y = LINE / 2;
     const float focal = W * 0.714f, distance = focal / ((float)(LINE - y) + 0.035f * focal) * 64.0f;
     for (int x = 0; x < W; x++) columns[x] = (GenSkyColumn){ (float)(GEN_SKY_CLOUD_SIDE - W / 2 + x) / distance, 0 };
-    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, focal, 1, columns, NULL, 0 };
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, focal, gen_sky_mood("CY1"), columns, NULL, 0 };
     gen_sky_paint(&shot, &out[0][0], y, y + 1);
     int left = 0, right = 0;   /* eight columns each side: two of the dots' periods */
     for (int x = 0; x < 8; x++) left += (int)(out[y][W / 2 - 8 + x] & 255), right += (int)(out[y][W / 2 + x] & 255);
@@ -227,7 +283,7 @@ static void test_a_cloudy_noons_dots_do_not_repeat(void)
 {
     static uint8_t cover[N];   /* none: the banks' own even half tone */
     static uint32_t out[H][W];
-    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, 1, NULL, NULL, 0 };
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, gen_sky_mood("CY1"), NULL, NULL, 0 };
     gen_sky_paint(&shot, &out[0][0], 0, H);
     const int y = LINE / 2;
     for (int apart = 2; apart <= 8; apart += apart) {
@@ -419,7 +475,7 @@ static void test_the_columns_once_a_frame(void)
         gen_sky_clouds((GenSkyHour)hour, cover);
         gen_sky_deck(&deck, cover);
         for (int w = 0; w < WEATHER_COUNT; w++) {
-            GenSkyShot shot = { (GenSkyHour)hour, W, H, LINE, 12345678, 1, 100, 50, cover, w == 0 ? NULL : COVERED, 7, WEATHERS[w], &deck, W * 0.5f, hour == GEN_SKY_DAY, NULL, NULL, 0 };
+            GenSkyShot shot = { (GenSkyHour)hour, W, H, LINE, 12345678, 1, 100, 50, cover, w == 0 ? NULL : COVERED, 7, WEATHERS[w], &deck, W * 0.5f, gen_sky_mood("CY1"), NULL, NULL, 0 };
             gen_sky_paint(&shot, &plain[0][0], 0, H);
             gen_sky_columns(&shot, columns);
             shot.columns = columns;
@@ -955,6 +1011,8 @@ static void test_rows_above_the_frame(void)
 
 int main(void)
 {
+    test_moods();
+    test_mood_skies();
     test_dusk_is_purple_over_orange();
     test_every_hour_has_its_own_clouds();
     test_clouds_tile();

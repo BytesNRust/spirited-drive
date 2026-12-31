@@ -45,6 +45,20 @@ typedef struct {
 } GenSkyColumn;
 
 /* a frame's sky */
+/* a track's own sky (gen_sky_mood.c): an hour's colours in place of the hour's own */
+typedef struct {
+    uint8_t sky[2][3];             /* at the horizon and at the top */
+    uint8_t cloud[2][3];           /* the thin and the thick */
+    float gain, add, stars;        /* of the hour's cloud cover, times `gain` plus `add`; the share of its stars */
+} GenSkyHourMood;
+typedef struct {
+    float low;                     /* long banks in the sky's lowest quarter, 0 none */
+    int noon_city;                 /* at noon: an overcast near white, broad banks under the hour's clouds (City) */
+    const GenSkyHourMood *hour[GEN_SKY_HOURS];   /* NULL: the hour's own */
+} GenSkyMood;
+/* the named original track's mood, NULL: the hour's sky */
+const GenSkyMood *gen_sky_mood(const char *track);
+
 typedef struct {
     GenSkyHour hour;
     int width, height;
@@ -57,7 +71,7 @@ typedef struct {
     int weather;                   /* covered: race/weather.h's */
     const GenSkyDeck *deck;        /* covered: gen_sky_deck's */
     float focal;                   /* the camera lens's, in pixels */
-    int cloudy;                    /* at noon: an overcast near white, broad banks under the hour's clouds (City) */
+    const GenSkyMood *mood;        /* the track's (gen_sky_mood), NULL: the hour's sky */
     const GenSkyColumn *columns;   /* gen_sky_columns', `width` of them; NULL: each row works out its own */
     const uint8_t *edge;           /* clear sky: the colour of the picture's foot, which the ground fades from; NULL: the hour's flat one */
     int foot;                      /* rows under the horizon where the picture ends; -1: no ground (a mirror's) */

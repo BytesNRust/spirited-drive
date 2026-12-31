@@ -1077,6 +1077,7 @@ add_executable(tnfs
     game/viewer/view_tags.c
     game/viewer/view_sky.c
     game/viewer/gen_sky.c
+    game/viewer/gen_sky_mood.c
     game/viewer/sky_tilt.c
     game/viewer/sun_flare.c
     game/viewer/gen_sky_race.c
@@ -2954,7 +2955,7 @@ foreach(name replay_vhs car_horn hud_place wheel_forces spikes police_radio give
     target_link_libraries(test_sky_art_draw PRIVATE tnfs_game)
     target_compile_options(test_sky_art_draw PRIVATE ${TNFS_WARNINGS})
     add_test(NAME sky_art_draw COMMAND test_sky_art_draw)
-    add_executable(test_gen_sky tests/test_gen_sky.c game/viewer/gen_sky.c)
+    add_executable(test_gen_sky tests/test_gen_sky.c game/viewer/gen_sky.c game/viewer/gen_sky_mood.c)
     target_include_directories(test_gen_sky PRIVATE game)
     target_link_libraries(test_gen_sky PRIVATE tnfs_game)
     target_compile_options(test_gen_sky PRIVATE ${TNFS_WARNINGS})
