@@ -96,6 +96,13 @@ static uint8_t point_byte(const TrackNodeLight *light, uint32_t node, int point,
     return (uint8_t)(byte >= 255.0 ? 255 : byte + 0.5);
 }
 
+void light_field_pool_heat(const TrackNodeLight *light, const uint32_t node[4], float heat[4])
+{
+    if (!own_light(light) || lamps == NULL || lamps->nodes == 0) return;
+    for (int k = 0; k < 4; k++)
+        if (track_node_light_tunnel(light, node[k])) heat[k] = 0.0f;
+}
+
 uint8_t light_field_byte(const TrackNodeLight *light, uint32_t node, int point) { return track_node_light_byte(light, node, point); }
 uint8_t light_field_at(const TrackNodeLight *light, uint32_t node, int point) { return point_byte(light, node, point, track_node_light_at(light, node, point)); }
 
