@@ -28,7 +28,7 @@ static const Physics PHYSICS[SPRAY_V4_KINDS] = {
     [SPRAY_V4_EARTH]  = { 0.0f, 0.0f, 0.95f, 0.8f, 3.2f, 0 },
     [SPRAY_V4_SNOW]   = { 0.9f, 0.0f, 0.75f, 0.8f, 2.4f, 0 },
     [SPRAY_V4_CLUMP]  = { 9.8f, 0.3f, 0.95f, 1.0f, 0.0f, 1 },
-    [SPRAY_V4_VAPOUR] = { 0.0f, 0.8f, 0.85f, 1.0f, 2.5f, 0 }
+    [SPRAY_V4_VAPOUR] = { -1.5f, 2.5f, 0.85f, 1.0f, 2.5f, 0 }   /* pushed out, slows quickly, then rises */
 };
 
 static SprayV4Particle *take(SprayV4 *s, const SprayV4Emit *e, SprayV4Kind kind, int life, const float at[3], float slope)
@@ -145,17 +145,19 @@ static int snow(SprayV4 *s, const SprayV4Emit *e, float slope)
     return n;
 }
 
-/* one small puff now and then at the pipe: it rises, drifts back and thins out in a second */
+/* one small puff now and then out of the pipe: thrown back, it slows, rises and thins out in a second. The pedal in neutral (e->rev) makes them come sooner, faster and bigger */
 static int vapour(SprayV4 *s, const SprayV4Emit *e)
 {
-    static const uint32_t EVERY[4] = { 0, 6, 4, 2 };   /* simulation steps a puff, by the amount */
-    if (e->vapour <= 0 || e->vapour > 3 || e->speed >= STANDING_SPEED || e->speed <= -STANDING_SPEED || e->tick / 2u % EVERY[e->vapour] != 0) return 0;
+    static const float EVERY[4] = { 0.0f, 6.0f, 4.0f, 2.0f };   /* simulation steps a puff at idle, by the amount; 1 at the rev limit */
+    if (e->vapour <= 0 || e->vapour > 3 || e->speed >= STANDING_SPEED || e->speed <= -STANDING_SPEED) return 0;
+    const float rev = e->rev < 0.0f ? 0.0f : e->rev > 1.0f ? 1.0f : e->rev;
+    if (e->tick / 2u % (uint32_t)(EVERY[e->vapour] + (1.0f - EVERY[e->vapour]) * rev + 0.5f) != 0) return 0;
     int n = 0;
     for (int i = 0; i < e->pipes && i < CAR_PIPES_MAX; i++) {
         const uint32_t h = hash2((uint32_t)e->car + 77u + (uint32_t)i * 101u, e->tick * 3u + 41u);
         SprayV4Particle *p = take(s, e, SPRAY_V4_VAPOUR, 60, e->pipe[i], 0.0f);
-        throw_at(p, e, 0.15f, (unit(h, 0) - 0.5f) * 0.2f, 0.45f + 0.2f * unit(h, 8));
-        p->size = 0.07f + 0.04f * unit(h, 16);
+        throw_at(p, e, 1.3f * (1.0f + 1.5f * rev), (unit(h, 0) - 0.5f) * 0.2f, 0.05f + 0.1f * unit(h, 8));
+        p->size = (0.07f + 0.04f * unit(h, 16)) * (1.0f + 0.6f * rev);
         if (p->node > 0) p->node--;   /* drawn over its car: the followed car is painted in the row after its own */
         n++;
     }

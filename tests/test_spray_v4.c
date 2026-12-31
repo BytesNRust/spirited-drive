@@ -315,6 +315,54 @@ static void test_a_stopped_car_has_exhaust_vapour_more_in_wet_and_snow(void)
     CHECK(!spray_v4_look(&s.p[0], 90, 16, &later));
 }
 
+/* the puff is pushed back out of the pipe, slows down, then rises */
+static void test_a_standing_cars_puff_goes_back_then_rises(void)
+{
+    static SprayV4 s;
+    spray_v4_clear(&s);
+    SprayV4Emit e = car_at(0, 0, 0, 0, 0, SPRAY_V4_NONE);
+    e.speed = 0.0f, e.vapour = 1, e.pipes = 1, e.pipe[0][1] = 0.35f, e.pipe[0][2] = -2.0f;
+    CHECK_EQ_INT(spray_v4_emit(&s, &e), 1);
+    SprayV4Look born, early, late;
+    CHECK(spray_v4_look(&s.p[0], 0, 0, &born) && spray_v4_look(&s.p[0], 15, 0, &early) && spray_v4_look(&s.p[0], 58, 0, &late));
+    const float back = born.z - early.z, up = early.y - born.y;
+    CHECK(back > 0.15f && back > 2.0f * up);
+    CHECK(late.y - born.y > 0.25f && born.z - late.z > 0.3f && born.z - late.z < 0.8f);
+}
+
+/* revving in neutral: a puff more often, thrown faster and bigger; 0 is the idle, and a moving car has none */
+static int revving(float rev, float speed, float *back, float *size)
+{
+    static SprayV4 s;
+    spray_v4_clear(&s);
+    int n = 0;
+    float z = 0.0f, big = 0.0f;
+    for (uint32_t t = 100; t < 220; t += 2) {
+        SprayV4Emit e = car_at(0, t, 0, 0, 0, SPRAY_V4_NONE);
+        e.speed = speed, e.vapour = 1, e.rev = rev, e.pipes = 1, e.pipe[0][1] = 0.35f, e.pipe[0][2] = -2.0f;
+        const int born = spray_v4_emit(&s, &e);
+        if (born == 0) continue;
+        const SprayV4Particle *p = &s.p[(s.next + SPRAY_V4_MAX - 1) % SPRAY_V4_MAX];
+        SprayV4Look at, later;
+        CHECK(spray_v4_look(p, t, 0, &at) && spray_v4_look(p, t + 15, 0, &later));
+        z += at.z - later.z, big += at.radius, n += born;
+    }
+    if (back != NULL) *back = n != 0 ? z / (float)n : 0.0f;
+    if (size != NULL) *size = n != 0 ? big / (float)n : 0.0f;
+    return n;
+}
+
+static void test_revving_in_neutral_breathes_more(void)
+{
+    float idle_back, idle_size, back, size;
+    const int idle = revving(0.0f, 0.0f, &idle_back, &idle_size), full = revving(1.0f, 0.0f, &back, &size), half = revving(0.5f, 0.0f, NULL, NULL);
+    CHECK_EQ_INT(idle, 10);   /* dry: every 6th simulation step, as without the rev */
+    CHECK_EQ_INT(full, 60);
+    CHECK(half > idle && half < full);
+    CHECK(back > 2.0f * idle_back && size > 1.4f * idle_size);
+    CHECK_EQ_INT(revving(1.0f, 5.0f, NULL, NULL), 0);
+}
+
 int main(void)
 {
     test_a_particle_is_born_where_and_when_its_wheel_was();
@@ -327,6 +375,8 @@ int main(void)
     test_each_material_has_its_own_sprites();
     test_the_snow_has_loose_sparks();
     test_a_stopped_car_has_exhaust_vapour_more_in_wet_and_snow();
+    test_a_standing_cars_puff_goes_back_then_rises();
+    test_revving_in_neutral_breathes_more();
     test_each_target_keeps_its_own_budget();
     test_a_puff_fades_by_its_angular_size_in_every_target();
     return TEST_REPORT();

@@ -7,16 +7,23 @@
 #include <math.h>
 #include <stddef.h>
 
+enum { GEAR_NEUTRAL = -1 };
+
 static const float STANDING = 0.5f, SIGHT = 40.0f;   /* metres a second, metres */
 
-void vapour_car(const RaceState *race, int slot, int followed, int amount, const CarPipes *pipes, SprayV4Emit *e)
+void vapour_car(const RaceState *race, int slot, int followed, int amount, const CarPipes *pipes, const CarSpecs *specs, SprayV4Emit *e)
 {
     e->vapour = 0;
+    e->rev = 0.0f;
     if (slot < 0 || slot >= race->racers || fabsf(e->speed) >= STANDING || race->cars[slot] == NULL || race->cars[followed] == NULL) return;
     const Car *car = race->cars[slot], *from = race->cars[followed];
     const float dx = (float)(car->x - from->x) / 65536.0f, dz = (float)(car->z - from->z) / 65536.0f;
     if (dx * dx + dz * dz > SIGHT * SIGHT) return;
     e->vapour = amount;
+    if (specs != NULL && car->gear == GEAR_NEUTRAL && specs->unknown_0ac > specs->idle_rpm) {   /* unknown_0ac: the rev limit at full throttle (car_engine.c) */
+        const float rev = (float)(car->rpm - specs->idle_rpm) / (float)(specs->unknown_0ac - specs->idle_rpm);
+        e->rev = rev < 0.0f ? 0.0f : rev > 1.0f ? 1.0f : rev;
+    }
     const CarPipes own = pipes != NULL ? *pipes : car_pipes_default();
     e->pipes = own.count;
     /* The pipes are fixed on the body, so placed along the axes it is drawn with (rows right, up, forward): a slope or a banked road moves them with it. The car's origin, on the road, is found back from the wheels, whose centres are level above it. A pipe's height is above that origin, as Studio draws it. */
