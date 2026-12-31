@@ -36,7 +36,9 @@ cp "$replay" "$WORK/still.rpl"
 # waits for a tick of the replay, so no pause lands by the wall clock (the recording is 2400 ticks; at its end it starts over)
 S="0:WAIT:mark:trace=30:120,0:CLICK:520:463,0:CLICK:419:462,4000:SHOT:a,700:SHOT:b,300:SHOT:c,300:CLICK:345:462"
 # played on until the cars are at speed, paused again, then wound to the start (|<) and played
-S="$S,0:WAIT:mark:trace=900:120,0:CLICK:419:462,1500:SHOT:g,700:SHOT:h,300:CLICK:166:459,4000:SHOT:d,700:SHOT:e,300:CLICK:345:462,4000:SHOT:f,500:ESC"
+# after the wind the replay takes a few frames more to come to rest, and the script counts in milliseconds: a slow runner's first shot (d) can still
+# be on the way there, so what must be still is the pair taken well after it (e, e2)
+S="$S,0:WAIT:mark:trace=900:120,0:CLICK:419:462,1500:SHOT:g,700:SHOT:h,300:CLICK:166:459,4000:SHOT:d,4000:SHOT:e,700:SHOT:e2,300:CLICK:345:462,4000:SHOT:f,500:ESC"
 gate_start
 TNFS_INPUT_SETTLE_CAP_MS=1000 TNFS_REPLAY_EXIT=1 TNFS_INPUT_SCRIPT="$S" TNFS_SHOT_DIR="$WORK/shots" \
     timeout -k 5 290 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --replay "$WORK/still.rpl" > "$WORK/run.out" 2>&1
@@ -44,22 +46,25 @@ rc_run=$?
 grep -aq "replay: camera pan" "$WORK/run.out" || fail "the camera button did not reach TV PAN"
 LOG=$WORK/user/logs/spirited-drive.log
 grep -a 'bad TNFS_INPUT_SCRIPT item' "$LOG" "$WORK/run.out" && fail "the script has a bad item"
-for shot in a b c d e f g h; do [ -f "$WORK/shots/$shot.ppm" ] || fail "no picture $shot: $(grep -a 'input script' "$LOG" | tail -2) $(tail -2 "$WORK/run.out")"; done
+for shot in a b c d e e2 f g h; do [ -f "$WORK/shots/$shot.ppm" ] || fail "no picture $shot: $(grep -a 'input script' "$LOG" | tail -2) $(tail -2 "$WORK/run.out")"; done
 python3 - "$WORK/shots" 2>"$WORK/check.err" <<'P' || { cat "$WORK/check.err" >&2; fail "the paused replay is not right"; }
 import sys
 def view(name, x0, y0, x1, y1):
     d = open(f"{sys.argv[1]}/{name}.ppm", "rb").read().split(b"\n", 3)
     w = int(d[1].split()[0])
     return b"".join(d[3][(y * w + x0) * 3:(y * w + x1) * 3] for y in range(y0, y1))
+def differ(a, b):   # how many pixels are not the same (a failure says it: a few thousand is the rain alone, most of the view is another picture)
+    return sum(a[i:i + 3] != b[i:i + 3] for i in range(0, len(a), 3))
 # the world only (the map's own marker below blinks): paused, at the start and later in the spray, nothing moves
 for p, q in (("a", "b"), ("a", "c"), ("g", "h")):
-    assert view(p, 0, 40, 640, 330) == view(q, 0, 40, 640, 330), "the paused replay's picture moves"
+    one, two = view(p, 0, 40, 640, 330), view(q, 0, 40, 640, 330)
+    assert one == two, f"the paused replay's picture moves: {p} to {q}, {differ(one, two)} pixels"
 # the road ahead (no HUD, no panel): the paused car is far down the road, the wound one stands on the grid
 def changed(a, b):   # the share of pixels that differ: rain drops alone are a few in a hundred, another place is most of them
-    return sum(a[i:i + 3] != b[i:i + 3] for i in range(0, len(a), 3)) * 3 / len(a)
+    return differ(a, b) * 3 / len(a)
 assert changed(view("g", 100, 60, 540, 390), view("d", 100, 60, 540, 390)) > 0.25, "the picture still shows the old moment"
-d, e = view("d", 0, 40, 640, 330), view("e", 0, 40, 640, 330)
-assert d == e, "the picture moves after winding"
+e, e2 = view("e", 0, 40, 640, 330), view("e2", 0, 40, 640, 330)
+assert e == e2, f"the picture moves after winding: {differ(e, e2)} pixels"
 assert view("f", 100, 60, 540, 390) != view("e", 100, 60, 540, 390), "the wound replay does not play on"
 P
 echo "replay_still: ok"
