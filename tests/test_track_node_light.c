@@ -278,7 +278,7 @@ static void test_walls_per_tunnel(void)
 /* port (`lamp`): which lamps reach a polygon (by node, the ring's seam included), the light of the lamps at a ground point (strength, falloff, colour) and the car's light by its distance to the lamp */
 static void test_radial_lamps(void)
 {
-    TrackNodeLightLamp lamps[3] = { { 10, 0.0f, 0.0f, 30.0f, { 1.0f, 0.9f, 0.55f }, 0, { 0, 0 }, 0, 0, 0 }, { 14, 24.0f, 0.0f, 30.0f, { 1.0f, 0.0f, 0.0f }, 0, { 0, 0 }, 0, 0, 0 }, { 100, 600.0f, 0.0f, 30.0f, { 1, 1, 1 }, 0, { 0, 0 }, 0, 0, 0 } };
+    TrackNodeLightLamp lamps[3] = { { 10, 0.0f, 0.0f, 30.0f, { 1.0f, 0.9f, 0.55f }, 0, { 0, 0 }, 0, 0, 0, 0 }, { 14, 24.0f, 0.0f, 30.0f, { 1.0f, 0.0f, 0.0f }, 0, { 0, 0 }, 0, 0, 0, 0 }, { 100, 600.0f, 0.0f, 30.0f, { 1, 1, 1 }, 0, { 0, 0 }, 0, 0, 0, 0 } };
     TrackNodeLight l = { 0 };
     l.nodes = 128, l.lamps = lamps, l.lamp_n = 3, l.lamp_reach_nodes = 5, l.lamp_placed = 1;
     int idx[8];
