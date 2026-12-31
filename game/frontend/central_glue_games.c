@@ -7,6 +7,9 @@
 #include "game/sys/edition_file.h"
 #include "game/frontend/tournament_variants.h"
 #include "game/frontend/replay_label.h"
+#include "game/frontend/own_row_text.h"
+#include "game/sys/series_game.h"
+#include "game/sys/text.h"
 #include "game/race/race_replay_image.h"
 #include "game/sys/car_pieces.h"
 #include "game/sys/track_pieces.h"
@@ -52,6 +55,32 @@ static int32_t replay_other_mode(void *ctx, const char *name)
     return mode;
 }
 
+/* port (BYTES-728): the Load and Save page's selector (load_save.h) and its series rows */
+static LoadSaveSeries series_page;
+
+static int series_in_play(void)
+{
+    const char *const *ids;
+    const int n = cg_series_ids(&ids);
+    return series_game_in_play(ids, n);
+}
+
+static void draw_selector(void *ctx, int on, const uint8_t *palette)
+{
+    (void)ctx;
+    own_row_text_draw(palette, TEXT_RED, on ? "<  '26 SERIES  >" : "<  '96 TOURNAMENT  >", 0xd8, LOAD_SAVE_SELECTOR_TOP + 4, 1, 1);
+    port_log("mark:load_save=%s\n", on ? "series" : "tournament");
+}
+
+static void series_load(void *ctx, const char *name)
+{
+    (void)ctx;
+    const char *const *ids;
+    const int n = cg_series_ids(&ids);
+    if (series_game_load(name, ids, n)) port_log("mark:series_game=loaded\n");
+    else port_log("series: %s is not a saved game\n", name);
+}
+
 /* 0042ae9c on config.dat's image and the menus' game state */
 /* port (dep59 step 4): a saved game is a tournament, which an edition may close (edition_rules.h): its reason, read at the pick */
 static const char *load_refused(void *ctx)
@@ -67,20 +96,37 @@ static int32_t game_list(void *ctx, int32_t mode)
     GameListState st = { resource_german(), list_check, list_highlight, ea_screen(), "", "", list_names,
                          pointer_active_word(), &cg_g.buttons, image + 9, (char *)image + 0x3b, cg_game_state, game_kept,
                          image + CONTROLS_AT, &cg_g.lost_vegas, &cg_g.tournament,
-                         port_settings_profile() == PROFILE_RESTOMOD && menu_words.link_game == 0 };   /* port (dep59 step 3): *.RPX */
+                         port_settings_profile() == PROFILE_RESTOMOD && menu_words.link_game == 0,   /* port (dep59 step 3): *.RPX */
+                         series_in_play() };
     const GameListOps ops = {
         styles, picture_new, picture_shape, select_picture, grab, load_art, music_feed, no_cwd, no_chdir, find_first,
         find_next, clip, move_to, ticks, in_rect, sound, deadline_set, shape, audio_blit_at, style, cg_fit, masked_at,
         select_default, nothing, blit_word, blit_at, nothing, flip, show, cg_deadline_passed, nothing, buttons,
         activate, music, cg_key, click, glue_yes_no, remove_save, glue_banner_wait, game_load, music_fade_to,
-        redraw_pointer, off, blit_masked, picture_free, free_bank, replay_cars, ctx, load_refused, replay_other_mode };
+        redraw_pointer, off, blit_masked, picture_free, free_bank, replay_cars, ctx, load_refused, replay_other_mode, series_load };
     const int32_t result = game_list_screen(mode, &st, &ops);
     cg_tournament_variants_apply();   /* port (dep56): a game loaded runs its own variants */
+    series_page.in_play = series_in_play();
+    /* port (BYTES-728): a '96 game loaded from the series stop leaves Control Central on '96 */
+    if (mode == GAME_LIST_LOAD_GAME && cg_g.tournament) {
+        PortSettings saved = port_settings_load();
+        if (saved.series_mode != 0) {
+            saved.series_mode = 0;
+            if (!port_settings_save(&saved)) port_log("tournament: port.cfg could not be saved\n");
+        }
+    }
     return result;
 }
 static void save_box(void *ctx, char *name)
 {
     (void)ctx;
+    if (series_page.on && cg_series_offered()) {
+        const char *const *ids;
+        const int n = cg_series_ids(&ids);
+        glue_series_save_box(name, config_current()->image, cg_game_state, (int16_t)cg_g.lost_vegas, ids, n);
+        series_page.in_play = series_in_play();
+        return;
+    }
     glue_save_box(name, config_current()->image, cg_game_state, (int16_t)cg_g.lost_vegas);
 }
 /* 004275f8 on a replay's bytes, in the menus' window with their volumes and no game state to write; `added`: a Replay.rpx's
@@ -155,7 +201,16 @@ void cg_load_save(void *ctx, int32_t mode)
         resource_german(), cg_g.tournament, menu_words.link_game, cg_image_short(0x6d), pointer_active(), &cg_g.buttons,
         ea_screen_slot(), &cg_g.inverse, &list_check, &variant, &list_highlight, &replay_kind, replay_race,
         menu_audio_silent(), cg_g.volumes, KEPT_VOLUMES, cg_image_short(0x7f),
-        (const char *)config->image + 9, (const char *)config->image + 0x3b };
+        (const char *)config->image + 9, (const char *)config->image + 0x3b, NULL };
+    /* port (BYTES-728): from Options alone; it opens on Control Central's stop, on any other race type on the last used here */
+    series_page.draw = draw_selector;
+    if (mode == 0 && cg_series_offered()) {
+        if (cg_image_short(0x6d) == 3) series_page.on = port_settings_load().series_mode != 0;
+        series_page.in_play = series_in_play();
+        st.series = &series_page;
+    } else {
+        series_page.on = 0;
+    }
     const LoadSaveOps ops = {
         move_to, load_art, no_inverse, music_feed, palette_clear, shape, cg_palette_set, poll, mark, in_rect,
         select_picture, blit, select_default, hide, nothing, picture_shape, nothing, flip, show, buttons, fade_in,

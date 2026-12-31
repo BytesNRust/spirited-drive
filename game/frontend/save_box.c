@@ -25,7 +25,7 @@ void save_box_show(char *name, int german, const MessageBannerInputs *in, SaveBo
     d->frame(d->ctx, 3, 3, W - 4, H - 4, d->colour(d->ctx, RED));
     d->text_styles(d->ctx);
     d->text_select(d->ctx, 2);
-    d->text_centred(d->ctx, german ? "Spiel speichern als" : "Save game as", 0xc8, 0xa);
+    d->text_centred(d->ctx, s->title != NULL ? s->title : german ? "Spiel speichern als" : "Save game as", 0xc8, 0xa);
     d->text_select(d->ctx, 1);
     d->select(d->ctx, in->screen);
     d->blit(d->ctx, d->picture_shape(d->ctx, box), X, Y);
@@ -47,7 +47,7 @@ void save_box_show(char *name, int german, const MessageBannerInputs *in, SaveBo
         memcpy(s->game + (0x0052b1ec - 0x0052ad44), s->config + NAME, COPY);
         s->game[0x0052b2b2 - 0x0052ad44] = (uint8_t)s->lost_vegas;
         s->game[0x0052b2b2 - 0x0052ad44 + 1] = (uint8_t)((uint16_t)s->lost_vegas >> 8);
-        snprintf(path, sizeof path, "%s%s.SAV", s->dir, name);
+        snprintf(path, sizeof path, "%s%s%s", s->dir, name, s->ext != NULL ? s->ext : ".SAV");
         if (ops->file_exists(ops->ctx, path)) {
             if (ops->ask(ops->ctx, german ? "Spiel ersetzen ?" : "Replace game ?")) {
                 ops->remove_file(ops->ctx, path);

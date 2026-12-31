@@ -84,7 +84,7 @@ static void run_list(int32_t mode, Fake *f, uint8_t *game, uint8_t *config, int1
     static char replay[16];
     int16_t pointer = 0, buttons = 0;
     int32_t vegas = 0;
-    GameListState st = { 0, 0, 0, 1, "", "", names, &pointer, &buttons, config, replay, game, kept, controls, &vegas, tournament, 0 };
+    GameListState st = { 0, 0, 0, 1, "", "", names, &pointer, &buttons, config, replay, game, kept, controls, &vegas, tournament, 0, 0 };
     const GameListOps ops = {
         .text_styles = v, .picture_new = pic_new, .picture_shape = pic_shape, .select = sel, .grab = grab, .load_art = art, .music_feed = v,
         .getcwd = cwd, .chdir = cd, .find_first = first, .find_next = next, .clip = clip, .pointer_move_to = move, .ticks = one,

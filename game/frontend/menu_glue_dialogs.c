@@ -6,6 +6,7 @@
 #include "game/frontend/link_game.h"
 #include "game/frontend/tournament_variants.h"
 #include "game/frontend/variant_rule.h"
+#include "game/sys/series_game.h"
 #include "game/viewer/track_viewer.h"
 
 #include "game/frontend/pad_keyboard_glue.h"
@@ -229,6 +230,27 @@ static int32_t save_replay_added(void *ctx, const char *path)
 }
 static void redraw(void *ctx, int32_t eax, int32_t edx) { (void)ctx, (void)eax, (void)edx; pointer_show(); }
 
+/* port (BYTES-728): every series' progress in NAME.SER */
+static const char *const *series_ids;
+static int series_count;
+static int32_t save_series(void *ctx, const char *path)
+{
+    (void)ctx;
+    const int saved = series_game_save(path, series_ids, series_count);
+    if (saved) port_log("mark:series_game=saved\n");
+    return saved;
+}
+
+void glue_series_save_box(char *name, uint8_t *config, uint8_t *game, int16_t lost_vegas, const char *const *ids, int n)
+{
+    series_ids = ids, series_count = n;
+    video_get_palette(banner_palette);
+    const MessageBannerInputs in = { ea_screen(), banner_palette };
+    const SaveBoxOps ops = { &BANNER, text_field, sound, exists, ask, remove_file, save_series, menu_glue_banner_wait, redraw, game };
+    SaveBoxState st = { config, game, lost_vegas, "", "Save '26 Series as", ".SER" };
+    save_box_show(name, 0, &in, &st, &ops);
+}
+
 /* 0042a680 (save_box.c) */
 void glue_save_box(char *name, uint8_t *config, uint8_t *game, int16_t lost_vegas)
 {
@@ -236,7 +258,7 @@ void glue_save_box(char *name, uint8_t *config, uint8_t *game, int16_t lost_vega
     const MessageBannerInputs in = { ea_screen(), banner_palette };
     const SaveBoxOps ops = { &BANNER, text_field, sound, exists, ask, remove_file, save_game, menu_glue_banner_wait, redraw,
                              game };
-    SaveBoxState st = { config, game, lost_vegas, "" };
+    SaveBoxState st = { config, game, lost_vegas, "", NULL, NULL };
     save_box_show(name, resource_german(), &in, &st, &ops);
 }
 
