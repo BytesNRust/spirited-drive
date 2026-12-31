@@ -281,6 +281,7 @@ void cg_after_race(void *ctx)
     after_race_menu(&st, &ops);
     cg_volumes_sync();
     memcpy(config_current()->image + REPLAY_FLAG_AT, &replay_kind, sizeof replay_kind);
+    if (!cg_cup()) cg_auto_sync();   /* port (BYTES-728): the race's points are in; a cup's race has its own state in the game's until cg_cup_end */
 }
 
 /* 0040b648 for 00427ae0: the checkpoint menu between segments, 0 to stop the tournament's run */

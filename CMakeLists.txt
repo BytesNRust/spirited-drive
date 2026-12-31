@@ -989,6 +989,7 @@ add_executable(tnfs
     game/frontend/card_overlay_glue.c
     game/frontend/central_glue_games.c
     game/frontend/central_glue_results.c
+    game/frontend/central_glue_auto.c
     game/frontend/central_glue_cups.c
     game/frontend/central_glue_race.c
     game/frontend/central_glue_options.c
@@ -4796,6 +4797,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME tournament_restart COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/tournament_restart -P ${CMAKE_SOURCE_DIR}/tests/tournament_restart.cmake)
         add_test(NAME tournament_again COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/tournament_again -DFINISHED=1 -P ${CMAKE_SOURCE_DIR}/tests/tournament_restart.cmake)
         add_test(NAME series_stop COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/series_stop -P ${CMAKE_SOURCE_DIR}/tests/series_stop.cmake)
+        add_test(NAME tournament_auto COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/tournament_auto -P ${CMAKE_SOURCE_DIR}/tests/tournament_auto.cmake)
         add_test(NAME variant_choice_kept COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/variant_choice_kept -P ${CMAKE_SOURCE_DIR}/tests/variant_choice_kept.cmake)
         # the soft shadow with the light off: a car row drawn with no light loaded (car_soft_shadow is its own switch)
         add_test(NAME shadow_without_light COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/shadow_without_light -P ${CMAKE_SOURCE_DIR}/tests/shadow_without_light.cmake)
@@ -5133,7 +5135,7 @@ if(CMAKE_C_FLAGS MATCHES "-fsanitize")
     set(TNFS_GAME_TEST_TIMEOUT 300)
 endif()
 foreach(name mods_overlay track_new track_piece_drive track_piece_drive_names pause_map_added car_new model_build reference_mod two_tracks_reflectors trail_frame_skip rain_lamps_masked old_files_startup dev_data_default
-             rain_night_headlights hud_lights_view_change hud_lights_strip menu_music_kept audio_slider_pointer audio_slider_focus audio_slider_stall audio_slider_taps variant_choice_kept tournament_cup_race tournament_cup_laps tournament_cup_clear tournament_cup_lit tournament_restart tournament_again series_stop shadow_without_light day_plain_present_a day_plain_present_b day_plain_present_c gen_sky_race gen_sky_race_tracks light_edit_reload light_edit_places light_no_tunnel_lines wipers)
+             rain_night_headlights hud_lights_view_change hud_lights_strip menu_music_kept audio_slider_pointer audio_slider_focus audio_slider_stall audio_slider_taps variant_choice_kept tournament_cup_race tournament_cup_laps tournament_cup_clear tournament_cup_lit tournament_restart tournament_again series_stop shadow_without_light day_plain_present_a day_plain_present_b day_plain_present_c gen_sky_race gen_sky_race_tracks light_edit_reload light_edit_places light_no_tunnel_lines wipers tournament_auto)
     if(TEST ${name})
         set_tests_properties(${name} PROPERTIES TIMEOUT ${TNFS_GAME_TEST_TIMEOUT})
     endif()
@@ -5141,6 +5143,10 @@ endforeach()
 # track_new runs the game 20 times on a built track: 143 s on a loaded Mac, over the two minutes meant for a hang
 if(TEST track_new)
     set_tests_properties(track_new PROPERTIES TIMEOUT 300)
+endif()
+# tournament_auto runs the game three times, one of them a whole race: about 140 s in a sanitizer build on a loaded Mac
+if(TEST tournament_auto)
+    set_tests_properties(tournament_auto PROPERTIES TIMEOUT 400)
 endif()
 
 # ---- ctest labels: every test gets a layer and a product, so `ctest -L unit` (or -L editor, -L "e2e;game" with -L twice) picks a set.
@@ -5221,7 +5227,7 @@ set(TNFS_E2E_TESTS
     audio_slider_focus
     audio_slider_stall
     audio_slider_taps
-    variant_choice_kept tournament_cup_race tournament_cup_laps tournament_cup_clear tournament_cup_lit tournament_restart tournament_again series_stop
+    variant_choice_kept tournament_cup_race tournament_cup_laps tournament_cup_clear tournament_cup_lit tournament_restart tournament_again series_stop tournament_auto
     live_mode_switch_race fullscreen_race drive_keeps_settings
     mods_live_switch_race
     boot_skip_chain_key boot_skip_chain_click)
