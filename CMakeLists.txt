@@ -658,6 +658,7 @@ add_library(tnfs_game_logic STATIC
     game/sys/tournament_file.c
     game/sys/tournament_store.c
     game/sys/tournament_progress.c
+    game/sys/series_game.c
     game/sys/edition.c
     game/sys/edition_store.c
     game/sys/edition_list.c
