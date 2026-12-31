@@ -63,8 +63,13 @@ typedef struct {
     const char *(*id)(const TournamentCards *c);
 } TournamentCardsOps;
 
+/* what the card offers (BYTES-728): every entry, the original's classes alone ('96 Tournament) or the port's tournaments alone ('26 Series) */
+enum { TOURNAMENT_CARDS_ALL, TOURNAMENT_CARDS_CLASSES, TOURNAMENT_CARDS_CUPS };
+
 struct TournamentCards {
     const TournamentCardsOps *ops;   /* set by tournament_cards_open */
+    int kind;                        /* TOURNAMENT_CARDS_*, set before tournament_cards_open */
+    int refit;                       /* 1: the kind changed with Control Central up: the card's track and car are to be fitted again */
     TournamentEntry entry[TOURNAMENT_ENTRIES];
     int n, at;
     TournamentIni ini;
@@ -108,5 +113,11 @@ int tournament_cards_conditions(const TournamentCards *c, int track, int *time, 
 void tournament_cards_choose(TournamentCards *c, int track, int time, int weather);
 /* 1 when a race of the tournament shown (one of the port's) is not clear by day */
 int tournament_cards_needs_light(const TournamentCards *c);
+
+/* The '26 Series stop: a second stop on Tournament's own race type, 3, told apart by `series` (0 '96, 1 '26). Race type arrow, `right` 1 or
+ * 0 left, before the exe's step: 1 when the switch alone took it (the type stays 3); else 0, and the exe's step follows */
+int tournament_series_step(int *series, int race_type, int right);
+/* after that step, from `was` to `now`: coming leftwards onto Tournament lands on '26 first */
+void tournament_series_landed(int *series, int was, int now, int right);
 
 #endif

@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { TRACKS = 9, VEGAS = 8, CARS = STOCK_CAR_WARRIOR + 1 };
+enum { TRACKS = 9, VEGAS = 8, CARS = STOCK_CAR_WARRIOR + 1, RACE_TYPE_TOURNAMENT = 3 };
 
 /* by the menus' track number; the original's own car limit (central.c): class C drives cars 0..2, B 3..5, A 6..7 */
 static const int CLASS_OF[TRACKS] = { 2, 1, 0, 2, 1, 1, 0, 0, 0 };
@@ -74,6 +74,21 @@ const char *tournament_pick_load_why(const Edition *edition)
     if (edition == NULL || !edition->has_tournaments) return edition_gate(edition).tournament_why;
     TournamentEntry first;
     return tournament_pick_entries(&first, 1, 1, edition) > 0 && first.original ? NULL : NONE_HERE;
+}
+
+int tournament_series_step(int *series, int race_type, int right)
+{
+    if (race_type == RACE_TYPE_TOURNAMENT && right != *series) {
+        *series = right;
+        return 1;
+    }
+    *series = 0;
+    return 0;
+}
+
+void tournament_series_landed(int *series, int was, int now, int right)
+{
+    if (!right && was != RACE_TYPE_TOURNAMENT && now == RACE_TYPE_TOURNAMENT) *series = 1;
 }
 
 int tournament_pick_step(int n, int at, int direction) { return n > 0 ? (at + direction + n) % n : 0; }
@@ -162,7 +177,9 @@ void tournament_cards_open(TournamentCards *c, const Edition *edition, int track
     c->ops = &OPS;
     const int had = c->n > 0;
     const TournamentEntry was = had ? c->entry[c->at] : (TournamentEntry){ 0 };
-    c->n = tournament_pick_entries(c->entry, TOURNAMENT_ENTRIES, 1, edition);
+    c->n = tournament_pick_entries(c->entry, TOURNAMENT_ENTRIES, c->kind != TOURNAMENT_CARDS_CUPS, edition);
+    for (int i = 0; c->kind == TOURNAMENT_CARDS_CLASSES && i < c->n; i++)   /* the classes come first */
+        if (!c->entry[i].original) c->n = i;
     const int cls = tournament_pick_class(track);
     int at = 0;   /* the track's class, when it is offered */
     for (int i = 0; i < c->n; i++)

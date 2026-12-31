@@ -10,6 +10,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 TournamentCards cg_cards;
@@ -18,7 +19,50 @@ static uint8_t kept[GAME_STATE_SIZE];
 static int racing, scored, raced_track, raced_car;
 static int16_t laps_kept;
 
-void cg_cards_open(void) { tournament_cards_open(&cg_cards, cg_edition.cars > 0 ? &cg_edition : NULL, cg_g.track); }
+static const Edition *cards_edition(void) { return cg_edition.cars > 0 ? &cg_edition : NULL; }
+
+/* port (BYTES-728): the '26 Series stop, hidden until its art (TNFS_SERIES): Restomod off the link, with both a class and a tournament of ours to show */
+static int series_offered(void)
+{
+    TournamentEntry e;
+    if (getenv("TNFS_SERIES") == NULL || port_settings_profile() != PROFILE_RESTOMOD || menu_words.link_game != 0) return 0;
+    if (tournament_pick_entries(&e, 1, 0, cards_edition()) == 0) return 0;
+    return tournament_pick_entries(&e, 1, 1, cards_edition()) > 0 && e.original;
+}
+
+void cg_cards_open(void)
+{
+    cg_cards.kind = !series_offered() ? TOURNAMENT_CARDS_ALL : port_settings_load().series_mode ? TOURNAMENT_CARDS_CUPS : TOURNAMENT_CARDS_CLASSES;
+    tournament_cards_open(&cg_cards, cards_edition(), cg_g.track);
+}
+
+static void set_series(int series)
+{
+    PortSettings saved = port_settings_load();
+    if (saved.series_mode == series) return;
+    saved.series_mode = series;
+    if (!port_settings_save(&saved)) port_log("series: port.cfg could not be saved\n");
+    port_log("mark:series=%d\n", series);
+    cg_cards_open();
+    cg_cards.refit = 1;
+}
+
+int cg_series_step(int race_type, int right)
+{
+    if (!series_offered()) return 0;
+    int series = port_settings_load().series_mode;
+    const int taken = tournament_series_step(&series, race_type, right);
+    set_series(series);
+    return taken;
+}
+
+void cg_series_landed(int was, int now, int right)
+{
+    if (!series_offered()) return;
+    int series = port_settings_load().series_mode;
+    tournament_series_landed(&series, was, now, right);
+    set_series(series);
+}
 
 int cg_cup(void)
 {
