@@ -36,6 +36,7 @@ extern SDL_AudioStream *sdl3_audio;     /* the open audio stream (platform_audio
 const char *sdl3_user_dir(char *out, size_t out_size);
 const char *sdl3_user_path(const char *name, char *out, size_t out_size);
 void sdl3_open_log(void);
+void platform_signal_close_install(void);   /* platform_input_sdl3.c: SIGTERM and SIGHUP; platform_init calls it before SDL_Init */
 void sdl3_cursor_apply(void);
 void sdl3_drop_push(const char *path);   /* a file dropped on the window (platform_drop_sdl3.c): queued for platform_dropped_file */
 /* the frame last presented through the buffer (a capture's, a script SHOT's) as a PPM at `path`; false when it could not be written */

@@ -200,11 +200,12 @@ static bool close_confirmed;
 void platform_close_confirmed(void) { close_confirmed = true; }
 
 /* port: SIGTERM and SIGHUP (kill, logout, a system shutdown) end the game cleanly with no Exit question: SDL turns them into the same quit event as the window's close,
- * which asks, so they get a handler of ours after SDL's own (installed with its events subsystem) and the loop ends as a confirmed close does. */
+ * which asks, so they get a handler of ours and the loop ends as a confirmed close does. It is set before SDL_Init, which leaves a signal that already has one alone: set later, a SIGTERM during the
+ * start-up became SDL's quit event and the first screen asked about it, waiting for an answer no one was there to give (the editor's Stop). */
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
 static volatile sig_atomic_t signal_close;
 static void signal_close_handler(int sig) { (void)sig, signal_close = 1; }
-static void signal_close_install(void)
+void platform_signal_close_install(void)
 {
     static bool done;
     struct sigaction sa;
@@ -218,7 +219,7 @@ static void signal_close_install(void)
 }
 #else
 #define signal_close 0
-static void signal_close_install(void) {}
+void platform_signal_close_install(void) {}
 #endif
 
 bool platform_poll_events(void)
@@ -226,7 +227,7 @@ bool platform_poll_events(void)
     static bool quit;  /* the window closed: every caller after the first sees it too (a race's loop, then a screen's) */
     SDL_Event event;
     bool toggle_pending = false;
-    signal_close_install();
+    platform_signal_close_install();
     if (quit || close_confirmed || signal_close) return quit = true, false;
     /* port: a binding's key held or let go while nothing reads the pad (the pause's wait, a race on the keyboard) */
     pad_keys_refresh();
