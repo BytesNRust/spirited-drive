@@ -106,10 +106,31 @@ int light_field_polygon_hue(const TrackNodeLight *light, int tone, const uint32_
     return 1;
 }
 
-/* `old` (the old light's byte) on the open road; in a tunnel the sum, as the byte its tables show so */
+/* port (BYTES-774): by day, dawn and dusk the pool is in any dark place of the open road too, by the same rule as in a tunnel (the beam's share of
+ * the room left), so the darker the place the more it shows; the night's pools are the old light's own */
+static uint8_t shade_byte(const TrackNodeLight *light, const double *xz, uint8_t old)
+{
+    if (light->pool != NULL || light->tunnel_pool == NULL || xz == NULL || !light_field_beam_in_points(light)) return old;
+    float rgb[3] = { (float)old / TRACK_NODE_LIGHT_FULL, 0.0f, 0.0f };
+    rgb[1] = rgb[2] = rgb[0];
+    headlights_add(light, xz[0], xz[1], rgb);
+    const double byte = (double)rgb[0] * TRACK_NODE_LIGHT_FULL;
+    return (uint8_t)(byte >= 255.0 ? 255 : byte + 0.5);
+}
+
+/* `old` (the old light's byte, lit in the shade by the headlights) on the open road; in a tunnel the sum, as the byte its tables show so */
 static uint8_t point_byte(const TrackNodeLight *light, uint32_t node, int point, const double *xz, uint8_t old)
 {
-    if (!own_light(light) || !track_node_light_tunnel(light, node)) return old;
+    if (!own_light(light)) return old;
+    if (!track_node_light_tunnel(light, node)) {
+        const int known = lamps != NULL && lamp_ground != NULL && lamps->nodes != 0 && point >= 0 && point < TRACK_NODE_LIGHT_POINTS;
+        double place[2] = { 0.0, 0.0 };
+        if (xz == NULL && known) {
+            const float *const at = lamp_ground[(size_t)(node % lamps->nodes) * TRACK_NODE_LIGHT_POINTS + (size_t)point];
+            place[0] = at[0], place[1] = at[1];
+        }
+        return shade_byte(light, xz != NULL ? xz : known ? place : NULL, old);
+    }
     float rgb[3];
     point_light(light, node, point, xz, rgb);
     const double byte = (double)fmaxf(rgb[0], fmaxf(rgb[1], rgb[2])) *   /* white in this phase: a lamp's warmth is its tables' */ TRACK_NODE_LIGHT_FULL / (table_unit(light) * (double)track_node_light_wall_gain(light));
