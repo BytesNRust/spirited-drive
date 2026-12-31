@@ -27,10 +27,14 @@ frame new 'profile=restomod\nlight_engine=2\n' 2
 awk 'NR == FNR { for (i = 3; i <= NF; i++) old[$2, i] = $i; next }
      { for (i = 3; i <= NF; i++) if (old[$2, i] != $i) { p = i - 3; if (i == NF || $NF == 1 || p == 0 || p == 1 || p == 6) bad++; else walls++ } }
      END { if (bad || !walls) { printf "engine 2: %d wall points relit, %d other values changed\n", walls, bad; exit 1 } }' "$work/old.rows" "$work/new.rows"
-# with no sun it draws what engine 1 draws
+# with no sun it draws what engine 1 draws, but for the open road's dark textures: the file's `open` lines level those with their lit twins
 sun=0 frame old 'profile=restomod\n' 1
-sun=0 frame new 'profile=restomod\nlight_engine=2\n' 2
+sun=0 frame levelled 'profile=restomod\nlight_engine=2\n' 2
+mkdir -p "$work/plain/data/track_light"
+sed '/^texture_gain .* open$/d' "$repo/data/track_light/CY2.engine2.txt" > "$work/plain/data/track_light/CY2.engine2.txt"
+(cd "$work/plain" && sun=0 frame new 'profile=restomod\nlight_engine=2\n' 2)
 cmp "$work/old.ppm" "$work/new.ppm" || { echo "engine 2 changes the picture"; exit 1; }
+if cmp -s "$work/old.ppm" "$work/levelled.ppm"; then echo "engine 2: the open road's dark textures are not levelled"; exit 1; fi
 frame stock 'profile=stock\nlight_engine=2\n' 1 2
 # phase 3: in a tunnel engine 2 draws with tables of the light's own colour; engine 1 makes none
 TNFS_START_NODE=665 entry='--entry 120' frame hue 'profile=restomod\nlight_engine=2\n' 2

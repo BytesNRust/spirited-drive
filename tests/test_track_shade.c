@@ -69,6 +69,25 @@ int main(void)
     CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, NULL, 0, segment_of, NULL), 0);   /* once an art */
     CHECK_EQ_INT(segments[1][0], TRACK_TEXTURE_SLOTS);
 
+    set_up();   /* a near black one step off grey is the palette's rounding, not a hue: it comes out grey, not olive */
+    memcpy(art.palette + 3 * 7, (uint8_t[]){ 24, 24, 16, 96, 96, 64, 96, 96, 96 }, 9);
+    pixels[0] = 7, others[0] = 8, others[1] = 9;
+    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, NULL, 0, segment_of, NULL), 1);
+    copy = track_art_texture(&art, TRACK_TEXTURE_SLOTS * TRACK_TEXTURE_VARIANTS);
+    CHECK(copy != NULL && ((const uint8_t *)copy->bitmap.payload)[0] == 9);
+    pixels[0] = 1, others[1] = 6;
+
+    set_up();   /* `open`: the open road's segments too, with no gain for the car's light there (the file's light over them was not made darker) */
+    lines.texture_open[6] = 1;
+    CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, NULL, 0, segment_of, NULL), 2);
+    CHECK(segments[0][0] >= TRACK_TEXTURE_SLOTS && segments[1][0] >= TRACK_TEXTURE_SLOTS && segments[0][0] != segments[1][0]);
+    CHECK_EQ_INT(track_shade_source(&art, segments[0][0]), 6);
+    const TrackTexture *road = track_art_texture(&art, segments[0][0] * TRACK_TEXTURE_VARIANTS);
+    CHECK(road != NULL && ((const uint8_t *)road->bitmap.payload)[0] == 2);
+    CHECK(track_shade_node_gain(&art, 1, segment_of, NULL) == 1.0f);
+    CHECK(track_shade_node_gain(&art, 5, segment_of, NULL) == 4.0f);
+    lines.texture_open[6] = 0;
+
     set_up();   /* an entry no texture of the track shows is another thing's (a car, the dash): never chosen */
     others[0] = 4;
     CHECK_EQ_INT(track_shade_apply(&art, &lines, tunnel, NODES, NULL, NULL, 0, segment_of, NULL), 1);

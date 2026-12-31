@@ -4,6 +4,8 @@ track AL2
 texture_gain 12 1.35
 texture_gain 13 1.35
 
+texture_gain 27 1.35 open
+texture_gain 54 1.35 open
 time B
   tunnel_look walls 117
 
