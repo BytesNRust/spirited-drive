@@ -57,7 +57,7 @@ The frame's pace: on Windows (and anywhere with `refresh_hz=auto`) the renderer'
 | `texture_filter` | 0 | 0 | 0, 1 | Graphics Detail: Texture Filter | `TNFS_TEXTURE_FILTER` | 0 / 0 / 1 |
 | `fog` | 0 | 0 | 0, 1 (the port's distance fog) | Graphics Detail: Distance Fog | `TNFS_FOG` | 0 / 0 / 1 |
 | `fog_sample` | 0 | 0 | 0, 1 (the fog's colour from the band round the horizon, not the art's last rows) | none | `TNFS_FOG_SAMPLE` (`TNFS_FOG_LIFT` 0..100, dev) | 0 / 0 / 1 |
-| `weather` | `clear` | `clear` | `clear`, `fog`, `rain`, `storm` (Restomod only) | Track Select: Weather | `TNFS_WEATHER` | not set |
+| `weather` | `clear` | `clear` | `clear`, `fog`, `rain`, `storm` (Restomod only). With `light_effects` off every race is clear and the kept value waits; a race whose conditions somebody else fixed (a tournament, a link host, a replay, an added track made for a time) and is not clear by day runs with the light effects on | Track Select: Weather | `TNFS_WEATHER` | not set |
 | `body_shine` | 0 | 0 | 0, 4 (the envmap; 0 the exe's frames; 1..3 in a file or `TNFS_BODY_SHINE` read as 4) | none | `TNFS_BODY_SHINE` | 0 / 0 / 4 |
 | `car_colours` | 0 | 0 | 0, 1 (the screen palette's car slots fitted to the colours the cars show; up to 12 palette entries are kept out of the fit for the police lights, the cars' lamps and the night lamps) | none (the CUSTOMIZE "Car Colours" row is extras.cfg's `extra_liveries`) | `TNFS_CAR_COLOURS` | 0 / 0 / 1 |
 | `laps` | 0 | 0 (the exe's laps) | 0, 1..99 | none (the track screen's lap count follows it) | `TNFS_LAPS` | not set |

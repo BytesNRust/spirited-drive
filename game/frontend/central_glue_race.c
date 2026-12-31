@@ -11,6 +11,7 @@
 #include "game/sys/edition_file.h"
 #include "game/sys/race_records_tracks.h"
 #include "game/sys/track_registry.h"
+#include "game/frontend/track_page.h"
 
 /* 0047310c for 00427ae0's screen: the last one freed first (the original leaves it) */
 static int32_t race_picture(void *ctx, int32_t w, int32_t h, int32_t flags)
@@ -93,6 +94,9 @@ void cg_race(void *ctx)
     cg_lunar_settle();   /* port (dep59 Lunar L2): the race runs the moon on Lunar's entry alone */
     const int before_cup = cg_g.laps;
     const int cup = cg_cup_begin();   /* port: a tournament of ours: its conditions, its standings */
+    const TrackPiece *const made = !cup && menu_words.link_game == 0 ? track_registry_piece(cg_g.track) : NULL;
+    const int made_for = made != NULL ? track_page_made_for(made->spec.times, port_light_time()) : -1;
+    if (made_for >= 0) port_conditions_force(1, made_for, port_weather());   /* port: an added track made for a time is raced at it, under the light */
     ConfigDat *const config = config_current();
     const RaceSettings before = cg_settings_of();
     config_dat_set_race(config, &before);
@@ -127,6 +131,7 @@ void cg_race(void *ctx)
     race_ran_to_end = 0;
     menu_race(&st, &ops);
     cg_cup_end();
+    if (made_for >= 0) port_conditions_force(0, 0, 0);
     link_say_others();   /* port: the others who left, once */
     if (race_ran_to_end) link_reopen_after_race();   /* port: only a race run to its end; one stopped has its own ways out */
     race_records_tracks_race_set(NULL);   /* also a guest's, whose moon race the drive left set (lunar_records_outlive_drive) */

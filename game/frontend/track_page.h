@@ -26,6 +26,7 @@ typedef struct {
     int laps_counts[3];   /* a circuit's lap counts, the CD's three choices; all 0 (a stage): no Laps row */
     int laps_custom;      /* 1 when a count of the player's own may be picked (Restomod) */
     int reverse;          /* 1 when the way round is offered (a circuit, the mode's file's reverse): the Reverse row */
+    int weather_held;     /* 1 without the light effects (port_weather_held): the weather row reads Clear, shaded, and is not reached */
 } TrackPageOffer;
 
 /* the pick: Mirror and Rally 0/1, the time of day a LIGHT_TIME_* (port_settings.h), the weather a WEATHER_* (weather.h) */
@@ -49,6 +50,8 @@ int track_page_shown(const TrackPage *p, int item);
 int track_page_laps_shown(const TrackPage *p);
 /* the time of day the page shows for `light_time`: itself when the track takes it, else the first of its times (day first) */
 int track_page_time_shown(const TrackPageOffer *offer, int light_time);
+/* the time a race on a track of these `times` is run at when the track is made for it (it takes no daytime): a LIGHT_TIME_*, the player's when the track takes it; -1 when the track takes the day, the player's setting */
+int track_page_made_for(int times, int light_time);
 /* a key: the state changed; TRACK_PAGE_STAY, or what is asked for (Done leaves, Escape cancels) */
 int track_page_input(TrackPage *p, int key);
 /* the item shown at (x, y), the page's 640 x 480, or -1 */

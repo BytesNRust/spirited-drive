@@ -67,20 +67,29 @@ int track_page_time_shown(const TrackPageOffer *offer, int light_time)
     return LIGHT_TIME_DAY;
 }
 
+/* 1 when the keys can stop on the item: shown, and not a weather held clear */
+static int reached(const TrackPage *p, int item) { return track_page_shown(p, item) && !(item == TP_WEATHER && p->offer.weather_held); }
+
+int track_page_made_for(int times, int light_time)
+{
+    const TrackPageOffer offer = { .times = times };
+    return (times & TRACK_TIME_DAY) != 0 ? -1 : track_page_time_shown(&offer, light_time);
+}
+
 void track_page_open(TrackPage *p, const TrackPageOffer *offer, const TrackPageValues *values)
 {
     p->offer = *offer;
     p->v = *values;
     p->item = TP_DONE;
     for (int i = ROW_COUNT - 1; i >= 0; i--)
-        if (track_page_shown(p, ROWS[i])) p->item = ROWS[i];
+        if (reached(p, ROWS[i])) p->item = ROWS[i];
 }
 
 /* the row `step` (1 down, -1 up) from the place `at` among the rows, DONE past the last and the first */
 static int row_step(const TrackPage *p, int at, int step)
 {
     for (int i = at + step; i >= 0 && i < ROW_COUNT; i += step)
-        if (track_page_shown(p, ROWS[i])) return ROWS[i];
+        if (reached(p, ROWS[i])) return ROWS[i];
     return TP_DONE;
 }
 
@@ -164,7 +173,7 @@ int track_page_hit(const TrackPage *p, int x, int y)
     }
     if (x > ROWS_X1) return -1;
     if (track_page_shown(p, TP_TIME) && y >= TIME_Y0 && y <= TIME_Y1) return TP_TIME;
-    if (track_page_shown(p, TP_WEATHER) && y >= WEATHER_Y0 && y <= WEATHER_Y1) return TP_WEATHER;
+    if (reached(p, TP_WEATHER) && y >= WEATHER_Y0 && y <= WEATHER_Y1) return TP_WEATHER;
     for (int i = 0; ROWS[i] != TP_TIME; i++) {
         const int item = ROWS[i];
         const int top = track_page_row_y(p, item);   /* (the switch rows' words are at the top of their boxes) */

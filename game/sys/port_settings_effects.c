@@ -158,11 +158,17 @@ int port_body_shine(void)
     return port_settings_load().body_shine;
 }
 
+static int light_forced;
+
+void port_light_effects_force(int on) { light_forced = on; }
+
+int port_weather_held(void) { return port_settings_profile() == PROFILE_RESTOMOD && !port_light_effects(); }
+
 int port_light_effects(void)
 {
     const char *v = port_env_alias("TNFS_LIGHT_EFFECTS", "TNFS_PSX_LIGHT");
     if (v != NULL && (v[0] == '0' || v[0] == '1') && v[1] == '\0') return v[0] - '0';
-    return port_settings_load().light_effects;
+    return light_forced || port_conditions_need_light() || port_settings_load().light_effects;
 }
 
 int port_rain_tyre_roll(void)

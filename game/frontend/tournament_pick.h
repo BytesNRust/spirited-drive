@@ -106,5 +106,7 @@ const TournamentRace *tournament_cards_race(const TournamentCards *c, int track)
 int tournament_cards_conditions(const TournamentCards *c, int track, int *time, int *weather);
 /* the player's choice for the race on `track`; nothing in a tournament with fixed conditions. Forgotten once a choice is made for another race */
 void tournament_cards_choose(TournamentCards *c, int track, int time, int weather);
+/* 1 when a race of the tournament shown (one of the port's) is not clear by day */
+int tournament_cards_needs_light(const TournamentCards *c);
 
 #endif

@@ -244,6 +244,13 @@ const TournamentRace *tournament_cards_race(const TournamentCards *c, int track)
     return NULL;
 }
 
+int tournament_cards_needs_light(const TournamentCards *c)
+{
+    for (int i = 0; tournament_cards_cup(c) && i < c->ini.races; i++)
+        if (c->ini.race[i].time != TOURNAMENT_DAY || c->ini.race[i].weather != TOURNAMENT_CLEAR) return 1;
+    return 0;
+}
+
 int tournament_cards_number(const TournamentCards *c, int track)
 {
     const TournamentRace *const r = tournament_cards_race(c, track);

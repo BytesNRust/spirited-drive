@@ -444,7 +444,7 @@ static CardWords track_words_now(int *shown)
     /* port: under a tournament of the port's the card is its race's: the file's weather, time of day and laps, not the player's */
     int time = 0, weather = 0;
     if (cg_cup() && tournament_cards_conditions(&cg_cards, s.track, &time, &weather)) {
-        c.weather = weather, c.light_time = time;
+        c.weather = port_weather_held() && !cg_cup_lit() ? WEATHER_CLEAR : weather, c.light_time = time;
         const int laps = tournament_race_laps(tournament_cards_race(&cg_cards, s.track));
         if (laps != 0) c.laps = laps;
     }
@@ -452,7 +452,7 @@ static CardWords track_words_now(int *shown)
     const int lunar = track_pick_of(s.track, s.variant_r, c.lunar) == STOCK_TRACK_LUNAR;
     *shown = lunar ? STOCK_TRACK_LUNAR : s.track;
     return card_words_of(s.track, s.variant_m, c.reverse, s.variant_r && !lunar, lunar ? WEATHER_CLEAR : c.weather,
-                         port_light_effects() ? (lunar ? LIGHT_TIME_DAY : c.light_time) : -1, c.laps);
+                         port_light_effects() || cg_cup_lit() ? (lunar ? LIGHT_TIME_DAY : c.light_time) : -1, c.laps);
 }
 
 /* 2026-12-06 (round 5): each side's strip is as high as that side's words, none when it has none */
