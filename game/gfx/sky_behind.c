@@ -55,11 +55,11 @@ void sky_behind_mix(uint32_t *word, int on_black, int on_white)
     const uint8_t *black = behind.palette + 3 * behind.black, *white = behind.palette + 3 * behind.white;
     const uint8_t *ob = behind.palette + 3 * on_black, *ow = behind.palette + 3 * on_white;
     uint32_t out = *word & 0xff000000u;
-    if (memcmp(ob, black, 3) == 0 && memcmp(ow, white, 3) == 0) return;   /* a sprite's empty texel: rounded, its whole rectangle would show on the sky */
+    if (memcmp(ob, black, 3) == 0 && memcmp(ow, white, 3) == 0) return;   /* a sprite's empty texel: the word as it is, to the bit */
     for (int shift = 16, i = 0; i < 3; i++, shift -= 8) {
         const int v = (int)(*word >> shift & 255), span = white[i] - black[i];
         const int got = span <= 0 ? v + ob[i] - black[i] : ob[i] + ((v - black[i]) * (ow[i] - ob[i]) + span / 2) / span;
         out |= (uint32_t)held(got) << shift;
     }
-    *word = rounded(out);
+    *word = out;   /* not rounded: a faint mix jumps to a colour far from the sky's, and the sprite's box shows (BYTES-864) */
 }
