@@ -133,6 +133,30 @@ static uint8_t point_byte(const TrackNodeLight *light, uint32_t node, int point,
     return (uint8_t)(byte >= 255.0 ? 255 : byte + 0.5);
 }
 
+/* whether `node` is a step of a mouth's gradient */
+static int gradient_step(const TrackNodeLight *light, uint32_t node)
+{
+    if (light->tone_id == NULL) return 0;
+    const int id = light->tone_id[track_node_light_old_node(light, node) % light->nodes];   /* the slots are in the file's own direction */
+    return id > 0 && id <= light->tone_count && (light->tone[id - 1].look == 2 || light->tone[id - 1].look == 3);
+}
+
+/* the open road's light by a tunnel's mouth, for a corner of an open road's polygon standing on a tunnel node: the nearest open node's same point (`own` when engine 1, no tunnel there, none near, or the mouth has a gradient: mouth_cells draws that one) */
+uint8_t light_field_open_corner(const TrackNodeLight *light, uint32_t node, int point, const double *xz, uint8_t own)
+{
+    enum { REACH = 8 };   /* longer than any road polygon */
+    if (!own_light(light) || light->nodes == 0 || !track_node_light_tunnel(light, node)) return own;
+    for (uint32_t d = 1; d <= REACH; d++) {
+        const uint32_t side[2] = { (node + light->nodes - d) % light->nodes, (node + d) % light->nodes };
+        for (int s = 0; s < 2; s++)
+            if (!track_node_light_tunnel(light, side[s])) {
+                const uint32_t edge = (side[s] + (s == 0 ? 1u : light->nodes - 1u)) % light->nodes;
+                return gradient_step(light, edge) ? own : track_node_light_at_xz(light, side[s], point, xz);
+            }
+    }
+    return own;
+}
+
 uint8_t light_field_byte(const TrackNodeLight *light, uint32_t node, int point) { return track_node_light_byte(light, node, point); }
 uint8_t light_field_at(const TrackNodeLight *light, uint32_t node, int point) { return point_byte(light, node, point, NULL, track_node_light_at(light, node, point)); }
 

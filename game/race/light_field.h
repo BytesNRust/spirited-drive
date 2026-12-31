@@ -36,6 +36,7 @@ uint8_t light_field_byte(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at_xz(const TrackNodeLight *light, uint32_t node, int point, const double *xz);
 void light_field_relight_xz(const TrackNodeLight *light, const int32_t (*world)[3], const uint32_t *node, const uint8_t *point, int32_t count, uint8_t *out);
+uint8_t light_field_open_corner(const TrackNodeLight *light, uint32_t node, int point, const double *xz, uint8_t own);
 int light_field_vertex_class(const TrackNodeLight *light, uint32_t node, int point);
 int light_field_tunnel_class(const TrackNodeLight *light, uint32_t node);
 uint8_t light_field_node(const TrackNodeLight *light, uint32_t node);

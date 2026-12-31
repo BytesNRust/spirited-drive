@@ -34,7 +34,8 @@ typedef struct {
     int32_t runs_drawn;
     int run_count;
     /* port (the baked light): the light of each point of `world`, 1 for those in a tunnel's row, and the corners of the polygon being drawn, as the render's */
-    uint8_t light_vertex[WORLD_CAPACITY], tunnel_vertex[WORLD_CAPACITY], light_now[6];
+    uint8_t light_vertex[WORLD_CAPACITY], tunnel_vertex[WORLD_CAPACITY], light_now[6], open_vertex[WORLD_CAPACITY];
+    int open_night;
     uint32_t vertex_node[WORLD_CAPACITY];   /* port (headlight_cone): the node and the place in its row of each point, to light it at its own place */
     uint8_t vertex_point[WORLD_CAPACITY];
     int lit;
@@ -118,6 +119,11 @@ static int build_range(const TrackRender *r, int32_t first, int32_t last, int32_
         int32_t count = b->world_next;
         if (count > WORLD_CAPACITY) count = WORLD_CAPACITY;
         light_field_relight_xz(r->node_light, (const int32_t (*)[3])B.world, B.vertex_node, B.vertex_point, count, B.light_vertex);
+    }
+    B.open_night = B.lit && r->node_light->pool != NULL;   /* port (engine 2): the corners of an open road's polygon by a mouth, as track_render_relight's */
+    for (int32_t i = 0; B.open_night && i < b->world_next && i < WORLD_CAPACITY; i++) {
+        const double here[2] = { B.world[i][0] / 65536.0, B.world[i][2] / 65536.0 };
+        B.open_vertex[i] = light_field_open_corner(r->node_light, B.vertex_node[i], B.vertex_point[i], r->node_light->pool->cone ? here : NULL, B.light_vertex[i]);
     }
     return b->vertex_count <= WORLD_CAPACITY && w->vertex_total <= OBJECT_CAPACITY;
 }
@@ -283,7 +289,7 @@ static void draw_cut_cell(const Pass *p, const FshEntry *t, const TrackUv *uv, c
  * the draws here that go straight to the sink (the cut cells, the subdivided road) have no glue to do it. Nothing without a light. */
 static TrackFenceInputs lit_inputs(void)
 {
-    return (TrackFenceInputs){ .world = (const int32_t (*)[3])B.world, .light = B.lit ? B.light_vertex : NULL, .light_now = B.light_now, .node = B.vertex_node, .point = B.vertex_point, .tunnel = B.lit ? B.tunnel_vertex : NULL };
+    return (TrackFenceInputs){ .world = (const int32_t (*)[3])B.world, .light = B.lit ? B.light_vertex : NULL, .light_now = B.light_now, .node = B.vertex_node, .point = B.vertex_point, .tunnel = B.lit ? B.tunnel_vertex : NULL, .open = B.lit && B.open_night ? B.open_vertex : NULL };
 }
 
 static void lit_on(void)
