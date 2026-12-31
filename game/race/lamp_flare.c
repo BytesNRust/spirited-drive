@@ -66,57 +66,52 @@ static int scan_blobs(const uint8_t *pixels, int pitch, int x0, int y0, int w, i
     return count;
 }
 
+enum { FRAME_FOUND = 4096, FRAME_MAX_PIXELS = 1 << 24 };
+
+static int grows;
+
+int lamp_scan_grows(void) { return grows; }
+
+/* both entry points' scan with the scratch kept between calls (a car's lamps are looked for every night frame, the street lamps' every frame): up to `cap` (<= FRAME_FOUND) blobs found, the `max` largest given */
+static int kept_scan(const uint8_t *pixels, int pitch, int x0, int y0, int w, int h, const uint8_t member[256], int cap, LampBlob *out, int max)
+{
+    static uint16_t *seen;
+    static size_t seen_size;
+    static uint16_t stamp;
+    static int stack[STACK];
+    static LampBlob found[FRAME_FOUND];
+    const size_t need = (size_t)w * (size_t)h;
+    if (need > seen_size) {
+        uint16_t *grown = realloc(seen, need * sizeof *seen);
+        if (grown == NULL) return 0;
+        seen = grown, seen_size = need, stamp = 0, grows++;
+        memset(seen, 0, need * sizeof *seen);
+    }
+    if (++stamp == 0) {   /* the stamp wrapped: clear once in 65535 scans */
+        memset(seen, 0, seen_size * sizeof *seen);
+        stamp = 1;
+    }
+    int count = scan_blobs(pixels, pitch, x0, y0, w, h, member, seen, stamp, stack, found, cap);
+    qsort(found, (size_t)count, sizeof found[0], by_area);
+    if (count > max) count = max;
+    memcpy(out, found, sizeof found[0] * (size_t)count);
+    return count;
+}
+
 int lamp_blobs(const uint8_t *pixels, int pitch, int x0, int y0, int x1, int y1, const uint8_t member[256], LampBlob *out, int max)
 {
     if (pixels == NULL || out == NULL || member == NULL || max <= 0 || x1 < x0 || y1 < y0) return 0;
     const int w = x1 - x0 + 1, h = y1 - y0 + 1;
     if ((long)w * (long)h > 1 << 20) return 0;   /* a car's rectangle is never this big; a bad one would only cost time */
-    uint16_t *seen = calloc((size_t)w * (size_t)h, sizeof *seen);
-    int *stack = malloc(sizeof(int) * STACK);
-    LampBlob found[LAMP_FLARE_BLOBS * 4];
-    if (seen == NULL || stack == NULL) {
-        free(seen), free(stack);
-        return 0;
-    }
-    int count = scan_blobs(pixels, pitch, x0, y0, w, h, member, seen, 1, stack, found, (int)(sizeof found / sizeof found[0]));
-    qsort(found, (size_t)count, sizeof found[0], by_area);
-    if (count > max) count = max;
-    memcpy(out, found, sizeof found[0] * (size_t)count);
-    free(seen), free(stack);
-    return count;
+    return kept_scan(pixels, pitch, x0, y0, w, h, member, LAMP_FLARE_BLOBS * 4, out, max);
 }
-
-enum { FRAME_FOUND = 4096, FRAME_MAX_PIXELS = 1 << 24 };
 
 int lamp_blobs_frame(const uint8_t *pixels, int pitch, int x0, int y0, int x1, int y1, const uint8_t member[256], LampBlob *out, int max)
 {
-    static uint16_t *seen;    /* kept between frames: the street lamps are scanned every one */
-    static size_t seen_size;
-    static uint16_t stamp;
-    static int *stack;
-    static LampBlob *found;
     if (pixels == NULL || out == NULL || member == NULL || max <= 0 || x1 < x0 || y1 < y0) return 0;
     const int w = x1 - x0 + 1, h = y1 - y0 + 1;
     if ((long)w * (long)h > FRAME_MAX_PIXELS) return 0;
-    const size_t need = (size_t)w * (size_t)h;
-    if (need > seen_size) {
-        uint16_t *grown = realloc(seen, need * sizeof *seen);
-        if (grown == NULL) return 0;
-        seen = grown, seen_size = need, stamp = 0;
-        memset(seen, 0, need * sizeof *seen);
-    }
-    if (stack == NULL) stack = malloc(sizeof(int) * STACK);
-    if (found == NULL) found = malloc(sizeof(LampBlob) * FRAME_FOUND);
-    if (stack == NULL || found == NULL) return 0;
-    if (++stamp == 0) {   /* the stamp wrapped: clear once in 65535 scans */
-        memset(seen, 0, need * sizeof *seen);
-        stamp = 1;
-    }
-    int count = scan_blobs(pixels, pitch, x0, y0, w, h, member, seen, stamp, stack, found, FRAME_FOUND);
-    qsort(found, (size_t)count, sizeof found[0], by_area);
-    if (count > max) count = max;
-    memcpy(out, found, sizeof found[0] * (size_t)count);
-    return count;
+    return kept_scan(pixels, pitch, x0, y0, w, h, member, FRAME_FOUND, out, max);
 }
 
 int lamp_flare_radius(int area)
