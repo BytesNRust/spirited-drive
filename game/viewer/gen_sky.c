@@ -149,6 +149,51 @@ static float layer(const uint8_t *deck, float u, float v, float du, float dv)
     return 0.78f - 0.62f * body - 1.3f * (higher > d ? higher - d : 0) + 0.45f * (d > higher ? d - higher : 0);
 }
 
+#if defined(__GNUC__)
+/* four points of the layer at once (SSE2, NEON): the same operations in the same order as `layer`, so the same words. The reads of the deck stay one by one. */
+typedef float Four __attribute__((vector_size(16)));
+typedef int32_t FourI __attribute__((vector_size(16)));
+
+static inline Four four_keep(Four v, FourI mask) { return (Four)((FourI)v & mask); }
+
+static inline Four deck_at4(const uint8_t *deck, Four u, Four v)
+{
+    FourI iu = __builtin_convertvector(u, FourI), iv = __builtin_convertvector(v, FourI);   /* floorf: cut, then one less where that went up */
+    iu += __builtin_convertvector(iu, Four) > u, iv += __builtin_convertvector(iv, Four) > v;
+    const int side = GEN_SKY_CLOUD_SIDE - 1;
+    const Four tu = u - __builtin_convertvector(iu, Four), tv = v - __builtin_convertvector(iv, Four);
+    FourI a0, a1, b0, b1;
+    for (int k = 0; k < 4; k++) {
+        const uint8_t *const up = deck + (size_t)(iv[k] & side) * GEN_SKY_CLOUD_SIDE, *const down = deck + (size_t)((iv[k] + 1) & side) * GEN_SKY_CLOUD_SIDE;
+        a0[k] = up[iu[k] & side], a1[k] = up[(iu[k] + 1) & side], b0[k] = down[iu[k] & side], b1[k] = down[(iu[k] + 1) & side];
+    }
+    const Four a = __builtin_convertvector(a0, Four) + __builtin_convertvector(a1 - a0, Four) * tu;
+    const Four b = __builtin_convertvector(b0, Four) + __builtin_convertvector(b1 - b0, Four) * tu;
+    return (a + (b - a) * tv) / 255.0f;
+}
+
+static void layer4(const uint8_t *deck, const float *pu, const float *pv, const float *pdu, const float *pdv, float *out)
+{
+    Four u, v, du, dv;
+    memcpy(&u, pu, sizeof u), memcpy(&v, pv, sizeof v), memcpy(&du, pdu, sizeof du), memcpy(&dv, pdv, sizeof dv);
+    const Four wu = (deck_at4(deck, u * 0.5f + 171.0f, v * 0.5f + 63.0f) - 0.5f) * 90.0f, wv = (deck_at4(deck, u * 0.5f + 11.0f, v * 0.5f + 301.0f) - 0.5f) * 90.0f;
+    u += wu, v += wv;
+    const Four d = deck_at4(deck, u, v), higher = deck_at4(deck, u + du, v + dv);
+    Four k = (d - 0.30f) / (0.72f - 0.30f);   /* smooth_step(0.30, 0.72, d) */
+    const Four one = { 1.0f, 1.0f, 1.0f, 1.0f };
+    const FourI under = d <= 0.30f, over = d >= 0.72f;
+    k = (Four)(((FourI)k & ~(under | over)) | ((FourI)one & over));
+    const Four body = k * k * (3.0f - 2.0f * k);
+    const Four tone = 0.78f - 0.62f * body - 1.3f * four_keep(higher - d, higher > d) + 0.45f * four_keep(d - higher, d > higher);
+    memcpy(out, &tone, sizeof tone);
+}
+#else
+static void layer4(const uint8_t *deck, const float *u, const float *v, const float *du, const float *dv, float *out)
+{
+    for (int k = 0; k < 4; k++) out[k] = layer(deck, u[k], v[k], du[k], dv[k]);
+}
+#endif
+
 enum { DECK_OCTAVES = 5, DECK_COARSE = 4, DECK_FINE = DECK_COARSE << (DECK_OCTAVES - 1), DECK_LOOK = 14 };
 
 void gen_sky_deck(GenSkyDeck *deck, const uint8_t *cover)
@@ -214,17 +259,29 @@ static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
     const float near_horizon = up >= s->height / 10 ? 1.0f : (float)up / (float)(s->height / 10);
     const float darkening = near_horizon * (s->deck->level * 0.44f - 0.14f - 0.20f * t);
     const float contrast = s->weather == WEATHER_STORM ? 1.6f : 1.0f;
+    float tones[4], banks[4];
     for (int x = 0; x < w; x += step) {
-        const GenSkyColumn column = s->columns != NULL ? s->columns[x] : column_at(w, focal, heading, x);
-        const float ca = column.ca, sa = column.sa;
-        const float tone = layer(s->deck->v, ca * distance + s->drift, sa * distance, -ca * DECK_LOOK, -sa * DECK_LOOK) - s->deck->mean;
+        const int lane = x / step % 4;
+        if (lane == 0) {   /* the next four blocks' clouds */
+            float u[4], v[4], du[4], dv[4], bu[4], bv[4];
+            for (int k = 0; k < 4; k++) {
+                const int at = x + k * step < w ? x + k * step : x;
+                const GenSkyColumn column = s->columns != NULL ? s->columns[at] : column_at(w, focal, heading, at);
+                const float ca = column.ca, sa = column.sa;
+                u[k] = ca * distance + s->drift, v[k] = sa * distance, du[k] = -ca * DECK_LOOK, dv[k] = -sa * DECK_LOOK;
+                bu[k] = ca * distance * 0.35f + s->drift * 0.35f + 137.0f, bv[k] = sa * distance * 0.35f + 59.0f;
+            }
+            layer4(s->deck->v, u, v, du, dv, tones);
+            if (s->weather == WEATHER_STORM) layer4(s->deck->v, bu, bv, du, dv, banks);
+        }
+        const float tone = tones[lane] - s->deck->mean;
         float light;
         if (s->weather == WEATHER_FOG)
             light = 1.0f + tone * 0.09f * smooth_step(0.35f, 0.85f, t) + (GEN_SKY_FOG_LIGHT ? 0.0f : darkening);
         else
             light = 1.0f + near_horizon * ((s->deck->level + tone * 1.35f * contrast) * 0.44f - 0.14f - 0.20f * t);
         if (s->weather == WEATHER_STORM) {   /* a heavy sky of large dark banks, paler along the horizon */
-            const float bank = layer(s->deck->v, ca * distance * 0.35f + s->drift * 0.35f + 137.0f, sa * distance * 0.35f + 59.0f, -ca * DECK_LOOK, -sa * DECK_LOOK) - s->deck->mean;
+            const float bank = banks[lane] - s->deck->mean;
             const float high = smooth_step(0.02f, 0.30f, t);
             light *= (1.14f - 0.52f * high) * (1.0f + bank * 0.7f * high);
         }
