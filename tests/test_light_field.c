@@ -196,6 +196,44 @@ static void test_engine_2_adds_the_headlights_to_the_sum(void)
     track_node_light_free(&light);
 }
 
+/* the pool is in any dark place, as strong as the place is dark: by day, dawn and dusk a shaded point of the open road takes the beam's share of
+ * the room left, a fully lit one has no room, and the night's pools stay the old light's */
+static void test_engine_2_lights_the_shade_of_the_open_road(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    track_node_light_set_time_mean(1.0f);
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
+    for (int i = 0; i < NODES * TRACK_NODE_LIGHT_POINTS; i++) ground[i][0] = 0.0f, ground[i][1] = 10.0f;   /* 10 m ahead of the car */
+    LightFieldList none = { .count = 0, .nodes = NODES, .window = 4 };
+    HeadlightPool pool = { .count = 1, .ring = NODES, .cone = 1 };
+    pool.cone_hz[0] = 1.0;
+    light_field_select(2);
+    light_field_set_lamps(&none, (const float(*)[2])ground);
+    light.data[0 * TRACK_NODE_LIGHT_POINTS + 0] = 100;   /* shade */
+    light.data[0 * TRACK_NODE_LIGHT_POINTS + 1] = 200;
+    light.data[0 * TRACK_NODE_LIGHT_POINTS + 2] = 255;   /* full light */
+    light.tunnel_pool = &pool;
+    const uint8_t dark = light_field_at(&light, 0, 0), dim = light_field_at(&light, 0, 1);
+    CHECK(dark > 150);
+    CHECK(dim > 200);
+    CHECK(dark - 100 > dim - 200);   /* stronger where darker */
+    CHECK_EQ_INT(light_field_at(&light, 0, 2), 255);
+    pool.count = 0;
+    CHECK_EQ_INT(light_field_at(&light, 0, 0), 100);   /* the lamps off: no pool */
+    pool.count = 1;
+    light.tunnel_pool = NULL;
+    light.pool = &pool;   /* the night's pools: the old light's own */
+    CHECK_EQ_INT(light_field_at(&light, 0, 0), track_node_light_at(&light, 0, 0));
+    light.pool = NULL;
+    light_field_select(1);
+    light.tunnel_pool = &pool;
+    CHECK_EQ_INT(light_field_at(&light, 0, 0), track_node_light_at(&light, 0, 0));
+    light.tunnel_pool = NULL;
+    light_field_set_lamps(NULL, NULL);
+    track_node_light_free(&light);
+}
+
 /* a building beside the road at a tunnel's node is not under its roof: the old light's */
 static void test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light(void)
 {
@@ -385,6 +423,7 @@ int main(void)
     test_engine_2_draws_a_tunnel_with_one_look();
     test_engine_2_says_the_hue_of_a_tunnels_light();
     test_engine_2_adds_the_headlights_to_the_sum();
+    test_engine_2_lights_the_shade_of_the_open_road();
     test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light();
     test_engine_2_says_road_or_wall_by_the_world();
     test_engine_2_walls_over_100_leave_what_stands_alone();
