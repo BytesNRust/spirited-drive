@@ -79,6 +79,21 @@ static void test_an_open_air_lamp_enters_by_the_mouth(void)
     light_field_list_free(&list);
 }
 
+/* a `lamp ... inside` line stands under the roof: its light is not cut at the mouth */
+static void test_an_inside_lamp_is_taken_whole(void)
+{
+    static const char *const LINES[] = { "lamp 4 100 ff0000 2 inside", NULL };
+    read_lines(LINES, 0);
+    LightFieldList list = make(NULL, 0, 0);
+    float rgb[3] = { 0, 0, 0 };
+    light_field_list_add(&list, 4, 40, 0, 0.0f, rgb);
+    CHECK(near_to(rgb[0], 1.0f));
+    light_field_list_free(&list);
+    memset(&file, 0, sizeof file);
+    CHECK(!track_light_tweak_line("lamp 4 100 inside 8", NODES, &file));   /* the last word */
+    CHECK(!track_light_tweak_line("lamp 4 100 inside inside", NODES, &file));
+}
+
 /* two lamps: the sum is the same in either order and never passes full light */
 static void test_two_lamps(void)
 {
@@ -187,6 +202,7 @@ int main(void)
 {
     test_a_lamp_line();
     test_an_open_air_lamp_enters_by_the_mouth();
+    test_an_inside_lamp_is_taken_whole();
     test_two_lamps();
     test_the_start();
     test_tunnel_lamps();

@@ -54,6 +54,23 @@ static void headlights_add(const TrackNodeLight *light, double x, double z, floa
     for (int k = 0; k < 3; k++) rgb[k] += (1.0f - fminf(rgb[k], 1.0f)) * beam;
 }
 
+/* a lamp out in the open reaches into a tunnel as the sky does at its mouth, but never less than this many nodes (a tunnel with no gradient still takes some of it) */
+enum { LAMP_MOUTH_NODES = 2 };
+
+static float lamp_open(const TrackNodeLight *light, uint32_t node, float sky_share)
+{
+    if (sky_share >= 1.0f || light->nodes == 0) return sky_share;
+    const int64_t size = (int64_t)light->nodes, at = (int64_t)(node % light->nodes);
+    for (int in = 0; in < LAMP_MOUTH_NODES; in++)   /* `in`: tunnel nodes between this one and the open */
+        for (int way = -1; way <= 1; way += 2) {
+            int64_t out = at + way * (in + 1);
+            if (light->lamp_ring) out = (out + size) % size;
+            else if (out < 0 || out >= size) continue;
+            if (!track_node_light_tunnel(light, (uint32_t)out)) return fmaxf(sky_share, 1.0f - (float)(in + 1) / (LAMP_MOUTH_NODES + 1));
+        }
+    return sky_share;
+}
+
 /* The one sum of a point's light in engine 2, 0..1 a channel of what is seen: the sky's layer (white where the sky reaches, the tunnel's colour where it does not), then the fixed lamps and the headlights at the place x, z (`placed` 0: the place is not known, neither is added). */
 static void light_at_place(const TrackNodeLight *light, uint32_t node, int point, double x, double z, int placed, float rgb[3])
 {
@@ -62,7 +79,7 @@ static void light_at_place(const TrackNodeLight *light, uint32_t node, int point
     node_cast(light, node, cast);
     for (int k = 0; k < 3; k++) rgb[k] = sky * (share + (1.0f - share) * cast[k]);
     if (!placed) return;
-    if (lamps != NULL && lamps->nodes != 0) light_field_list_add(lamps, node, (float)x, (float)z, share, rgb);
+    if (lamps != NULL && lamps->nodes != 0) light_field_list_add(lamps, node, (float)x, (float)z, lamp_open(light, node, share), rgb);
     headlights_add(light, x, z, rgb);
 }
 

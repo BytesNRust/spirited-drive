@@ -289,6 +289,9 @@ static const char *p_lamp(const Words *w, unsigned nodes, LightTrackLamp *out)
     if (w->n < 3 || !number(w->w[1], &v.node) || !number(w->w[2], &v.percent)) return "lamp NODE PERCENT [COLOUR[:STRENGTH]] [RADIUS] [STRIP]";
     if (v.node >= nodes) return "the lamp's node is inside the track";
     if (v.percent < 1 || v.percent > LT_MAX_LAMP_PERCENT) return "the lamp's light is 1..1000 percent";
+    Words cut = *w;
+    if (cut.n > 3 && strcmp(cut.w[cut.n - 1], "inside") == 0) cut.n--, v.inside = 1;   // the line's last word
+    w = &cut;
     int i = 3;
     for (; i < w->n; i++) {
         const char *t = w->w[i];
@@ -685,6 +688,14 @@ int light_track_get_tunnel(const LightTrack *f, int i, LightTrackTunnel *out)
 {
     Words w;
     return words_of(f, LT_TIME_FACTS, LT_TUNNEL, i, &w) && p_tunnel(&w, f->nodes, out) == NULL;
+}
+
+int light_track_in_tunnel(const LightTrack *f, unsigned node)
+{
+    LightTrackTunnel t;
+    for (int i = 0; light_track_get_tunnel(f, i, &t); i++)
+        if (node >= t.from && node <= t.to) return 1;
+    return 0;
 }
 
 int light_track_get_snow(const LightTrack *f, int *on)

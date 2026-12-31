@@ -257,6 +257,33 @@ static void test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light(v
     track_node_light_free(&light);
 }
 
+/* a lamp out in the open reaches at least 2 nodes into a mouth, also with no gradient: two thirds at the first tunnel node, one third at the next, nothing further in */
+static void test_engine_2_an_open_air_lamp_reaches_two_nodes_in(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    light.tunnel[1] = light.tunnel[2] = light.tunnel[3] = 1;
+    light.tunnel[4] = light.tunnel[5] = 1;   /* to the track's last node: an open road's end is no mouth */
+    light.tone_id[1] = light.tone_id[2] = 0;
+    light.look_light = 0;
+    light.tone_count = 0;
+    track_node_light_set_time_mean(1.0f);
+    LightFieldPoint lamp = { .node = 2, .x = 0.0f, .z = 0.0f, .strength = 1.0f, .colour = { 1, 1, 1 }, .reach = 10.0f };
+    const LightFieldList list = { .point = &lamp, .count = 1, .nodes = NODES, .window = 8 };
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];   /* every point is under the lamp */
+    light_field_select(2);
+    light_field_set_lamps(&list, (const float(*)[2])ground);
+    const float full = (float)TRACK_NODE_LIGHT_FULL / track_node_light_wall_gain(&light);
+    CHECK(fabsf((float)light_field_at(&light, 1, 0) - full * 2.0f / 3.0f) <= 1.0f);
+    CHECK(fabsf((float)light_field_at(&light, 2, 0) - full / 3.0f) <= 1.0f);
+    CHECK_EQ_INT(light_field_at(&light, 3, 0), 0);
+    CHECK_EQ_INT(light_field_at(&light, 4, 0), 0);
+    CHECK_EQ_INT(light_field_at(&light, 5, 0), 0);
+    light_field_set_lamps(NULL, NULL);
+    light_field_select(1);
+    track_node_light_free(&light);
+}
+
 /* the hue of the light at a place of a tunnel: the fill's colour, a lamp's where the lamp gives more, the sky's white where the sky reaches */
 static void test_engine_2_says_the_hue_of_a_tunnels_light(void)
 {
@@ -421,6 +448,7 @@ int main(void)
     test_engine_2_gives_a_files_tunnel_its_fill();
     test_engine_2_lights_a_dark_tunnel_only_at_its_lamps();
     test_engine_2_draws_a_tunnel_with_one_look();
+    test_engine_2_an_open_air_lamp_reaches_two_nodes_in();
     test_engine_2_says_the_hue_of_a_tunnels_light();
     test_engine_2_adds_the_headlights_to_the_sum();
     test_engine_2_lights_the_shade_of_the_open_road();

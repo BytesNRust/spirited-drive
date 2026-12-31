@@ -83,7 +83,7 @@ typedef struct {
     int has_reach; double reach;        /* the pools' reach in nodes, 0.5..4 */
     int has_walls; double walls;        /* the default look's walls word (no nodes): the walls' percent of the road's light, 50..400 */
 } LightTrackLook;
-typedef struct { unsigned node, percent; int has_colour; char colour[16]; int has_radius; unsigned radius; int has_strip; unsigned mask; } LightTrackLamp;   /* has_strip: the strip (the last word) the lamp stands over, mask its points (LT_ALL_POINTS is `all`); none: as before the strip existed */
+typedef struct { unsigned node, percent; int has_colour; char colour[16]; int has_radius; unsigned radius; int has_strip; unsigned mask; int inside; } LightTrackLamp;   /* has_strip: the strip (the last word) the lamp stands over, mask its points (LT_ALL_POINTS is `all`); none: as before the strip existed */
 typedef struct { unsigned node; int value[LT_POINTS]; } LightTrackPaint;
 typedef struct { unsigned from, to, percent, mask; } LightTrackBrightness;   /* mask: the strip's points (LT_ALL_POINTS for the whole row) */
 typedef struct { unsigned from, to, mask, percent; char colour[8]; } LightTrackTone;   /* colour: six lower-case hex digits, percent 0..100 */
@@ -103,6 +103,9 @@ int light_track_count(const LightTrack *f, int time, int kind);
 int light_track_first_bad(const LightTrack *f);
 /* which times have a block (`time A` ... `time N`) */
 int light_track_has_time(const LightTrack *f, int time);
+
+/* 1 when a `tunnel` fact holds `node` */
+int light_track_in_tunnel(const LightTrack *f, unsigned node);
 
 /* The i-th (from 0) line of a kind as values: 1, or 0 when there is no such line. The facts take no time. */
 int light_track_get_tunnel(const LightTrack *f, int i, LightTrackTunnel *out);
