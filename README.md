@@ -5,7 +5,7 @@
 <p align="center">
   <em>The Need for Speed</em> Special Edition (1996) on a new open-source engine.<br/>
   Keep it stock as it played in 1996, play it restored for a modern screen, or go full restomod.<br/>
-  Whichever you pick, the art is still VGA / SVGA style, dithering and all: the patina stays.
+  Whichever you pick, the art stays dithered palette art, true to its SVGA look: the patina stays.
 </p>
 
 <p align="center">
@@ -61,7 +61,7 @@ All three play with keyboard, gamepad or wheel, and all three race over your LAN
 
 The game it could have been with a few more years of development, all drawn the way a game of its time would have drawn it.
 
-**All of it in VGA / SVGA style.** Palette art, flat colours and dithering. Dusk, tunnels and street lamps recolour the palette; glows and shine are dithered, and the patina stays.
+**All of it in SVGA style.** Dithered palette art and flat colours. Dusk, tunnels and street lamps recolour what is there, and the patina stays.
 
 <!-- PICTURE: close-up where the dithering shows -->
 
