@@ -7,6 +7,7 @@
 #include "game/gfx/sky_behind.h"
 #include "game/race/terrain_light.h"
 #include "game/race/track_mask.h"
+#include "game/race/track_traits.h"
 #include "game/race/light_synth.h"
 #include "game/race/weather.h"
 #include "platform/platform.h"
@@ -59,6 +60,9 @@ static struct {
 
 static GenSkyDeck deck;   /* the covered sky's clouds, of the race's hour */
 
+/* the root the sky's choices are picked by: a clone's is the track it looks like, its masks are its own (sky.track) */
+static const char *look(void) { return track_look_of(sky.track); }
+
 /* 0 when this race takes no generated sky: the game's own horizon stays (TNFS_CD_SKY=1: a developer's switch back to the CD's) */
 static int wanted(void)
 {
@@ -67,7 +71,7 @@ static int wanted(void)
 }
 
 /* City's tracks (CY1..CY3): their noon is overcast, as on the CD */
-static int city(void) { return (sky.track[0] | 32) == 'c' && (sky.track[1] | 32) == 'y'; }
+static int city(void) { return (look()[0] | 32) == 'c' && (look()[1] | 32) == 'y'; }
 
 void gen_sky_race_start(const char *track, int time, int mirrored)
 {
@@ -110,7 +114,7 @@ static int coast_sea(void)
 {
     static const struct { char track[4]; int sea; } COASTS[] = { { "CL1", 64 }, { "CL2", 81 }, { "CL3", 86 } };
     for (size_t c = 0; c < sizeof COASTS / sizeof *COASTS; c++)
-        if (strcmp(COASTS[c].track, sky.track) == 0) return COASTS[c].sea;
+        if (strcmp(COASTS[c].track, look()) == 0) return COASTS[c].sea;
     return 0;
 }
 
@@ -171,7 +175,7 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
     free(sky.edge);
     sky.edge = NULL, sky.edge_serial++;
     /* the wider dither is the hills': City's skylines, TR7's thin shapes and the coast's sea line keep the one-texel outline */
-    if (marker > 0 && !city() && !coast_sea() && !((sky.track[0] | 32) == 't' && (sky.track[1] | 32) == 'r' && sky.track[2] == '7') && (sky.edge = malloc(n)) != NULL) gen_sky_edge_cover(land, horz->width, horz->height, sky.edge);
+    if (marker > 0 && !city() && !coast_sea() && !((look()[0] | 32) == 't' && (look()[1] | 32) == 'r' && look()[2] == '7') && (sky.edge = malloc(n)) != NULL) gen_sky_edge_cover(land, horz->width, horz->height, sky.edge);
     if (marker > 0) sea(texels, horz, land, palette, marker, under_it);
     for (int m = 0; m < GEN_SKY_MIRRORS; m++)
         if (under_it[m] >= 0) sea(behind[m], horz, land, palette, marker, under_it);
@@ -468,7 +472,7 @@ void gen_sky_race_paint(int width, int height, int line, float focal, int32_t ya
     sky.body_down = sky.most > 0 && body != NULL && body[0] >= 0 && body[0] < width ? sky.tilt[body[0]] : 0;
     sky.yaw = yaw, sky.line = line, sky.focal = focal, sky.rear = rear_body != NULL;
     if (sky.rear) sky.rear_body[0] = rear_body[0], sky.rear_body[1] = rear_body[1];
-    sky.shot = (GenSkyShot){ sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover, NULL, 0, 0, NULL, focal, gen_sky_mood(sky.track), NULL, foot_colour(sky.foot_rgb), foot };
+    sky.shot = (GenSkyShot){ sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover, NULL, 0, 0, NULL, focal, gen_sky_mood(look()), NULL, foot_colour(sky.foot_rgb), foot };
     paint_sky(0);
     sky.painted = 1;
     sky_under_frame(sky.palette);
@@ -517,7 +521,7 @@ static const PlatformOverlay *behind(int mirror, const uint8_t *pixels, int widt
     const float at = sky.mirror[mirror].at;
     const int line = at >= 0.0f ? (int)(at * (float)height) : box.top + (int)((int64_t)sky.mirror[mirror].row * shown / wide);
     const GenSkyShot shot = { sky.hour, width, height, line, sky.yaw + (1 << 23), sky.rear, sky.rear_body[0], sky.rear_body[1] + line - sky.line,
-                              sky.cover, NULL, 0, 0, NULL, sky.focal, gen_sky_mood(sky.track), NULL, NULL, -1 };   /* no ground: a band above its picture otherwise */
+                              sky.cover, NULL, 0, 0, NULL, sky.focal, gen_sky_mood(look()), NULL, NULL, -1 };   /* no ground: a band above its picture otherwise */
     paint(&shot, sky.mirror[mirror].plane, box.top, box.bottom + 1);
     under[mirror] = (GenSkyUnder){ pixels, sky.mirror[mirror].plane, width, height, (uint8_t)marker, next, width / 2 + box.left + shown / 2 };
     overlay[mirror] = gen_sky_under(&under[mirror]);
