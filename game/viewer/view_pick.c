@@ -89,6 +89,13 @@ ViewPickKind view_pick_found(int *slot, int *variant)
                 if (variant != NULL) *variant = v;
                 return VIEW_PICK_SLOT;
             }
+    for (int i = 0; pick_art != NULL && i < pick_art->shade_count; i++)   /* port (track_shade.h): a lighter copy answers as the slot it copies */
+        for (int v = 0; v < TRACK_TEXTURE_VARIANTS; v++)
+            if (pick_art->shade[i][v].present && &pick_art->shade[i][v].bitmap == found) {
+                if (slot != NULL) *slot = pick_art->shade_of[i];
+                if (variant != NULL) *variant = v;
+                return VIEW_PICK_SLOT;
+            }
     for (int s = 0; pick_art != NULL && s < TRACK_SCENERY_TEXTURES; s++)
         if (pick_art->scenery[s].present && &pick_art->scenery[s].bitmap == found) {
             if (slot != NULL) *slot = s;
