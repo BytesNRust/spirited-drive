@@ -89,6 +89,40 @@ static void test_the_games_own_races(void)
     for (int k = 0; k < 3; k++) CHECK_EQ_INT(t[2].race[k].time, TOURNAMENT_NIGHT);
 }
 
+/* BYTES-728: the '26 Series' class series, listed only with the Series shown (TNFS_SERIES): each class's tracks and cars, Lost Vegas in A */
+static void test_the_class_series(void)
+{
+    static const struct {
+        const char *id, *name;
+        int cars, car[3], tracks;
+        const char *track[4];
+    } CLASS[] = {
+        { "class-c-series", "Street Series", 3, { 0, 1, 2 }, 2, { "city", "rusty" } },
+        { "class-b-series", "Sport Series", 3, { 3, 4, 5 }, 3, { "coastal", "autumn", "burnt" } },
+        { "class-a-series", "Exotic Series", 2, { 6, 7 }, 4, { "alpine", "vertigo", "transtropolis", "vegas" } },
+    };
+    setenv("TNFS_SERIES", "1", 1);
+    char ids[LIST][MOD_INI_ID_MAX + 1];
+    CHECK_EQ_INT(tournament_list(ids, LIST), 6);
+    for (int i = 0; i < 3; i++) {
+        CHECK(strcmp(ids[3 + i], CLASS[i].id) == 0);
+        CHECK(tournament_is_ours(CLASS[i].id));
+        TournamentIni t;
+        char why[160] = "";
+        CHECK(tournament_load(CLASS[i].id, &t, why, sizeof why));
+        CHECK(tournament_playable(&t, NULL, why, sizeof why));
+        CHECK(strcmp(t.name, CLASS[i].name) == 0);
+        CHECK_EQ_INT(t.races, CLASS[i].tracks);
+        for (int r = 0; r < t.races; r++) CHECK(strcmp(t.race[r].track, CLASS[i].track[r]) == 0);
+        for (int car = 0, at = 0; car < 8; car++) {
+            const int in = at < CLASS[i].cars && CLASS[i].car[at] == car;
+            CHECK_EQ_INT(tournament_car_eligible(&t, car), in);
+            at += in;
+        }
+    }
+    unsetenv("TNFS_SERIES");
+}
+
 static void test_the_players(void)
 {
     write_file("tournaments/zeta.ini", "name=Zeta\nrace=city\n");
@@ -183,6 +217,7 @@ int main(void)
     setenv("TNFS_PREF_DIR", pref, 1);
     test_the_games_own();
     test_the_games_own_races();
+    test_the_class_series();
     test_the_players();
     test_what_can_be_raced();
     test_in_an_edition();

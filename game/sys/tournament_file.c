@@ -15,12 +15,17 @@ enum { CARS = 8, CIRCUIT = 3, VEGAS = 8, HIDDEN = 9, SHORT_FIRST = 4, SHORT_LAPS
 /* the game's own, written as a player's file is */
 static const struct {
     const char *id, *text;
+    int series;   /* port (BYTES-728): a class series, listed with the '26 Series alone (TNFS_SERIES) until its art; its name is provisional */
 } OWN[] = {
     { "circuit-masters", "name=Circuit Masters\norder=fixed\nrace=rusty time=dusk laps=8\nrace=autumn reverse laps=6\nrace=burnt mirror laps=6\n"
-                         "race=vertigo weather=fog laps=6\nrace=transtropolis laps=6\n" },
+                         "race=vertigo weather=fog laps=6\nrace=transtropolis laps=6\n", 0 },
     { "dust-devil-rally", "name=Dust Devil Rally\nrace=rusty rally laps=8\nrace=autumn rally laps=6\nrace=burnt rally laps=6\n"
-                          "race=vertigo rally laps=6\nrace=transtropolis rally laps=6\n" },
-    { "midnight-cup", "name=Midnight Cup\nrace=city time=night\nrace=coastal time=night\nrace=transtropolis time=night laps=6\n" },
+                          "race=vertigo rally laps=6\nrace=transtropolis rally laps=6\n", 0 },
+    { "midnight-cup", "name=Midnight Cup\nrace=city time=night\nrace=coastal time=night\nrace=transtropolis time=night laps=6\n", 0 },
+    /* the original's classes as ordinary series: each class's tracks and cars, Lost Vegas in A's */
+    { "class-c-series", "name=Street Series\ncars=rx7,nsx,supra\nrace=city\nrace=rusty\n", 1 },
+    { "class-b-series", "name=Sport Series\ncars=911,zr1,viper\nrace=coastal\nrace=autumn\nrace=burnt\n", 1 },
+    { "class-a-series", "name=Exotic Series\ncars=512tr,diablo\nrace=alpine\nrace=vertigo\nrace=transtropolis\nrace=vegas\n", 1 },
 };
 enum { OWN_COUNT = sizeof OWN / sizeof OWN[0] };
 
@@ -57,7 +62,9 @@ static int by_name(const void *a, const void *b) { return strcmp(a, b); }
 int tournament_list(char ids[][MOD_INI_ID_MAX + 1], int cap)
 {
     int n = 0;
-    for (; n < OWN_COUNT && n < cap; n++) strcpy(ids[n], OWN[n].id);
+    const int series = getenv("TNFS_SERIES") != NULL;
+    for (int i = 0; i < OWN_COUNT && n < cap; i++)
+        if (series || !OWN[i].series) strcpy(ids[n++], OWN[i].id);
     char dir[1024];
     if (!platform_user_dir(dir, sizeof dir) || strlen(dir) + sizeof "tournaments" >= sizeof dir) return n;
     strcat(dir, "tournaments");
