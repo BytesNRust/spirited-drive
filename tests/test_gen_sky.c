@@ -129,7 +129,7 @@ static void test_the_ground_fades_from_the_picture(void)
     CHECK((far & 255) > (far >> 8 & 255) && (far >> 8 & 255) > (far >> 16 & 255));   /* still the sea's blue */
 }
 
-/* 1996's way: the clear sky in a handful of flat colours of the VGA's 6 bits, the sun, the clouds and the stars among them */
+/* 1996's way: the clear sky in flat colours of the VGA's 6 bits, the sun, the clouds and the stars among them */
 static int clear_colours(GenSkyHour hour, const uint8_t *cover, uint32_t *seen, int most)
 {
     static uint32_t out[H][W];
@@ -150,9 +150,9 @@ static void test_the_clear_sky_is_a_few_flat_colours(void)
     static uint8_t cover[N];
     for (int h = 0; h < GEN_SKY_HOURS; h++) {
         gen_sky_clouds((GenSkyHour)h, cover);
-        uint32_t seen[64];
-        const int n = clear_colours((GenSkyHour)h, cover, seen, 64);
-        CHECK(n <= 16);
+        uint32_t seen[128];   /* a flat ramp between each two of the sky's tones, never a colour per pixel */
+        const int n = clear_colours((GenSkyHour)h, cover, seen, 128);
+        CHECK(n <= 96);
         for (int i = 0; i < n; i++) CHECK((seen[i] & 0x030303u) == (seen[i] >> 6 & 0x030303u));   /* the two low bits are the top two again */
     }
 }
@@ -182,6 +182,29 @@ static void test_the_gradient_is_dithered(void)
     CHECK(!repeats);   /* the old 4 x 4 pattern came back every four pixels */
 }
 
+static void mood_paint(uint32_t *px, const char *track, GenSkyHour hour, const uint8_t *cover)
+{
+    GenSkyShot shot = { hour, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, NULL, NULL, NULL, 0 };
+    shot.mood = track != NULL ? gen_sky_mood(track) : NULL;
+    gen_sky_paint(&shot, px, 0, H);
+}
+
+/* the two tones the dots mix are close ones, so the grain hardly shows (BYTES-859): under an even half cover no pixel is far from its neighbour */
+static void test_the_dots_mix_close_tones(void)
+{
+    static uint8_t cover[N];
+    static uint32_t out[H][W];
+    mood_paint(&out[0][0], "TR7", GEN_SKY_DAY, cover);
+    int widest = 0;
+    for (int y = 0; y < LINE / 2; y++)
+        for (int x = 1; x < W; x++)
+            for (int c = 0; c < 24; c += 8) {
+                const int d = abs((int)(out[y][x] >> c & 255u) - (int)(out[y][x - 1] >> c & 255u));
+                widest = d > widest ? d : widest;
+            }
+    CHECK(widest <= 12);
+}
+
 /* a mood per track (BYTES-821): the tracks the owner named have their own sky, the others today's */
 static void test_moods(void)
 {
@@ -191,12 +214,6 @@ static void test_moods(void)
     for (size_t i = 0; i < sizeof PLAIN / sizeof *PLAIN; i++) CHECK(gen_sky_mood(PLAIN[i]) == NULL);
 }
 
-static void mood_paint(uint32_t *px, const char *track, GenSkyHour hour, const uint8_t *cover)
-{
-    GenSkyShot shot = { hour, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, NULL, NULL, NULL, 0 };
-    shot.mood = track != NULL ? gen_sky_mood(track) : NULL;
-    gen_sky_paint(&shot, px, 0, H);
-}
 
 /* how far a pixel is from grey */
 static int chroma(uint32_t p)
@@ -1083,6 +1100,7 @@ int main(void)
     test_the_strikes_are_mostly_ahead_and_some_only_glow();
     test_the_flash_leaves_the_bolt_seen();
     test_the_gradient_is_dithered();
+    test_the_dots_mix_close_tones();
     test_a_cloudy_noon_is_near_white();
     test_the_overcast_takes_the_weathers_colour();
     test_the_storms_clouds_are_heavier_than_the_rains();

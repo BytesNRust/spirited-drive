@@ -243,8 +243,8 @@ static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
 }
 
 /* a block of the sky, `step` pixels a side (the art's texels are that size), is one computed colour */
-/* the clear sky is 1996's: flat colours of the VGA's 6 bits (16 an hour, the sun's and the star's counted), an ordered dot pattern between them */
-enum { BANDS = 11 };
+/* the clear sky is 1996's: flat colours of the VGA's 6 bits, a scattered dot pattern between close ones */
+enum { BANDS = 11, SHADES = 8 };   /* SHADES: the flat tones between the sky and a cloud, so the dots only ever mix close ones */
 
 /* `k` of the way from `from` to `to`, at 6 bits a channel, shown as the VGA shows them (the top bits again below) */
 static uint32_t flat(const uint8_t from[3], const uint8_t to[3], float k)
@@ -255,6 +255,13 @@ static uint32_t flat(const uint8_t from[3], const uint8_t to[3], float k)
         word = word << 8 | v | v >> 6;
     }
     return word;
+}
+
+/* `k` of the way between two flat colours, a flat colour too */
+static uint32_t between(uint32_t from, uint32_t to, float k)
+{
+    const uint8_t a[3] = { (uint8_t)(from >> 16), (uint8_t)(from >> 8), (uint8_t)from }, b[3] = { (uint8_t)(to >> 16), (uint8_t)(to >> 8), (uint8_t)to };
+    return flat(a, b, k);
 }
 
 /* City's noon after the CD's covered sky: the gradient's foot and top, the thin cloud and the thick one */
@@ -291,6 +298,13 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
         for (int i = 0; i < 2; i++) gradient[i] = flat(CITY[0], CITY[1], ((float)(low + i) + 0.5f) / (float)BANDS);
         for (int i = 0; i < 2; i++) cloud[i] = flat(CITY[2 + i], CITY[2 + i], 0.0f);
     }
+    /* the tones from each of the row's two sky colours to the thin cloud, then on to the thick one */
+    uint32_t ramp[2][2 * SHADES + 1];
+    for (int g = 0; g < 2; g++)
+        for (int i = 0; i <= SHADES; i++) {
+            ramp[g][i] = between(gradient[g], cloud[0], (float)i / (float)SHADES);
+            ramp[g][SHADES + i] = between(cloud[0], cloud[1], (float)i / (float)SHADES);
+        }
     const uint32_t star = flat(STAR, STAR, 0.0f);
     const float distance = focal / ((float)up + 0.035f * focal) * 64.0f;   /* the cloud layer's on this row */
     const float fade = (up >= h / 14 ? 0.85f : 0.85f * (float)up / (float)(h / 14)) / 255.0f;
@@ -313,8 +327,9 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
         }
         const float dot = ((float)SCATTER[(y / step) & 63][(x / step) & 63] + 0.5f) / 256.0f;   /* scattered: an ordered pattern reads as a checkerboard */
         const float level = a / 0.425f;   /* none, the half tone, the full one */
-        const int thick = (int)level + (level - (float)(int)level > dot);
-        uint32_t word = thick == 0 ? gradient[band > dot] : cloud[thick > 1];
+        const float shade = (level < 2.0f ? level : 2.0f) * (float)SHADES;
+        const int tone = (int)shade + (shade - (float)(int)shade > dot);
+        uint32_t word = ramp[band > dot][tone > 2 * SHADES ? 2 * SHADES : tone];
         if (s->hour == GEN_SKY_NIGHT && a < 0.2f + (mood != NULL ? mood->add : 0.0f) && up > h / 20) {   /* stars fixed to the compass */
             const int across = (int)((float)turn * (6.2831853f / 16777216.0f) * focal) + x - w / 2 + 100000;
             const int cell = h >= 960 ? 2 * step : step;   /* a star's place: today's block, four of the finer ones */
