@@ -1068,8 +1068,39 @@ static void test_rows_above_the_frame(void)
     CHECK(memcmp(px + 12 * W, plain, sizeof plain) == 0);
 }
 
+/* the covered sky's pixels as they were when its rows were worked out one block at a time: every weather, hour and block size, widths that leave a
+ * short group at the row's end. The columns are given, so no maths of the machine's library is in the words. */
+static void test_the_covered_sky_keeps_its_pixels(void)
+{
+    static uint8_t cover[N];
+    static GenSkyDeck deck;
+    static uint32_t out[480 * 646];
+    static GenSkyColumn columns[646];
+    static const uint8_t HORIZON[3] = { 150, 156, 166 };
+    static const int WEATHERS[] = { WEATHER_RAIN, WEATHER_STORM, WEATHER_FOG }, SIZES[][2] = { { 322, 200 }, { 646, 480 } };
+    gen_sky_clouds(GEN_SKY_DAY, cover);
+    gen_sky_deck(&deck, cover);
+    uint64_t hash = 1469598103934665603ull;
+    for (int w = 0; w < 3; w++)
+        for (int size = 0; size < 2; size++)
+            for (int frame = 0; frame < 8; frame++) {
+                const int width = SIZES[size][0], height = SIZES[size][1];
+                for (int x = 0; x < width; x++) {
+                    const float side = (float)(x - width / 2 + frame * 137) / 400.0f, k = 1.0f + side * side;
+                    columns[x] = (GenSkyColumn){ (1.0f - side * side) / k, 2.0f * side / k };   /* a point of the unit circle */
+                }
+                GenSkyShot shot = { (GenSkyHour)(frame % GEN_SKY_HOURS), width, height, height / 2 + frame, 0, 0, 0, 0, cover, HORIZON,
+                                    (float)frame * 93.7f - 200.0f, WEATHERS[w], &deck, (float)width * 0.714f, NULL, columns, NULL, -1 };
+                gen_sky_paint(&shot, out, 0, height);
+                for (int i = 0; i < width * height; i++) hash = (hash ^ out[i]) * 1099511628211ull;
+            }
+    if (hash != 0xae59c08f979a4c68ull) fprintf(stderr, "covered sky %016llx\n", (unsigned long long)hash);
+    CHECK(hash == 0xae59c08f979a4c68ull);
+}
+
 int main(void)
 {
+    test_the_covered_sky_keeps_its_pixels();
     test_moods();
     test_mood_skies();
     test_dusk_is_purple_over_orange();
