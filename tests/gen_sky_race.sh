@@ -396,4 +396,18 @@ print('vegas: %d sky pixels under the mountains' % blue)
 if blue > 3000:   # a few hundred are the signs and lamps; the hole was 25000
     sys.exit("restomod: the sky shows through Lost Vegas' black city")
 PY
+# Lost Vegas is always the night, whatever time the race carries (the menus offer none there): its painted sky is never a blue day
+python3 -I - "$work/vegas.ppm" <<'PY'
+import sys
+_, size, _, pixels = open(sys.argv[1], 'rb').read().split(b'\n', 3)
+width, height = map(int, size.split())
+day = 0
+for y in range(height // 4, height * 45 // 100):
+    for x in range(width // 4, width * 3 // 4):
+        r, g, b = pixels[3 * (y * width + x):3 * (y * width + x) + 3]
+        day += b > 120 and b > r + 30
+print('vegas: %d pixels of day sky' % day)
+if day > 4000:
+    sys.exit("restomod: Lost Vegas has a day sky")
+PY
 fi
