@@ -37,7 +37,7 @@ void link_rules_compose(const uint8_t *records, int humans, SessionRules *out)
     out->snow_weather = port_snow_weather() != 0;
     out->liveries = e.extra_liveries != 0;
     out->time_of_day = clamp(drive_menus_on ? drive_menus.time_of_day : 1, 2);
-    out->light_time = port_light_effects() ? clamp(port_light_time(), LIGHT_TIME_NIGHT) : LIGHT_TIME_DAY;   /* what the host's race is lit with */
+    out->light_time = clamp(port_light_time(), LIGHT_TIME_NIGHT);
     out->warrior = e.warrior != 0 || unlock_level_get(config_current()) >= 1, out->warrior_sent = 1;   /* the Warrior as the host's Control Central offers it (central.c): its switch or its level */
     out->single_race_traffic = humans == 2 && out->mode == SESSION_RESTOMOD && e.single_race_traffic != 0;   /* port (more cars): only two players have a zone each */
     out->variants = 1;   /* port (dep56): the host's variants, as its race runs them */
