@@ -133,8 +133,8 @@ void gen_sky_foot_row(uint8_t *texels, size_t width, size_t height, size_t level
 enum { GEN_SKY_SEA_FADE = 16 };
 void gen_sky_sea(uint8_t *texels, int width, int height, int top, int sea, const uint8_t palette[768], const uint8_t usable[256],
                  const uint8_t low[3], float strength);
-/* Mist over the hills' foot: the picture's land leans `strength` of the way to `low` from the `level` row (0: the last one) down, less and less
- * up to the highest land, dithered into the `usable` colours of `palette`; `marker` (the sky) stays */
+/* Mist over the hills' foot: the picture's land leans `strength` of the way to `low` from the `level` row (0: the last one) up to half way to
+ * the highest land and down, less and less above that, dithered into the `usable` colours of `palette`; `marker` (the sky) stays */
 void gen_sky_haze(uint8_t *texels, int width, int height, int level, const uint8_t palette[768], const uint8_t usable[256], int marker,
                   const uint8_t low[3], float strength);
 

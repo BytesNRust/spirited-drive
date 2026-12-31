@@ -157,19 +157,18 @@ static void test_the_clear_sky_is_a_few_flat_colours(void)
     }
 }
 
-/* between two of them an ordered dot pattern, not a hard edge: a row has one or two of them, repeating every four pixels */
+/* between two of them a scattered dot, not a hard edge nor a checkerboard (BYTES-859): a row has one or two of them */
 static void test_the_gradient_is_dithered(void)
 {
     static uint8_t cover[N];
     static uint32_t out[H][W];
     const GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, W * 0.714f, 0, NULL, NULL, 0 };
     gen_sky_paint(&shot, &out[0][0], 0, H);
-    int mixed = 0;
+    int mixed = 0, repeats = 1;
     for (int y = 0; y <= LINE; y++) {
         int others = 0;
         uint32_t other = out[y][0];
         for (int x = 0; x < W; x++) {
-            if (x >= 4) CHECK(out[y][x] == out[y][x - 4]);
             if (out[y][x] != out[y][0]) {
                 if (others == 0) other = out[y][x], others = 1;
                 CHECK(out[y][x] == other);
@@ -178,6 +177,9 @@ static void test_the_gradient_is_dithered(void)
         mixed += others;
     }
     CHECK(mixed > LINE / 4);
+    for (int y = 0; y <= LINE; y++)
+        for (int x = 4; x < W; x++) repeats = repeats && out[y][x] == out[y][x - 4];
+    CHECK(!repeats);   /* the old 4 x 4 pattern came back every four pixels */
 }
 
 /* a mood per track (BYTES-821): the tracks the owner named have their own sky, the others today's */
@@ -463,7 +465,8 @@ static void test_the_sky_turns_as_the_lens_sees(void)
     const float focal = (float)W * 0.34f;   /* 112 degrees across: 21:9 with a wider view */
     GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover, NULL, 0, 0, NULL, focal, 0, NULL, NULL, 0 };
     gen_sky_paint(&shot, &ahead[0][0], 0, H);
-    const int across = (int)focal & ~3;   /* a whole number of dot patterns, near 45 degrees */
+    const int across = (int)focal & ~63;   /* a whole number of dot patterns, 45 degrees or less */
+    CHECK(across > 0 && across < W / 2);
     shot.yaw = (int32_t)(atanf((float)across / focal) * (16777216.0f / 6.2831853f));
     gen_sky_paint(&shot, &turned[0][0], 0, H);
     int same = 0;
@@ -913,7 +916,8 @@ static void test_the_haze_stands_on_the_hills_foot(void)
     for (int x = 0; x < 4; x++) CHECK(texels[4 * 9 + x] == 250);
     CHECK(texels[4 * 20 + 1] == 250);
     CHECK(texels[4 * 10] >= 12 && texels[4 * 10] < 70);        /* the crest: hardly any (the dither's 8) */
-    CHECK(texels[4 * 20] > 80 && texels[4 * 20] < 160);        /* half way down */
+    CHECK(texels[4 * 15] > 80 && texels[4 * 15] < 140);        /* a quarter of the way down */
+    CHECK(texels[4 * 20] > 185 && texels[4 * 20] < 205);       /* half way: all of it */
     CHECK(texels[4 * 30] > 185 && texels[4 * 30] < 205);       /* the level row: 0.8 of the way */
     CHECK(texels[4 * 39] > 185 && texels[4 * 39] < 205);       /* and under it */
 }
