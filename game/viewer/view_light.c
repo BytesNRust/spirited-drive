@@ -4,6 +4,7 @@
 #include "game/race/light_cache.h"
 #include "game/race/lamp_emissive.h"
 #include "game/race/light_field.h"
+#include "game/sys/port_log.h"
 #include "game/race/light_tint.h"
 #include "game/race/police_lights.h"
 #include "game/race/weather.h"
@@ -230,19 +231,27 @@ int headlights_relight_wanted(void)
 /* port (headlight_beams): the cars with their lights on, each frame - the active cars of the race, the player first - are the pools the road is lit in */
 void headlights_update(void)
 {
-    if (light_effects != NULL && light_effects->pool == NULL) reflect_low_light(), feed_tunnel_pool();
-    if (light_effects == NULL || light_effects->pool == NULL) return;
-    HeadlightPool *pool = light_effects->pool;
+    if (light_effects == NULL) return;
+    const int day = light_effects->pool == NULL;
+    if (day) reflect_low_light();
+    if (day && (light_field_engine() != 2 || light_effects->tunnel_pool == NULL)) {
+        feed_tunnel_pool();
+        return;
+    }
+    /* port (the new light, phase 4): by day engine 2's tunnels take every car's headlights, not the player's only */
+    HeadlightPool *pool = day ? light_effects->tunnel_pool : light_effects->pool;
+    if (day) tunnel_pool_was = pool->count > 0;
     pool_fed = pool;
     static int32_t seen[RACE_CARS];
     static int8_t travel[RACE_CARS];
     static uint32_t of_ring;
+    static int told;   /* the most cars the day's pool has taken on this track, logged as it grows */
     pool->count = 0;
     pool->ring = light_effects->nodes;
-    reflect_lamps_on = 0;   /* port (reflectors): only the player's lamps */
+    if (!day) reflect_lamps_on = 0;   /* port (reflectors): only the player's lamps */
     if (shadow_race == NULL || headlights_off()) return;
     const int32_t ring = (int32_t)pool->ring;
-    if (of_ring != pool->ring) of_ring = pool->ring, memset(seen, 0, sizeof seen), memset(travel, 0, sizeof travel);   /* another track */
+    if (of_ring != pool->ring) of_ring = pool->ring, memset(seen, 0, sizeof seen), memset(travel, 0, sizeof travel), told = 0;   /* another track */
     pool->tunnel = road_tunnels(shadow_race, light_effects->nodes);
     pool->cone = port_headlight_cone();
     pool->node_xz = pool->cone ? cone_node_xz(shadow_race, light_effects->nodes) : NULL;
@@ -258,7 +267,7 @@ void headlights_update(void)
     for (int32_t k = 0; k < n && pool->count < HEADLIGHT_MAX; k++) {
         const int32_t i = order[k];
         const Car *car = shadow_race->cars[i];
-        if (car == NULL || !(car->flags_51a & 4)) continue;
+        if (car == NULL || !(day ? drive_lamps_low(car->index) : (car->flags_51a & 4) != 0)) continue;
         if (i != race_slot(shadow_race->player)) {
             const int drawn = !(body_drawn_tick[i] == 0 || shadow_race->tick + 1 - body_drawn_tick[i] > 4 || shadow_race->tick + 1 < body_drawn_tick[i]);
             const Car *const player = shadow_race->cars[race_slot(shadow_race->player)];
@@ -275,7 +284,7 @@ void headlights_update(void)
             pool->cone_x[pool->count] = car->x / 65536.0, pool->cone_z[pool->count] = car->z / 65536.0;
             cone_heading(car, &pool->cone_hx[pool->count], &pool->cone_hz[pool->count]);
         }
-        if (i == race_slot(shadow_race->player)) {   /* port (reflectors) */
+        if (!day && i == race_slot(shadow_race->player)) {   /* port (reflectors) */
             double hx, hz;
             cone_heading(car, &hx, &hz);
             reflect_lamps_on = 1, reflect_x = car->x / 65536.0, reflect_z = car->z / 65536.0, reflect_hx = hx, reflect_hz = hz;
@@ -286,6 +295,7 @@ void headlights_update(void)
         pool->dir[pool->count] = travel[i];
         pool->node[pool->count++] = car->node;
     }
+    if (day && pool->count > told) port_log("light field: headlights of %d cars by day\n", told = pool->count);
 }
 
 /* port (cars read the row): 1 when the cars of this light take the row's light by their lane (the file's `car_row`, or TNFS_CAR_ROW=1: drive_light sets it) */

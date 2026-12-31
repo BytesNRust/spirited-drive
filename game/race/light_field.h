@@ -29,6 +29,9 @@ int light_field_polygon_hue(const TrackNodeLight *light, int tone, const uint32_
  * it (its arrays are `light`'s). Otherwise `light` itself. */
 const TrackNodeLight *light_field_open_view(const TrackNodeLight *light, TrackNodeLight *plain);
 
+/* 1 when engine 2's points carry the headlights themselves (its tunnels, with the cone): the drawing adds no beam of its own there */
+int light_field_beam_in_points(const TrackNodeLight *light);
+
 uint8_t light_field_byte(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at_xz(const TrackNodeLight *light, uint32_t node, int point, const double *xz);

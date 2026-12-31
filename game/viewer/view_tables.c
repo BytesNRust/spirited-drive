@@ -536,6 +536,7 @@ void tunnel_beam(const uint8_t (**tables)[256], float dark[4])
     const int mouth_step = base == 0 && light_effects->pool == NULL && tone > 0 && light_effects->tone[tone - 1].look >= 2;
     if (base != 1 && !mouth_step) return;
     if (base == 1 && wall_polygon) tunnel_walls(dark);
+    if (base == 1 && light_field_beam_in_points(light_effects)) return;   /* port (the new light, phase 4): the headlights are in the corners' light already */
     if (!track_light_xz_ok) return;
     const HeadlightPool *const pool = light_effects->pool != NULL ? light_effects->pool : light_effects->tunnel_pool;
     if (pool == NULL || pool->count <= 0) return;

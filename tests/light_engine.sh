@@ -11,7 +11,7 @@ frame() {   # frame <name> <port.cfg's lines> <engine the log must name> [TNFS_L
     rm -rf "${work:?}"/user/*.cfg "${work:?}/user/logs"
     printf '%b' "$2" > "$work/user/port.cfg"
     env TNFS_LIGHT_ENGINE="${4:-}" TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
-        TNFS_FRAMES=1 TNFS_LIGHT_TIME=day TNFS_SUN_SHADOW="${sun:-}" TNFS_HEADLIGHTS_OFF="${off:-0}" TNFS_LIGHT_ROWS_DUMP="$work/$1.rows" "$tnfs" --data "$repo/original" --user "$work/user" --drive CY2 ${entry:---node 70} --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
+        TNFS_FRAMES="${frames:-1}" TNFS_LIGHT_TIME=day TNFS_SUN_SHADOW="${sun:-}" TNFS_HEADLIGHTS_OFF="${off:-0}" TNFS_LIGHT_ROWS_DUMP="$work/$1.rows" "$tnfs" --data "$repo/original" --user "$work/user" --drive CY2 ${entry:---node 70} --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
     grep -qh "light engine: $3" "$work"/user/logs/spirited-drive*.log || { echo "$1: the race does not draw with engine $3"; exit 1; }
 }
@@ -64,3 +64,6 @@ done
 dim=$(road "$work/light20.ppm") bright=$(road "$work/light90.ppm")
 echo "under the beam: road $dim at Light 20, $bright at Light 90 (x100)"
 [ "$bright" -gt $((dim + 30)) ] || { echo "the tunnel's Light does not show under the headlights"; exit 1; }
+# phase 4: by day in a tunnel every car's headlights are in the sum, a rival's too, not the player's only
+TNFS_RIVAL_BEHIND=-4 TNFS_START_NODE=665 frames=8 entry='--entry 120 --racers 2' frame rival 'profile=restomod\nlight_engine=2\n' 2
+grep -qh "light field: headlights of 2 cars by day" "$work"/user/logs/spirited-drive*.log || { grep -h "lamps:\|headlights\|RIVAL" "$work"/user/logs/spirited-drive*.log | tail; echo "engine 2: a rival's headlights are not in the tunnel's light"; exit 1; }

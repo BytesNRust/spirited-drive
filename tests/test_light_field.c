@@ -1,6 +1,7 @@
 /* The light engine's seam (light_field.h) on made-up rows: the engine asked for, and phase 0's promise that engine 2 answers exactly as the
  * old light does. No game or CD data. */
 #include "game/race/light_field.h"
+#include "game/race/headlight_pool.h"
 #include "game/race/psx_lgt.h"
 #include "test.h"
 
@@ -155,6 +156,43 @@ static void test_engine_2_draws_a_tunnel_with_one_look(void)   /* the fill and t
     light.look_set = 0;
     CHECK(light_field_table_view(&light) == &light);
     light_field_select(1);
+    track_node_light_free(&light);
+}
+
+/* the headlights are lights of the same sum: white, in the cone's shape, by the one rule */
+static void test_engine_2_adds_the_headlights_to_the_sum(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    light.wall_percent = light.wall_peak = 100;
+    light.tone[0].cast[0] = 1.0f, light.tone[0].cast[1] = 0.5f, light.tone[0].cast[2] = 0.0f;   /* an amber tunnel */
+    light.look_cast[0] = 1.0f, light.look_cast[1] = 0.5f, light.look_cast[2] = 0.0f;
+    track_node_light_set_time_mean(1.0f);
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
+    for (int i = 0; i < NODES * TRACK_NODE_LIGHT_POINTS; i++) ground[i][0] = 0.0f, ground[i][1] = -50.0f;   /* behind the car */
+    ground[3 * TRACK_NODE_LIGHT_POINTS + 0][1] = 10.0f;   /* point 0 of node 3 is 10 m ahead of it */
+    LightFieldList none = { .count = 0, .nodes = NODES, .window = 4 };
+    HeadlightPool pool = { .count = 1, .ring = NODES, .cone = 1 };
+    pool.cone_hz[0] = 1.0;
+    light_field_select(2);
+    light_field_set_lamps(&none, (const float(*)[2])ground);
+    const uint8_t unlit = light_field_at(&light, 3, 0), unlit_behind = light_field_at(&light, 3, 1);
+    float was[3], hue[3];
+    CHECK(light_field_hue(&light, 3, 0.0, 10.0, was));
+    light.tunnel_pool = &pool;
+    CHECK(light_field_at(&light, 3, 0) > unlit + 50);
+    CHECK_EQ_INT(light_field_at(&light, 3, 1), unlit_behind);
+    CHECK(light_field_hue(&light, 3, 0.0, 10.0, hue));
+    CHECK(hue[2] > was[2] + 0.3f);   /* a white light whitens the amber */
+    pool.cone = 0;   /* no cone (no Perspective Correction): the beam stays the drawing's */
+    CHECK_EQ_INT(light_field_at(&light, 3, 0), unlit);
+    pool.cone = 1, pool.count = 0;
+    CHECK_EQ_INT(light_field_at(&light, 3, 0), unlit);
+    pool.count = 1;
+    light_field_select(1);
+    CHECK_EQ_INT(light_field_at(&light, 3, 0), track_node_light_at(&light, 3, 0));
+    light_field_set_lamps(NULL, NULL);
+    light.tunnel_pool = NULL;
     track_node_light_free(&light);
 }
 
@@ -321,6 +359,7 @@ int main(void)
     test_engine_2_lights_a_dark_tunnel_only_at_its_lamps();
     test_engine_2_draws_a_tunnel_with_one_look();
     test_engine_2_says_the_hue_of_a_tunnels_light();
+    test_engine_2_adds_the_headlights_to_the_sum();
     test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light();
     test_engine_2_says_road_or_wall_by_the_world();
     test_engine_2_walls_over_100_leave_what_stands_alone();
