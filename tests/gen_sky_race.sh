@@ -68,7 +68,7 @@ python3 -I - "$work/sea.ppm" <<'PY'
 import sys
 _, size, _, pixels = open(sys.argv[1], 'rb').read().split(b'\n', 3)
 width = int(size.split()[0])
-grey = sum(pixels[i + 2] - pixels[i] < 45 for y in range(420, 465) for i in range(3 * (y * width + 1500), 3 * (y * width + 1640), 3))
+grey = sum(pixels[i + 2] - pixels[i] < 45 for y in range(436, 465) for i in range(3 * (y * width + 1500), 3 * (y * width + 1640), 3))
 if grey:
     sys.exit('restomod: %d grey pixels on the sea horizon' % grey)
 PY

@@ -285,9 +285,9 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
     if (mood != NULL)
         for (int i = 0; i < 2; i++) cloud[i] = flat(mood->cloud[i], mood->cloud[i], 0.0f);
     const int city = s->mood != NULL && s->mood->noon_city && s->hour == GEN_SKY_DAY;
-    /* the low banks: most at the horizon's haze, none above the sky's lowest quarter */
+    /* the low banks: just over a clear strip on the horizon, none above the sky's lowest quarter */
     const float rise = (float)up / (float)(h * 9 / 64);
-    const float low_banks = s->mood != NULL ? s->mood->low * clamp01(1.0f - rise * rise) : 0.0f;
+    const float low_banks = s->mood != NULL ? s->mood->low * clamp01((rise - 0.08f) * 8.0f) * clamp01(1.0f - rise * rise) : 0.0f;
     if (city) {
         for (int i = 0; i < 2; i++) gradient[i] = flat(CITY[0], CITY[1], ((float)(low + i) + 0.5f) / (float)BANDS);
         for (int i = 0; i < 2; i++) cloud[i] = flat(CITY[2 + i], CITY[2 + i], 0.0f);
