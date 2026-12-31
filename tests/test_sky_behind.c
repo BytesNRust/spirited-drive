@@ -117,7 +117,7 @@ static void test_what_adds_nothing_leaves_the_sky(void)
     CHECK_EQ_INT((int)sky[W + 0], 0x00608090); CHECK_EQ_INT((int)sky[W + 2], 0x00608090);
 }
 
-/* with the colours the frame shows, what is drawn over the sky ends in one of them: an effect over the sky adds no colour to the picture (BYTES-864) */
+/* with the colours the frame shows, a halo over the sky ends in one of them: it adds no colour to the picture (BYTES-864) */
 static void test_the_result_is_a_colour_of_the_frame(void)
 {
     test_what_adds_nothing_leaves_the_sky();
@@ -133,7 +133,7 @@ static void test_the_result_is_a_colour_of_the_frame(void)
     CHECK_EQ_INT((int)word, 0x7fffffff);   /* 196 228 244: the white, not a marker's; the top byte stays */
     word = 0x00608090u;
     sky_behind_mix(&word, DUST, DARK_WHITE);
-    CHECK_EQ_INT((int)word, 0x00646464);   /* 108 104 92: the grey */
+    CHECK_EQ_INT((int)word, 0x006c685c);   /* smoke and shadows mix as they are: the frame's colours are too far apart for them, and their box showed */
     sky_behind_set(&under);
     word = 0x00608090u;
     sky_behind_add(&word, GREY);
