@@ -1,4 +1,4 @@
-**Spirited Drive** 0.22.0 is our New Year release: new skies over the original tracks, storms with lightning in the distance, your replays on video tape and a helicopter that moves in and out. 0.22.1 refines the skies and fixes a few things.
+**Spirited Drive** 0.22.0 is our New Year release: new skies over the original tracks, storms with lightning in the distance, your replays on video tape and a helicopter that moves in and out.
 
 <p>
 <img width="56%" alt="A race under the new sky" src="https://github.com/user-attachments/assets/550b937d-b236-40d7-9792-36831ad32971" />
@@ -11,25 +11,16 @@ Download the file for your system below:
 
 | System | File |
 |---|---|
-| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.22.1-macos.dmg` |
-| Windows 10 or 11, 64-bit | `Spirited-Drive-0.22.1-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
-| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.22.1-linux-amd64.deb` |
-| Other Linux distributions, 64-bit | `Spirited-Drive-0.22.1-linux-x86_64.AppImage` |
+| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.22.2-macos.dmg` |
+| Windows 10 or 11, 64-bit | `Spirited-Drive-0.22.2-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
+| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.22.2-linux-amd64.deb` |
+| Other Linux distributions, 64-bit | `Spirited-Drive-0.22.2-linux-x86_64.AppImage` |
 
 On the first start, Spirited Drive Manager asks for your CD (a folder with its files, or an ISO image of your own disc) and where to keep your data. Spirited Drive contains no EA content. The Mac app is signed and notarized by Apple. The Windows app is not signed yet, so Windows asks you to allow it the first time. Step by step: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**. `SHA256SUMS.txt` has the checksum of every download.
 
 **Updating?** Install the new version over the old one; your profile, settings and records are kept, in the same folder as before. With the Windows zip, delete the old folder first: don't unzip over it.
 
-## New in 0.22.1
-
-- **Lost Vegas has its night sky again.** It showed a daytime sky above the night city in Restomod.
-- **Each track has its own sky in Restomod.** Banks of cloud over the sea on Coastal, grey skies over Vertigo Ridge and Industrial, darker nights in Lost Vegas and more.
-- **Mist and smog.** In Restomod, mist stands at the foot of the hills on Vertigo Ridge and smog on Industrial. The grain of the sky is much finer and no longer looks like a checkerboard.
-- **Exhaust on a standing car.** In Restomod, it is now pushed back out of the pipe and rises, gets thicker when you rev in neutral, and shows from the closest outside camera too.
-- **Traffic in new colours.** In Restomod, a traffic car that comes back onto the road ahead now wears another colour.
-- **Cleaner shadows.** In Restomod, the shadow under the cars no longer shows orange blots or a dark edge in the colours of the cars' paint.
-- **Follow camera.** Seen from the side or the front, your car is no longer drawn over cars that are closer to the camera.
-- **Drive page.** In Spirited Drive Manager, the boxes no longer overlap the DRIVE button, and long edition names fit.
+## New in 0.22.2
 
 ## New in 0.22.0
 
