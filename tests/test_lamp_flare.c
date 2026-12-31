@@ -86,6 +86,31 @@ static void test_frame_blobs(void)
     free(px);
 }
 
+/* port (performance): a car's lamps are looked for once per car and lamp every night frame, so the scratch is kept: only a rectangle bigger than any before asks for memory, and what one scan
+ * marked does not hide the lamps from the next, over another rectangle or past the stamp's wrap */
+static void test_scan_keeps_its_scratch(void)
+{
+    uint8_t member[256] = { 0 };
+    member[LAMP] = 1;
+    uint8_t px[W * H];
+    memset(px, 3, sizeof px);
+    disc(px, 8, 12, 3, LAMP);
+    disc(px, 30, 12, 2, LAMP);
+    LampBlob b[LAMP_FLARE_BLOBS];
+    CHECK_EQ_INT(lamp_blobs(px, W, 0, 0, W - 1, H - 1, member, b, LAMP_FLARE_BLOBS), 2);
+    const int grown = lamp_scan_grows();
+    CHECK(grown >= 1);
+    for (int i = 0; i < 70000; i++) {   /* past the stamp's 65535 */
+        const int narrow = i & 1;
+        const int n = lamp_blobs(px, W, narrow ? 20 : 0, 0, W - 1, H - 1, member, b, LAMP_FLARE_BLOBS);
+        if (n != (narrow ? 1 : 2)) {
+            CHECK_EQ_INT(n, narrow ? 1 : 2);
+            break;
+        }
+    }
+    CHECK_EQ_INT(lamp_scan_grows(), grown);
+}
+
 /* a blob counts as a lamp only where a lamp's own sprite was drawn: the traffic signs the reflectors light are the same entries, but their rectangles are none of these */
 static void test_blob_in_rects(void)
 {
@@ -309,6 +334,7 @@ int main(void)
     test_far_fade();
     test_blobs();
     test_blobs_specks_first();
+    test_scan_keeps_its_scratch();
     test_frame_blobs();
     test_blob_in_rects();
     test_rects_overflow();
