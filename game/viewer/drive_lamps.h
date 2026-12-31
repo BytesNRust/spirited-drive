@@ -26,6 +26,8 @@ int drive_lamps_find_masks(int slot, const char *stem, const char *mask_dir, uin
 int drive_lamps_has(int slot, int kind);
 /* Reads the day indices; the cars' palette must be mapped. */
 void drive_lamps_arm(void);
+/* One slot again: its car was painted anew in the race. */
+void drive_lamps_arm_slot(int slot);
 /* How many of the slot's lamp texels lie in a texture the object draws (its bound textures' payloads inside the car's file): fewer than the slot's all
  * means the object draws a copy, or other art, that the toggle does not reach. */
 int drive_lamps_reached(int slot, const Object3D *obj);

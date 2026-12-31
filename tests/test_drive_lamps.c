@@ -165,6 +165,21 @@ static void run(const char *root)
         CHECK_MEM(cfm, original, size);
     }
 
+    /* a car painted anew in the race (its texels replaced under an armed slot): arming that slot again takes the new day texels, so the lamp going out puts
+     * those back, not the old paint's */
+    {
+        uint8_t *const at = (uint8_t *)(uintptr_t)rsid.payload + 10;
+        drive_lamps_arm();
+        drive_lamps_frame(0, 1, 1, 0);
+        memset(at, 0x55, 10);
+        drive_lamps_arm_slot(0);
+        drive_lamps_frame(0, 1, 1, 0);
+        for (int i = 10; i < 20; i++) CHECK_EQ_INT(rsid_texels[i], 0xa1);
+        drive_lamps_frame(0, 0, 0, 0);
+        for (int i = 10; i < 20; i++) CHECK_EQ_INT(rsid_texels[i], 0x55);
+        memcpy(cfm, original, size);
+    }
+
     /* a pop-up headlight's texels are the headlight's once the lid is up, in low light */
     {
         drive_lamps_arm();

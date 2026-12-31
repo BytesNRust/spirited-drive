@@ -9,6 +9,7 @@
 #include "game/race/car_registry.h"
 
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum {
@@ -120,6 +121,25 @@ void race_palette_bank_entries(const uint8_t *bank, uint8_t used[RACE_PALETTE_CO
         for (uint32_t k = 0; k < pixels; k++)
             used[shape[SHAPE_PIXELS + k]] = 1;
     }
+}
+
+int race_palette_bank_off(const RacePalette *p, const uint8_t *mapped, const uint8_t *own, const uint8_t *palette6)
+{
+    uint64_t sum = 0, count = 0;
+    for (uint32_t i = le32(mapped + BANK_COUNT); i-- > 0;) {
+        const uint8_t *entry = mapped + BANK_DIRECTORY + BANK_ENTRY * i;
+        if (entry[0] == HIDDEN_MARK) continue;
+        const uint32_t at = le32(entry + 4);
+        const uint32_t pixels = (uint32_t)le16s(mapped + at + SHAPE_WIDTH) * (uint32_t)le16s(mapped + at + SHAPE_HEIGHT);
+        for (uint32_t k = at + SHAPE_PIXELS; k < at + SHAPE_PIXELS + pixels; k++) {
+            if (own[k] >= OFF_FIRST) continue;   /* the lamps' and the see-through: entries, not colours */
+            uint8_t shown[3];
+            race_palette_read(p, mapped[k], 1, shown);
+            for (int c = 0; c < 3; c++) sum += (uint64_t)abs((int)shown[c] - (int)palette6[3 * own[k] + c]);
+            count += 3;
+        }
+    }
+    return count > 0 ? (int)(sum / count) : 0;
 }
 
 void race_palette_remap_track_bank(RacePalette *p, uint8_t *bank, const uint8_t *palette6)
@@ -325,15 +345,17 @@ void race_palette_fade(const RacePalette *p, int32_t red, int32_t green, int32_t
     }
 }
 
-void race_palette_remap_cars(RacePalette *p, int32_t car_count, const RaceCarArt art[RACE_CARS], uint32_t police)
+void race_palette_remap_car(RacePalette *p, int32_t slot, const RaceCarArt *a, uint32_t police)
 {
     const PaletteMatch m = { p->inverse, p->screen, p->enabled };
-    for (int32_t slot = 0; slot < car_count && slot < RACE_CARS; slot++) {
-        const RaceCarArt *a = &art[slot];
-        if (a->bank != NULL) race_palette_remap_bank(p, a->bank, a->palette, slot, police);
-        if (a->bank2 != NULL) race_palette_remap_bank(p, a->bank2, a->palette2, slot, police);
-        if (slot < MESH_SLOTS && a->mesh != NULL) object3d_match_colours(a->mesh, &m);
-    }
+    if (a->bank != NULL) race_palette_remap_bank(p, a->bank, a->palette, slot, police);
+    if (a->bank2 != NULL) race_palette_remap_bank(p, a->bank2, a->palette2, slot, police);
+    if (slot < MESH_SLOTS && a->mesh != NULL) object3d_match_colours(a->mesh, &m);
+}
+
+void race_palette_remap_cars(RacePalette *p, int32_t car_count, const RaceCarArt art[RACE_CARS], uint32_t police)
+{
+    for (int32_t slot = 0; slot < car_count && slot < RACE_CARS; slot++) race_palette_remap_car(p, slot, &art[slot], police);
 }
 
 void race_palette_read(const RacePalette *p, int32_t first, int32_t count, uint8_t *out)

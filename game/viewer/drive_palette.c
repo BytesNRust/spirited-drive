@@ -18,6 +18,7 @@
 #include "game/race/tunnel_lamp_textures.h"
 #include "game/race/track_mask.h"
 #include "game/viewer/shade_fit.h"
+#include <stdlib.h>
 #include <string.h>
 
 enum {
@@ -112,30 +113,36 @@ static void remap_model_banks(RacePalette *p, const Chunk *models, uint8_t *used
 
 /* 004574ec's car fields as the loader (00457d40) left them: the high and
  * low detail banks with their '!PAL', the high detail object. */
+static RaceCarArt car_art_of(CarLoad *c)
+{
+    RaceCarArt art = { 0 };
+    if (c == NULL) return art;
+    art.bank = c->has_bank[0] && c->palette[0] != NULL ? (uint8_t *)(uintptr_t)c->bank[0].data : NULL;
+    art.palette = c->palette[0];
+    art.bank2 = c->has_bank[1] && c->palette[1] != NULL ? (uint8_t *)(uintptr_t)c->bank[1].data : NULL;
+    art.palette2 = c->palette[1];
+    art.mesh = &c->object[0];
+    return art;
+}
+
 static void car_art(const RaceState *race, CarLoad *const cars[RACE_CARS], RaceCarArt art[RACE_CARS])
 {
     (void)race;
-    memset(art, 0, sizeof *art * RACE_CARS);
-    for (int i = 0; i < RACE_CARS; i++) {
-        CarLoad *c = cars[i];
-        if (c == NULL) continue;
-        art[i].bank = c->has_bank[0] && c->palette[0] != NULL ? (uint8_t *)(uintptr_t)c->bank[0].data : NULL;
-        art[i].palette = c->palette[0];
-        art[i].bank2 = c->has_bank[1] && c->palette[1] != NULL ? (uint8_t *)(uintptr_t)c->bank[1].data : NULL;
-        art[i].palette2 = c->palette[1];
-        art[i].mesh = &c->object[0];
-    }
+    for (int i = 0; i < RACE_CARS; i++) art[i] = car_art_of(cars[i]);
+}
+
+static uint32_t police_of(const RaceState *race)
+{
+    return race->unknown_4fbab8 != 0 ? race_police_slots(race) : 0u;
 }
 
 static void remap_cars(RacePalette *p, const RaceState *race, CarLoad *const cars[RACE_CARS])
 {
     RaceCarArt art[RACE_CARS];
     car_art(race, cars, art);
-    race_palette_remap_cars(p, race->car_count, art, race->unknown_4fbab8 != 0 ? race_police_slots(race) : 0u);
+    race_palette_remap_cars(p, race->car_count, art, police_of(race));
 }
 
-/* port (car colours): the cars' slots of the screen palette, fitted to the colours the cars show (car_colours.h) */
-/* the track, its scenery, the horizon and the scenery's models, mapped onto the screen palette (or, with `used`, only the entries they show) */
 static void map_world(RacePalette *p, const Chunk *fam, const Chunk *terrain, const uint8_t *track, uint8_t *used)
 {
     Chunk scenery, horizon, models;
@@ -420,6 +427,23 @@ static void after_banks(void *ctx)
 }
 
 static RacePalette race_palette_now;   /* the race's palette as the build leaves it */
+static uint8_t cars_table[RACE_PALETTE_COLOURS];   /* port: its remap table as the cars were mapped (the world's banks write over it), for a car painted anew */
+static int cars_mapped;
+
+int drive_palette_remap_car(const RaceState *race, int slot, CarLoad *car)
+{
+    if (!cars_mapped) return 0;   /* no race palette was built: the cars keep their own colours, as they started */
+    RacePalette *const p = &race_palette_now;
+    const RaceCarArt art = car_art_of(car);
+    const size_t size = art.bank != NULL ? car->bank[0].size : 0;
+    uint8_t *const before = size > 0 ? malloc(size) : NULL;
+    if (before != NULL) memcpy(before, art.bank, size);
+    memcpy(p->table, cars_table, sizeof p->table);
+    race_palette_remap_car(p, slot, &art, police_of(race));
+    const int off = before != NULL ? race_palette_bank_off(p, art.bank, before, art.palette) : 0;
+    free(before);
+    return off;
+}
 
 void drive_palette_write(int entry, const uint8_t rgb[3])
 {
@@ -485,6 +509,7 @@ int drive_palette_build(const RaceState *race, const Chunk *fam, CarLoad *const 
                         DriveHud *hud, const DrivePaletteLate *late, const RacePaletteTint *tint, uint8_t rgb[768])
 {
     RacePalette *const built = &race_palette_now;
+    cars_mapped = 0;
 #define p (*built)
     Chunk terrain, first;
     if (chunk_child(fam, FAM_CHILD_TERRAIN, &terrain) != CHUNK_OK || terrain.kind != CHUNK_KIND_HEADER ||
@@ -510,6 +535,8 @@ int drive_palette_build(const RaceState *race, const Chunk *fam, CarLoad *const 
     if (fitted) fit_after_world(&p, race, cars, carpal, fam, &terrain, track, hud != NULL && hud->cockpit_ready ? hud->cockpit.bank : NULL,
                                   before_fit);
     remap_cars(&p, race, cars);
+    memcpy(cars_table, p.table, sizeof cars_table);
+    cars_mapped = 1;
     if (!fitted) map_world(&p, fam, &terrain, track, NULL);
     track_lamp_marks_refresh();   /* port (the lamps' marks): the world's texels are the race palette's now; the colours under the yellow are read again */
     uint8_t enabled[RACE_PALETTE_COLOURS];

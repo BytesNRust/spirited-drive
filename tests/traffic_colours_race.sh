@@ -1,6 +1,6 @@
 #!/bin/sh
 # Restomod with Car Colours on paints the traffic by its masks: each car its own colour of the list, the same race the same colours; the police, Stock and
-# Car Colours off are untouched.
+# Car Colours off are untouched. A car painted anew shows that paint through the race palette, as one painted at the start (not its file's indices).
 # usage: traffic_colours_race.sh TNFS ORIGINAL_DIR
 set -u
 tnfs=$1
@@ -23,7 +23,7 @@ race() {   # NAME PROFILE KEYS [TICKS]: the traffic's paint lines of a head-to-h
 }
 
 race first restomod ""
-awk '!seen[$2]++' "$work/first.paint" > "$work/first.grid"   # as they line up: the ones that came back since are painted anew
+awk '/body texels/ && !seen[$2]++' "$work/first.paint" > "$work/first.grid"   # as they line up: the ones that came back since are painted anew
 painted=$(grep -c . "$work/first.grid")
 [ "$painted" -ge 3 ] || fail "most of the 6 traffic cars are painted, got $painted: $(cat "$work/first.paint")"
 [ "$(sed 's/.* painted \([0-9,]*\).*/\1/' "$work/first.grid" | sort -u | grep -c .)" -eq "$painted" ] || fail "two traffic cars of one race alike: $(cat "$work/first.grid")"
@@ -32,7 +32,13 @@ grep -q " (0 body texels)" "$work/first.paint" && fail "a traffic car's masks pa
 
 # a car of the road that is left behind and comes back ahead is another one: another colour (the player driven, far enough for the slots to come round)
 race far restomod "" 6000
-awk '{ if (($2 in last) && last[$2] != $5) n++; last[$2] = $5 } END { exit n == 0 }' "$work/far.paint" || fail "no traffic car came back in another colour: $(cat "$work/far.paint")"
+awk '/body texels/ { if (($2 in last) && last[$2] != $5) n++; last[$2] = $5 } END { exit n == 0 }' "$work/far.paint" || fail "no traffic car came back in another colour: $(cat "$work/far.paint")"
+
+# each repaint is mapped into the race palette, and what the texels then show stays near what the car's own palette says (unmapped, it is noise)
+repaints=$(awk '/body texels/ { if ($2 in seen) n++; seen[$2] = 1 } END { print n + 0 }' "$work/far.paint")
+mapped=$(grep -c " mapped, off " "$work/far.paint")
+[ "$repaints" -gt 0 ] && [ "$mapped" -ge "$repaints" ] || fail "$repaints traffic cars painted anew, $mapped mapped into the race palette"
+awk '/ mapped, off / && $NF > 6 { print "FAIL: far from its own colours: " $0; bad = 1 } END { exit bad }' "$work/far.paint" >&2 || failures=$((failures + 1))
 
 race again restomod ""
 cmp -s "$work/first.paint" "$work/again.paint" || fail "the same race, other colours: $(diff "$work/first.paint" "$work/again.paint")"

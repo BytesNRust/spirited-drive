@@ -89,14 +89,18 @@ int drive_lamps_reached(int slot, const Object3D *obj)
     return reached;
 }
 
+void drive_lamps_arm_slot(int slot)
+{
+    if (!valid(slot)) return;
+    Slot *s = &slots[slot];
+    if (s->texels.count == 0 || s->file == NULL) return;
+    lamp_texels_read(&s->texels, s->file, s->size);
+    s->armed = 1, s->state = LAMP_DAY, s->siren = 0, s->raised = 0, s->light = (LampLight){ 0 };
+}
+
 void drive_lamps_arm(void)
 {
-    for (int i = 0; i < DRIVE_LAMP_SLOTS; i++) {
-        Slot *s = &slots[i];
-        if (s->texels.count == 0 || s->file == NULL) continue;
-        lamp_texels_read(&s->texels, s->file, s->size);
-        s->armed = 1, s->state = LAMP_DAY, s->siren = 0, s->raised = 0, s->light = (LampLight){ 0 };
-    }
+    for (int i = 0; i < DRIVE_LAMP_SLOTS; i++) drive_lamps_arm_slot(i);
 }
 
 LampEntries drive_lamps_get_entries(void) { return entries; }
