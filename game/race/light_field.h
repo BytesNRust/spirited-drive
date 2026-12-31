@@ -31,6 +31,8 @@ const TrackNodeLight *light_field_open_view(const TrackNodeLight *light, TrackNo
 
 /* 1 when engine 2's points carry the headlights themselves (its tunnels, with the cone): the drawing adds no beam of its own there */
 int light_field_beam_in_points(const TrackNodeLight *light);
+/* The street lamps' pool over a polygon with corners at `node`: 0 where engine 2's sum already holds the lamps (a tunnel's node), so a mouth's half-open piece does not count them twice. */
+void light_field_pool_heat(const TrackNodeLight *light, const uint32_t node[4], float heat[4]);
 
 uint8_t light_field_byte(const TrackNodeLight *light, uint32_t node, int point);
 uint8_t light_field_at(const TrackNodeLight *light, uint32_t node, int point);
