@@ -375,6 +375,41 @@ static void test_which_need_the_light(void)
     CHECK_EQ_INT(tournament_cards_needs_light(&c), 1);
 }
 
+/* BYTES-728: '96 Tournament offers the original's classes alone and '26 Series the port's tournaments alone */
+static void test_the_two_stops(void)
+{
+    static TournamentCards c;
+    c = (TournamentCards){ .kind = TOURNAMENT_CARDS_CLASSES };
+    tournament_cards_open(&c, NULL, 1);
+    CHECK_EQ_INT(c.n, 3);
+    CHECK(!tournament_cards_cup(&c));
+    CHECK(strcmp(tournament_cards_name(&c), "Class B") == 0);
+    c.kind = TOURNAMENT_CARDS_CUPS;
+    tournament_cards_open(&c, NULL, 1);
+    CHECK_EQ_INT(c.n, 3);
+    CHECK(tournament_cards_cup(&c));
+    CHECK(strcmp(tournament_cards_name(&c), "Circuit Masters") == 0);
+}
+
+/* right from 0: 1, 2, '96, '26, 0; left from 0 the same backwards */
+static void test_the_series_stop(void)
+{
+    int series = 0, type = 3;
+    CHECK_EQ_INT(tournament_series_step(&series, type, 1), 1);   /* right from '96: '26, the type stays */
+    CHECK_EQ_INT(series, 1);
+    CHECK_EQ_INT(tournament_series_step(&series, type, 1), 0);   /* right from '26: the exe's step on, and no series left */
+    CHECK_EQ_INT(series, 0);
+    tournament_series_landed(&series, 0, 3, 0);                  /* left from 0 comes to 3: '26 first */
+    CHECK_EQ_INT(series, 1);
+    CHECK_EQ_INT(tournament_series_step(&series, type, 0), 1);   /* left again: '96 */
+    CHECK_EQ_INT(series, 0);
+    CHECK_EQ_INT(tournament_series_step(&series, type, 0), 0);   /* left from '96: the exe's step */
+    tournament_series_landed(&series, 2, 3, 1);                  /* right from single race comes to '96 */
+    CHECK_EQ_INT(series, 0);
+    tournament_series_landed(&series, 0, 1, 0);
+    CHECK_EQ_INT(series, 0);
+}
+
 int main(void)
 {
     char base[256], cmd[400];
@@ -386,6 +421,8 @@ int main(void)
     test_the_tracks();
     test_the_conditions();
     test_which_need_the_light();
+    test_the_two_stops();
+    test_the_series_stop();
     test_the_marks();
     test_entering();
     test_the_cars();

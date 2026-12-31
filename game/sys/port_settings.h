@@ -105,6 +105,7 @@ typedef struct PortSettings {
      * variants, so a track that does not take one never loses it for the next. `variant_mirror=`, `variant_rally=`,
      * `variant_reverse=`; 0 */
     int variant_mirror, variant_rally, variant_reverse;
+    int series_mode;   /* port (BYTES-728): Control Central's Tournament stop is '26 Series, not '96 Tournament: `series_mode=1`; 0 */
     /* port (dep59 step 4): Restomod's edition in use, `edition=<id>`: <player folder>/editions/<id>.ini (edition_ini.h, edition_file.h);
      * "" the standard edition (no line). Free in Restomod only, so Stock and Restored have none and load no mods (nor `--mods DIR`, which
      * is Restomod's too: mod_set.h). It replaces step 2's `mods=` list, which is read as if it were not there */

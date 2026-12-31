@@ -500,7 +500,10 @@ static void step_race_type(void *ctx, int32_t cg_key)
     const int was_type = s.race_type, was_m = s.variant_m, was_r = s.variant_r;
     Unlocks u = cg_unlocks_of();
     FrontendSession f = cg_session_of();
+    const int right = cg_key == 0x4d00;
+    if (!f.tournament_on && cg_series_step(was_type, right)) return;   /* port: '96 Tournament and '26 Series are one type's two stops */
     race_settings_type_step(&s, &u, &f, cg_game_state, config_current(), cg_key, quit_tournament, ctx);
+    cg_series_landed(was_type, s.race_type, right);
     cg_settings_put(&s), cg_unlocks_put(&u), cg_session_put(&f);
     if (s.race_type == RACE_TOURNAMENT && was_type != RACE_TOURNAMENT) cg_races_from_state();   /* a new tournament's: none run */
     tournament_entered(was_type, was_m, was_r);
