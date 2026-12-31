@@ -670,8 +670,9 @@ static void drive_look_fill(TrackFamInputs *look, const char *data_root, const c
         look->time_of_day = track_fam_time_of(drive_menus.track, drive_menus.variant_m, drive_menus.variant_r,
                                              port_extras_load().variant_time, drive_menus.time_of_day);
         drive_time_of_day = drive_menus.time_of_day;
-    } else if (track_viewer_fam_missing(data_root, name, look) || getenv("TNFS_MIDDAY") != NULL) {
-        look->time_of_day = 1;   /* port (dev, env only): TNFS_MIDDAY=1 takes the midday art as the menus' race does under the light effects */
+    } else if (port_light_effects() || track_viewer_fam_missing(data_root, name, look) || getenv("TNFS_MIDDAY") != NULL) {
+        look->time_of_day = 1;   /* port: under the light effects the menus' race keeps the midday art at every time of day, and so does a headless --drive
+                                  * (dev, env only: TNFS_MIDDAY=1 takes it without the light effects too) */
     }
     look->port_snow = snow_race_wanted(replay_of != NULL, replay_of != NULL && replay_of->snow, port_snow_weather());   /* port (snow_weather) */
     const int rally_art = getenv("TNFS_RALLY_ART") != NULL, mirror = getenv("TNFS_MIRROR") != NULL;   /* port (dev, env only): TNFS_MIRROR=1 mirrors the headless --drive, as the menus' mirror (track_viewer_field.c); Studio's Live view sends both */

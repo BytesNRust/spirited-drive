@@ -4820,6 +4820,10 @@ if(NOT EMSCRIPTEN)
         # tools/light_photo.sh on one CD track: a 1280x960 sheet, four different times of day (registered with the other tests that need original/)
         add_test(NAME light_photo_run COMMAND sh ${CMAKE_SOURCE_DIR}/tests/light_photo_run.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/light_photo_run)
         set_tests_properties(light_photo_run PROPERTIES TIMEOUT 300)
+        add_test(NAME capture_like_menus COMMAND sh ${CMAKE_SOURCE_DIR}/tests/capture_like_menus.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/capture_like_menus)   # under the light effects a headless --drive has the menus' midday art
+        set_tests_properties(capture_like_menus PROPERTIES TIMEOUT 300)
+        add_test(NAME capture_preset_run COMMAND sh ${CMAKE_SOURCE_DIR}/tests/capture_preset_run.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/capture_preset_run)   # tools/capture_preset.sh: the one setup of a capture shown
+        set_tests_properties(capture_preset_run PROPERTIES TIMEOUT 300)
         add_test(NAME no_hud_shot COMMAND sh ${CMAKE_SOURCE_DIR}/tests/no_hud_shot.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/no_hud_shot)   # TNFS_NO_HUD: the 3D alone outside the car, the dash view unchanged
         set_tests_properties(no_hud_shot PROPERTIES TIMEOUT 300)
         add_test(NAME clean_hud_shot COMMAND sh ${CMAKE_SOURCE_DIR}/tests/clean_hud_shot.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/clean_hud_shot)   # #417: the clear map and no rev counter in the chase view; Map and Dial as the default
