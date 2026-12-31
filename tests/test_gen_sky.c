@@ -152,7 +152,7 @@ static void test_the_clear_sky_is_a_few_flat_colours(void)
         gen_sky_clouds((GenSkyHour)h, cover);
         uint32_t seen[128];   /* a flat ramp between each two of the sky's tones, never a colour per pixel */
         const int n = clear_colours((GenSkyHour)h, cover, seen, 128);
-        CHECK(n <= 96);
+        CHECK(n <= 56);
         for (int i = 0; i < n; i++) CHECK((seen[i] & 0x030303u) == (seen[i] >> 6 & 0x030303u));   /* the two low bits are the top two again */
     }
 }
@@ -202,7 +202,7 @@ static void test_the_dots_mix_close_tones(void)
                 const int d = abs((int)(out[y][x] >> c & 255u) - (int)(out[y][x - 1] >> c & 255u));
                 widest = d > widest ? d : widest;
             }
-    CHECK(widest <= 12);
+    CHECK(widest <= 20);   /* half the 41 it is without the tones between */
 }
 
 /* a mood per track (BYTES-821): the tracks the owner named have their own sky, the others today's */

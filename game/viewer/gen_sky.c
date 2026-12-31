@@ -244,7 +244,7 @@ static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
 
 /* a block of the sky, `step` pixels a side (the art's texels are that size), is one computed colour */
 /* the clear sky is 1996's: flat colours of the VGA's 6 bits, a scattered dot pattern between close ones */
-enum { BANDS = 11, SHADES = 8 };   /* SHADES: the flat tones between the sky and a cloud, so the dots only ever mix close ones */
+enum { BANDS = 11, SHADES = 4 };   /* SHADES: the flat tones between the sky and a cloud, so the dots only ever mix close ones */
 
 /* `k` of the way from `from` to `to`, at 6 bits a channel, shown as the VGA shows them (the top bits again below) */
 static uint32_t flat(const uint8_t from[3], const uint8_t to[3], float k)
