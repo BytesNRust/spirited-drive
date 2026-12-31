@@ -6,6 +6,7 @@
 #include "game/sys/palette.h"
 
 #include <stddef.h>
+#include <string.h>
 
 static SkyBehind behind;
 static uint8_t may_show[256];   /* every entry but the markers: the lamps' own bright ones too */
@@ -43,6 +44,7 @@ void sky_behind_add(uint32_t *word, int lit)
 {
     const uint8_t *add = behind.palette + 3 * lit, *black = behind.palette + 3 * behind.black;
     uint32_t out = *word & 0xff000000u;
+    if (add[0] <= black[0] && add[1] <= black[1] && add[2] <= black[2]) return;   /* adds nothing: the word as it is, not rounded */
     for (int shift = 16, i = 0; i < 3; i++, shift -= 8)
         out |= (uint32_t)held((int)(*word >> shift & 255) + (add[i] > black[i] ? add[i] - black[i] : 0)) << shift;
     *word = rounded(out);
@@ -53,6 +55,7 @@ void sky_behind_mix(uint32_t *word, int on_black, int on_white)
     const uint8_t *black = behind.palette + 3 * behind.black, *white = behind.palette + 3 * behind.white;
     const uint8_t *ob = behind.palette + 3 * on_black, *ow = behind.palette + 3 * on_white;
     uint32_t out = *word & 0xff000000u;
+    if (memcmp(ob, black, 3) == 0 && memcmp(ow, white, 3) == 0) return;   /* a sprite's empty texel: rounded, its whole rectangle would show on the sky */
     for (int shift = 16, i = 0; i < 3; i++, shift -= 8) {
         const int v = (int)(*word >> shift & 255), span = white[i] - black[i];
         const int got = span <= 0 ? v + ob[i] - black[i] : ob[i] + ((v - black[i]) * (ow[i] - ob[i]) + span / 2) / span;

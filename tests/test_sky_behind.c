@@ -100,9 +100,27 @@ static void test_shade_keeps_the_sky(void)
     CHECK_EQ_INT(pixels[W + 0], GREY); CHECK_EQ_INT(pixels[W + 1], GREY);
 }
 
+/* a sprite's empty texels and a halo's level that adds nothing leave the sky as it was: rounding it there would draw their box (BYTES-864) */
+static void test_what_adds_nothing_leaves_the_sky(void)
+{
+    static uint8_t shown[768];
+    memcpy(shown, palette, sizeof shown);
+    SkyBehind with = under;
+    with.shown = shown;
+    fill();
+    sky_behind_set(&with);
+    draw(BLACK, BLACK, BLACK, BLACK, 0);
+    uint32_t word = 0x00608090u;
+    sky_behind_add(&word, BLACK);
+    sky_behind_set(NULL);
+    CHECK_EQ_INT((int)word, 0x00608090);
+    CHECK_EQ_INT((int)sky[W + 0], 0x00608090); CHECK_EQ_INT((int)sky[W + 2], 0x00608090);
+}
+
 /* with the colours the frame shows, what is drawn over the sky ends in one of them: an effect over the sky adds no colour to the picture (BYTES-864) */
 static void test_the_result_is_a_colour_of_the_frame(void)
 {
+    test_what_adds_nothing_leaves_the_sky();
     static uint8_t shown[768];
     memcpy(shown, palette, sizeof shown);
     const uint8_t sum[3] = { 196, 228, 244 };
