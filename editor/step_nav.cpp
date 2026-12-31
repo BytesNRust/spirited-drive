@@ -91,7 +91,7 @@ void steps_of(const App *a, Steps *out)
         out->kind = "kit";
         out->add("Card", 2, 0, { PANEL_KIT, PANEL_LIVE, PANEL_DRIVE });
         out->step[out->count - 1].front = PANEL_KIT;
-        out->add("Layout", 2, 2, { "Viewport", PANEL_LIVE, PANEL_POINTS, PANEL_NODE, PANEL_STRIP, PANEL_DRIVE });
+        out->add("Layout", 2, 2, { "Viewport", PANEL_LIVE, PANEL_POINTS, PANEL_NODE, PANEL_STRIP, PANEL_ROAD_KEY, PANEL_DRIVE });
         out->step[out->count - 1].front = "Viewport";
         out->add("Edges and scenery", 2, 1, { PANEL_KIT, PANEL_LIVE, PANEL_SCENERY });
         out->step[out->count - 1].front = PANEL_KIT;
