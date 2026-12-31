@@ -37,6 +37,11 @@ endif()
 if(NOT cfg MATCHES "series_mode=1")
     message(FATAL_ERROR "the stop should be kept: ${cfg}")
 endif()
+# the class series follow our own tournaments on the card
+set(card "300:CLICK:615:156")
+file(MAKE_DIRECTORY "${WORK}/shots")
+walk(classes "${start},${right},${right},${right},0:WAIT:mark:series=1:60,${card},${card},${card},0:WAIT:mark:cup=class-c-series:60,1000:SHOT:classes,0:WAIT:mark:walk_end:1"
+     TNFS_SERIES=1 TNFS_SHOT_DIR=${WORK}/shots)
 walk(round "${start},${right},${right},${right},0:WAIT:mark:series=1:60,${right},0:WAIT:mark:series=0:60,0:WAIT:mark:walk_end:1" TNFS_SERIES=1)
 if(cfg MATCHES "series_mode=1")
     message(FATAL_ERROR "past '26 Series the next type, and no series kept: ${cfg}")
