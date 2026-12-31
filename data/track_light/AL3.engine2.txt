@@ -10,7 +10,7 @@ tunnel 1240 1303 gradient 3
 tunnel 1488 1560 gradient 1
 tunnel 1680 1692 gradient 1
 tunnel 1811 1852 gradient 3
-texture_gain 6 4
+texture_gain 6 4 open
 texture_gain 7 4
 texture_gain 9 4
 texture_gain 10 4
@@ -21,8 +21,11 @@ texture_gain 20 4
 texture_gain 30 4
 texture_gain 31 4
 texture_gain 32 4
-texture_gain 39 1.47
+texture_gain 39 1.47 open
 
+texture_gain 13 1.54 open
+texture_gain 24 1.39 open
+texture_gain 45 1.3 open
 time A
   tunnel_look 86.1867 ffffff lamps 60 reach 1 walls 100
   tunnel_look 616 639 21.546675 lamps 15

@@ -3,7 +3,7 @@
 track CL2
 tunnel 1144 1175
 tunnel 1464 1575
-texture_gain 12 1.45
+texture_gain 12 1.45 open
 texture_gain 13 1.11
 texture_gain 39 1.11
 texture_gain 40 1.11
