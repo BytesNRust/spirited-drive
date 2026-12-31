@@ -467,7 +467,7 @@ static int uneven_cutting(void *context, double x, double z, double near_y, doub
 
 /* where the ground's shape changes along the road the points move out little by little: a row's point far from its neighbour's twists the cell between
  * them, and the engine leaves a hole there */
-static void test_rows_do_not_twist_apart(void)
+static void rows_stay_together(TrackGenGround ground, Road *road)
 {
     static TracePoint p[64];
     const int n = oval(300, 200, 24, 0, p);
@@ -479,8 +479,8 @@ static void test_rows_do_not_twist_apart(void)
     steps = CD_STEPS;
     uint8_t *template = template_tri(&size), *draped = NULL;
     steps = EVEN_STEPS;
-    Road road = {nodes, count};
-    const TrackGenGround ground = {uneven_cutting, &road, 0};
+    *road = (Road){nodes, count};
+    ground.context = road;
     CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
     Tri tri;
     const int opened = draped != NULL && tri_open(&tri, draped, len) == TRI_OK;
@@ -503,7 +503,30 @@ static void test_rows_do_not_twist_apart(void)
     }
     CHECK(most > 40);   /* the far bank is still reached */
     CHECK(worst < 4);
+    if (worst >= 4) fprintf(stderr, "rows apart by %.1f m\n", worst);
     free(draped), free(template), free(nodes);
+}
+
+static void test_rows_do_not_twist_apart(void)
+{
+    static Road road;
+    rows_stay_together((TrackGenGround){uneven_cutting, NULL, 0}, &road);
+}
+
+/* level ground, where the template's spacing stays, on one half; a far cutting, where the points move, on the other */
+static int level_and_far_cutting(void *context, double x, double z, double near_y, double *y)
+{
+    const double d = from_the_road(context, x, z);
+    (void)near_y;
+    *y = x < 300 ? 0 : cutting_height(d - 16);
+    return d <= 60;
+}
+
+/* rows that move their points go back little by little to the template's spacing where they meet rows that keep it */
+static void test_moved_rows_meet_kept_rows_without_a_twist(void)
+{
+    static Road road;
+    rows_stay_together((TrackGenGround){level_and_far_cutting, NULL, 0}, &road);
 }
 
 /* level ground on one half of the ring, a cutting along the other (the oval runs from x 0 to 600) */
@@ -695,6 +718,7 @@ int main(void)
     test_the_ground_by_the_road_is_not_lifted();
     test_a_far_neighbour_does_not_lift_the_ground_by_the_road();
     test_rows_do_not_twist_apart();
+    test_moved_rows_meet_kept_rows_without_a_twist();
     test_a_walls_two_points_stay_together();
     test_the_shoulder_moves_in_where_the_ground_ends();
     test_a_hole_in_the_ground_is_bridged();
