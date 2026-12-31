@@ -114,8 +114,24 @@ static void test_the_art_lines_are_written(void)
     light_track_free(&f);
 }
 
+/* a converted file levels the same open-road textures the shipped ones do */
+static void test_the_open_road_gains_say_open(void)
+{
+    static const char text[] = "track AL1\ntunnel 1596 1607\ntime B\n  tunnel_look 80\n";
+    LightTrack f;
+    char why[LT_WHY];
+    CHECK(light_track_parse(text, strlen(text), 2000, &f, why, sizeof why));
+    CHECK_EQ_INT(light_engine_file_convert(&f, why, sizeof why), 1);
+    LightTrackGain g;
+    int seen = 0;
+    for (int i = 0; light_track_get_gain(&f, i, &g); i++, seen++) CHECK_EQ_INT(g.open, g.slot == 22 || g.slot == 27);
+    CHECK_EQ_INT(seen, 5);
+    light_track_free(&f);
+}
+
 int main(void)
 {
+    test_the_open_road_gains_say_open();
     test_the_art_lines_are_written();
     test_the_tunnel_of_the_table_is_lowered();
     test_a_track_without_ratios_is_copied_as_it_is();

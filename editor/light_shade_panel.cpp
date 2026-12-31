@@ -44,7 +44,7 @@ void add_gain(App *a, unsigned slot)
             refused(a, "that texture already has a gain");
             return;
         }
-    g.slot = slot, g.gain = NEW_GAIN;
+    g.slot = slot, g.gain = NEW_GAIN, g.open = 0;
     char why[LT_WHY] = "";
     if (light_track_set_gain(&f, -1, &g, why, sizeof why)) edited(a);
     else refused(a, why);
