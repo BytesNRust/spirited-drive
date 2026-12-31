@@ -314,7 +314,8 @@ static void sky_under_frame(const uint8_t *palette)
         if (sum < darkest) darkest = sum, black = d;
         if (sum > lightest) lightest = sum, white = d;
     }
-    const SkyBehind under = { .sky = sky.plane, .width = sky.width, .palette = palette, .marker = sky.marker, .mirror_marker = sky.mirror[0].marker, .door_marker = sky.mirror[1].marker,
+    drive_light_palette(sky.palette, sky.shown);
+    const SkyBehind under = { .shown = sky.shown, .sky = sky.plane, .width = sky.width, .palette = palette, .marker = sky.marker, .mirror_marker = sky.mirror[0].marker, .door_marker = sky.mirror[1].marker,
                               .black = (uint8_t)black, .white = (uint8_t)white };
     sky_behind_set(&under);
 }

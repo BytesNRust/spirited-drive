@@ -15,7 +15,7 @@ frame() {   # frame <name> <profile> <TNFS_CD_SKY>
     rm -f "${work:?}"/user/*.cfg
     printf 'profile=%s\n' "$2" > "$work/user/port.cfg"
     printf 'render_scale=2\nformat=16:9\n%s\n' "${cfg:-}" > "$work/user/$2.cfg"
-    env TNFS_CD_SKY="$3" ${art:-TNFS_MIDDAY=1} TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
+    env TNFS_CD_SKY="$3" ${art:-TNFS_MIDDAY=1} ${start:+TNFS_START_NODE=$start} TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
         TNFS_VIEW="${view:-0}" TNFS_FRAMES="${frames:-1}" TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive "${track:-CY1}" --node "${node:-70}" ${car:+--car "$car"} --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
 }
@@ -57,6 +57,24 @@ box = b''.join(pixels[3 * (y * width + 480):3 * (y * width + 590)] for y in rang
 mean = [sum(box[c::3]) / (len(box) // 3) for c in range(3)]
 if min(mean) < 180 or max(mean) - min(mean) > 50:
     sys.exit("restomod: City's noon sky is not the overcast one (mean %s)" % [round(m) for m in mean])
+PY
+# at night the lamps' halos over the sky end in colours the frame already has: the whole picture keeps near 256 colours (TR7 by its lamps: 342, 426 with the sums kept as they are)
+track=TR7
+start=400
+hour=night
+node=60
+frame lamps restomod 0
+track=
+start=
+hour=
+node=
+python3 -I - "$work/lamps.ppm" <<'PY'
+import sys
+_, size, _, pixels = open(sys.argv[1], 'rb').read().split(b'\n', 3)
+colours = len({pixels[i:i + 3] for i in range(0, len(pixels), 3)})
+print('colours', colours)
+if colours > 380:
+    sys.exit('restomod: the night frame has %d colours' % colours)
 PY
 # and no line of the CD's grey sky stays between the painted sky and the sea: CL1's horizon, where sky and water are both blue
 track=CL1
