@@ -456,6 +456,19 @@ void gen_sky_foot_row(uint8_t *texels, size_t width, size_t height, size_t level
     for (size_t y = first; y < height; y++) memset(texels + y * width, marker, width);
 }
 
+/* a texel `k` of the way to `low`, dithered by its place, in the nearest usable colour */
+static uint8_t lean(const uint8_t palette[768], const uint8_t usable[256], uint8_t texel, const uint8_t low[3], float k, int x, int y)
+{
+    const uint8_t *const from = palette + 3 * texel;
+    const int push = DOTS[y & 3][x & 3] - 8;
+    int to[3];
+    for (int c = 0; c < 3; c++) {
+        const int v = (int)((float)from[c] + (float)(low[c] - from[c]) * k + 0.5f) + push;
+        to[c] = v < 0 ? 0 : v > 255 ? 255 : v;
+    }
+    return (uint8_t)palette_nearest(palette, usable, to[0], to[1], to[2]);
+}
+
 /* the far water's own rows: the haze takes these, so it stays as light as the far sea and not the deep blue below */
 enum { SEA_ROWS = 6 };
 
@@ -476,16 +489,21 @@ void gen_sky_sea(uint8_t *texels, int width, int height, int top, int sea, const
     for (int y = top; strength > 0.0f && y < top + GEN_SKY_SEA_FADE && y < height; y++) {
         const float k = strength * (1.0f - (float)(y - top) / (float)GEN_SKY_SEA_FADE);
         uint8_t *const row = texels + (size_t)y * width;
-        for (int x = 0; x < width; x++) {
-            const uint8_t *const from = palette + 3 * row[x];
-            const int push = DOTS[y & 3][x & 3] - 8;
-            int to[3];
-            for (int c = 0; c < 3; c++) {
-                const int v = (int)((float)from[c] + (float)(low[c] - from[c]) * k + 0.5f) + push;
-                to[c] = v < 0 ? 0 : v > 255 ? 255 : v;
-            }
-            row[x] = (uint8_t)palette_nearest(palette, usable, to[0], to[1], to[2]);
-        }
+        for (int x = 0; x < width; x++) row[x] = lean(palette, usable, row[x], low, k, x, y);
+    }
+}
+
+void gen_sky_haze(uint8_t *texels, int width, int height, int level, const uint8_t palette[768], const uint8_t usable[256], int marker,
+                  const uint8_t low[3], float strength)
+{
+    int top = 0;
+    while (top < height && texels[(size_t)top * width] == marker && memcmp(texels + (size_t)top * width, texels + (size_t)top * width + 1, (size_t)width - 1) == 0) top++;
+    const int foot = level > 0 && level < height ? level : height - 1;
+    for (int y = top; strength > 0.0f && y < height; y++) {
+        const float k = y >= foot ? strength : strength * (float)(y - top) / (float)(foot - top);
+        uint8_t *const row = texels + (size_t)y * width;
+        for (int x = 0; x < width; x++)
+            if (row[x] != marker) row[x] = lean(palette, usable, row[x], low, k, x, y);
     }
 }
 

@@ -900,6 +900,31 @@ static void test_the_sea_fills_the_haze_and_takes_the_skys_low_colour(void)
     for (int y = 2; y < 14; y++) CHECK(texels[4 * y] >= 34 && texels[4 * y] <= 39);   /* a tall haze: only the far rows */
 }
 
+/* the mist at the hills' foot (Vertigo Ridge, Industrial): the land leans to the sky's low colour, most at the level row and under it, least at
+ * the crests; the sky's marker stays */
+static void test_the_haze_stands_on_the_hills_foot(void)
+{
+    static uint8_t palette[768], usable[256], texels[4 * 40];
+    for (int i = 0; i < 256; i++) palette[3 * i] = palette[3 * i + 1] = palette[3 * i + 2] = (uint8_t)i, usable[i] = 1;
+    usable[250] = 0;
+    for (int y = 0; y < 40; y++) memset(texels + 4 * y, y < 10 ? 250 : 20, 4);
+    texels[4 * 20 + 1] = 250;   /* a gap between two hills */
+    gen_sky_haze(texels, 4, 40, 30, palette, usable, 250, (const uint8_t[3]){ 240, 240, 240 }, 0.8f);
+    for (int x = 0; x < 4; x++) CHECK(texels[4 * 9 + x] == 250);
+    CHECK(texels[4 * 20 + 1] == 250);
+    CHECK(texels[4 * 10] >= 12 && texels[4 * 10] < 70);        /* the crest: hardly any (the dither's 8) */
+    CHECK(texels[4 * 20] > 80 && texels[4 * 20] < 160);        /* half way down */
+    CHECK(texels[4 * 30] > 185 && texels[4 * 30] < 205);       /* the level row: 0.8 of the way */
+    CHECK(texels[4 * 39] > 185 && texels[4 * 39] < 205);       /* and under it */
+}
+
+static void test_only_the_misty_tracks_have_a_haze(void)
+{
+    CHECK(gen_sky_mood("TR3")->haze > 0.0f && gen_sky_mood("TR7")->haze > 0.0f);
+    static const char *const CLEAR[] = { "CL1", "CY1", "TR4", "TR6" };
+    for (size_t i = 0; i < sizeof CLEAR / sizeof *CLEAR; i++) CHECK(gen_sky_mood(CLEAR[i])->haze == 0.0f);
+}
+
 /* a haze taller than the far water (CL3's): no drawing shows twice in it, each row is one of the far rows slid along */
 static void test_a_tall_haze_takes_the_far_rows_without_repeating(void)
 {
@@ -1068,6 +1093,8 @@ int main(void)
     test_the_ground_fades_from_the_picture();
     test_a_second_marker_stays_below_the_ceiling();
     test_the_sea_fills_the_haze_and_takes_the_skys_low_colour();
+    test_the_haze_stands_on_the_hills_foot();
+    test_only_the_misty_tracks_have_a_haze();
     test_a_tall_haze_takes_the_far_rows_without_repeating();
     test_the_mirror_takes_its_sky_turned_over();
     test_the_mirror_is_found_by_its_marker();
