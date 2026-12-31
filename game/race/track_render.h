@@ -79,6 +79,7 @@ typedef struct {
     const TrackNodeLight *node_light;
     uint8_t light_now[6];   /* the four corners, 1 when the polygon is lit, 1 when its corners are all in a tunnel's rows */
     uint8_t tunnel_vertex[TRACK_MAX_VERTICES];   /* 1 for the points of `world` in a tunnel's row */
+    uint8_t open_vertex[TRACK_MAX_VERTICES];     /* port (engine 2): the light in a polygon of the open road's tables (TrackFenceInputs.open) */
     uint32_t vertex_node[TRACK_MAX_VERTICES];    /* port (headlight_beams): the node and the row point each point of `world` is of */
     uint8_t vertex_point[TRACK_MAX_VERTICES];
 } TrackRender;

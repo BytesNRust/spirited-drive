@@ -139,6 +139,8 @@ void track_render_relight(TrackRender *r)
             r->light_vertex[i] = light_field_at(r->node_light, r->vertex_node[i], r->vertex_point[i]);
         }
         r->tunnel_vertex[i] = (uint8_t)light_field_vertex_class(r->node_light, r->vertex_node[i], r->vertex_point[i]);
+        const double here[2] = { r->build.world[i][0] / 65536.0, r->build.world[i][2] / 65536.0 };
+        r->open_vertex[i] = light_field_open_corner(r->node_light, r->vertex_node[i], r->vertex_point[i], pool->cone ? here : NULL, r->light_vertex[i]);
     }
 }
 
@@ -688,7 +690,8 @@ void track_render_draw(TrackRender *r, const TrackCamera *cam, const DrawContext
     const TrackFarInputs far = { r->entries, r->build.segment_mask, r->cache, r->vertex_count, mirrored, 0,
                                  { (const int32_t (*)[3])r->world, (const int32_t (*)[3])r->camera,
                                    (const int32_t (*)[2])r->screen, ctx->near, ctx->clip,
-                                   r->node_light != NULL ? r->light_vertex : NULL, r->light_now, r->node_light != NULL ? r->tunnel_vertex : NULL, r->vertex_node, r->vertex_point },
+                                   r->node_light != NULL ? r->light_vertex : NULL, r->light_now, r->node_light != NULL ? r->tunnel_vertex : NULL, r->vertex_node, r->vertex_point,
+                                   r->node_light != NULL && r->node_light->pool != NULL ? r->open_vertex : NULL },
                                  &fence_ops, &objects, &r->quarter };
     /* 00449f50 reads the camera's layout; the clip holds its edges */
     const ViewLayout layout = { 0, 0, 0, 0, 0, 0, ctx->clip.x0, ctx->clip.y0, x_sub(ctx->clip.x1, ctx->clip.x0),

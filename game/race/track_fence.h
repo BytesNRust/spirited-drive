@@ -46,6 +46,7 @@ typedef struct {
     const uint8_t *tunnel;       /* port: 1 for each point of the vertices in a tunnel's row, parallel to `light`; NULL none */
     const uint32_t *node;        /* port (headlight_cone): the node of each point, parallel to `world`; NULL none */
     const uint8_t *point;        /* port (live view): and its place in the node's row, 0 the centre, 1-5 one side, 6-10 the other; NULL none */
+    const uint8_t *open;         /* port (engine 2, night): parallel to `light`, what a point reads in a polygon drawn with the open road's tables (light_field_open_corner); NULL none */
 } TrackFenceInputs;
 
 /* port (live view): the polygon about to be drawn is road or terrain of the strip `strip` (view_pick_id.h); its node is that of the row it starts on, the corner built first */
@@ -98,6 +99,8 @@ static inline void track_light_set(const TrackFenceInputs *in, int32_t first, co
         else if (tunnels == 0 && low >= 2) in->light_now[5] = low;
         if (!same_tone && steps_only && shallow < 32) tone = shallow, same_tone = 1;   /* a polygon across two steps of a tunnel mouth's gradient is the shallower step's (the steps are numbered by depth); a corner past the last step has none: the tunnel's own */
         if (same_tone) in->light_now[5] = (uint8_t)(in->light_now[5] | tone << 3);
+        if (in->open != NULL && (in->light_now[5] & 7) != 1)   /* a corner of an open road's polygon on a tunnel's node is the open road's there */
+            for (int k = 0; k < 4; k++) in->light_now[k] = in->open[first + corner[k]];
     }
 }
 
