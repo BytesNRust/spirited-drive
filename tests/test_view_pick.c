@@ -68,6 +68,23 @@ static void test_the_last_polygon_over_the_aim_wins(void)
     view_pick_set(0);
 }
 
+/* a slot with a gain is drawn from its lighter copy (track_shade.h): the aim says the slot it copies */
+static void test_a_lighter_copy_is_its_slot(void)
+{
+    reset_art();
+    art.shade_count = 1, art.shade_of[0] = 38;
+    art.shade[0][2].present = 1;
+    const View v = view_at(32, 32);
+    view_pick_set(1);
+    view_pick_frame_start(&v, &art, 64, 64);
+    view_pick_note(&art.shade[0][2].bitmap, AROUND);
+    int slot = -1, variant = -1;
+    CHECK_EQ_INT(view_pick_found(&slot, &variant), VIEW_PICK_SLOT);
+    CHECK_EQ_INT(slot, 38);
+    CHECK_EQ_INT(variant, 2);
+    view_pick_set(0);
+}
+
 static void test_camera_quads_are_projected(void)
 {
     reset_art();
@@ -151,6 +168,7 @@ int main(void)
     test_the_aim_is_the_pointer();
     test_off_finds_nothing();
     test_the_last_polygon_over_the_aim_wins();
+    test_a_lighter_copy_is_its_slot();
     test_camera_quads_are_projected();
     return TEST_REPORT();
 }
