@@ -291,7 +291,7 @@ static void test_the_art_lines(void)
     CHECK(parse("track CY1\ntexture_gain 39 3 open\ntexture_gain 6 4\ntime B\n", 'B', &f, &bad));
     CHECK(f.art.texture_gain[39] == 3.0f && f.art.texture_open[39] == 1 && f.art.texture_open[6] == 0);
     track_light_file_free(&f);
-    static const char *const BAD[] = { "texture_gain 6 2 shut", "texture_gain 6 2 open 3", "texture_gain 144 2", "texture_gain 6 0.5", "texture_gain 6 8.5", "texture_gain 6", "texture_gain x 2", "texture_gain 6 2 3",
+    static const char *const BAD[] = { "texture_gain 6 2 shut", "texture_gain 6 2 open 3", "texture_gain 6 4 somethinglong", "texture_gain 144 2", "texture_gain 6 0.5", "texture_gain 6 8.5", "texture_gain 6", "texture_gain x 2", "texture_gain 6 2 3",
                                        "texture_gain 6 nan", "texture_gain 3 2\ntexture_gain 3 4", "as_painted 20 30", "time B\ntexture_gain 6 4" };
     for (size_t i = 0; i < sizeof BAD / sizeof *BAD; i++) {
         char text[200];
