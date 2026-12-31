@@ -11,7 +11,7 @@ frame() {   # frame <name> <port.cfg's lines> <engine the log must name> [TNFS_L
     rm -rf "${work:?}"/user/*.cfg "${work:?}/user/logs"
     printf '%b' "$2" > "$work/user/port.cfg"
     env TNFS_LIGHT_ENGINE="${4:-}" TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
-        TNFS_FRAMES="${frames:-1}" TNFS_LIGHT_TIME="${time:-day}" TNFS_SUN_SHADOW="${sun:-}" TNFS_HEADLIGHTS_OFF="${off:-0}" TNFS_LIGHT_ROWS_DUMP="$work/$1.rows" "$tnfs" --data "$repo/original" --user "$work/user" --drive CY2 ${entry:---node 70} --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
+        TNFS_FRAMES="${frames:-1}" TNFS_LIGHT_TIME="${time:-day}" TNFS_SUN_SHADOW="${sun:-}" TNFS_HEADLIGHTS_OFF="${off:-0}" TNFS_LIGHT_ROWS_DUMP="$work/$1.rows" "$tnfs" --data "$repo/original" --user "$work/user" --drive ${track:-CY2} ${entry:---node 70} --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
     grep -qh "light engine: $3" "$work"/user/logs/spirited-drive*.log || { echo "$1: the race does not draw with engine $3"; exit 1; }
 }
@@ -87,3 +87,18 @@ for where in outdoor inside; do
     (cd "$work/$where" && TNFS_START_NODE=990 time=night entry='--entry 120' frame "$where" 'profile=restomod\nlight_engine=2\n' 2)
 done
 if cmp -s "$work/outdoor.ppm" "$work/inside.ppm"; then echo "engine 2: a lamp over a tunnel lights it through the roof"; exit 1; fi
+# at night a tunnel with Gradient 0 is a straight cut: the road before its mouth is no brighter than without the tunnel
+mouth_road() { python3 -I -c 'import sys
+d = open(sys.argv[1], "rb").read().split(b"\n", 3); w, h = map(int, d[1].split()); px = d[3]
+v = [px[(y * w + x) * 3 + k] for y in range(int(h * .57), int(h * .65)) for x in range(int(w * .47), int(w * .64)) for k in range(3)]
+print(round(100 * sum(v) / len(v)))' "$1"; }
+for e in cut none; do
+    mkdir -p "$work/$e/data/track_light"
+    if [ $e = cut ]; then sed -E 's/^tunnel 1460 1463 gradient [0-9]+/tunnel 1460 1463 gradient 0/' "$repo/data/track_light/CY1.txt" > "$work/$e/data/track_light/CY1.txt"
+    else grep -v '1460 1463' "$repo/data/track_light/CY1.txt" > "$work/$e/data/track_light/CY1.txt"; fi
+    (cd "$work/$e" && off=1 track=CY1 TNFS_START_NODE=1459 time=night entry='--entry 120' frame mouth_$e 'profile=restomod\nlight_engine=2\n' 2)
+done
+grep -q '^tunnel 1460 1463 gradient 0' "$work/cut/data/track_light/CY1.txt" || { echo "CY1 has no tunnel at 1460 to cut"; exit 1; }
+cut=$(mouth_road "$work/mouth_cut.ppm") none=$(mouth_road "$work/mouth_none.ppm")
+echo "road before the mouth at night: $cut with a Gradient 0 tunnel, $none without it (x100)"
+[ "$cut" -le $((none + 150)) ] || { echo "a band of light before the tunnel's mouth"; exit 1; }
