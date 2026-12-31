@@ -197,6 +197,18 @@ bool make_target(SDL_Renderer *ren, int w, int h, int k)
     return true;
 }
 
+// the picture as a grid of quads no larger than PICTURE_TILE: SDL's software renderer (a --shot capture's) draws a larger textured triangle wrong, the picture cut along its diagonal
+void add_picture(ImDrawList *draw, ImTextureID tex, ImVec2 from, ImVec2 to, ImVec2 uv0, ImVec2 uv1)
+{
+    const int nx = static_cast<int>(ceilf((to.x - from.x) / PICTURE_TILE)), ny = static_cast<int>(ceilf((to.y - from.y) / PICTURE_TILE));
+    for (int j = 0; j < ny; j++)
+        for (int i = 0; i < nx; i++) {
+            const float x0 = static_cast<float>(i) / nx, x1 = static_cast<float>(i + 1) / nx, y0 = static_cast<float>(j) / ny, y1 = static_cast<float>(j + 1) / ny;
+            draw->AddImage(tex, ImVec2(ImLerp(from.x, to.x, x0), ImLerp(from.y, to.y, y0)), ImVec2(ImLerp(from.x, to.x, x1), ImLerp(from.y, to.y, y1)),
+                           ImVec2(ImLerp(uv0.x, uv1.x, x0), ImLerp(uv0.y, uv1.y, y0)), ImVec2(ImLerp(uv0.x, uv1.x, x1), ImLerp(uv0.y, uv1.y, y1)));
+        }
+}
+
 // the backdrop's pixels, made again when it changed; a picture that cannot be read leaves the plain colour under it, and its reason is kept for the tooltip
 const uint8_t *backdrop_pixels()
 {
@@ -597,7 +609,7 @@ void model_panel(App *a, SDL_Renderer *ren)
                     uv0 = ImVec2((lo.x - from.x) / (to.x - from.x), (lo.y - from.y) / (to.y - from.y)), uv1 = ImVec2((hi.x - from.x) / (to.x - from.x), (hi.y - from.y) / (to.y - from.y));
                     from = lo, to = hi;
                 }
-                draw->AddImage(reinterpret_cast<ImTextureID>(g.tex), from, to, uv0, uv1);
+                add_picture(draw, reinterpret_cast<ImTextureID>(g.tex), from, to, uv0, uv1);
                 if (!g.card_view) pipes_markers(a, &g.orbit, w, h, whole_from, whole_to, at, area);
                 if (!g.card_view) popup_picture(a, g.scene, w, h, whole_from, whole_to, clicked);
                 if (g.card_view) {   // where Control Central writes the name (measured on the game's own card, bottom left)

@@ -39,7 +39,7 @@ extern "C" int shine_draw_get_render_scale(void);   // core/raster/shine_draw.h,
 namespace model_panel_detail {
 
 enum { LOOK_STOCK, LOOK_RESTORED, LOOK_RESTOMOD };
-enum { MAX_W = 3072,  /* the Model picture's width at most (a very wide panel gets the same shape made smaller; the software renderer used by the headless tests draws a texture wider than 2048 wrong on screen, the buffer is right) */ FIT_SIDE = 240, FRAME_PERCENT = 80, AUTO_DEG_PER_SECOND = 24, GAME_TICKS_PER_SECOND = 30 /* the race calls its wheels 30 times a second (game/race/race_sim.h; the Studio links only the core) */ };
+enum { MAX_W = 3072,  /* the Model picture's width at most (a very wide panel gets the same shape made smaller; the software renderer used by the headless tests draws a texture wider than 2048 wrong on screen, the buffer is right) */ FIT_SIDE = 240, FRAME_PERCENT = 80, AUTO_DEG_PER_SECOND = 24, GAME_TICKS_PER_SECOND = 30, PICTURE_TILE = 512 /* the race calls its wheels 30 times a second (game/race/race_sim.h; the Studio links only the core); the picture is drawn in quads this large at most */ };
 
 struct Model {
     char loaded[APP_PATH] = "";   // the CFM the scene holds (or tried to)
