@@ -6,7 +6,8 @@
 enum { ENTER = 0xd, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, DOWN = 0x5000, LEFT_BUTTON = 1, RIGHT_BUTTON = 2 };
 enum { SAVE, LOAD, DELETE_GAME, SAVE_REPLAY, VIEW_REPLAY, VIEW_HIGHLIGHT, DELETE_REPLAY, DONE, ITEMS };
 enum { MOVED = 0x47, CHOSEN = 0x48, WAIT = 0x2ee0, REST = 0x19, WIDE = 0x280, TALL = 0x1e0, ALL = 0x100 };
-enum { LIST_REPLAY = 0, LIST_DELETE_REPLAY = 1, LIST_LOAD_GAME = 2, LIST_DELETE_GAME = 3 };
+enum { LIST_REPLAY = 0, LIST_DELETE_REPLAY = 1, LIST_LOAD_GAME = 2, LIST_DELETE_GAME = 3, LIST_LOAD_SERIES = 4, LIST_DELETE_SERIES = 5 };
+enum { LEFT = 0x4b00, RIGHT = 0x4d00 };
 
 /* 004291f8.. (German) and 00429218.. (English): where the pointer goes per item */
 static const int16_t POINTER_X[ITEMS] = { 155, 155, 155, 155, 155, 155, 155, 40 };
@@ -52,12 +53,14 @@ static void blit(const Menu *m, const char *tag, const LoadSaveOps *o)
     o->blit_own(o->ctx, o->shape(o->ctx, m->bank, tag));
 }
 
+static int series_on(const LoadSaveState *st) { return st->series != NULL && st->series->on; }
+
 /* an item the pointer may take: saving from 0 in a tournament, loading outside one, viewing unless the
  * connection was lost */
 static int offered(const Menu *m, const LoadSaveState *st, int16_t i)
 {
-    if (i == SAVE) return st->tournament != 0 && m->mode == 0;
-    if (i == LOAD) return st->tournament == 0;
+    if (i == SAVE) return m->mode == 0 && (series_on(st) ? st->series->in_play : st->tournament != 0);
+    if (i == LOAD) return series_on(st) || st->tournament == 0;
     if (i == VIEW_REPLAY || i == VIEW_HIGHLIGHT) return st->lost == 0;
     return 1;
 }
@@ -66,6 +69,7 @@ static int offered(const Menu *m, const LoadSaveState *st, int16_t i)
 static void follow(Menu *m, const LoadSaveState *st, const LoadSaveOps *o)
 {
     const int g = st->german != 0;
+    if (st->series != NULL && o->pointer_in_rect(o->ctx, 0, WIDE, LOAD_SAVE_SELECTOR_TOP, LOAD_SAVE_SELECTOR_BOTTOM)) return;
     for (int16_t i = 0; i < ITEMS; i++) {
         if (!o->pointer_in_rect(o->ctx, 0, WIDE, BAND_TOP[g][i], BAND_BOTTOM[g][i]) || !offered(m, st, i)) continue;
         if ((i == SAVE || i == LOAD) && st->lost) return;
@@ -83,7 +87,9 @@ static void draw(Menu *m, const LoadSaveState *st, const LoadSaveOps *o)
     o->select(o->ctx, *st->screen);
     blit(m, "bgnd", o);
     if ((uint16_t)m->selected < ITEMS) blit(m, LIT[m->selected], o);
-    if (m->mode == 0 && st->tournament == 0) {
+    if (series_on(st)) {
+        if (!offered(m, st, SAVE)) blit(m, "savm", o);
+    } else if (m->mode == 0 && st->tournament == 0) {
         blit(m, "savm", o);
         if (st->lost) blit(m, "loam", o);
     } else {
@@ -91,6 +97,7 @@ static void draw(Menu *m, const LoadSaveState *st, const LoadSaveOps *o)
         blit(m, "loam", o);
     }
     if (st->lost) blit(m, "vwrm", o), blit(m, "vwhm", o);
+    if (st->series != NULL) st->series->draw(o->ctx, st->series->on, m->rgb);
     o->select_default(o->ctx);
     o->pointer_hide(o->ctx);
     o->lock(o->ctx);
@@ -116,7 +123,7 @@ static void redraw_items(Menu *m, const LoadSaveState *st, const LoadSaveOps *o)
     o->select(o->ctx, *st->screen);
     o->pointer_hide(o->ctx);
     o->lock(o->ctx);
-    if ((uint16_t)m->previous < ITEMS && (m->previous != LOAD || st->tournament == 0)) blit(m, DARK[m->previous], o);
+    if ((uint16_t)m->previous < ITEMS && (m->previous != LOAD || st->tournament == 0 || series_on(st))) blit(m, DARK[m->previous], o);
     if ((uint16_t)m->selected < ITEMS) blit(m, LIT[m->selected], o);
     m->changed = 0;
 }
@@ -173,12 +180,12 @@ static void choose(Menu *m, LoadSaveState *st, const LoadSaveOps *o)
         o->save_box(o->ctx, path);
         break;
     case LOAD:
-        o->game_list(o->ctx, LIST_LOAD_GAME);
+        o->game_list(o->ctx, series_on(st) ? LIST_LOAD_SERIES : LIST_LOAD_GAME);
         *st->variant = 0;
         m->selected = DONE;
         break;
     case DELETE_GAME:
-        o->game_list(o->ctx, LIST_DELETE_GAME);
+        o->game_list(o->ctx, series_on(st) ? LIST_DELETE_SERIES : LIST_DELETE_GAME);
         break;
     case SAVE_REPLAY:
         snprintf(path, sizeof path, "%s", st->replay_name);
@@ -206,6 +213,11 @@ static void choose(Menu *m, LoadSaveState *st, const LoadSaveOps *o)
 /* Up: back one, over Load and the viewing ones when the connection is lost, and over Save or Load not offered */
 static void step_up(Menu *m, const LoadSaveState *st)
 {
+    if (series_on(st)) {
+        do m->selected = (int16_t)((m->selected + ITEMS - 1) % ITEMS);
+        while (!offered(m, st, m->selected));
+        return;
+    }
     m->selected--;
     if (st->lost) {
         if (m->selected == LOAD) m->selected = DONE;
@@ -223,6 +235,11 @@ static void step_up(Menu *m, const LoadSaveState *st)
 
 static void step_down(Menu *m, const LoadSaveState *st)
 {
+    if (series_on(st)) {
+        do m->selected = (int16_t)((m->selected + 1) % ITEMS);
+        while (!offered(m, st, m->selected));
+        return;
+    }
     m->selected = (int16_t)((m->selected + 1) % ITEMS);
     if (st->lost) {
         if (m->selected == SAVE) m->selected = DELETE_GAME;
@@ -238,6 +255,24 @@ static void step_down(Menu *m, const LoadSaveState *st)
     }
 }
 
+/* where the page starts, and where the selector leaves it */
+static int16_t first_item(const Menu *m, const LoadSaveState *st)
+{
+    if (st->lost || m->mode == 1) return SAVE_REPLAY;
+    if (series_on(st)) return offered(m, st, SAVE) ? SAVE : LOAD;
+    return st->tournament && st->race_type == 3 ? SAVE : LOAD;
+}
+
+/* the selector's other value: the page painted again for it */
+static void turn_selector(Menu *m, const LoadSaveState *st, const LoadSaveOps *o)
+{
+    st->series->on = !st->series->on;
+    m->previous = m->selected = first_item(m, st);
+    m->changed = 0;
+    m->redraw = 1;
+    o->sound(o->ctx, MOVED);
+}
+
 /* a key other than the choosing ones: Escape leaves, the arrows step */
 static void step(Menu *m, const LoadSaveState *st, uint16_t k, const LoadSaveOps *o)
 {
@@ -251,6 +286,8 @@ static void step(Menu *m, const LoadSaveState *st, uint16_t k, const LoadSaveOps
         else step_down(m, st);
         move_to(m, st, o);
         m->changed = 1;
+    } else if (st->series != NULL && (k == LEFT || k == RIGHT)) {
+        turn_selector(m, st, o);
     }
     o->ticks(o->ctx);
     m->armed = 0;
@@ -264,12 +301,7 @@ int32_t load_save_menu(int32_t mode, LoadSaveState *st, const LoadSaveOps *ops)
     Menu m = zero;
     m.mode = (int16_t)mode;
     m.fade = m.redraw = m.armed = m.released = 1;
-    m.previous = m.selected = LOAD;
-    if (st->lost || m.mode == 1) {
-        m.previous = m.selected = SAVE_REPLAY;
-    } else if (st->tournament && st->race_type == 3) {
-        m.previous = m.selected = SAVE;
-    }
+    m.previous = m.selected = first_item(&m, st);
     move_to(&m, st, ops);
     load_art(&m, ops, st);
     *st->check = m.mode == 1;
@@ -293,7 +325,10 @@ int32_t load_save_menu(int32_t mode, LoadSaveState *st, const LoadSaveOps *ops)
         const uint16_t k = (uint16_t)ops->key(ops->ctx);
         if (k == SPACE || k == ENTER || (*st->buttons == LEFT_BUTTON && m.released)) {
             ops->pointer_click(ops->ctx);
-            if (m.armed) {
+            if (m.armed && st->series != NULL && *st->buttons == LEFT_BUTTON
+                && ops->pointer_in_rect(ops->ctx, 0, WIDE, LOAD_SAVE_SELECTOR_TOP, LOAD_SAVE_SELECTOR_BOTTOM)) {
+                turn_selector(&m, st, ops);
+            } else if (m.armed) {
                 ops->sound(ops->ctx, CHOSEN);
                 choose(&m, st, ops);
             }

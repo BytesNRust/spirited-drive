@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 enum {
-    GAME_LIST_LOAD_REPLAY = 0, GAME_LIST_DELETE_REPLAY = 1, GAME_LIST_LOAD_GAME = 2, GAME_LIST_DELETE_GAME = 3,
+    GAME_LIST_LOAD_REPLAY = 0, GAME_LIST_DELETE_REPLAY = 1, GAME_LIST_LOAD_GAME = 2, GAME_LIST_DELETE_GAME = 3, GAME_LIST_LOAD_SERIES = 4, GAME_LIST_DELETE_SERIES = 5,
     GAME_LIST_NAMES = 100,  /* names of FILE_LIST_NAME bytes at 004fa1dc */
     GAME_LIST_PATH = 0x50,  /* 0042ae9c's paths: the working directory's, the saves' or replays' */
     GAME_LIST_STATE = 0x5b6 /* the game state 0052ad44, kept at 00524838 before a load */
@@ -70,6 +70,8 @@ typedef struct GameListOps {
     /* port (replay mode): the mode (a Profile) the replay `name` plays in when it is not the one in use (replay_label_other_mode), else -1;
      * asked as one is picked, for the question; NULL op: it names none */
     int32_t (*replay_mode)(void *ctx, const char *name);
+    /* port (BYTES-728): the saved '26 Series game `name` loaded; NULL op: none */
+    void (*series_load)(void *ctx, const char *name);
 } GameListOps;
 
 typedef struct GameListState {
@@ -90,6 +92,7 @@ typedef struct GameListState {
     int32_t *lost_vegas;        /* 004baf18 */
     int16_t *tournament;        /* the short 0052b310 */
     int added_replays;          /* port (dep59 step 3): Restomod: the races with an added car, *.RPX, listed after the *.RPL */
+    int series_in_play;         /* port (BYTES-728): a series has something that loading would replace */
 } GameListState;
 
 /* 0042ae9c: the names matching *.SAV in the saves' directory (modes 2, 3) or

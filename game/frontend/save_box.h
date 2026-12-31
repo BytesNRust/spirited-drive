@@ -28,6 +28,8 @@ typedef struct SaveBoxState {
     uint8_t *game;       /* 0052ad44: the game state */
     int16_t lost_vegas;  /* the short 004baf18 */
     const char *dir;     /* 005241e8: paths.dat's slot 1, the saved games' */
+    const char *title;   /* port (BYTES-728): NULL "Save game as" */
+    const char *ext;     /* ... and NULL ".SAV" */
 } SaveBoxState;
 
 /* 0042a680: a 0x190 x 0x64 box at 0x78, 0xbe over the screen darkened

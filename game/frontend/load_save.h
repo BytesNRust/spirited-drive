@@ -65,6 +65,16 @@ typedef struct LoadSaveOps {
     void *ctx;
 } LoadSaveOps;
 
+/* port (BYTES-728): the page's selector on the '26 Series stop or once chosen: whose saved games its first three rows are */
+typedef struct LoadSaveSeries {
+    int on;        /* 1: '26 Series, 0: '96 Tournament */
+    int in_play;   /* a series has something to keep */
+    void (*draw)(void *ctx, int on, const uint8_t *palette);   /* the selector, on the page being painted */
+} LoadSaveSeries;
+
+/* the selector's band, between the title and the first row */
+enum { LOAD_SAVE_SELECTOR_TOP = 0x50, LOAD_SAVE_SELECTOR_BOTTOM = 0x6f };
+
 typedef struct LoadSaveState {
     int german;               /* the short 0052b31c */
     int16_t tournament;       /* the short 0052b310 */
@@ -85,6 +95,7 @@ typedef struct LoadSaveState {
     int16_t mode_switch;      /* config.dat's short 00524e6f: the video mode set again after the replay */
     const char *name;         /* 00524df9: the player's name, config.dat's first bytes */
     const char *replay_name;  /* 00524e2b */
+    LoadSaveSeries *series;   /* port (BYTES-728): NULL: no selector, the 1996 page */
 } LoadSaveState;
 
 /* 0042c498 (all registers kept): the menu of check/loadsave.qfs (eax, as a

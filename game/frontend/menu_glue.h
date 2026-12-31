@@ -90,6 +90,8 @@ void cg_own_subtitle_text(void *ctx, const char *text, int32_t x, int32_t y);
 /* the EXTRAS screen's group headers, as the credits draw their sections' */
 void own_header_text(void *ctx, const char *text, int32_t x, int32_t y, int32_t width);
 void glue_save_box(char *name, uint8_t *config, uint8_t *game, int16_t lost_vegas);  /* 0042a680 */
+/* port (BYTES-728): the same box saving the series `ids`' progress as NAME.SER */
+void glue_series_save_box(char *name, uint8_t *config, uint8_t *game, int16_t lost_vegas, const char *const *ids, int n);
 void glue_replay_box(char *name, uint8_t *config);                  /* 0042a9f8 */
 /* port (online): the internet race this machine hosts: its invitation (link_game_invitation) shown in a box and put on the clipboard,
  * "mark:invitation copied=N" in the log, never the key; nothing when no such race is hosted */

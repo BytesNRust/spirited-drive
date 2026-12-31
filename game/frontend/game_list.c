@@ -287,7 +287,18 @@ static void pick(List *l, GameListState *st, const GameListOps *ops)
     const uint8_t *name = name_at(st, l->item + l->top - 1);
     if (name[0]) {
         ops->sound(ops->ctx, SOUND_CHOSEN);
-        if (l->mode == GAME_LIST_DELETE_GAME) {
+        if (l->mode == GAME_LIST_DELETE_SERIES) {
+            if ((int16_t)ops->yes_no(ops->ctx, "Delete '26 Series ?")) {
+                delete_file(l, st, name, "*.SER", ops);
+                port_log("mark:series_game=deleted\n");
+            }
+        } else if (l->mode == GAME_LIST_LOAD_SERIES) {
+            if (ops->series_load != NULL
+                && (int16_t)ops->yes_no(ops->ctx, st->series_in_play ? "Load ? The series in play is replaced." : "Load '26 Series ?")) {
+                ops->series_load(ops->ctx, (const char *)name);
+                l->done = 1;
+            }
+        } else if (l->mode == GAME_LIST_DELETE_GAME) {
             if (ask("Spiel l%cschen ?", "Delete game ?", st, ops)) delete_file(l, st, name, "*.SAV", ops);
         } else if (l->mode == GAME_LIST_DELETE_REPLAY) {
             int system = 0;
@@ -407,8 +418,9 @@ int32_t game_list_screen(int32_t mode, GameListState *st, const GameListOps *ops
     for (int16_t i = 0; i < GAME_LIST_NAMES; i++) name_at(st, i)[0] = 0;
     ops->getcwd(ops->ctx, l.cwd);
     const int saves = l.mode == GAME_LIST_LOAD_GAME || l.mode == GAME_LIST_DELETE_GAME;
-    enter_dir(&l, saves ? st->save_dir : st->replay_dir, ops);
-    const char *found = ops->find_first(ops->ctx, saves ? "*.SAV" : "*.RPL");
+    const int series = l.mode == GAME_LIST_LOAD_SERIES || l.mode == GAME_LIST_DELETE_SERIES;
+    enter_dir(&l, saves || series ? st->save_dir : st->replay_dir, ops);
+    const char *found = ops->find_first(ops->ctx, saves ? "*.SAV" : series ? "*.SER" : "*.RPL");
     if (found) {
         l.item = l.was = 1;
         put_name(st, 0, found);
@@ -419,7 +431,7 @@ int32_t game_list_screen(int32_t mode, GameListState *st, const GameListOps *ops
             put_name(st, i, found);
         }
     }
-    if (!saves) read_added(&l, st, ops);   /* port (dep59 step 3): Restomod's *.RPX after them */
+    if (!saves && !series) read_added(&l, st, ops);   /* port (dep59 step 3): Restomod's *.RPX after them */
     if (l.count > 0 && l.item == CANCEL) l.item = l.was = 1;   /* ... the first lit when they are the only ones */
     if (l.mode == GAME_LIST_DELETE_REPLAY) file_list_drop_replays(st->names, &l.count);
     added_status(&l, st, ops);

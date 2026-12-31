@@ -30,6 +30,18 @@ static int series_offered(void)
     return tournament_pick_entries(&e, 1, 1, cards_edition()) > 0 && e.original;
 }
 
+int cg_series_offered(void) { return series_offered(); }
+
+int cg_series_ids(const char *const **ids)
+{
+    static TournamentEntry entries[TOURNAMENT_ENTRIES];
+    static const char *names[TOURNAMENT_ENTRIES];
+    const int n = series_offered() ? tournament_pick_entries(entries, TOURNAMENT_ENTRIES, 0, cards_edition()) : 0;
+    for (int i = 0; i < n; i++) names[i] = entries[i].id;
+    *ids = names;
+    return n;
+}
+
 void cg_cards_open(void)
 {
     cg_cards.kind = !series_offered() ? TOURNAMENT_CARDS_ALL : port_settings_load().series_mode ? TOURNAMENT_CARDS_CUPS : TOURNAMENT_CARDS_CLASSES;

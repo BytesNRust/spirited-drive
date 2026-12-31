@@ -197,6 +197,9 @@ void cg_auto_drop(void);
 void cg_cards_open(void);
 /* port (BYTES-728): tournament_series_step / _landed on the saved setting, the cards read again when it changes; 0 and nothing without the stop */
 int cg_series_step(int race_type, int right);
+int cg_series_offered(void);
+/* the ids of the series there are, into `*ids`; how many (0 when the stop is not offered) */
+int cg_series_ids(const char *const **ids);
 void cg_series_landed(int was, int now, int right);
 int cg_cup(void);             /* 1 when the card shows a tournament of the port's */
 void cg_cup_variants(void);   /* its race's mirror, rally and reverse on the track */
