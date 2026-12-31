@@ -101,6 +101,18 @@ rm -f "$kit/stage1/redraw.tsv"
 run "$draw,patience:5,ui-click:kit_redraw_apply,patience:5,ui-click:kit_redraw_ok,patience:5,ui-click:kit_redraw_remove,status" || fail "taking the drawing away: $(tail -5 "$work/log")"
 grep -q '^redraw ' "$kit/stage1/redraw.tsv" 2>/dev/null && fail "the drawing stayed: $(cat "$kit/stage1/redraw.tsv")"
 
+# the stretch mirrored from the points' window: asked first, one line, again takes it back, Undo too
+pick="${draw%,ui-click:kit_redraw}"
+rm -f "$kit/stage1/redraw.tsv"
+run "$pick,ui-click:kit_mirror_lr,patience:5,ui-click:kit_mirror_ok,patience:5,status" || fail "Mirror: $(tail -5 "$work/log")"
+grep -qx 'mirror 40 72 lr' "$kit/stage1/redraw.tsv" 2>/dev/null || fail "Mirror wrote no line: $(cat "$kit/stage1/redraw.tsv" 2>&1) $(tail -3 "$work/log")"
+grep -q '^status: nodes 40 to 72 mirrored left/right' "$work/log" || fail "the status does not say what was mirrored: $(grep '^status' "$work/log")"
+run "$pick,ui-click:kit_mirror_fb,patience:5,ui-click:kit_mirror_ok,patience:5,status" || fail "Mirror front/back: $(tail -5 "$work/log")"
+grep -qx 'mirror 40 72 lr fb' "$kit/stage1/redraw.tsv" 2>/dev/null || fail "the two ways did not add up: $(cat "$kit/stage1/redraw.tsv" 2>&1)"
+run "$pick,ui-click:kit_mirror_fb,patience:5,ui-click:kit_mirror_ok,patience:5,undo,status" || fail "Mirror and Undo: $(tail -5 "$work/log")"
+grep -qx 'mirror 40 72 lr fb' "$kit/stage1/redraw.tsv" 2>/dev/null || fail "Undo did not take the second front/back back: $(cat "$kit/stage1/redraw.tsv" 2>&1)"
+rm -f "$kit/stage1/redraw.tsv"
+
 # the Distance strip on a clone's Layout step: the road's height along it, a point's mark dragged up sets its height when let go
 rm -f "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv"
 run "$layout,ui-vspan:kit_profile_handle,0.5,-3,patience:5,status" || fail "profile drag: $(tail -5 "$work/log")"

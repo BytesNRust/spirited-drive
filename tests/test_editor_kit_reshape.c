@@ -104,6 +104,33 @@ static void test_drawn_from_the_plan(const char *kit)
     kit_road_history_free(&history);
 }
 
+/* a stretch mirrored: a line of its own, the same way again takes it back, the two ways add up; a drawn stretch is not mirrored over */
+static void test_mirrored_from_the_plan(const char *kit)
+{
+    static KitPlan drawn;
+    KitRoadHistory history = { 0 };
+    remove((snprintf(path, sizeof path, "%s/stage1/%s", kit, KIT_RESHAPE_FILE), path));
+    remove((snprintf(path, sizeof path, "%s/stage1/%s", kit, KIT_REDRAW_FILE), path));
+    CHECK(kit_redraw_mirror(kit, 1, 5, 33, ROAD_MIRROR_LEFT_RIGHT, &history, why, sizeof why));
+    CHECK(kit_plan_load(kit, 1, &drawn, why, sizeof why) && drawn.redraws == 1 && drawn.redraw[0].first == 4 && drawn.redraw[0].last == 36);
+    CHECK(drawn.built_nodes == drawn.nodes);
+    CHECK(kit_redraw_mirrored(kit, 1, 4, 36) == ROAD_MIRROR_LEFT_RIGHT);
+    CHECK(kit_redraw_mirror(kit, 1, 4, 36, ROAD_MIRROR_FRONT_BACK, &history, why, sizeof why));
+    CHECK(kit_redraw_mirrored(kit, 1, 4, 36) == (ROAD_MIRROR_LEFT_RIGHT | ROAD_MIRROR_FRONT_BACK));
+    CHECK(kit_redraw_mirror(kit, 1, 4, 36, ROAD_MIRROR_LEFT_RIGHT, &history, why, sizeof why));
+    CHECK(kit_redraw_mirror(kit, 1, 4, 36, ROAD_MIRROR_FRONT_BACK, &history, why, sizeof why));
+    CHECK(kit_plan_load(kit, 1, &drawn, why, sizeof why) && drawn.redraws == 0);
+    CHECK(kit_road_step(&history, 0, why, sizeof why));
+    CHECK(kit_redraw_mirrored(kit, 1, 4, 36) == ROAD_MIRROR_FRONT_BACK);
+
+    const double through[1][2] = { { 40, 312 } };
+    remove((snprintf(path, sizeof path, "%s/stage1/%s", kit, KIT_REDRAW_FILE), path));
+    CHECK(kit_redraw_set(kit, 1, 36, 68, through, 1, &history, why, sizeof why));
+    CHECK(!kit_redraw_mirror(kit, 1, 36, 68, ROAD_MIRROR_LEFT_RIGHT, &history, why, sizeof why) && why[0] != '\0');
+    remove((snprintf(path, sizeof path, "%s/stage1/%s", kit, KIT_REDRAW_FILE), path));   /* the kit goes on to the script's steps */
+    kit_road_history_free(&history);
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 2);
@@ -236,5 +263,6 @@ int main(int argc, char **argv)
     CHECK(kit_reshape_built_node(&list, 399, 400, &built) == 319);
     test_redrawn(kit);
     test_drawn_from_the_plan(kit);
+    test_mirrored_from_the_plan(kit);
     return TEST_REPORT();
 }

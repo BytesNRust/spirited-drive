@@ -445,6 +445,26 @@ int app_kit_redraw(App *a, int remove)
     return 1;
 }
 
+int app_kit_mirror(App *a, int how)
+{
+    char why[APP_MSG] = "";
+    if (a->kit_plan == NULL || a->kit_plan->nodes == 0) return 0;
+    if (a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) return 0;
+    const int stage = a->kit_plan->stage, from = a->kit_from, to = a->kit_to;
+    if (!kit_redraw_mirror(a->dir, stage, from, to, how, a->kit_road, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "road: %s", why);
+        return 0;
+    }
+    a->kit_drawing = 0;
+    plan_reread(a);
+    const int now = kit_redraw_mirrored(a->dir, stage, from, to);
+    snprintf(a->status, sizeof a->status, "nodes %d to %d %s", from / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT,
+             (to + TRI_NODES_PER_SEGMENT - 1) / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT,
+             now == (ROAD_MIRROR_LEFT_RIGHT | ROAD_MIRROR_FRONT_BACK) ? "mirrored left/right and front/back"
+             : now == ROAD_MIRROR_LEFT_RIGHT ? "mirrored left/right" : now == ROAD_MIRROR_FRONT_BACK ? "mirrored front/back" : "as before the mirroring");
+    return 1;
+}
+
 int app_kit_road_raise(App *a, double metres)
 {
     char why[APP_MSG] = "";
