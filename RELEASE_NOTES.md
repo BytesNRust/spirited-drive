@@ -1,4 +1,4 @@
-**Spirited Drive** 0.22.0.
+**Spirited Drive** 0.22.1.
 
 ## Install
 
@@ -6,51 +6,16 @@ Download the file for your system below:
 
 | System | File |
 |---|---|
-| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.22.0-macos.dmg` |
-| Windows 10 or 11, 64-bit | `Spirited-Drive-0.22.0-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
-| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.22.0-linux-amd64.deb` |
-| Other Linux distributions, 64-bit | `Spirited-Drive-0.22.0-linux-x86_64.AppImage` |
+| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.22.1-macos.dmg` |
+| Windows 10 or 11, 64-bit | `Spirited-Drive-0.22.1-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
+| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.22.1-linux-amd64.deb` |
+| Other Linux distributions, 64-bit | `Spirited-Drive-0.22.1-linux-x86_64.AppImage` |
 
 On the first start, Spirited Drive Manager asks for your CD (a folder with its files, or an ISO image of your own disc) and where to keep your data. Spirited Drive contains no EA content. The Mac app is signed and notarized by Apple. The Windows app is not signed yet, so Windows asks you to allow it the first time. Step by step: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**. `SHA256SUMS.txt` has the checksum of every download.
 
 **Updating?** Install the new version over the old one; your profile, settings and records are kept, in the same folder as before. With the Windows zip, delete the old folder first: don't unzip over it.
 
-## New in 0.22.0
-
-### New skies
-
-The sixteen original tracks have a new sky for dawn, day, dusk and night, with sun, moon, clouds and stars. It turns with the road, the sun stands where the shadows are cast from and has a light lens flare (under Particle effects), and dawn and dusk colour the world to match. Mountains, city and sea stay in front of it. At Render Scale 2x and 3x it is drawn twice as fine, and City's noon stays overcast, as in the original.
-
-### Rain and storms
-
-Rain now falls as many more thin drops, tinted by the sky, and at night the ones your headlights catch stand out. Rain, snow and fog have covered skies of their own, with clouds that drift and turn with the road. Storms are heavy and dark, with lightning bolts falling in the distance.
-
-### Replays
-
-- **VHS replay.** Watch your replays with the look and sound of a video tape, Soft or Full. Its on-screen counter shows the race clock, and the display can stay or fade. It is off by default; turn it on in Customize Spirited Drive, Miscellaneous.
-- **Helicopter shots that breathe.** The replay's helicopter cameras now go from close shots of the car to wide ones full of scenery, and back.
-
-### Also new
-
-- The Rev counter row is now called Rev counter gauge.
-- A new setting, Dash view mirrors, in Customize Spirited Drive, Race screen: choose Hidden to drive with no mirror in the cockpit view.
-
-### Fixed
-
-- **Network races with a high ping** no longer drift apart between the players' screens. Every player needs 0.22.0 for this.
-- **Windows:** at dawn, dusk and night the whole dashboard takes the light of the time of day, not only part of it.
-- **Windows:** the background behind the credits no longer has specks on it.
-- **Replays:** the pad or wheel no longer shakes while you watch, also after rewinding. In Restomod the picture moves while you hold rewind or forward, not only when you let go.
-- **Winding a saved replay** in Restomod now stops at the moment you chose.
-- **Gear changes** are no longer silent while a crash or a horn sounds.
-- **Skid marks** are laid under the tyres, and keep their width in the television replay cameras.
-- **Night racing:** street lamps no longer leave part of the road black or turn the ground green or brown in places. Two dark buildings, on Alpine 1 and in Transtropolis, have lit windows.
-- **Tunnels:** your headlights work inside by day too, the pale band some tunnel entrances showed at dawn and dusk is gone, street lamps no longer stop short of a tunnel, and City's tunnels at dawn and dusk are one clean orange.
-- **In-car map box:** in Restored and Restomod it shows what is really behind it, so on wide screens a stale piece of dashboard no longer hides the road.
-- **Mirror:** the horizon no longer sits too high in the bumper view or in Restomod, and at night it no longer shows a light grey sky.
-- **Night and cars:** bright speckles no longer appear over the rev counter and other instruments, exhaust vapour is no longer near white, and the lamps of a car close to you keep their glow.
-- **Rain** no longer falls towards the road on some uphill stretches.
-- **Menus:** the soft shadow under the menu items is lighter, with the original's two-part shadow, and the In-race hotkeys heading is no longer hidden under the page title.
+## New in 0.22.1
 
 ## Always in the workshop
 
