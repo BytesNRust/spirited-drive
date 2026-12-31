@@ -1,0 +1,7 @@
+# tnfs track light 2
+# tunnel looks: percent of the open road (light_tunnel_scale.py)
+track TR5
+
+texture_gain 27 1.52 open
+texture_gain 39 1.3 open
+texture_gain 40 1.3 open

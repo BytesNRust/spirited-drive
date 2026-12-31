@@ -340,7 +340,12 @@ int track_light_track_parse(const char *text, size_t size, const char *track, ch
             } else if (strcmp(key, "texture_gain") == 0) {
                 char w[32], value[32];
                 unsigned slot;
-                if (!next_word(&rest, w, sizeof w) || !number(w, &slot) || slot >= TRACK_LIGHT_TEXTURE_SLOTS || !next_word(&rest, value, sizeof value) || junk_follows(rest) || file.art.texture_gain[slot] != 0.0f) goto bad;
+                if (!next_word(&rest, w, sizeof w) || !number(w, &slot) || slot >= TRACK_LIGHT_TEXTURE_SLOTS || !next_word(&rest, value, sizeof value) || file.art.texture_gain[slot] != 0.0f) goto bad;
+                char open[8];
+                if (next_word(&rest, open, sizeof open)) {
+                    if (strcmp(open, "open") != 0 || junk_follows(rest)) goto bad;
+                    file.art.texture_open[slot] = 1;
+                }
                 char *end = NULL;
                 const double gain = strtod(value, &end);
                 if (end == value || *end != '\0' || !(gain >= 1.0 && gain <= 8.0)) goto bad;

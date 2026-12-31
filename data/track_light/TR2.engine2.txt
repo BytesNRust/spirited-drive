@@ -1,0 +1,52 @@
+# tnfs track light 2
+# tunnel looks: percent of the open road (light_tunnel_scale.py)
+track TR2
+tunnel 88 102
+
+texture_gain 19 1.43 open
+texture_gain 58 1.59 open
+time A
+  tunnel_look 33.7987 1/0.8/0.15 walls 100
+
+time B
+  tunnel_look 50.1961 1/0.8/0.15 walls 100
+
+time C
+  tunnel_look 31.6236 1/0.8/0.15 walls 100
+
+time N
+  tunnel_look 30.1176 1/0.8/0.15 walls 100
+  lamp 0 100
+  lamp 5 100
+  lamp 9 100
+  lamp 32 100
+  lamp 35 100
+  lamp 40 100
+  lamp 48 100
+  lamp 51 100
+  lamp 68 100
+  lamp 71 100
+  lamp 352 100
+  lamp 370 100
+  lamp 374 100
+  lamp 381 100
+  lamp 476 100
+  lamp 478 100
+  lamp 481 100
+  lamp 739 100
+  lamp 761 100
+  lamp 790 100
+  lamp 954 100
+  lamp 958 100
+  lamp 961 100
+  lamp 969 100
+  lamp 974 100
+  lamp 978 100
+  lamp 993 100
+  lamp 996 100
+  lamp 998 100
+  lamp 1001 100
+  lamp 1004 100
+  lamp 1005 100
+  lamp 1011 100
+  lamp 1017 100
