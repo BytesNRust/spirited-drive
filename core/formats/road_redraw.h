@@ -12,18 +12,22 @@
 #include <stdint.h>
 
 enum { ROAD_REDRAW_POINTS_MAX = 16, ROAD_REDRAW_MIN_SEGMENTS = 8 };
+/* A stretch mirrored instead of drawn: its own bends turned the other way (left/right), taken in the opposite order (front/back), or both. It keeps
+ * its length, heights and first node; the road after it goes with its end as one rigid piece. */
+enum { ROAD_MIRROR_LEFT_RIGHT = 1, ROAD_MIRROR_FRONT_BACK = 2 };
 
 typedef struct {
     int first, last;   /* node indices, both a segment's first node (multiples of 4), ROAD_REDRAW_MIN_SEGMENTS segments apart at least */
     int count;
     RoadPathPoint through[ROAD_REDRAW_POINTS_MAX];   /* metres, the world's x and z */
+    int mirror;        /* ROAD_MIRROR_*, 0 drawn through the points; a mirrored stretch has none */
 } RoadRedraw;
 
 /* The new TRI in *out (malloc'd, *out_size bytes). 0 with `err` and *out NULL: the stretch, the line's limits (road_path.h), or a TRI that cannot
  * take it. */
 int road_redraw(const uint8_t *tri, size_t size, const RoadRedraw *by, uint8_t **out, size_t *out_size, ExchangeError *err);
 
-/* The stretches a track kit draws anew (stage<n>/redraw.tsv): "redraw FIRST LAST [X Z ...]" a line, '#' a comment. Nodes are the road's before any of them
+/* The stretches a track kit draws anew (stage<n>/redraw.tsv): "redraw FIRST LAST [X Z ...]" or "mirror FIRST LAST [lr] [fb]" a line, '#' a comment. Nodes are the road's before any of them
  * (its tables'), so they do not overlap; two may share an end. */
 enum { ROAD_REDRAWS_MAX = 8 };
 #define KIT_REDRAW_FILE "redraw.tsv"

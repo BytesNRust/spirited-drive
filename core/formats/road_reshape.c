@@ -613,13 +613,8 @@ typedef struct {
     int count;   /* the input's nodes, and its closing node */
 } Splicing;
 
-/* the input's node `i`, moved, as node `j`: with the node that starts a segment go the segment's chunk and speeds, each row turned with its node */
-static void put_node(const Splicing *s, int i, int j, Move move)
+static void move_node(uint8_t *node, Move move)
 {
-    uint8_t *node = s->header + TRI_NODES_OFFSET + (size_t)j * TRI_NODE_SIZE;
-    memcpy(node, s->tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE, TRI_NODE_SIZE);
-    static const uint8_t zeros[TRI_NODE_SIZE];
-    if (i == s->count && memcmp(node, zeros, sizeof zeros) == 0) return;   /* an empty closing node stays empty */
     double x = get_i32(node + 8), z = get_i32(node + 16);
     turned_about(move.turn, &x, &z);
     put_i32(node + 8, (int32_t)llround(x + move.x));
@@ -629,14 +624,30 @@ static void put_node(const Splicing *s, int i, int j, Move move)
         put_i16(node + 0x18, (get_i16(node + 0x18) + move.turn) & (ANGLE_TURN - 1));
         rotate(node + 0x1c, node + 0x20, move.turn);
     }
+}
+
+/* the terrain row of node `j`, turned */
+static void turn_row(uint8_t *terrain, int j, int turn)
+{
+    uint8_t *row = terrain + (size_t)(j / TRI_NODES_PER_SEGMENT) * TRI_SEGMENT_SIZE + ROW_BASE + ROW_SIZE * (j % TRI_NODES_PER_SEGMENT);
+    for (int p = 0; p < ROW_POINTS; ++p) rotate(row + 6 * p, row + 6 * p + 4, turn);
+}
+
+/* the input's node `i`, moved, as node `j`: with the node that starts a segment go the segment's chunk and speeds, each row turned with its node */
+static void put_node(const Splicing *s, int i, int j, Move move)
+{
+    uint8_t *node = s->header + TRI_NODES_OFFSET + (size_t)j * TRI_NODE_SIZE;
+    memcpy(node, s->tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE, TRI_NODE_SIZE);
+    static const uint8_t zeros[TRI_NODE_SIZE];
+    if (i == s->count && memcmp(node, zeros, sizeof zeros) == 0) return;   /* an empty closing node stays empty */
+    move_node(node, move);
     if (i == s->count) return;
     uint8_t *chunk = s->terrain + (size_t)(j / TRI_NODES_PER_SEGMENT) * TRI_SEGMENT_SIZE;
     if (j % TRI_NODES_PER_SEGMENT == 0) {
         memcpy(chunk, s->terrain_in + (size_t)(i / TRI_NODES_PER_SEGMENT) * TRI_SEGMENT_SIZE, TRI_SEGMENT_SIZE);
         memcpy(s->header + TRI_SPEEDS_OFFSET + 3 * (size_t)(j / TRI_NODES_PER_SEGMENT), s->tri + TRI_SPEEDS_OFFSET + 3 * (size_t)(i / TRI_NODES_PER_SEGMENT), 3);
     }
-    uint8_t *row = chunk + ROW_BASE + ROW_SIZE * (j % TRI_NODES_PER_SEGMENT);
-    for (int p = 0; p < ROW_POINTS && move.turn != 0; ++p) rotate(row + 6 * p, row + 6 * p + 4, move.turn);
+    if (move.turn != 0) turn_row(s->terrain, j, move.turn);
 }
 
 /* 1 when every splice is whole segments within the road, none over another, and the road left keeps a track's length */
@@ -708,6 +719,26 @@ static int repeating(const RoadReshapeList *list, int32_t node, int from)
         if (c->nodes > 0 && node >= c->at - c->nodes && node < c->at) return e;
     }
     return -1;
+}
+
+void road_reshape_carry(uint8_t *header, uint8_t *terrain, uint8_t *scenery, uint32_t records, int from, int count, int turn, const int32_t to[3])
+{
+    const uint8_t *pivot = header + TRI_NODES_OFFSET + (size_t)from * TRI_NODE_SIZE;
+    double x = get_i32(pivot + 8), z = get_i32(pivot + 16);
+    turned_about(turn, &x, &z);
+    const Move move = { wrapped(turn), to[0] - x, (double)to[1] - get_i32(pivot + 12), to[2] - z };
+    for (int i = from; i <= count; ++i) {
+        uint8_t *node = header + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE;
+        static const uint8_t zeros[TRI_NODE_SIZE];
+        if (i == count && memcmp(node, zeros, sizeof zeros) == 0) break;   /* an empty closing node stays empty */
+        move_node(node, move);
+        if (i < count && move.turn != 0) turn_row(terrain, i, move.turn);
+    }
+    for (uint32_t k = 0; k < records && move.turn != 0; ++k) {
+        uint8_t *record = scenery + (size_t)k * TRI_SCENERY_SIZE;
+        const int32_t node = get_i32(record);
+        if (node >= from && node <= count) rotate(record + 10, record + 14, move.turn);
+    }
 }
 
 /* a record at node `node`, turned with its node, put where its node's order is among the `kept` ones (the CD's records are in node order) */
