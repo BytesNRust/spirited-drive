@@ -313,6 +313,31 @@ static void test_engine_2_walls_over_100_leave_an_open_piece_alone(void)
     track_node_light_free(&light);
 }
 
+/* a mouth's half-open piece: its corners on the tunnel's node already hold the lamps in engine 2's sum, so the street lamps' pool must not add them there again */
+static void test_engine_2_takes_no_pool_where_the_sum_holds_the_lamps(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
+    memset(ground, 0, sizeof ground);
+    const LightFieldList list = { .count = 0, .nodes = NODES, .window = 2 };
+    const uint32_t node[4] = { 0, 3, 3, 0 };   /* two corners in the open, two on a tunnel's node */
+    float heat[4] = { 0.5f, 0.5f, 0.5f, 0.5f };
+    light_field_select(2);
+    light_field_pool_heat(&light, node, heat);
+    CHECK(heat[1] == 0.5f && heat[2] == 0.5f);   /* no list of lamps: the sum has none */
+    light_field_set_lamps(&list, (const float(*)[2])ground);
+    light_field_pool_heat(&light, node, heat);
+    CHECK(heat[0] == 0.5f && heat[3] == 0.5f);   /* the open road: the pool is its only lamp light */
+    CHECK(heat[1] == 0.0f && heat[2] == 0.0f);
+    float old[4] = { 0.5f, 0.5f, 0.5f, 0.5f };
+    light_field_select(1);
+    light_field_pool_heat(&light, node, old);
+    CHECK(old[0] == 0.5f && old[1] == 0.5f && old[2] == 0.5f && old[3] == 0.5f);
+    light_field_set_lamps(NULL, NULL);
+    track_node_light_free(&light);
+}
+
 int main(void)
 {
     test_the_engine_asked_for();
@@ -325,5 +350,6 @@ int main(void)
     test_engine_2_says_road_or_wall_by_the_world();
     test_engine_2_walls_over_100_leave_what_stands_alone();
     test_engine_2_walls_over_100_leave_an_open_piece_alone();
+    test_engine_2_takes_no_pool_where_the_sum_holds_the_lamps();
     return TEST_REPORT();
 }
