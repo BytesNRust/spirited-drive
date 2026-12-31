@@ -178,6 +178,7 @@ jobs:
         if: inputs.catalogue
         run: |
           cmake -S . -B build/rel -DTNFS_CATALOGUE=ON -DTNFS_CONTENT_PAGES=ON
+          cmake --build build/rel --target tnfs
           cmake --build build/rel --target tnfs-launcher
 
       - name: Package
@@ -276,6 +277,7 @@ jobs:
         if: inputs.catalogue
         run: |
           cmake -S . -B build/rel -DTNFS_CATALOGUE=ON -DTNFS_CONTENT_PAGES=ON
+          cmake --build build/rel --target tnfs
           cmake --build build/rel --target tnfs-launcher
 
       - name: Package
@@ -449,6 +451,7 @@ jobs:
         if: inputs.catalogue
         run: |
           cmake -S . -B build/rel -DTNFS_CATALOGUE=ON -DTNFS_CONTENT_PAGES=ON
+          cmake --build build/rel --target tnfs
           cmake --build build/rel --target tnfs-launcher
 
       - name: Package (appimagetool and its runtime at fixed versions, their SHA256 checked)
