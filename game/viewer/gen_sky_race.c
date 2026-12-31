@@ -139,6 +139,21 @@ static void sea(uint8_t *texels, const FshEntry *horz, const uint8_t *land, cons
                 sky.hour == GEN_SKY_DAWN || sky.hour == GEN_SKY_DUSK ? 0.6f : 0.0f);
 }
 
+/* the mood's mist over the hills' foot (Vertigo Ridge, Industrial), in the colour its sky takes at the horizon */
+static void haze(uint8_t *texels, const FshEntry *horz, const uint8_t palette[768], int marker, const int under_it[GEN_SKY_MIRRORS])
+{
+    const GenSkyMood *const mood = gen_sky_mood(sky.track);
+    if (mood == NULL || mood->haze <= 0.0f || mood->hour[sky.hour] == NULL) return;
+    uint8_t shown[768], usable[256];
+    drive_light_palette(palette, shown);
+    memcpy(usable, palette_usable(), sizeof usable);
+    usable[marker] = 0;
+    for (int m = 0; m < GEN_SKY_MIRRORS; m++)
+        if (under_it[m] >= 0) usable[under_it[m]] = 0;
+    gen_sky_haze(texels, horz->width, horz->height, (int16_t)horz->misc[1], shown, usable, marker, mood->hour[sky.hour]->sky[0], mood->haze);
+    port_log("generated sky: %s hazed\n", sky.track);
+}
+
 static int cut(const FshEntry *horz, const uint8_t palette[768])
 {
     if (!wanted()) return 0;
@@ -181,6 +196,9 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
     if (marker > 0) sea(texels, horz, land, palette, marker, under_it);
     for (int m = 0; m < GEN_SKY_MIRRORS; m++)
         if (under_it[m] >= 0) sea(behind[m], horz, land, palette, marker, under_it);
+    if (marker > 0) haze(texels, horz, palette, marker, under_it);
+    for (int m = 0; m < GEN_SKY_MIRRORS; m++)
+        if (under_it[m] >= 0) haze(behind[m], horz, palette, under_it[m], under_it);
     free(land);
     free(lit);
     port_log_detail("generated sky: markers %d %d %d\n", marker, under_it[0], under_it[1]);

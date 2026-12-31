@@ -410,4 +410,9 @@ print('vegas: %d pixels of day sky' % day)
 if day > 4000:
     sys.exit("restomod: Lost Vegas has a day sky")
 PY
+# the mist at the hills' foot: Vertigo Ridge's race takes it, Lost Vegas' does not
+art=TNFS_MIDDAY=1 view=0 track=TR3
+frame ridge restomod 0
+grep -q 'generated sky: TR3 hazed' "$work"/user/logs/spirited-drive*.log || { echo "restomod: no mist on Vertigo Ridge's hills"; exit 1; }
+if grep -q 'generated sky: TR4 hazed' "$work"/user/logs/spirited-drive*.log; then echo "restomod: mist on Lost Vegas"; exit 1; fi
 fi
