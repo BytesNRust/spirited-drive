@@ -8,9 +8,9 @@
 # environment:
 #   LIGHT_DIR  a folder with track_light/ (the working copy of the track's file to judge): they go first, as a mod's do. Default: the repo's data/ (what the game reads).
 #   TICKS      the headless run's ticks before the frame (default 4)
-#   VIEW       the game's camera (TNFS_VIEW; default 0, the in-car view with the road ahead, as a menu race shows it; the harness's own default looks at the car from beside)
-#   FULL=1     the sheet at full size (4 pictures of 1280x960 side by side), not halved
-# The run is Restomod with the port's light on, the midday art as a race from the menus takes it, autopilot, clear weather, a scratch player folder; it leaves nothing outside OUTDIR. Edit a file in LIGHT_DIR, run again, look.
+#   VIEW       the game's camera (TNFS_VIEW; default 2, the capture setup's outside chase view)
+#   FULL=1     the sheet at full size (2x2 pictures of 1708x960), not halved
+# The run is the one capture setup (tools/capture_preset.sh): Restomod's defaults, 16:9, every effect on, autopilot, clear weather, a scratch player folder; it leaves nothing outside OUTDIR. Edit a file in LIGHT_DIR, run again, look.
 # Not for CI: it needs the CD's data (original/) and a built game; tests/light_photo_check.py covers the sheet and the arguments, tests/light_photo_run.sh one real run.
 set -u
 usage() { echo "usage: $0 <tnfs binary> <original/ dir> TRACK NODE [OUTDIR]" >&2; exit 2; }
@@ -32,7 +32,9 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/light_photo.XXXXXX") || exit 1
 trap 'find "$work" -delete' EXIT
 mkdir -p "$work/mods/track_light" "$work/user"
 cp "$lights/track_light/$track.txt" "$work/mods/track_light/" 2>/dev/null || echo "note: no $track light file in $lights: the light is made in code" >&2
-printf 'profile=restomod\nlight_effects=1\n' > "$work/user/port.cfg"
+[ -n "${VIEW:-}" ] && export TNFS_VIEW=$VIEW
+. "$here/capture_preset.sh"
+capture_preset "$work/user" || exit 1
 guard=
 for t in timeout gtimeout; do command -v "$t" >/dev/null 2>&1 && { guard="$t -k 5 300"; break; }; done   # the game is bounded where the system has a timeout; CI never reaches here
 
@@ -40,7 +42,7 @@ pics=
 for pair in A:dawn B:day C:dusk N:night; do
   letter=${pair%%:*} time=${pair#*:}
   ppm="$work/$letter.ppm"
-  env TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_MIDDAY=1 TNFS_WEATHER=clear TNFS_VIEW=${VIEW:-0} TNFS_LIGHT_TIME=$time TNFS_START_NODE=$node SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy \
+  env TNFS_LIGHT_TIME=$time TNFS_START_NODE=$node \
     $guard "$bin" --data "$original" --user "$work/user" --mods "$work/mods" --drive "$track" --node "$ticks" --screenshot "$ppm" > "$work/$letter.log" 2>&1
   rc=$?
   if [ $rc -ne 0 ] || [ ! -s "$ppm" ]; then echo "the $time run of $track failed (rc $rc); its log:" >&2; tail -5 "$work/$letter.log" >&2; exit 1; fi

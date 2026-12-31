@@ -2,12 +2,12 @@
 # ultra_sweep.sh BUILD OUTDIR: the "ultra" frames of every track for the review of the view distance (plan task
 # 9c): three points of each track, each one twice, with TNFS_VIEW_ULTRA=1 and 0, so the two can be compared.
 #
-#   TNFS_VIEW_ULTRA=<0|1> TNFS_VIEW=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout -k 5 120 \
-#       BUILD/tnfs --drive TRACK --entry N [--car C --racers 1 --type 0] --screenshot OUTDIR/<name>.ppm
+#   TNFS_VIEW_ULTRA=<0|1> timeout -k 5 120 BUILD/tnfs --user OUTDIR/user --drive TRACK --entry N [--car C --racers 1 --type 0] --screenshot OUTDIR/<name>.ppm
+# The setup is tools/capture_preset.sh's (16:9, effects, the outside chase view), but not its autopilot: the entries below were measured at full throttle.
 #
 # The frames are converted to PNG beside the .ppm (sips, macOS) when it is there, and the list of paths goes to
 # stdout: one line per capture, so the reviewer can open them from the message. Nothing is written to stdout but
-# that list. The 4:3 format is forced (TNFS_SCREEN=4:3), so the wide screens of port.cfg do not change the frames.
+# that list.
 #
 # The entries are where the car stands at the start (100), near the middle, and near the end; on a stage (CY, CL,
 # AL) the end is the last ~200 nodes, on a circuit (TR) the entry just before the race goes over, since the ring
@@ -25,12 +25,14 @@ build=${1:?usage: ultra_sweep.sh BUILD OUTDIR}
 out=${2:?usage: ultra_sweep.sh BUILD OUTDIR}
 bin=${build:a}/tnfs
 data=${PWD}/original
-view=1
 secs=120
 
 if [[ ! -x $bin ]]; then print -u2 -- "ultra_sweep.sh: no tnfs in $build"; exit 1; fi
 if [[ ! -d $data ]]; then print -u2 -- "ultra_sweep.sh: no data in $data"; exit 1; fi
 mkdir -p $out || exit 1
+. ${0:a:h}/capture_preset.sh
+capture_preset $out/user || exit 1
+unset TNFS_AUTOPILOT
 
 # track: start mid end and the car that gets furthest there ("-" is the default: --drive's own car and field)
 POINTS=(
@@ -71,8 +73,8 @@ for row in $POINTS; do
     for ultra in 1 0; do
       name=${track}_${point}_u${ultra}
       ppm=$out/$name.ppm
-      TNFS_PREF_DIR=$out/pref TNFS_VIEW_ULTRA=$ultra TNFS_VIEW=$view TNFS_SCREEN=4:3 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
-        timeout -k 5 $secs $bin --drive $track --entry $entry $car_args --screenshot $ppm \
+      TNFS_PREF_DIR=$out/pref TNFS_VIEW_ULTRA=$ultra \
+        timeout -k 5 $secs $bin --user $out/user --drive $track --entry $entry $car_args --screenshot $ppm \
         >$out/$name.log 2>&1
       if [[ ! -s $ppm ]]; then
         print -u2 -- "ultra_sweep.sh: no $name.ppm (see $out/$name.log)"

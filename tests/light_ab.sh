@@ -18,6 +18,7 @@ while [ $# -gt 0 ]; do
     shift
 done
 grep -q '^profile=restomod$' "$user/port.cfg" || { echo "not a Restomod folder"; exit 3; }
+grep -q '^format=16:9$' "$user/restomod.cfg" && [ "${TNFS_VIEW:-}" = 2 ] || { echo "not the capture setup"; exit 3; }
 engine=${TNFS_LIGHT_ENGINE:-1}
 [ "${FAKE:-}" = missing ] && [ "$engine" = 2 ] && exit 1
 [ "${FAKE:-}" = noseam ] || echo "light engine: $engine"
