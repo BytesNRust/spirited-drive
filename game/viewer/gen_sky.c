@@ -318,7 +318,7 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
         const float level = a / 0.425f;   /* none, the half tone, the full one */
         const int thick = (int)level + (level - (float)(int)level > dot);
         uint32_t word = thick == 0 ? gradient[band > dot] : cloud[thick > 1];
-        if (s->hour == GEN_SKY_NIGHT && a < 0.2f && up > h / 20) {   /* stars fixed to the compass */
+        if (s->hour == GEN_SKY_NIGHT && a < 0.2f + (mood != NULL ? mood->add : 0.0f) && up > h / 20) {   /* stars fixed to the compass */
             const int across = (int)((float)turn * (6.2831853f / 16777216.0f) * focal) + x - w / 2 + 100000;
             const int cell = h >= 960 ? 2 * step : step;   /* a star's place: today's block, four of the finer ones */
             uint32_t n = (uint32_t)(across / cell) * 374761393u + (uint32_t)(up / cell) * 668265263u;

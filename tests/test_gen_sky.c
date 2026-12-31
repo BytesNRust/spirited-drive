@@ -204,6 +204,15 @@ static int chroma(uint32_t p)
     return hi - lo;
 }
 
+/* a night's star pixels: the star's colour, 6 bits a channel as the sky shows it */
+static int star_pixels(uint32_t *px, const char *track, const uint8_t *cover)
+{
+    mood_paint(px, track, GEN_SKY_NIGHT, cover);
+    int n = 0;
+    for (int i = 0; i < W * (LINE + 1); i++) n += px[i] == 0x00BEC3D3u;
+    return n;
+}
+
 static void test_mood_skies(void)
 {
     static uint8_t cover[N];
@@ -233,6 +242,10 @@ static void test_mood_skies(void)
     for (int y = 0; y <= LINE; y++)
         for (int x = 0; x < W; x++) before += (long)(plain[y][x] & 255), after += (long)(mood[y][x] & 255);
     CHECK(after < before);
+    /* a few stars are left between its night clouds */
+    static uint8_t none[N];
+    const int stars = star_pixels(&mood[0][0], "TR4", cover), all = star_pixels(&plain[0][0], NULL, none);
+    CHECK(stars > 0 && stars < all);
 }
 
 /* City's noon: the CD's is a covered, near white sky; a cloudy shot's banks leave no clear blue, whatever the hour's cover */
