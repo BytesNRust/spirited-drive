@@ -73,6 +73,9 @@ typedef struct {
 
 void spray_v4_clear(SprayV4 *s);
 
+/* How much of a vapour puff `metres` from the camera shows (0..1). `own_close`: the nearest outside camera looking at its own car, a couple of metres from the pipe. */
+float spray_v4_vapour_near(float metres, int own_close);
+
 /* One tick of one car. Once for each tick (the same tick again does nothing; a tick that goes back clears the particles: the clock restarted). Returns how many particles it made. */
 int spray_v4_emit(SprayV4 *s, const SprayV4Emit *e);
 
