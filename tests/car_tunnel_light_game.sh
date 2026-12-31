@@ -10,13 +10,19 @@ original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_carlight.XXXXXX")
 trap 'find "$work" -delete' EXIT
+. "$(dirname "$0")/gate_note.sh"
+# The smallest picture: the car's light does not depend on it (the ratios are the same), and at Restomod's defaults the five drives did not end in time on a slow sanitizer runner
 # NAME TRACK TIME START TICKS: the autopilot from node START for TICKS ticks, every frame drawn
 run() {
   dir=$work/$1
   mkdir -p "$dir/user"
   printf 'profile=restomod\npsx_dir=\n' > "$dir/user/port.cfg"
+  printf 'render_scale=1\nformat=4:3\nview_ultra=0\n' > "$dir/user/restomod.cfg"
+  gate_start
   TNFS_CAR_RATIO_DUMP="$dir/ratios" TNFS_AUTOPILOT=1 TNFS_WEATHER=clear TNFS_MIDDAY=1 TNFS_FRAMES="$5" TNFS_START_NODE="$4" TNFS_LIGHT_TIME="$3" SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$dir/pref" \
     timeout -k 5 300 "$bin" --data "$original" --user "$dir/user" --drive "$2" --node "$5" --screenshot "$dir/s.ppm" > "$dir/log" 2>&1
+  rc=$?
+  [ "$rc" -eq 0 ] || gate_note car_tunnel_light_game "the drive $1 did not end" "$rc" "$dir/log"
 }
 run long_day CY2 day 570 800 & run long_night CY2 night 570 800 & run short_day CY2 day 315 500 & run al1_night AL1 night 1575 400 & run tr3_dusk TR3 dusk 305 600 &
 wait

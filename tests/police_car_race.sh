@@ -27,11 +27,13 @@ cp "$orig/SIMDATA/CARFAMS/DVIPER.PDN" "$piece/SIMDATA/CARFAMS/COPCAR.PDN"
 cp "$orig/SIMDATA/CARSPECS/DVIPER.PBS" "$piece/SIMDATA/CARSPECS/COPCAR.PBS"
 "$studio" car card "$piece" --generic >/dev/null || { fail "no card.png for the piece"; exit 1; }
 
+# The smallest picture: nothing here looks at it, and at Restomod's defaults a slow sanitizer runner did not finish the replay in time
+small='render_scale=1\nformat=4:3\nview_ultra=0\n'
 # a player folder in mode $1 with police_car=$2 in the mode's file, fresh
 user_in() {
     [ -d "$work/user" ] && find "$work/user" -delete
     mkdir -p "$work/user" && echo "profile=$1" > "$work/user/port.cfg"
-    printf 'police_car=%s\n' "$2" > "$work/user/$1.cfg"
+    printf "${small}police_car=%s\n" "$2" > "$work/user/$1.cfg"
 }
 # a head to head ($1 names the run); its log in $work/$1.log
 race() {
@@ -79,7 +81,7 @@ TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$given_up \
     timeout -k 5 300 "$tnfs" --data "$orig" --mods "$piece" --user "$work/user" --drive CY1 --car 0 --racers 2 --type 1 >/dev/null 2>"$work/err"
 rc=$?; [ "$rc" -eq 0 ] || fail "the race for the replay: $(tail -3 "$work/err")"
 [ -s "$work/user/replays/Replay.rpl" ] || fail "no Replay.rpl: $(ls "$work/user/replays" 2>&1)"
-echo "police_car=" > "$work/user/restomod.cfg"
+printf "${small}police_car=\n" > "$work/user/restomod.cfg"
 rm -f "$work/user/logs/spirited-drive.log"
 gate_start
 TNFS_CLOCK_RATE=8 TNFS_REPLAY_EXIT=1 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 \
