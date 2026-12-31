@@ -245,7 +245,6 @@ static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
 /* a block of the sky, `step` pixels a side (the art's texels are that size), is one computed colour */
 /* the clear sky is 1996's: flat colours of the VGA's 6 bits (16 an hour, the sun's and the star's counted), an ordered dot pattern between them */
 enum { BANDS = 11 };
-static const uint8_t DOTS[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
 
 /* `k` of the way from `from` to `to`, at 6 bits a channel, shown as the VGA shows them (the top bits again below) */
 static uint32_t flat(const uint8_t from[3], const uint8_t to[3], float k)
@@ -312,9 +311,7 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
             a = (a > bank ? a : bank) * 1.3f + 0.3f;
             a = a > 0.85f ? 0.85f : a;
         }
-        /* City's pale sky is half tones nearly all over: the 4 x 4 dots read as a checkerboard there */
-        const float dot = city ? ((float)SCATTER[(y / step) & 63][(x / step) & 63] + 0.5f) / 256.0f
-                               : ((float)DOTS[(y / step) & 3][(x / step) & 3] + 0.5f) / 16.0f;
+        const float dot = ((float)SCATTER[(y / step) & 63][(x / step) & 63] + 0.5f) / 256.0f;   /* scattered: an ordered pattern reads as a checkerboard */
         const float level = a / 0.425f;   /* none, the half tone, the full one */
         const int thick = (int)level + (level - (float)(int)level > dot);
         uint32_t word = thick == 0 ? gradient[band > dot] : cloud[thick > 1];
@@ -460,7 +457,7 @@ void gen_sky_foot_row(uint8_t *texels, size_t width, size_t height, size_t level
 static uint8_t lean(const uint8_t palette[768], const uint8_t usable[256], uint8_t texel, const uint8_t low[3], float k, int x, int y)
 {
     const uint8_t *const from = palette + 3 * texel;
-    const int push = DOTS[y & 3][x & 3] - 8;
+    const int push = SCATTER[y & 63][x & 63] / 16 - 8;
     int to[3];
     for (int c = 0; c < 3; c++) {
         const int v = (int)((float)from[c] + (float)(low[c] - from[c]) * k + 0.5f) + push;
@@ -500,7 +497,8 @@ void gen_sky_haze(uint8_t *texels, int width, int height, int level, const uint8
     while (top < height && texels[(size_t)top * width] == marker && memcmp(texels + (size_t)top * width, texels + (size_t)top * width + 1, (size_t)width - 1) == 0) top++;
     const int foot = level > 0 && level < height ? level : height - 1;
     for (int y = top; strength > 0.0f && y < height; y++) {
-        const float k = y >= foot ? strength : strength * (float)(y - top) / (float)(foot - top);
+        const float rise = y >= foot ? 1.0f : 2.0f * (float)(y - top) / (float)(foot - top);   /* full from half way down the land */
+        const float k = strength * (rise < 1.0f ? rise : 1.0f);
         uint8_t *const row = texels + (size_t)y * width;
         for (int x = 0; x < width; x++)
             if (row[x] != marker) row[x] = lean(palette, usable, row[x], low, k, x, y);

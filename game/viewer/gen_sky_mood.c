@@ -18,7 +18,7 @@ static const GenSkyHourMood RIDGE_DAWN = { { { 176, 166, 172 }, { 134, 126, 142 
 static const GenSkyHourMood RIDGE_DAY = { { { 182, 186, 198 }, { 153, 157, 178 } }, { { 202, 206, 214 }, { 140, 145, 168 } }, 1.3f, 0.25f, 0.0f };
 static const GenSkyHourMood RIDGE_DUSK = { { { 178, 158, 146 }, { 124, 112, 122 } }, { { 200, 172, 156 }, { 136, 118, 122 } }, 1.3f, 0.25f, 0.0f };
 static const GenSkyHourMood RIDGE_NIGHT = { { { 40, 44, 56 }, { 16, 18, 26 } }, { { 56, 60, 74 }, { 30, 32, 42 } }, 1.3f, 0.25f, 0.0f };
-static const GenSkyMood RIDGE = { 0.0f, 0, { &RIDGE_DAWN, &RIDGE_DAY, &RIDGE_DUSK, &RIDGE_NIGHT }, 0.85f };
+static const GenSkyMood RIDGE = { 0.0f, 0, { &RIDGE_DAWN, &RIDGE_DAY, &RIDGE_DUSK, &RIDGE_NIGHT }, 0.95f };
 
 /* Lost Vegas: at night more and darker clouds, a sky near black, few stars */
 static const GenSkyHourMood VEGAS_NIGHT = { { { 20, 24, 36 }, { 2, 3, 8 } }, { { 40, 44, 52 }, { 24, 28, 32 } }, 1.6f, 0.2f, 0.25f };
@@ -35,7 +35,7 @@ static const GenSkyHourMood SMOG_DAWN = { { { 140, 130, 130 }, { 86, 82, 96 } },
 static const GenSkyHourMood SMOG_DAY = { { { 133, 141, 153 }, { 89, 93, 105 } }, { { 174, 178, 186 }, { 109, 117, 133 } }, 1.4f, 0.3f, 0.0f };
 static const GenSkyHourMood SMOG_DUSK = { { { 142, 122, 110 }, { 86, 76, 84 } }, { { 166, 142, 126 }, { 108, 92, 96 } }, 1.4f, 0.3f, 0.0f };
 static const GenSkyHourMood SMOG_NIGHT = { { { 42, 40, 44 }, { 12, 12, 18 } }, { { 60, 56, 60 }, { 34, 32, 38 } }, 1.4f, 0.3f, 0.0f };
-static const GenSkyMood SMOG = { 0.0f, 0, { &SMOG_DAWN, &SMOG_DAY, &SMOG_DUSK, &SMOG_NIGHT }, 0.75f };
+static const GenSkyMood SMOG = { 0.0f, 0, { &SMOG_DAWN, &SMOG_DAY, &SMOG_DUSK, &SMOG_NIGHT }, 0.9f };
 
 const GenSkyMood *gen_sky_mood(const char *track)
 {
