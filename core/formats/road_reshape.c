@@ -56,10 +56,18 @@ static int parse_width(const char *rest, RoadReshapeList *list)
     return 1;
 }
 
-/* how far node `node` takes the width set: 1 within its stretch, easing to 0 past ROAD_WIDTH_RAMP nodes */
-static double width_weight(const RoadWidth *w, int node)
+static int nodes_outside(const RoadWidth *w, int node) { return node < w->first ? w->first - node : node > w->last ? node - w->last : 0; }
+
+/* how far node `node` takes the width set: 1 within its stretch, easing to 0 past ROAD_WIDTH_RAMP nodes; `ring` the nodes of a circuit, whose last is
+ * next to its first, 0 on a stage */
+static double width_weight(const RoadWidth *w, int node, int ring)
 {
-    const int off = node < w->first ? w->first - node : node > w->last ? node - w->last : 0;
+    int off = nodes_outside(w, node);
+    if (ring > 0) {   /* the shorter way round */
+        const int back = nodes_outside(w, node - ring), on = nodes_outside(w, node + ring);
+        off = off < back ? off : back;
+        off = off < on ? off : on;
+    }
     if (off > ROAD_WIDTH_RAMP) return 0;
     const double t = 1 - (double)off / (ROAD_WIDTH_RAMP + 1);
     return t * t * t * (10 - 15 * t + 6 * t * t);
@@ -467,6 +475,7 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
         return 0;
     }
     memcpy(made, tri, size);
+    const int ring = tri_is_circuit(&t) ? count : 0;
     for (int i = 0; i <= count; ++i) {
         const uint8_t *node = tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE;
         double dx = 0, dz = 0, dy = 0, bank = 0, width = 0;
@@ -477,7 +486,7 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
         }
         double set = 0;   /* the widths typed, over the base road's own; the edits' widenings are added after */
         for (int e = 0; i < count && e < list->width_count; ++e) {
-            const double w = width_weight(&list->width[e], i);
+            const double w = width_weight(&list->width[e], i, ring);
             set += w * (list->width[e].metres - (node[0] + node[1]) / 8.0 - set);
         }
         width += set;
