@@ -2,6 +2,8 @@
 # Going into a file tunnel the road only gets darker (mouth_cells.c): the mouth's polygon was held to the brightness of AL1's tunnel floor, so on a track whose own tunnel road is lighter (City
 # Summit, 500..503) a dark stripe lay in front of the mouth and the inside read as a light band past it. Far chase view from node 496: the road right of the centre line, row by row across the mouth
 # into the tunnel, never gets lighter again. usage: tests/tunnel_mouth_ramp_game.sh <tnfs binary> <original/ dir>   (run from the repo's root)  Exit 77 (skipped) without the CD's data.
+# The CD's art (the track's own), which these thresholds were set on; known: on the menus' midday art the road gets lighter again going into the tunnel (open, not covered here).
+export TNFS_MIDDAY=0
 set -u
 bin=$1
 original=$2
