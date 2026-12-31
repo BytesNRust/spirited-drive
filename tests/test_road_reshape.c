@@ -455,6 +455,23 @@ static void test_width_set(void)
     CHECK(width_of(tri, 42) == 8.0);
     CHECK(width_of(tri, 26) > 10.0 && width_of(tri, 26) < 14.0);
     CHECK_MEM(tri + TRI_NODES_OFFSET + 10 * TRI_NODE_SIZE, base + TRI_NODES_OFFSET + 10 * TRI_NODE_SIZE, TRI_NODE_SIZE);
+    /* a circuit's last node is next to its first: a width set at the join eases across it */
+    Tri t;
+    memcpy(tri, base, size);
+    tri[4] = 1;
+    CHECK_EQ_INT(tri_open(&t, tri, size), TRI_OK);
+    CHECK(tri_is_circuit(&t));
+    const int last = (int)t.node_count - 1;
+    RoadReshapeList ring = { 0 };
+    ring.width_count = 1;
+    ring.width[0] = (RoadWidth){ 0, 20, 14.0 };
+    CHECK_EQ_INT(apply(tri, size, &ring, &report, &err), 1);
+    CHECK(width_of(tri, last - 3) > 10.0 && width_of(tri, last - 3) < 14.0);
+    ring.width[0] = (RoadWidth){ last - 20, last, 14.0 };
+    memcpy(tri, base, size);
+    tri[4] = 1;
+    CHECK_EQ_INT(apply(tri, size, &ring, &report, &err), 1);
+    CHECK(width_of(tri, 3) > 10.0 && width_of(tri, 3) < 14.0);
     /* a width too great for the road's own edge is refused, the road untouched */
     list.width_count = 1;
     list.width[0].metres = 40;
