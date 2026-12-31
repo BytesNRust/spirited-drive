@@ -21,6 +21,17 @@ void gen_sky_colour(GenSkyHour hour, float t, uint8_t rgb[3])
     for (int c = 0; c < 3; c++) rgb[c] = (uint8_t)((float)LOW[hour][c] + (float)(TOP[hour][c] - LOW[hour][c]) * k + 0.5f);
 }
 
+static const GenSkyHourMood *hour_mood(const GenSkyShot *s) { return s->mood != NULL ? s->mood->hour[s->hour] : NULL; }
+
+/* gen_sky_colour, in the track's mood when it has one for the hour */
+static void sky_colour(const GenSkyShot *s, float t, uint8_t rgb[3])
+{
+    const GenSkyHourMood *const m = hour_mood(s);
+    if (m == NULL) { gen_sky_colour(s->hour, t, rgb); return; }
+    const float k = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+    for (int c = 0; c < 3; c++) rgb[c] = (uint8_t)((float)m->sky[0][c] + (float)(m->sky[1][c] - m->sky[0][c]) * k + 0.5f);
+}
+
 void gen_sky_cloud_colour(GenSkyHour hour, uint8_t rgb[3]) { memcpy(rgb, CLOUD[hour], 3); }
 
 void gen_sky_sun_colour(GenSkyHour hour, uint8_t rgb[3]) { memcpy(rgb, SUN[hour], 3); }
@@ -265,12 +276,18 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
     uint8_t rgb[3], middle[3];
     uint32_t gradient[2];
     for (int i = 0; i < 2; i++) {
-        gen_sky_colour(s->hour, ((float)(low + i) + 0.5f) / (float)BANDS, rgb);
+        sky_colour(s, ((float)(low + i) + 0.5f) / (float)BANDS, rgb);
         gradient[i] = flat(rgb, rgb, 0.0f);
     }
-    gen_sky_colour(s->hour, 0.5f, middle);
+    sky_colour(s, 0.5f, middle);
     uint32_t cloud[2] = { flat(middle, CLOUD[s->hour], 0.45f), flat(middle, CLOUD[s->hour], 0.85f) };
-    const int city = s->cloudy && s->hour == GEN_SKY_DAY;
+    const GenSkyHourMood *const mood = hour_mood(s);
+    if (mood != NULL)
+        for (int i = 0; i < 2; i++) cloud[i] = flat(mood->cloud[i], mood->cloud[i], 0.0f);
+    const int city = s->mood != NULL && s->mood->noon_city && s->hour == GEN_SKY_DAY;
+    /* the low banks: most at the horizon's haze, none above the sky's lowest quarter */
+    const float rise = (float)up / (float)(h * 9 / 64);
+    const float low_banks = s->mood != NULL ? s->mood->low * clamp01(1.0f - rise * rise) : 0.0f;
     if (city) {
         for (int i = 0; i < 2; i++) gradient[i] = flat(CITY[0], CITY[1], ((float)(low + i) + 0.5f) / (float)BANDS);
         for (int i = 0; i < 2; i++) cloud[i] = flat(CITY[2 + i], CITY[2 + i], 0.0f);
@@ -282,6 +299,12 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
         const GenSkyColumn column = s->columns != NULL ? s->columns[x] : column_at(w, focal, heading, x);
         const int u = (int)(column.ca * distance) & (GEN_SKY_CLOUD_SIDE - 1), v = (int)(column.sa * distance) & (GEN_SKY_CLOUD_SIDE - 1);
         float a = (float)s->cover[(size_t)v * GEN_SKY_CLOUD_SIDE + u] * fade;
+        if (mood != NULL) a = clamp01(a * mood->gain + mood->add);
+        if (low_banks > 0.0f) {   /* long flat ones: the cover read three times as long as it is deep */
+            const int bu = ((int)(column.ca * distance / 8) + 90) & (GEN_SKY_CLOUD_SIDE - 1), bv = ((int)(column.sa * distance / 2) + 31) & (GEN_SKY_CLOUD_SIDE - 1);
+            const float bank = clamp01((float)s->cover[(size_t)bv * GEN_SKY_CLOUD_SIDE + bu] / 255.0f * 2.4f) * low_banks;
+            a = a > bank ? a : bank;
+        }
         if (city) {   /* broader banks under the layer's own clouds */
             /* a third of the point before it wraps: a third of u or v would leap back where those do */
             const int bu = ((int)(column.ca * distance / 3) + 40) & (GEN_SKY_CLOUD_SIDE - 1), bv = ((int)(column.sa * distance / 3) + 170) & (GEN_SKY_CLOUD_SIDE - 1);
@@ -301,7 +324,7 @@ static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
             uint32_t n = (uint32_t)(across / cell) * 374761393u + (uint32_t)(up / cell) * 668265263u;
             n = (n ^ (n >> 13)) * 1274126177u;
             n ^= n >> 16;
-            if (n % 700u == 0) {
+            if (n % 700u == 0 && (mood == NULL || (float)(n / 700u % 100u) < mood->stars * 100.0f)) {
                 const uint32_t more = n / 700u;
                 const int quarter = (across / step & 1) + 2 * (up / step & 1);
                 if (cell == step || more % 10u == 0 || quarter == (int)(more / 10u % 4u)) word = star;   /* about one in ten as big as the block was */
@@ -317,7 +340,7 @@ static void disc_row(const GenSkyShot *s, uint32_t *row, int y)
     const int r = s->height / 40, dy = y - s->body_y;
     if (!s->body || dy < -r - 1 || dy > r + 1) return;
     uint8_t middle[3];
-    gen_sky_colour(s->hour, 0.5f, middle);
+    sky_colour(s, 0.5f, middle);
     const uint32_t ring = flat(middle, SUN[s->hour], 0.5f), disc = flat(SUN[s->hour], SUN[s->hour], 0.0f);
     for (int x = s->body_x - r - 1; x <= s->body_x + r + 1; x++) {
         if (x < 0 || x >= s->width) continue;
