@@ -118,6 +118,10 @@ before=$(cat "$kit/stage1/road/nodes.tsv" | cksum)
 run "$pick,patience:5,ui-focus:Road profile,patience:5,ui-click:kit_profile_left_shoulder,ui-text:9.5,key:Return,patience:5,status" || fail "Road profile: $(tail -5 "$work/log")"
 [ "$(cat "$kit/stage1/road/nodes.tsv" | cksum)" != "$before" ] || fail "the Road profile window wrote no shoulder: $(tail -5 "$work/log")"
 
+# the value bars under the Distance strip, as a track from scratch has them: a bar is a run of one value; a click picks its nodes
+run "$pick,patience:5,ui-focus:Distance strip,patience:5,ui-click:kit_bar_left_shoulder_1,patience:5,status" || fail "value bars: $(tail -5 "$work/log")"
+grep -q '^status: nodes 41 to 71 picked: Shoulder left 9.500 m' "$work/log" || fail "the bar did not pick its run: $(grep '^status' "$work/log")"
+
 # the Distance strip on a clone's Layout step: the road's height along it, a point's mark dragged up sets its height when let go
 rm -f "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv"
 run "$layout,ui-vspan:kit_profile_handle,0.5,-3,patience:5,status" || fail "profile drag: $(tail -5 "$work/log")"
