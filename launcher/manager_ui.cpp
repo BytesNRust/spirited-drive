@@ -49,7 +49,7 @@ static float title_scale(float scale)
 // where the menu (and the pages' content) starts: under the header, the gap to it shrinks with the window as the title does
 static float content_top(float scale) { return HEADER_H * scale + (MENU_Y - HEADER_H) * title_scale(scale); }
 
-// the pages the menu has: Editions, Tournaments and Mods stay hidden until they ship, the Catalogue until it is published
+// the pages the menu has: all of them, unless a build turns Editions, Tournaments and Mods (TNFS_CONTENT_PAGES) or the Catalogue (TNFS_CATALOGUE) off
 bool page_shown(int page)
 {
 #ifndef TNFS_CONTENT_PAGES

@@ -3,8 +3,8 @@
 # Spirited Drive Manager, headless: it opens on Play, which says what to do, each row of the menu opens its page, and Setup shows the player folder (--user, as in the game;
 # its button opens it) and the game's program: --game, else the tnfs beside the Manager.
 # It is drawn in the game's reds, not Dear ImGui's blue.
-# A plain build's Manager has Play and Setup, with Editions, Mods and Catalogue hidden. With `all`, the first program has every page, as a release with them on
-# (TNFS_CATALOGUE, TNFS_CONTENT_PAGES) ships it: the same checks, and each of the three opens and the menu fits.
+# With `all` (a build's default, TNFS_CATALOGUE and TNFS_CONTENT_PAGES ON) the first program has every page: each of them opens and the menu fits. Without it
+# (a build with them OFF) the menu has Play and Setup only, with Editions, Mods and Catalogue hidden.
 # usage: manager_pages.sh <tnfs-launcher> <repo> <tnfs-launcher-content> [all]
 set -eu
 manager=$1
@@ -216,7 +216,7 @@ grep -q '^game: .*/beside/tnfs$' "$work/out" || fail "the game beside the Manage
 grep -q '^game: .*/beside/Spirited Drive\.exe$' "$work/out" || fail "the packaged game beside the Manager was not found"
 
 if [ "$pages_on" != all ]; then
-# the shipped Manager: no row for the hidden pages, L1 and R1 go round the two there are, Play names no tab that is not there, and a dropped zip installs nothing
+# a Manager with the pages OFF: no row for the hidden pages, L1 and R1 go round the two there are, Play names no tab that is not there, and a dropped zip installs nothing
 for page in page_editions page_installed page_catalogue; do
     if "$manager" --data "$work" --user "$work/player" --frames 3 --click "$page" > "$work/out" 2>&1; then fail "the shipped Manager has $page"; fi
     grep -q "no widget '$page'" "$work/out" || fail "the Manager failed for another reason ($page)"
