@@ -25,9 +25,9 @@ On the first start, Spirited Drive Manager asks for your CD (a folder with its f
 - **Lost Vegas has its night sky again.** It showed a daytime sky above the night city in Restomod.
 - **Each track has its own sky in Restomod.** Banks of cloud over the sea on Coastal, grey skies over Vertigo Ridge and Industrial, darker nights in Lost Vegas and more.
 - **Mist and smog.** In Restomod, mist stands at the foot of the hills on Vertigo Ridge and smog on Industrial. The grain of the sky is much finer and no longer looks like a checkerboard.
-- **Exhaust on a standing car.** It is now pushed back out of the pipe and rises, gets thicker when you rev in neutral, and shows from the closest outside camera too.
+- **Exhaust on a standing car.** In Restomod, it is now pushed back out of the pipe and rises, gets thicker when you rev in neutral, and shows from the closest outside camera too.
 - **Traffic in new colours.** In Restomod, a traffic car that comes back onto the road ahead now wears another colour.
-- **Cleaner shadows.** The shadow under the cars no longer shows orange blots or a dark edge in the colours of the cars' paint.
+- **Cleaner shadows.** In Restomod, the shadow under the cars no longer shows orange blots or a dark edge in the colours of the cars' paint.
 - **Follow camera.** Seen from the side or the front, your car is no longer drawn over cars that are closer to the camera.
 - **Drive page.** In Spirited Drive Manager, the boxes no longer overlap the DRIVE button, and long edition names fit.
 
