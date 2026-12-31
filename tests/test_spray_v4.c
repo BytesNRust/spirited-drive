@@ -363,6 +363,15 @@ static void test_revving_in_neutral_breathes_more(void)
     CHECK_EQ_INT(revving(1.0f, 5.0f, NULL, NULL), 0);
 }
 
+/* the nearest outside camera sits about 2 m from its own car's pipe: that car's vapour fades out much closer there than elsewhere */
+static void test_the_near_camera_sees_its_own_cars_vapour(void)
+{
+    CHECK(spray_v4_vapour_near(1.3f, 1) == 1.0f && spray_v4_vapour_near(1.3f, 0) < 0.3f);
+    CHECK(spray_v4_vapour_near(0.85f, 1) > 0.3f && spray_v4_vapour_near(0.85f, 0) == 0.0f);
+    CHECK(spray_v4_vapour_near(0.4f, 1) == 0.0f);
+    CHECK(spray_v4_vapour_near(2.5f, 0) == 1.0f && spray_v4_vapour_near(1.0f, 0) == 0.0f);   /* elsewhere: as it was */
+}
+
 int main(void)
 {
     test_a_particle_is_born_where_and_when_its_wheel_was();
@@ -377,6 +386,7 @@ int main(void)
     test_a_stopped_car_has_exhaust_vapour_more_in_wet_and_snow();
     test_a_standing_cars_puff_goes_back_then_rises();
     test_revving_in_neutral_breathes_more();
+    test_the_near_camera_sees_its_own_cars_vapour();
     test_each_target_keeps_its_own_budget();
     test_a_puff_fades_by_its_angular_size_in_every_target();
     return TEST_REPORT();

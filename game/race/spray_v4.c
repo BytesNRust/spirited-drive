@@ -192,6 +192,12 @@ int spray_v4_emit(SprayV4 *s, const SprayV4Emit *e)
     }
 }
 
+float spray_v4_vapour_near(float metres, int own_close)
+{
+    const float from = own_close ? 0.5f : 1.0f, to = own_close ? 1.2f : 2.5f;
+    return metres <= from ? 0.0f : metres >= to ? 1.0f : (metres - from) / (to - from);
+}
+
 int spray_v4_look(const SprayV4Particle *p, uint32_t tick, int open, SprayV4Look *out)
 {
     if (!p->live || tick < p->born || tick - p->born >= p->life || p->kind >= SPRAY_V4_KINDS) return 0;
