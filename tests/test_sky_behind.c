@@ -100,6 +100,34 @@ static void test_shade_keeps_the_sky(void)
     CHECK_EQ_INT(pixels[W + 0], GREY); CHECK_EQ_INT(pixels[W + 1], GREY);
 }
 
+/* with the colours the frame shows, what is drawn over the sky ends in one of them: an effect over the sky adds no colour to the picture (BYTES-864) */
+static void test_the_result_is_a_colour_of_the_frame(void)
+{
+    static uint8_t shown[768];
+    memcpy(shown, palette, sizeof shown);
+    const uint8_t sum[3] = { 196, 228, 244 };
+    memcpy(shown + 3 * MARKER, sum, 3), memcpy(shown + 3 * MIRROR, sum, 3), memcpy(shown + 3 * DOOR, sum, 3);   /* no pixel shows these */
+    SkyBehind with = under;
+    with.shown = shown;
+    uint32_t word = 0x7f608090u;
+    sky_behind_set(&with);
+    sky_behind_add(&word, GREY);
+    CHECK_EQ_INT((int)word, 0x7fffffff);   /* 196 228 244: the white, not a marker's; the top byte stays */
+    word = 0x00608090u;
+    sky_behind_mix(&word, DUST, DARK_WHITE);
+    CHECK_EQ_INT((int)word, 0x00646464);   /* 108 104 92: the grey */
+    sky_behind_set(&under);
+    word = 0x00608090u;
+    sky_behind_add(&word, GREY);
+    CHECK_EQ_INT((int)word, 0x00c4e4f4);   /* without them: the sum itself */
+    shown[3 * WHITE] = 190, shown[3 * WHITE + 1] = 230, shown[3 * WHITE + 2] = 240;   /* the next frame's light */
+    sky_behind_set(&with);
+    word = 0x00608090u;
+    sky_behind_add(&word, GREY);
+    CHECK_EQ_INT((int)word, 0x00bee6f0);
+    sky_behind_set(NULL);
+}
+
 int main(void)
 {
     tables();
@@ -108,5 +136,6 @@ int main(void)
     test_blend_keeps_the_mirror_marker();
     test_blend_without_a_sky();
     test_shade_keeps_the_sky();
+    test_the_result_is_a_colour_of_the_frame();
     return TEST_REPORT();
 }

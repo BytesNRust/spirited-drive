@@ -14,9 +14,10 @@ typedef struct {
     int mirror_marker;        /* the rear-view mirror's, its sky painted later: kept as it is; -1 none */
     int door_marker;          /* the door mirror's, the same */
     uint8_t black, white;     /* the darkest and the lightest colour: what a table makes of them is what it makes of the sky */
+    const uint8_t *shown;     /* the 256 RGB as the screen has them: an effect's result is rounded to one of them (the markers' never); NULL: the sum itself */
 } SkyBehind;
 
-/* The frame's sky, copied (the words and the palette are not); NULL: none, every draw as the original's. */
+/* The frame's sky, copied (the words, the palette and the shown colours are not); NULL: none, every draw as the original's. */
 void sky_behind_set(const SkyBehind *under);
 const SkyBehind *sky_behind(void);   /* NULL: none */
 
