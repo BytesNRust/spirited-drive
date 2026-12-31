@@ -17,6 +17,7 @@ typedef struct {
     float along[2], reach_along;   /* reach_along > 0: the pool is an ellipse, that reach along the road (`along`, a unit vector) */
     uint16_t strip;           /* a `lamp` line's STRIP (bit k: row point k), 0 none */
     uint8_t tunnel;           /* 1 a tunnel's lamp */
+    uint8_t inside;           /* 1 a `lamp ... inside` line: under the roof, as a tunnel's */
 } LightFieldPoint;
 
 typedef struct {
@@ -43,7 +44,7 @@ typedef struct {
 int light_field_list_make(const LightFieldSources *sources, LightFieldList *list);
 void light_field_list_free(LightFieldList *list);
 /* the lamps' light at (x, z), a point of node `node`, added into `light` (0..1 a channel: what is there already). A lamp in the open air (`tunnel` 0) is taken `open` of the way (the point's sky share): into a tunnel it
- * comes by the mouth, not through the roof; a tunnel's own lamp is taken whole. */
+ * comes by the mouth, not through the roof; a tunnel's own lamp and an `inside` one are taken whole. */
 void light_field_list_add(const LightFieldList *list, uint32_t node, float x, float z, float open, float light[3]);
 
 #endif

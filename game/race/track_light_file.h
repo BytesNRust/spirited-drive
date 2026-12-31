@@ -34,7 +34,7 @@ typedef struct { uint32_t from, to; int lit; int has_light, has_colour; double l
 typedef struct { uint32_t from, to; int nodes; } TrackLightGradient;
 enum { TRACK_LIGHT_MAX_GRADIENT = 8, TRACK_LIGHT_DEFAULT_GRADIENT = 3, TRACK_LIGHT_MAX_STEPS = 512 };
 /* a `lamp` line: the lamp's node, its light in percent (1..TRACK_LIGHT_MAX_LAMP_PERCENT), its radius in nodes, and its colour (the warm street lamp's when `coloured` is 0; else rgb mixed toward the warm by 100 - strength percent), and its STRIP (`mask`: bit k = row point k; 0 none: the lamp stands at a scenery post, else the node's centre) */
-typedef struct { uint32_t node; uint16_t percent; uint8_t radius; uint8_t coloured, strength; uint8_t rgb[3]; uint16_t mask; } TrackLightLamp;
+typedef struct { uint32_t node; uint16_t percent; uint8_t radius; uint8_t coloured, strength; uint8_t rgb[3]; uint16_t mask; uint8_t inside; } TrackLightLamp;   /* `inside`, the line's last word: the lamp stands under a tunnel's roof (the new light does not cut it at the mouth) */
 typedef struct {
     TrackLightBrightness brightness[TRACK_LIGHT_MAX_BRIGHT];
     int brightness_count;

@@ -112,6 +112,27 @@ static void refuses_reading(void)
     light_track_free(&f);
 }
 
+/* `inside`: a lamp under a tunnel's roof; read, written back, and the Studio's new lamp takes it on a tunnel's node */
+static void inside_lamps(void)
+{
+    LightTrack f;
+    char why[LT_WHY];
+    CHECK(parse(CY1, NODES, &f));
+    LightTrackTunnel tunnel;
+    CHECK(light_track_get_tunnel(&f, 0, &tunnel));
+    CHECK(light_track_in_tunnel(&f, tunnel.from) && light_track_in_tunnel(&f, tunnel.to));
+    CHECK(tunnel.from == 0 || !light_track_in_tunnel(&f, tunnel.from - 1));
+    LightTrackLamp lamp, back;
+    CHECK(light_track_get_lamp(&f, LT_TIME_N, 0, &lamp) && !lamp.inside);
+    lamp.inside = 1, lamp.has_strip = 1, lamp.mask = LT_STRIP_RIGHT;
+    CHECK(light_track_set_lamp(&f, LT_TIME_N, 0, &lamp, why, sizeof why));
+    char *t = text_of(&f);
+    CHECK(strstr(t, " right inside\n") != NULL);
+    free(t);
+    CHECK(light_track_get_lamp(&f, LT_TIME_N, 0, &back) && back.inside && back.has_strip && back.mask == LT_STRIP_RIGHT);
+    light_track_free(&f);
+}
+
 static void edits(void)
 {
     LightTrack f;
@@ -716,6 +737,7 @@ int main(int argc, char **argv)
     reads();
     refuses_reading();
     edits();
+    inside_lamps();
     sorts();
     refuses_edits();
     shapes();

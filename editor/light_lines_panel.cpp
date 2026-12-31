@@ -238,6 +238,7 @@ void lt::lamp_rows(App *a)
         memset(&l, 0, sizeof l);
         l.node = static_cast<unsigned>(a->light.node);
         l.percent = 100;
+        l.inside = light_track_in_tunnel(&f, l.node);   // added on a tunnel's row: it stands under the roof
         if (light_track_set_lamp(&f, time_of(a), -1, &l, why, sizeof why)) edited(a);
         else refused(a, why);
     }
