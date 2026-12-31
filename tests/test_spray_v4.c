@@ -10,7 +10,7 @@
 
 static SprayV4Emit car_at(int car, uint32_t tick, float x, float z, float y, SprayV4Surface surface)
 {
-    SprayV4Emit e = { car, tick, 7, 30.0f, 1, surface, { { x - 0.7f, y, z }, { x + 0.7f, y, z } }, { 0, 1 }, { 1, 0 }, 0, 0, { { 0 } } };
+    SprayV4Emit e = { car, tick, 7, 30.0f, 1, surface, { { x - 0.7f, y, z }, { x + 0.7f, y, z } }, { 0, 1 }, { 1, 0 }, 0, 0, { { 0 } }, 0.0f };
     return e;
 }
 
