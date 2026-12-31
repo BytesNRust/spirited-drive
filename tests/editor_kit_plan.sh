@@ -41,6 +41,15 @@ echo "$roofs" | awk '{ exit !(NF == 3 && $2 == $1 + 11 && $3 == $1) }' || fail "
 run "patience:5,ui-click:step_Card,patience:5,ui-click:kit_road_left_wall" && fail "the walls are still on the Card step"
 edges="ui-click:step_Edges and scenery,patience:5,ui-click:kit_road_edges,patience:5"
 
+# the road's width typed for the picked stretch on the Layout step, as the Track window sets it on a track drawn from nothing; Undo takes it back
+layout='ui-click:step_Layout,patience:5'
+run "patience:5,$layout,ui-at:kit_road_from,0.2,ui-text:30,key:Return,ui-click:kit_road_to,ui-text:40,key:Return,kit-road,ui-click:kit_road_width,ui-text:14,key:Return,patience:5,kit-road,undo,patience:5,kit-road" "--window 1280x800" ||
+    fail "setting the width: $(tail -5 "$work/log")"
+widths=$(sed -n 's/^kit road: from 30 to 40 width \([0-9.]*\) .*/\1/p' "$work/log" | tr '\n' ' ')
+echo "$widths" | awk '{ exit !(NF == 3 && $1 != 14 && $2 == 14 && $3 == $1) }' || fail "the typed width did not reach the stretch: '$widths' $(grep -i 'road' "$work/log")"
+run "patience:5,$layout,ui-click:kit_road_whole,patience:5,kit-road" "--window 1280x800" || fail "picking the whole road: $(tail -5 "$work/log")"
+grep -q '^kit road: from 0 to [1-9][0-9][0-9]* ' "$work/log" || fail "the whole road was not picked: $(grep 'kit road' "$work/log")"
+
 # a stretch picked by its node numbers, its left wall typed, then Undo
 run "patience:5,$edges,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:kit_road_to,ui-text:20,key:Return,kit-road,ui-click:kit_road_left_wall,ui-text:9.5,key:Return,patience:5,kit-road,undo,patience:5,kit-road" ||
     fail "editing a stretch: $(tail -5 "$work/log")"

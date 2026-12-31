@@ -21,7 +21,7 @@
 #include <stdint.h>
 
 #define KIT_RESHAPE_FILE "reshape.tsv"
-enum { ROAD_RESHAPE_MAX = 64, ROAD_SPLICE_MAX = 32 };
+enum { ROAD_RESHAPE_MAX = 64, ROAD_SPLICE_MAX = 32, ROAD_WIDTH_MAX = 32, ROAD_WIDTH_RAMP = 8 };
 
 typedef struct {
     int first, at, last;   /* base node indices, first < at < last, at least 2 apart */
@@ -35,11 +35,20 @@ typedef struct {
     int at, nodes;
 } RoadSplice;
 
+/* The road's width set: the nodes `first` to `last` are `metres` wide (tarmac edge to edge), and ROAD_WIDTH_RAMP nodes on each side ease into it. A
+ * later line wins over an earlier one; the edits' widenings are added on top. */
+typedef struct {
+    int first, last;
+    double metres;
+} RoadWidth;
+
 typedef struct {
     int count;
     RoadReshape edit[ROAD_RESHAPE_MAX];
     int splice_count;
     RoadSplice splice[ROAD_SPLICE_MAX];
+    int width_count;
+    RoadWidth width[ROAD_WIDTH_MAX];
 } RoadReshapeList;
 
 typedef struct {
@@ -52,7 +61,7 @@ typedef struct {
 } RoadReshapeReport;
 
 /* The text of reshape.tsv: a "first at last dx dz" header line and a line of five numbers an edit, tab separated; empty lines and lines that start
- * with # are skipped. 0 with err naming the line otherwise. */
+ * with # are skipped, and a "width first last metres" line sets a stretch's width. 0 with err naming the line otherwise. */
 int road_reshape_parse(const char *text, size_t len, RoadReshapeList *list, ExchangeError *err);
 /* The text of `list` in out (at most cap bytes with the terminator); its length, 0 when it does not fit. */
 size_t road_reshape_format(const RoadReshapeList *list, char *out, size_t cap);

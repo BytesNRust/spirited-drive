@@ -361,6 +361,19 @@ int app_kit_point_shape(App *a, int i, double dy, double bank, double width)
     return 1;
 }
 
+int app_kit_road_width(App *a, double metres)
+{
+    char why[APP_MSG] = "";
+    if (road_history(a) == NULL) return 0;
+    if (!kit_reshape_width(a->dir, a->kit_plan->stage, a->kit_from, a->kit_to, metres, a->kit_road, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "road: %s", why);
+        return 0;
+    }
+    snprintf(a->status, sizeof a->status, "nodes %d to %d are %.2f m wide; a changed road starts its records anew", a->kit_from, a->kit_to, metres);
+    plan_reread(a);
+    return 1;
+}
+
 int app_kit_point_insert(App *a)
 {
     char why[APP_MSG] = "";

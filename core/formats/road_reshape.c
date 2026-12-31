@@ -45,10 +45,31 @@ static int parse_splice(const char *rest, int cut, RoadReshapeList *list)
     return 1;
 }
 
+static int parse_width(const char *rest, RoadReshapeList *list)
+{
+    RoadWidth w = { 0, 0, 0 };
+    int used = 0;
+    if (list->width_count == ROAD_WIDTH_MAX || sscanf(rest, "%d\t%d\t%lf%n", &w.first, &w.last, &w.metres, &used) != 3 || rest[used] != '\0' || w.first < 0 ||
+        w.last < w.first || !(w.metres >= 2 && w.metres <= 30))
+        return 0;
+    list->width[list->width_count++] = w;
+    return 1;
+}
+
+/* how far node `node` takes the width set: 1 within its stretch, easing to 0 past ROAD_WIDTH_RAMP nodes */
+static double width_weight(const RoadWidth *w, int node)
+{
+    const int off = node < w->first ? w->first - node : node > w->last ? node - w->last : 0;
+    if (off > ROAD_WIDTH_RAMP) return 0;
+    const double t = 1 - (double)off / (ROAD_WIDTH_RAMP + 1);
+    return t * t * t * (10 - 15 * t + 6 * t * t);
+}
+
 int road_reshape_parse(const char *text, size_t len, RoadReshapeList *list, ExchangeError *err)
 {
     list->count = 0;
     list->splice_count = 0;
+    list->width_count = 0;
     int headed = 0, line = 0;
     for (size_t at = 0; at < len;) {
         ++line;
@@ -65,6 +86,13 @@ int road_reshape_parse(const char *text, size_t len, RoadReshapeList *list, Exch
         if (!headed) {
             if (strcmp(one, HEADER) != 0) { exchange_fail(err, "%s line %d: the columns are first, at, last, dx, dz", KIT_RESHAPE_FILE, line); return 0; }
             headed = 1;
+            continue;
+        }
+        if (strncmp(one, "width\t", 6) == 0) {
+            if (!parse_width(one + 6, list)) {
+                exchange_fail(err, "%s line %d: width, first and last node and metres (2 to 30), %d at most", KIT_RESHAPE_FILE, line, ROAD_WIDTH_MAX);
+                return 0;
+            }
             continue;
         }
         const int cut = strncmp(one, "cut\t", 4) == 0;
@@ -96,14 +124,17 @@ size_t road_reshape_format(const RoadReshapeList *list, char *out, size_t cap)
     size_t at = 0;
     for (int i = 0; used >= 0 && (size_t)used < cap - at; ++i) {
         at += (size_t)used;
-        if (i == list->count + list->splice_count) return at;
+        if (i == list->count + list->width_count + list->splice_count) return at;
         if (i < list->count) {
             const RoadReshape *e = &list->edit[i];
             char more[96] = "";
             if (e->dy != 0 || e->bank != 0 || e->width != 0) snprintf(more, sizeof more, "\t%.9g\t%.9g\t%.9g", e->dy, e->bank, e->width);
             used = snprintf(out + at, cap - at, "%d\t%d\t%d\t%.9g\t%.9g%s\n", e->first, e->at, e->last, e->dx, e->dz, more);
+        } else if (i < list->count + list->width_count) {
+            const RoadWidth *w = &list->width[i - list->count];
+            used = snprintf(out + at, cap - at, "width\t%d\t%d\t%.9g\n", w->first, w->last, w->metres);
         } else {
-            const RoadSplice *c = &list->splice[i - list->count];
+            const RoadSplice *c = &list->splice[i - list->count - list->width_count];
             used = snprintf(out + at, cap - at, "%s\t%d\t%d\n", c->nodes < 0 ? "cut" : "insert", c->at, abs(c->nodes));
         }
     }
@@ -413,13 +444,18 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
     report->kept_node = -1;
     report->refused_node = -1;
     report->refused = NULL;
-    if (list->count == 0) return 1;
+    if (list->count == 0 && list->width_count == 0) return 1;
     Tri t;
     if (tri_open(&t, tri, size) != TRI_OK) { exchange_fail(err, "reshape.tsv: the road is not a TRI"); return 0; }
     const int count = (int)t.node_count;   /* and the closing node, count, which never moves */
     for (int e = 0; e < list->count; ++e)
         if (!edit_ok(&list->edit[e], count)) {
             exchange_fail(err, "reshape.tsv edit %d: nodes first < at < last, 2 apart at least, within 0 to %d", e + 1, count - 1);
+            return 0;
+        }
+    for (int e = 0; e < list->width_count; ++e)
+        if (list->width[e].last >= count) {
+            exchange_fail(err, "reshape.tsv width %d: nodes within 0 to %d", e + 1, count - 1);
             return 0;
         }
     Node *n = calloc((size_t)count + 1, sizeof *n);
@@ -439,6 +475,12 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
             dx += w * list->edit[e].dx, dz += w * list->edit[e].dz;
             dy += w * list->edit[e].dy, bank += w * list->edit[e].bank, width += w * list->edit[e].width;
         }
+        double set = 0;   /* the widths typed, over the base road's own; the edits' widenings are added after */
+        for (int e = 0; i < count && e < list->width_count; ++e) {
+            const double w = width_weight(&list->width[e], i);
+            set += w * (list->width[e].metres - (node[0] + node[1]) / 8.0 - set);
+        }
+        width += set;
         const int32_t x = get_i32(node + 8), z = get_i32(node + 16);
         const int32_t by_x = (int32_t)lround(dx * 65536), by_z = (int32_t)lround(dz * 65536);
         const int32_t by_y = (int32_t)lround(dy * 65536);
