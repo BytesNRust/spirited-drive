@@ -25,6 +25,8 @@ for time in day dawn dusk night; do
     shot lit "$time" "$time-midday" TNFS_MIDDAY=1
     cmp -s "$WORK/$time.ppm" "$WORK/$time-midday.ppm" || { echo "FAIL: at $time --drive is not the menus' midday art" >&2; fail=1; }
 done
+shot lit day cd-art TNFS_MIDDAY=0
+cmp -s "$WORK/day.ppm" "$WORK/cd-art.ppm" && { echo "FAIL: TNFS_MIDDAY=0 does not keep the CD's art" >&2; fail=1; }
 shot plain day plain TNFS_LIGHT_EFFECTS=0
 shot plain day plain-midday TNFS_LIGHT_EFFECTS=0 TNFS_MIDDAY=1
 cmp -s "$WORK/plain.ppm" "$WORK/plain-midday.ppm" && { echo "FAIL: without the light effects --drive no longer takes the exe's art" >&2; fail=1; }

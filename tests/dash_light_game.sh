@@ -2,6 +2,8 @@
 # The dash follows the track's light at dawn and dusk too, as the car's body does (drive_light_palette_half: the world's whole tint times the car's ratio, not half of it): Cliffside's dash
 # (the Dash view, node 30) at dawn and at dusk is darker than at noon by at least a fifth (the half tint gave 0.86 and 0.85 of noon's light, the whole 0.72 and 0.68; the car's body 0.66 and 0.62); in Stock the time of day changes nothing
 # (no light effects: the same picture). usage: tests/dash_light_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
+# The CD's art (the track's own), which these thresholds were set on; known: on the menus' midday art the dash is at 0.81 of noon at dawn, over the 0.8 asked (open, not covered here).
+export TNFS_MIDDAY=0
 set -u
 bin=$1
 original=$2

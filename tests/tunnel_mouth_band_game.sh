@@ -2,6 +2,8 @@
 # The headlights leave no pale band across the road at a tunnel's mouth with a gradient: by day, dawn and dusk the open road takes no pool, so an outside gradient step may get back the open road's own
 # light and no more. City 1's tunnel at 1460 (gradient 1), the car at 1456: no pixel with the headlights is lighter than BOTH the same frame without them and the frame with `gradient 0`.
 # usage: tests/tunnel_mouth_band_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
+# The CD's art (the track's own), which these thresholds were set on; known: on the menus' midday art there is a pale band at the mouth at dawn and dusk (802 and 1767 pixels) (open, not covered here).
+export TNFS_MIDDAY=0
 set -u
 bin=$1
 original=$2

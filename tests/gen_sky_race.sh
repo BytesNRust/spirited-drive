@@ -276,7 +276,7 @@ unset node car frames
 cfg= hour=day track=CY1
 cmp -s "$work/mirror.ppm" "$work/mirror_off.ppm" || { echo "restomod: the flare stays with the sun behind the mirror's middle"; exit 1; }
 # the masks are the noon art's: over the track's own evening art (a race with no light effects) the CD's sky stays
-art=TNFS_EVENING=1
+art=TNFS_MIDDAY=0   # the CD's art, the track's own
 frame evening restomod 0
 frame evening_plain restomod 1
 cmp "$work/evening.ppm" "$work/evening_plain.ppm" || { echo "restomod: the noon mask cuts the evening art"; exit 1; }
