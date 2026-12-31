@@ -367,6 +367,45 @@ void redraw_buttons(App *a, const KitPlan &p)
     }
 }
 
+// the picked stretch mirrored, asked first
+void mirror_buttons(App *a)
+{
+    const KitPlan *p = a->kit_plan;
+    const int first = a->kit_from / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT, last = (a->kit_to + TRI_NODES_PER_SEGMENT - 1) / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT;
+    const char *why = p == nullptr || p->nodes == 0 ? "No road is loaded."
+                      : p->circuit != 0 ? "A circuit's road cannot be mirrored."
+                      : last - first < ROAD_REDRAW_MIN_SEGMENTS * TRI_NODES_PER_SEGMENT || last >= p->nodes ? "Pick a stretch of 32 nodes or more (Shift+click its last point)."
+                      : nullptr;
+    static const struct { const char *label, *probe, *tip; int how; } WAY[2] = {
+        { "Mirror L/R", "kit_mirror_lr", "The stretch's bends turn the other way. The road after it goes with its end. Again takes it back.", ROAD_MIRROR_LEFT_RIGHT },
+        { "Mirror F/B", "kit_mirror_fb", "The stretch's bends come in the opposite order. The road after it goes with its end. Again takes it back.", ROAD_MIRROR_FRONT_BACK },
+    };
+    static int asked = 0;
+    for (int i = 0; i < 2; ++i) {
+        if (i > 0) ImGui::SameLine();
+        ImGui::BeginDisabled(why != nullptr);
+        if (ImGui::Button(WAY[i].label)) asked = WAY[i].how;
+        ui_probe(WAY[i].probe);
+        ImGui::EndDisabled();
+        why_disabled(why);
+        if (why == nullptr) ImGui::SetItemTooltip("%s", WAY[i].tip);
+    }
+    if (asked != 0 && !ImGui::IsPopupOpen("Mirror the stretch?")) ImGui::OpenPopup("Mirror the stretch?");
+    if (ImGui::BeginPopupModal("Mirror the stretch?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::Text("Nodes %d to %d are mirrored, and the road after them moves with their end.", first, last);
+        ImGui::TextUnformatted("The scenery and lamps inside the stretch are not kept. Undo takes it back.");
+        if (ImGui::Button("Mirror it")) {
+            app_kit_mirror(a, asked);
+            asked = 0;
+            ImGui::CloseCurrentPopup();
+        }
+        ui_probe("kit_mirror_ok");
+        ImGui::SameLine();
+        if (ImGui::Button("Keep the road")) asked = 0, ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+}
+
 // the edges of the road (walls, shoulders, their kinds, the ground past them, fences): the Edges and scenery step's; the rest of the stretch is the Card's
 bool edge_field(int f)
 {
@@ -997,10 +1036,10 @@ void kit_layout_panels(App *a, bool view, bool list, bool point)
             bool circuit = circuit_now;
             ImGui::SameLine();
             ImGui::Checkbox("Circuit", &circuit);
-            ImGui::Button("Mirror L/R");
+            ImGui::EndDisabled();
+            mirror_buttons(a);
             ImGui::SameLine();
-            ImGui::Button("Mirror F/B");
-            ImGui::SameLine();
+            ImGui::BeginDisabled();
             ImGui::Button("Reverse");
             ImGui::EndDisabled();
             point_buttons(a);

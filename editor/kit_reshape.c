@@ -283,6 +283,50 @@ int kit_redraw_set(const char *kit, int stage, int first, int last, const double
     return keep_redraws(kit, stage, path, &list, before, len, history, why, cap);
 }
 
+/* the line of `list` for the whole segments first..last touches; list->count when there is none */
+static int line_of(const RoadRedrawList *list, int *first, int *last)
+{
+    *first = *first / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT;
+    *last = (*last + TRI_NODES_PER_SEGMENT - 1) / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT;
+    int at = 0;
+    while (at < list->count && (list->redraw[at].first != *first || list->redraw[at].last != *last)) ++at;
+    return at;
+}
+
+int kit_redraw_mirrored(const char *kit, int stage, int first, int last)
+{
+    char path[PATH_MAX], why[256];
+    size_t len = 0;
+    RoadRedrawList list;
+    char *const text = read_redraws(kit, stage, path, sizeof path, &list, &len, why, sizeof why);
+    if (text == NULL) return 0;
+    free(text);
+    const int at = line_of(&list, &first, &last);
+    return at < list.count ? list.redraw[at].mirror : 0;
+}
+
+int kit_redraw_mirror(const char *kit, int stage, int first, int last, int how, KitRoadHistory *history, char *why, size_t cap)
+{
+    char path[PATH_MAX];
+    size_t len = 0;
+    RoadRedrawList list;
+    char *const before = read_redraws(kit, stage, path, sizeof path, &list, &len, why, cap);
+    if (before == NULL) return 0;
+    const int at = line_of(&list, &first, &last);
+    if (at < list.count && list.redraw[at].mirror == 0) {
+        free(before);
+        return snprintf(why, cap, "this stretch is drawn anew: take the new drawing away first"), 0;
+    }
+    if (at == ROAD_REDRAWS_MAX) {
+        free(before);
+        return snprintf(why, cap, "a stage holds %d redrawn stretches at most", ROAD_REDRAWS_MAX), 0;
+    }
+    if (at == list.count) list.redraw[list.count++] = (RoadRedraw){ .first = first, .last = last };
+    list.redraw[at].mirror ^= how;
+    if (list.redraw[at].mirror == 0) list.redraw[at] = list.redraw[--list.count];
+    return keep_redraws(kit, stage, path, &list, before, len, history, why, cap);
+}
+
 int kit_redraw_remove(const char *kit, int stage, int first, int last, KitRoadHistory *history, char *why, size_t cap)
 {
     char path[PATH_MAX];

@@ -55,6 +55,10 @@ int kit_reshape_apply(const char *kit, int stage, uint8_t *tri, size_t size, Roa
 /* The whole segments first..last touches drawn anew through `count` points (x z, metres, on the plan), in place of a redraw of the same stretch. One step
  * of the road's history. 1 done, 0 with `why` and the file as it was: the road would not build, or the stretch overlaps another. */
 int kit_redraw_set(const char *kit, int stage, int first, int last, const double (*through)[2], int count, KitRoadHistory *history, char *why, size_t cap);
+/* The same stretch mirrored (ROAD_MIRROR_*): asked again the way is undone, the other way adds to it; a stretch drawn anew is refused. */
+int kit_redraw_mirror(const char *kit, int stage, int first, int last, int how, KitRoadHistory *history, char *why, size_t cap);
+/* The ways the stretch of first..last is mirrored, 0 none */
+int kit_redraw_mirrored(const char *kit, int stage, int first, int last);
 /* The redrawn stretches that touch nodes first..last taken off the list. 1 done, 0 with `why` when there is none. */
 int kit_redraw_remove(const char *kit, int stage, int first, int last, KitRoadHistory *history, char *why, size_t cap);
 
