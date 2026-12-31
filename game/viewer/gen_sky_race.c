@@ -8,6 +8,7 @@
 #include "game/gfx/sky_behind.h"
 #include "game/race/terrain_light.h"
 #include "game/race/track_mask.h"
+#include "game/race/track_traits.h"
 #include "game/race/light_synth.h"
 #include "game/race/weather.h"
 #include "platform/platform.h"
@@ -76,7 +77,7 @@ void gen_sky_race_start(const char *track, int time, int mirrored)
     sky.mirrored = mirrored;
     snprintf(sky.track, sizeof sky.track, "%s", track != NULL ? track : "");
     sky.hour = time == LIGHT_TIME_DAWN ? GEN_SKY_DAWN : time == LIGHT_TIME_DUSK ? GEN_SKY_DUSK : time == LIGHT_TIME_NIGHT ? GEN_SKY_NIGHT : GEN_SKY_DAY;
-    if (strcasecmp(sky.track, "TR4") == 0) sky.hour = GEN_SKY_NIGHT;   /* Lost Vegas is always the night, whatever time the race carries */
+    if (strcasecmp(track_look_of(sky.track), "TR4") == 0) sky.hour = GEN_SKY_NIGHT;   /* Lost Vegas, and its clones, are always the night, whatever time the race carries */
     sky.state = 0, sky.painted = 0, sky.source = NULL, sky.flare = -1, sky.open = 100;
     for (int m = 0; m < GEN_SKY_MIRRORS; m++) sky.mirror[m].width = 0;
 }
