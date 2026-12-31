@@ -421,7 +421,7 @@ int mode_panels(const App *a, const char *out[], int cap)
         return n < cap ? n : cap;
     }
     if (a->kind == APP_KIND_KIT) {
-        const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_GAMEPLAY, PANEL_LIVE, PANEL_DRIVE, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG, "Viewport", PANEL_POINTS, PANEL_NODE, PANEL_STRIP };
+        const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_GAMEPLAY, PANEL_LIVE, PANEL_DRIVE, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG, "Viewport", PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_STRIP };
         const int n = (int)(sizeof kit / sizeof kit[0]);
         for (int i = 0; i < n && i < cap; ++i) out[i] = kit[i];
         return n < cap ? n : cap;
@@ -740,7 +740,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         }
         if (panel_open(PANEL_KIT)) kit_panel(a);
         if (a->kind == APP_KIND_KIT && strcmp(step_nav_active(a), "Layout") == 0) 
-            kit_layout_panels(a, panel_open("Viewport"), panel_open(PANEL_POINTS), panel_open(PANEL_NODE));   // its own plan and points: that step only
+            kit_layout_panels(a, panel_open("Viewport"), panel_open(PANEL_POINTS), panel_open(PANEL_NODE), panel_open(PANEL_ROAD_KEY));   // its own plan and points: that step only
         if (a->kind == APP_KIND_KIT && strcmp(step_nav_active(a), "Layout") == 0 && panel_open(PANEL_STRIP)) kit_profile_panel(a);
         if (panel_open(PANEL_LIVE)) live_view_panel(a, ren);
         else app_live_stop(a);

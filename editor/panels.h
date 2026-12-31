@@ -70,7 +70,7 @@ void tweak_panel(App *a);   // the Tweak window of an original car or track: its
 void car_panel(App *a);
 void kit_scenery_panel(App *a);   // the Edges and scenery step of a whole track (kit_scenery_panel.cpp)
 void kit_panel(App *a);   // the Card of a whole track
-void kit_layout_panels(App *a, bool view, bool list, bool point);   // its Layout step: the plan as the Viewport, the Points list and the Point window
+void kit_layout_panels(App *a, bool view, bool list, bool point, bool profile);   // its Layout step: the plan as the Viewport, the Points list and the Point window
 void kit_profile_panel(App *a);   // and its Distance strip: the road's height, a point dragged up or down
 void car_shortcuts(App *a);   // Cmd+S, Cmd+Z, Cmd+Shift+Z / Cmd+Y on a Mac; Ctrl elsewhere (command_keys.h)
 void masks_panel(App *a, ImTextureID picture);   // Masks: the changes, Convert PSD, a row for each texture with its mask's state, and the picked mask over its texture (a texture of mask_edit_compose, 0 for none)

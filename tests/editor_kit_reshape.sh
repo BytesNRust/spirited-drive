@@ -52,7 +52,7 @@ grep -q '4094 objects of the repeated stretch did not fit' "$work/log" || fail "
 
 # the Layout step: the plan with a handle on a node every 16; a handle dragged reshapes the road between its neighbours; Insert and Remove change the handles only
 rm -f "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv"
-layout="ui-click:step_Layout,patience:10,ui-click:kit_point_2,patience:5"
+layout="ui-click:step_Layout,patience:10,ui-focus:Distance strip,patience:5,ui-click:kit_point_2,patience:5"
 run "$layout,ui-span:kit_point_handle,0.5,1.75,status" || fail "Layout drag: $(tail -5 "$work/log")"
 grep -q '^16	32	48	' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "the point's drag wrote no line: $(cat "$kit/stage1/reshape.tsv" 2>&1) $(tail -3 "$work/log")"
 rm -f "$kit/stage1/reshape.tsv"
@@ -112,6 +112,11 @@ grep -qx 'mirror 40 72 lr fb' "$kit/stage1/redraw.tsv" 2>/dev/null || fail "the 
 run "$pick,ui-click:kit_mirror_fb,patience:5,ui-click:kit_mirror_ok,patience:5,undo,status" || fail "Mirror and Undo: $(tail -5 "$work/log")"
 grep -qx 'mirror 40 72 lr fb' "$kit/stage1/redraw.tsv" 2>/dev/null || fail "Undo did not take the second front/back back: $(cat "$kit/stage1/redraw.tsv" 2>&1)"
 rm -f "$kit/stage1/redraw.tsv"
+
+# the Road profile window, as a track made from scratch has it beside Point: both sides of the picked stretch, one value typed
+before=$(cat "$kit/stage1/road/nodes.tsv" | cksum)
+run "$pick,patience:5,ui-focus:Road profile,patience:5,ui-click:kit_profile_left_shoulder,ui-text:9.5,key:Return,patience:5,status" || fail "Road profile: $(tail -5 "$work/log")"
+[ "$(cat "$kit/stage1/road/nodes.tsv" | cksum)" != "$before" ] || fail "the Road profile window wrote no shoulder: $(tail -5 "$work/log")"
 
 # the Distance strip on a clone's Layout step: the road's height along it, a point's mark dragged up sets its height when let go
 rm -f "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv"

@@ -122,7 +122,7 @@ void plan_band(ImDrawList *list, const View &v, const ImVec2 &origin, const KitP
 }
 
 // a number for all the picked stretch, the first node's shown until one is typed: a distance in metres, or a whole number
-void stretch_value(App *a, const KitPlan &p, KitRoadField f, float width)
+void stretch_value(App *a, const KitPlan &p, KitRoadField f, float width, const char *probe = nullptr)
 {
     static float typed;
     static ImGuiID editing;
@@ -138,7 +138,7 @@ void stretch_value(App *a, const KitPlan &p, KitRoadField f, float width)
                                                         "kit_road_left_ground", "kit_road_right_ground", "kit_road_property",
                                                         "kit_road_left_fence", "kit_road_right_fence", "kit_road_low_fence", "kit_road_fence_picture",
                                                         "kit_road_speed_limit", "kit_road_chase_speed", "kit_road_speed_cap" };
-    ui_probe(PROBE[f]);
+    ui_probe(probe != nullptr ? probe : PROBE[f]);
     if (ImGui::IsItemActive()) editing = ImGui::GetID("##v"), typed = now;
     if (ImGui::IsItemDeactivatedAfterEdit())
         app_kit_road_set(a, f, (int)std::lround(std::min(std::max((double)now, 0.0), kit_road_max(f) * unit) / unit));
@@ -403,6 +403,49 @@ void mirror_buttons(App *a)
         ImGui::SameLine();
         if (ImGui::Button("Keep the road")) asked = 0, ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
+    }
+}
+
+// the Road profile window of a whole copy: both sides of the picked stretch, as a track from scratch has them per point; a value typed sets every node of it
+void road_profile_rows(App *a, const KitPlan &p, float width)
+{
+    static const struct { const char *label; KitRoadField left, right; const char *probe_left, *probe_right; } SIDE[] = {
+        { "Shoulder (m)", KIT_ROAD_LEFT_SHOULDER, KIT_ROAD_RIGHT_SHOULDER, "kit_profile_left_shoulder", "kit_profile_right_shoulder" },
+        { "Barrier (m)", KIT_ROAD_LEFT_WALL, KIT_ROAD_RIGHT_WALL, "kit_profile_left_wall", "kit_profile_right_wall" },
+        { "Barrier", KIT_ROAD_LEFT_WALL_KIND, KIT_ROAD_RIGHT_WALL_KIND, "kit_profile_left_kind", "kit_profile_right_kind" },
+        { "Ground", KIT_ROAD_LEFT_GROUND, KIT_ROAD_RIGHT_GROUND, "kit_profile_left_ground", "kit_profile_right_ground" },
+        { "Lanes", KIT_ROAD_LEFT_LANES, KIT_ROAD_RIGHT_LANES, "kit_profile_left_lanes", "kit_profile_right_lanes" },
+        { "Fence", KIT_ROAD_LEFT_FENCE, KIT_ROAD_RIGHT_FENCE, "kit_profile_left_fence", "kit_profile_right_fence" },
+    };
+    ImGui::Text("Road profile, nodes %d to %d", a->kit_from, a->kit_to);
+    ImGui::SameLine();
+    help_marker("A value typed here is set on every node of the picked stretch. Shift+click a later point to pick up to it.");
+    stretch_ends(a, p, width);
+    if (ImGui::BeginTable("kit_road_profile", 3, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit)) {
+        ImGui::TableSetupColumn("");
+        ImGui::TableSetupColumn("Left");
+        ImGui::TableSetupColumn("Right");
+        ImGui::TableHeadersRow();
+        for (const auto &row : SIDE) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(row.label);
+            ImGui::TableNextColumn();
+            stretch_value(a, p, row.left, width, row.probe_left);
+            ImGui::TableNextColumn();
+            stretch_value(a, p, row.right, width, row.probe_right);
+        }
+        ImGui::EndTable();
+    }
+    static const struct { const char *label; KitRoadField field; const char *probe; } ROAD[] = {
+        { "Road property", KIT_ROAD_PROPERTY, "kit_profile_property" },
+        { "Low fence", KIT_ROAD_LOW_FENCE, "kit_profile_low_fence" },
+        { "Fence picture", KIT_ROAD_FENCE_PICTURE, "kit_profile_fence_picture" },
+    };
+    for (const auto &row : ROAD) {
+        stretch_value(a, p, row.field, width, row.probe);
+        ImGui::SameLine();
+        ImGui::TextUnformatted(row.label);
     }
 }
 
@@ -1017,7 +1060,7 @@ void kit_profile_panel(App *a)
 }
 
 // the Layout step of a whole copy: the plan as the Viewport, the points' list and the picked one, as a track made from scratch has them
-void kit_layout_panels(App *a, bool view, bool list, bool point)
+void kit_layout_panels(App *a, bool view, bool list, bool point, bool profile)
 {
     if (view) {
         if (ImGui::Begin("Viewport")) {
@@ -1086,6 +1129,13 @@ void kit_layout_panels(App *a, bool view, bool list, bool point)
                 drive_button(a);
             }
             point_keys(a);
+        }
+        ImGui::End();
+    }
+    if (profile) {
+        if (ImGui::Begin(PANEL_ROAD_KEY, nullptr, ImGuiWindowFlags_NoFocusOnAppearing)) {
+            if (a->kit_plan == NULL || a->kit_plan->nodes == 0) ImGui::TextDisabled("No road is loaded.");
+            else road_profile_rows(a, *a->kit_plan, ImGui::GetFontSize() * 4);
         }
         ImGui::End();
     }
