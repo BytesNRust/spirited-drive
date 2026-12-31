@@ -39,6 +39,8 @@ static int check(const Tri *t, const RoadRedraw *by, ExchangeError *err)
         return exchange_fail(err, "a stretch drawn anew starts and ends at a segment's first node, inside the road"), 0;
     if (by->last - by->first < ROAD_REDRAW_MIN_SEGMENTS * PER)
         return exchange_fail(err, "a stretch drawn anew has %d segments or more", ROAD_REDRAW_MIN_SEGMENTS), 0;
+    if (by->mirror < 0 || by->mirror > (ROAD_MIRROR_LEFT_RIGHT | ROAD_MIRROR_FRONT_BACK) || (by->mirror != 0 && by->count != 0))
+        return exchange_fail(err, "a stretch is mirrored left/right or front/back, or drawn through points"), 0;
     if (by->count < 0 || by->count > ROAD_REDRAW_POINTS_MAX) return exchange_fail(err, "a stretch takes %d points at most", ROAD_REDRAW_POINTS_MAX), 0;
     return 1;
 }
@@ -86,6 +88,41 @@ static int stretch_nodes(const uint8_t *tri, const RoadRedraw *by, TrackGenNode 
                                  .position = { (int32_t)lround(line[i].x * 65536), (int32_t)lround(y * 65536), (int32_t)lround(line[i].z * 65536) } };
     }
     free(line);
+    return n;
+}
+
+/* `a`, in radians, within half a turn */
+static double wrapped_angle(double a) { return remainder(a, 2 * M_PI); }
+static double heading_of(const uint8_t *node) { return angle_at(node, AT_HEADING) * 2 * M_PI / ANGLE_TURN; }
+
+/* the stretch's own nodes mirrored into `out`, the first where it is: their steps' lengths and headings from the first node's, negated (left/right)
+ * or taken from the far end (front/back). Heights stay by node. */
+static int mirrored_nodes(const uint8_t *tri, const RoadRedraw *by, TrackGenNode *out)
+{
+    const int n = by->last - by->first + 1;
+    const int back = (by->mirror & ROAD_MIRROR_FRONT_BACK) != 0;
+    const double side = (by->mirror & ROAD_MIRROR_LEFT_RIGHT) != 0 ? -1 : 1;
+    const uint8_t *a = node_at(tri, by->first), *b = node_at(tri, by->last);
+    const double h0 = heading_of(a), end = wrapped_angle(heading_of(b) - h0);
+    double x = metres(a, 0), z = metres(a, 2);
+    for (int i = 0; i < n; ++i) {
+        const int from = by->first + (back ? n - 1 - i : i);
+        if (i > 0) {
+            const int step = back ? by->first + n - i : by->first + i;   /* the chord into node `step` */
+            const uint8_t *p = node_at(tri, step - 1), *q = node_at(tri, step);
+            const double chord = wrapped_angle(atan2(metres(q, 0) - metres(p, 0), metres(q, 2) - metres(p, 2)) - h0);
+            const double to = h0 + side * (back ? end - chord : chord), length = ground_step(p, q);
+            x += length * sin(to), z += length * cos(to);
+        }
+        const double turned = wrapped_angle(heading_of(node_at(tri, from)) - h0);
+        const double bank = side * angle_at(node_at(tri, from), AT_BANK) * 360.0 / ANGLE_TURN;
+        out[i] = (TrackGenNode){ .heading = (h0 + side * (back ? end - turned : turned)) / (2 * M_PI) * ANGLE_TURN,
+                                 .grade = 100 * grade_of(node_at(tri, by->first + i)),
+                                 .bank = bank,
+                                 .width = between(a[0], b[0], (double)i / (n - 1)),
+                                 .width_r = between(a[1], b[1], (double)i / (n - 1)) - (a[1] - a[0]),
+                                 .position = { (int32_t)lround(x * 65536), get_i32(node_at(tri, by->first + i) + AT_POSITION + 4), (int32_t)lround(z * 65536) } };
+    }
     return n;
 }
 
@@ -145,7 +182,8 @@ static void join(const Join *j, const Tri *t, const RoadRedraw *by, uint8_t *hea
 
     const int s0 = by->first / PER, s1 = by->last / PER, total = (int)t->segment_count - (s1 - s0) + j->added;
     for (int s = 0; s < total; ++s) {
-        const int was = s < s0 ? s : s < s0 + j->added ? s0 + (s - s0) * (s1 - s0) / j->added : s - delta / PER;
+        int was = s < s0 ? s : s < s0 + j->added ? s0 + (s - s0) * (s1 - s0) / j->added : s - delta / PER;
+        if (by->mirror & ROAD_MIRROR_FRONT_BACK && s >= s0 && s < s1) was = s1 - 1 - (s - s0);   /* the drivers' paces go with the bends */
         memcpy(header + TRI_SPEEDS_OFFSET + 3 * s, j->tri + TRI_SPEEDS_OFFSET + 3 * was, 3);
         uint8_t *segment = terrain + (size_t)s * TRI_SEGMENT_SIZE;
         if (s >= s0 && s < s0 + j->added) {
@@ -174,7 +212,7 @@ int road_redraw(const uint8_t *tri, size_t size, const RoadRedraw *by, uint8_t *
         exchange_fail(err, "out of memory");
         goto done;
     }
-    const int n = stretch_nodes(tri, by, shapes, err);
+    const int n = by->mirror != 0 ? mirrored_nodes(tri, by, shapes) : stretch_nodes(tri, by, shapes, err);
     if (n == 0) goto done;
     const int added = (n - 1) / PER, total = (int)t.segment_count - (by->last - by->first) / PER + added;
     if (total > TRACK_GEN_MAX_SEGMENTS) {
@@ -198,6 +236,10 @@ int road_redraw(const uint8_t *tri, size_t size, const RoadRedraw *by, uint8_t *
     slow_bends(header, by->first / PER, added);
     memcpy(scenery, parts.scenery, (size_t)t.scenery_area * TRI_SCENERY_SIZE);
     move_scenery(scenery, parts.scenery, &t, by, added * PER - (by->last - by->first));
+    if (by->mirror != 0) {   /* the road after goes with the mirrored end */
+        const int turn = (int)lround(shapes[n - 1].heading) - angle_at(node_at(tri, by->last), AT_HEADING);
+        road_reshape_carry(header, terrain, scenery, t.scenery_count, by->last, (int)t.node_count, turn, shapes[n - 1].position);
+    }
     parts.header = header;
     parts.scenery = scenery;
     parts.terrain = terrain;
@@ -219,6 +261,16 @@ done:
 static int parse_line(const char *line, RoadRedraw *r)
 {
     int used = 0;
+    r->count = 0, r->mirror = 0;
+    if (sscanf(line, "mirror %d %d%n", &r->first, &r->last, &used) == 2) {
+        const char *at = line + used;
+        for (;;) {
+            while (*at == ' ' || *at == '\t') ++at;
+            const int how = strncmp(at, "lr", 2) == 0 ? ROAD_MIRROR_LEFT_RIGHT : strncmp(at, "fb", 2) == 0 ? ROAD_MIRROR_FRONT_BACK : 0;
+            if (how == 0) return *at == '\0' && r->mirror != 0 && r->first >= 0 && r->last > r->first;
+            r->mirror |= how, at += 2;
+        }
+    }
     if (sscanf(line, "redraw %d %d%n", &r->first, &r->last, &used) != 2 || r->first < 0 || r->last <= r->first) return 0;
     const char *at = line + used;
     for (r->count = 0;; ++r->count) {
@@ -263,6 +315,13 @@ size_t road_redraw_format(const RoadRedrawList *list, char *out, size_t cap)
     size_t used = 0;
     for (int i = 0; i < list->count; ++i) {
         const RoadRedraw *r = &list->redraw[i];
+        if (r->mirror != 0) {
+            const int m = snprintf(out + used, cap - used, "mirror %d %d%s%s\n", r->first, r->last, r->mirror & ROAD_MIRROR_LEFT_RIGHT ? " lr" : "",
+                                   r->mirror & ROAD_MIRROR_FRONT_BACK ? " fb" : "");
+            if (m < 0 || (size_t)m >= cap - used) return 0;
+            used += (size_t)m;
+            continue;
+        }
         int n = snprintf(out + used, cap - used, "redraw %d %d", r->first, r->last);
         for (int k = 0; n >= 0 && (size_t)n < cap - used; ++k) {
             used += (size_t)n;

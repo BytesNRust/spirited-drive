@@ -43,7 +43,7 @@ enum { FIRST = 20, LAST = 100 };
 
 static void test_drawn_anew(const uint8_t *base, size_t size)
 {
-    RoadRedraw by = { FIRST, LAST, 1, { { 90, 360 } } };
+    RoadRedraw by = { FIRST, LAST, 1, { { 90, 360 } }, 0 };
     uint8_t *out = NULL;
     size_t out_size = 0;
     ExchangeError err = { { 0 } };
@@ -84,7 +84,7 @@ static void test_on_a_hill(uint8_t *base, size_t size)
         n[0x14] = SLOPE, n[0x15] = 0;
     }
     for (int s = 0; s < SEGMENTS; ++s) base[TRI_SPEEDS_OFFSET + 3 * s] = (uint8_t)(10 + s);
-    RoadRedraw by = { FIRST, LAST, 1, { { 90, 360 } } };
+    RoadRedraw by = { FIRST, LAST, 1, { { 90, 360 } }, 0 };
     uint8_t *out = NULL;
     size_t out_size = 0;
     ExchangeError err = { { 0 } };
@@ -114,7 +114,7 @@ static void test_slows_on_its_bends(uint8_t *base, size_t size)
 {
     for (int s = 0; s < SEGMENTS; ++s)
         for (int k = 0; k < 3; ++k) base[TRI_SPEEDS_OFFSET + 3 * s + k] = (uint8_t)(200 + k);
-    RoadRedraw by = { FIRST, LAST, 1, { { 90, 360 } } };
+    RoadRedraw by = { FIRST, LAST, 1, { { 90, 360 } }, 0 };
     uint8_t *out = NULL;
     size_t out_size = 0;
     ExchangeError err = { { 0 } };
@@ -186,7 +186,7 @@ static void test_keeps_its_cross_section(uint8_t *base, size_t size)
     }
     const uint8_t *model = base + was.terrain_offset + (size_t)(FIRST / 4) * TRI_SEGMENT_SIZE + RIGHT0;
     const double want = hypot((int16_t)(model[0] | model[1] << 8), (int16_t)(model[4] | model[5] << 8));
-    RoadRedraw by = { FIRST, LAST, 1, { { 90, 360 } } };
+    RoadRedraw by = { FIRST, LAST, 1, { { 90, 360 } }, 0 };
     uint8_t *out = NULL;
     size_t out_size = 0;
     ExchangeError err = { { 0 } };
@@ -252,6 +252,117 @@ static void refused(const uint8_t *base, size_t size, RoadRedraw by)
     CHECK(out == NULL && err.message[0] != '\0');
 }
 
+/* a road of 6 m nodes that bends 30 degrees to the right over nodes 40..59, straight before and after */
+static double bent_degrees(int i) { return i <= 40 ? 0 : i >= 60 ? 30 : 1.5 * (i - 40); }
+
+static uint8_t *bent_road(size_t *size)
+{
+    const char *path = "road_redraw_bent.tri";
+    if (!fake_tri_write(path, SEGMENTS)) return NULL;
+    FILE *f = fopen(path, "rb");
+    uint8_t *tmpl = malloc(1 << 20);
+    const size_t n = f != NULL && tmpl != NULL ? fread(tmpl, 1, 1 << 20, f) : 0;
+    if (f != NULL) fclose(f);
+    remove(path);
+    static TrackGenNode nodes[TRACK_GEN_MAX_NODES];
+    memset(nodes, 0, sizeof nodes);
+    double x = 0, z = 0;
+    for (int i = 0; i < NODES; ++i) {
+        nodes[i].width = 40;
+        nodes[i].heading = bent_degrees(i) / 360 * 0x4000;
+        nodes[i].position[0] = (int32_t)lround(x * 65536.0);
+        nodes[i].position[2] = (int32_t)lround(z * 65536.0);
+        const double to = (bent_degrees(i) + bent_degrees(i + 1)) / 2 * M_PI / 180;
+        x += SPACING * sin(to), z += SPACING * cos(to);
+    }
+    uint8_t *out = NULL;
+    ExchangeError err = { { 0 } };
+    if (!track_generate_nodes(nodes, NODES, tmpl, n, &out, size, &err)) fprintf(stderr, "%s\n", err.message);
+    free(tmpl);
+    return out;
+}
+
+static double degrees_at(const uint8_t *tri, int i)
+{
+    const uint8_t *n = node_at(tri, i);
+    const double d = (int16_t)(n[0x18] | n[0x19] << 8) * 360.0 / 0x4000;
+    return d - 360 * floor((d + 180) / 360);
+}
+
+static double apart(const uint8_t *tri, int i, int j)
+{
+    return hypot(node_i32(node_at(tri, j) + 8) - node_i32(node_at(tri, i) + 8), node_i32(node_at(tri, j) + 16) - node_i32(node_at(tri, i) + 16)) / 65536.0;
+}
+
+/* where the first terrain point of segment `s` lies from its node: metres along x and z, in the row's own units */
+static double row_degrees(const uint8_t *tri, const Tri *t, int s)
+{
+    const uint8_t *p = tri + t->terrain_offset + (size_t)s * TRI_SEGMENT_SIZE + ROW_BASE + 6;
+    return atan2((int16_t)(p[0] | p[1] << 8), (int16_t)(p[4] | p[5] << 8)) * 180 / M_PI;
+}
+
+static uint8_t *mirrored(const uint8_t *tri, size_t size, int how, size_t *out_size)
+{
+    RoadRedraw by = { .first = FIRST, .last = LAST, .mirror = how };
+    uint8_t *out = NULL;
+    ExchangeError err = { { 0 } };
+    CHECK(road_redraw(tri, size, &by, &out, out_size, &err));
+    if (out == NULL) fprintf(stderr, "%s\n", err.message);
+    return out;
+}
+
+static void test_mirrored(void)
+{
+    size_t size = 0, out_size = 0;
+    uint8_t *tri = bent_road(&size);
+    CHECK(tri != NULL);
+    if (tri == NULL) return;
+    Tri was, is;
+    CHECK(tri_open(&was, tri, size) == TRI_OK);
+    static const uint32_t NODE[4] = { 10, 60, 110, 0xffffffffu };
+    for (int i = 0; i < 4; ++i)
+        for (int k = 0; k < 4; ++k) tri[was.scenery_offset + (size_t)i * TRI_SCENERY_SIZE + k] = (uint8_t)(NODE[i] >> (8 * k));
+    uint8_t *out = mirrored(tri, size, ROAD_MIRROR_LEFT_RIGHT, &out_size);
+    if (out != NULL) {
+        CHECK(tri_open(&was, tri, size) == TRI_OK && tri_open(&is, out, out_size) == TRI_OK);
+        CHECK(is.node_count == was.node_count);
+        CHECK(memcmp(node_at(out, 0), node_at(tri, 0), (size_t)(FIRST + 1) * TRI_NODE_SIZE) == 0);
+        CHECK(fabs(degrees_at(out, 50) + 15) < 0.5);
+        CHECK(fabs(degrees_at(out, LAST) + 30) < 0.5 && fabs(degrees_at(out, 110) + 30) < 0.5);
+        CHECK(node_i32(node_at(out, LAST) + 8) < -100 * 65536 / 2);   /* to the left of where it started */
+        CHECK(abs(node_i32(node_at(out, LAST) + 8) + node_i32(node_at(tri, LAST) + 8)) < 2 * 65536);
+        for (int i = LAST + 1; i < (int)is.node_count; ++i) CHECK(fabs(apart(out, LAST, i) - apart(tri, LAST, i)) < 0.05);
+        CHECK(apart(out, LAST - 1, LAST) > 5.5 && apart(out, LAST - 1, LAST) < 6.5);
+        CHECK(fabs(remainder(row_degrees(out, &is, 27) - row_degrees(tri, &was, 27) + 60, 360)) < 1);   /* the ground turns with the road */
+        CHECK(node_i32(out + is.scenery_offset) == 10 && node_i32(out + is.scenery_offset + TRI_SCENERY_SIZE) == 110);   /* the one inside is gone */
+        free(out);
+    }
+    /* front to back: the same bends in the opposite order, so the road leaves the stretch heading as before */
+    out = mirrored(tri, size, ROAD_MIRROR_FRONT_BACK, &out_size);
+    if (out != NULL) {
+        CHECK(fabs(degrees_at(out, 50)) < 0.5);
+        CHECK(fabs(degrees_at(out, 70) - 15) < 0.5);
+        CHECK(fabs(degrees_at(out, LAST) - 30) < 0.5 && fabs(degrees_at(out, 110) - 30) < 0.5);
+        for (int i = LAST + 1; i <= SEGMENTS * 4 - 1; ++i) CHECK(fabs(apart(out, LAST, i) - apart(tri, LAST, i)) < 0.05);
+        free(out);
+    }
+    free(tri);
+}
+
+static void test_mirror_lines(void)
+{
+    static const char text[] = "mirror 20 100 lr fb\nredraw 100 140 1 2\nmirror 140 180 fb\n";
+    RoadRedrawList list;
+    ExchangeError err = { { 0 } };
+    CHECK(road_redraw_parse(text, sizeof text - 1, &list, &err));
+    CHECK(list.count == 3 && list.redraw[0].mirror == (ROAD_MIRROR_LEFT_RIGHT | ROAD_MIRROR_FRONT_BACK) && list.redraw[1].mirror == 0);
+    CHECK(list.redraw[2].mirror == ROAD_MIRROR_FRONT_BACK && list.redraw[2].first == 140 && list.redraw[2].last == 180);
+    char out[256];
+    CHECK(road_redraw_format(&list, out, sizeof out) > 0 && strncmp(out, "mirror 20 100 lr fb\n", 20) == 0);
+    CHECK(!road_redraw_parse("mirror 20 100\n", 14, &list, &err));
+    CHECK(!road_redraw_parse("mirror 20 100 up\n", 17, &list, &err));
+}
+
 int main(void)
 {
     size_t size = 0;
@@ -266,18 +377,20 @@ int main(void)
         for (int k = 0; k < 4; ++k) base[t.scenery_offset + (size_t)i * TRI_SCENERY_SIZE + k] = (uint8_t)(n >> (8 * k));
     }
     test_drawn_anew(base, size);
-    refused(base, size, (RoadRedraw){ 22, LAST, 0, { { 0, 0 } } });    /* not a segment's first node */
-    refused(base, size, (RoadRedraw){ 20, 40, 0, { { 0, 0 } } });      /* too short */
-    refused(base, size, (RoadRedraw){ 20, 400, 0, { { 0, 0 } } });     /* past the end */
-    refused(base, size, (RoadRedraw){ FIRST, LAST, 1, { { 60, 135 } } });    /* too tight */
+    refused(base, size, (RoadRedraw){ 22, LAST, 0, { { 0, 0 } }, 0 });    /* not a segment's first node */
+    refused(base, size, (RoadRedraw){ 20, 40, 0, { { 0, 0 } }, 0 });      /* too short */
+    refused(base, size, (RoadRedraw){ 20, 400, 0, { { 0, 0 } }, 0 });     /* past the end */
+    refused(base, size, (RoadRedraw){ FIRST, LAST, 1, { { 60, 135 } }, 0 });    /* too tight */
     base[4] = SEGMENTS;                                                     /* a circuit */
-    refused(base, size, (RoadRedraw){ FIRST, LAST, 0, { { 0, 0 } } });
+    refused(base, size, (RoadRedraw){ FIRST, LAST, 0, { { 0, 0 } }, 0 });
     base[4] = 0;
     test_on_a_hill(base, size);
     test_lines_renumbered();
     test_the_list(base, size);
     test_keeps_its_cross_section(base, size);
     test_slows_on_its_bends(base, size);
+    test_mirrored();
+    test_mirror_lines();
     free(base);
     return TEST_REPORT();
 }

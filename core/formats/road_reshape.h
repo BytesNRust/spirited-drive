@@ -84,6 +84,10 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
 /* How many objects of the repeated stretches do not fit in the TRI's table (the CD's roads hold up to 998 of its 1000); 0 when the TRI cannot be read */
 int road_reshape_scenery_left(const uint8_t *tri, size_t size, const RoadReshapeList *list);
 
+/* The road from node `from` on (`count` nodes and the closing one) carried as one rigid piece: turned by `turn` (14-bit, positive to the right) about
+ * node `from`, which lands on `to` (x y z, 16.16). Its terrain rows and the objects of its nodes turn with it. */
+void road_reshape_carry(uint8_t *header, uint8_t *terrain, uint8_t *scenery, uint32_t records, int from, int count, int turn, const int32_t to[3]);
+
 /* A built light or places file's node numbers moved to the spliced road's: a range (tunnel, canyon, car_dim, brightness, tone, rows, a ranged
  * tunnel_look) keeps the nodes left of it, a range, a lamp or a paint line all cut goes; what lights a repeated node lights the copy too (a range
  * as more lines where it cannot be one; no range is copied where the game's 64 lines of a kind would not hold them); every other byte stays. The text is malloc'd, *out_len bytes; NULL out of memory. */
