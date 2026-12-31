@@ -17,11 +17,11 @@ typedef enum { SOFT_SHADOW_DARK, SOFT_SHADOW_MID, SOFT_SHADOW_BRIGHT } SoftShado
  * whole quad at half the darkening; dark, a smaller quad at half the darkening, so it does not stack into black. */
 SoftShadowLevel soft_shadow_level(uint8_t light);
 
-/* `half`: for each palette entry, the entry nearest the colour half way between it and its shade table's (`full`) entry. */
+/* `half`: for each palette entry, the entry of the world's own (palette_world_usable: not the cars') nearest the colour half way between it and its shade table's (`full`) entry. */
 void soft_shadow_half(const uint8_t palette[768], const uint8_t full[256], uint8_t half[256]);
 
 /* soft_shadow_half's table for `palette` and `full`, kept: a lightning flash shows at most 17 palettes (16 levels and none), and the search is the slow part, so
- * the last 20 (palette, full) pairs keep their tables. The table lives until 20 other pairs have been asked for. */
+ * the last 20 (palette, full, usable entries) sets keep their tables. The table lives until 20 other sets have been asked for. */
 const uint8_t *soft_shadow_half_kept(const uint8_t palette[768], const uint8_t full[256]);
 
 /* The quad's four corners (x, y pairs) each moved `px` pixels in x and in y towards the quad's centre, no further than the centre. */

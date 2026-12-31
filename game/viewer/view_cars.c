@@ -33,17 +33,7 @@ static int soft_shadow_on;
 
 void ported_view_set_soft_shadow(int on) { soft_shadow_on = on != 0; }
 
-static const uint8_t *soft_half(void)
-{
-    static uint8_t half[256], made_from[256], made_for[768];
-    static int valid;
-    if (!valid || memcmp(made_from, shadow_remap, sizeof made_from) != 0 || memcmp(made_for, object_pixels.palette, sizeof made_for) != 0) {
-        soft_shadow_half(object_pixels.palette, shadow_remap, half);
-        memcpy(made_from, shadow_remap, sizeof made_from), memcpy(made_for, object_pixels.palette, sizeof made_for);
-        valid = 1;
-    }
-    return half;
-}
+static const uint8_t *soft_half(void) { return soft_shadow_half_kept(object_pixels.palette, shadow_remap); }
 
 /* port (lamp_shadow): the half-way remap made in the palette as it is shown (drive_light_palette), not the art's. The night palette leaves some entries (the lit board's cream) as they are while it darkens the rest,
  * so the entry nearest the half-way colour in the art's palette can be a bright one on screen: under a lamp, where the road's indexes are the bright ones, that made the shadow a flat cream box. */

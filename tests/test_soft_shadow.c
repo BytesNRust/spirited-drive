@@ -1,6 +1,7 @@
 /* The light effects' soft shadow (soft_shadow.h) on a grey ramp: the half-way table, the light's levels, the shrunken quad and what each level
  * leaves on a surface. */
 #include "game/gfx/quad.h"
+#include "game/sys/palette.h"
 #include "game/viewer/soft_shadow.h"
 #include "test.h"
 
@@ -39,6 +40,24 @@ static void test_half_shown(void)
     CHECK_EQ_INT(half[1], 3);   /* the art's palette: the cream, 130 on screen where the road is 80 */
     soft_shadow_half(shown, full, half);
     CHECK_EQ_INT(half[1], 4);   /* the shown one: 52, between 80 and 24 */
+}
+
+/* port (car_colours): the entries the fit gave the cars are theirs alone. The half-way search must not pick one, even when its colour is the nearest: on the road it showed as orange blots and a
+ * dark edge in the colours of the cars' paint. A table kept before the fit is not handed out after it. */
+static void test_half_leaves_the_cars_entries(void)
+{
+    uint8_t palette[768], full[256], half[256], hidden[256] = { 0 };
+    ramp(palette, full);
+    const uint8_t *const before = soft_shadow_half_kept(palette, full);
+    CHECK_EQ_INT(before[200], 150);
+    hidden[150] = 1;
+    palette_world_hide(hidden);
+    soft_shadow_half(palette, full, half);
+    CHECK_EQ_INT(half[200], 149);   /* the nearest of the world's own */
+    CHECK_EQ_INT(soft_shadow_half_kept(palette, full)[200], 149);
+    palette_world_hide(NULL);
+    soft_shadow_half(palette, full, half);
+    CHECK_EQ_INT(half[200], 150);
 }
 
 static void test_level(void)
@@ -135,6 +154,7 @@ int main(void)
 {
     test_half();
     test_half_shown();
+    test_half_leaves_the_cars_entries();
     test_kept_tables();
     test_level();
     test_shrink();
