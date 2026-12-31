@@ -383,8 +383,25 @@ static void test_a_host_without_the_light_sends_a_clear_day(void)
     clear_files();
 }
 
+/* without the light effects a race is by day, whatever time the file keeps: what a replay of it records */
+static void test_the_time_is_day_without_the_light(void)
+{
+    unsetenv("TNFS_LIGHT_TIME"), unsetenv("TNFS_LIGHT_EFFECTS"), unsetenv("TNFS_PSX_LIGHT");
+    start_restomod_with(WEATHER_CLEAR);
+    PortSettings s = port_settings_load();
+    s.light_effects = 0, s.light_time = LIGHT_TIME_NIGHT;
+    CHECK(port_settings_save(&s));
+    CHECK_EQ_INT(port_light_time(), LIGHT_TIME_DAY);
+    CHECK_EQ_INT(port_settings_load().light_time, LIGHT_TIME_NIGHT);
+    s.light_effects = 1;
+    CHECK(port_settings_save(&s));
+    CHECK_EQ_INT(port_light_time(), LIGHT_TIME_NIGHT);
+    clear_files();
+}
+
 int main(void)
 {
+    test_the_time_is_day_without_the_light();
     test_fixed_conditions_bring_the_light();
     test_a_host_without_the_light_sends_a_clear_day();
     test_the_weather_follows_the_light_effects();

@@ -59,7 +59,10 @@ int port_light_time(void)
     const char *v = port_env_alias("TNFS_LIGHT_TIME", "TNFS_PSX_TIME");
     const int t = v != NULL ? port_settings_light_time_named(v) : -1;
     const SessionRules *host = session_rules_active();   /* port (online): the host's time of day */
-    return t >= 0 ? t : conditions_on ? conditions_time : host != NULL ? host->light_time : port_settings_load().light_time;
+    if (t >= 0) return t;
+    if (conditions_on) return conditions_time;
+    if (host != NULL) return host->light_time;
+    return port_light_effects() ? port_settings_load().light_time : LIGHT_TIME_DAY;   /* port: without the light effects a race is by day, and its replay says so */
 }
 
 int port_fog_sample(void)
