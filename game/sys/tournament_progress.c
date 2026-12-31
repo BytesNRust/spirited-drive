@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { REL_MAX = MOD_INI_ID_MAX + 48, FILE_MAX = 2048, POINTS_MAX = 9999 };
+enum { REL_MAX = MOD_INI_ID_MAX + 48, POINTS_MAX = 9999 };
 
 #define DIR_REL "tournaments/progress"
 
@@ -72,6 +72,37 @@ static int take_line(char *line, TournamentProgress *p)
     return 1;   /* a key of a later version */
 }
 
+int tournament_progress_parse(const char *text, size_t size, TournamentProgress *p)
+{
+    char copy[TOURNAMENT_PROGRESS_TEXT_MAX + 1];
+    *p = start();
+    int ok = size <= TOURNAMENT_PROGRESS_TEXT_MAX && memchr(text, '\0', size) == NULL;
+    if (ok) memcpy(copy, text, size), copy[size] = '\0';
+    for (char *line = copy; ok && *line != '\0';) {
+        char *const end = line + strcspn(line, "\n");
+        char *const next = *end != '\0' ? end + 1 : end;
+        *end = '\0';
+        if (end > line && end[-1] == '\r') end[-1] = '\0';
+        if (*line != '\0') ok = take_line(line, p);
+        line = next;
+    }
+    if (!ok) *p = start();
+    return ok;
+}
+
+size_t tournament_progress_text(const TournamentProgress *p, char text[TOURNAMENT_PROGRESS_TEXT_MAX])
+{
+    const size_t max = TOURNAMENT_PROGRESS_TEXT_MAX;
+    int at = snprintf(text, max, "done=");
+    for (int i = 0; i < p->done; i++) at += snprintf(text + at, max - (size_t)at, "%s%s", i > 0 ? "," : "", p->track[i]);
+    at += snprintf(text + at, max - (size_t)at, "\npoints=");
+    for (int i = 0; i < TOURNAMENT_RACERS; i++) at += snprintf(text + at, max - (size_t)at, "%s%d", i > 0 ? "," : "", p->points[i]);
+    at += snprintf(text + at, max - (size_t)at, "\n");
+    if (p->car >= 0 && stock_car_id(p->car) != NULL) at += snprintf(text + at, max - (size_t)at, "car=%s\n", stock_car_id(p->car));
+    at += snprintf(text + at, max - (size_t)at, "best=%d\n", p->best);
+    return (size_t)at;
+}
+
 TournamentProgress tournament_progress_load(const char *id)
 {
     if (!mod_ini_id_ok(id)) return start();
@@ -80,36 +111,20 @@ TournamentProgress tournament_progress_load(const char *id)
     size_t size = 0;
     uint8_t *data = platform_user_read_file_at(rel, &size);
     if (data == NULL) return start();
-    TournamentProgress p = start();
-    char text[FILE_MAX + 1];
-    int ok = size <= FILE_MAX && memchr(data, '\0', size) == NULL;
-    if (ok) memcpy(text, data, size), text[size] = '\0';
+    TournamentProgress p;
+    tournament_progress_parse((const char *)data, size, &p);
     platform_free_file(data);
-    for (char *line = text; ok && *line != '\0';) {
-        char *const end = line + strcspn(line, "\n");
-        char *const next = *end != '\0' ? end + 1 : end;
-        *end = '\0';
-        if (end > line && end[-1] == '\r') end[-1] = '\0';
-        if (*line != '\0') ok = take_line(line, &p);
-        line = next;
-    }
-    return ok ? p : start();
+    return p;
 }
 
 int tournament_progress_save(const char *id, const TournamentProgress *p)
 {
     if (!mod_ini_id_ok(id)) return 0;
-    char text[FILE_MAX];
-    int at = snprintf(text, sizeof text, "done=");
-    for (int i = 0; i < p->done; i++) at += snprintf(text + at, sizeof text - (size_t)at, "%s%s", i > 0 ? "," : "", p->track[i]);
-    at += snprintf(text + at, sizeof text - (size_t)at, "\npoints=");
-    for (int i = 0; i < TOURNAMENT_RACERS; i++) at += snprintf(text + at, sizeof text - (size_t)at, "%s%d", i > 0 ? "," : "", p->points[i]);
-    at += snprintf(text + at, sizeof text - (size_t)at, "\n");
-    if (p->car >= 0 && stock_car_id(p->car) != NULL) at += snprintf(text + at, sizeof text - (size_t)at, "car=%s\n", stock_car_id(p->car));
-    at += snprintf(text + at, sizeof text - (size_t)at, "best=%d\n", p->best);
+    char text[TOURNAMENT_PROGRESS_TEXT_MAX];
+    const size_t size = tournament_progress_text(p, text);
     char rel[REL_MAX];
     snprintf(rel, sizeof rel, DIR_REL "/%s.ini", id);
-    return platform_user_mkdirs(DIR_REL) && platform_user_write_file_at(rel, (const uint8_t *)text, (size_t)at);
+    return platform_user_mkdirs(DIR_REL) && platform_user_write_file_at(rel, (const uint8_t *)text, size);
 }
 
 int tournament_progress_next(const TournamentProgress *p, const TournamentIni *t)

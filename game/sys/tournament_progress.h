@@ -6,9 +6,10 @@
 
 #include "formats/tournament_ini.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
-enum { TOURNAMENT_RACERS = 8 };
+enum { TOURNAMENT_RACERS = 8, TOURNAMENT_PROGRESS_TEXT_MAX = 2048 };
 
 typedef struct {
     int done;                                                /* races run since the start */
@@ -22,6 +23,11 @@ typedef struct {
 TournamentProgress tournament_progress_load(const char *id);
 /* 1 when saved */
 int tournament_progress_save(const char *id, const TournamentProgress *p);
+
+/* the file's own words: `text` (not ended with a NUL, `size` bytes) into `p`, 0 and `p` a start when it is not good */
+int tournament_progress_parse(const char *text, size_t size, TournamentProgress *p);
+/* `p` as the file has it, into `text`; its length */
+size_t tournament_progress_text(const TournamentProgress *p, char text[TOURNAMENT_PROGRESS_TEXT_MAX]);
 
 /* 1 when the race on `track` has been run since the start */
 int tournament_progress_ran(const TournamentProgress *p, const char *track);

@@ -1,7 +1,9 @@
 /* A player's progress in a tournament (game/sys/tournament_progress.h) on a scratch player folder: the races run and each racer's points
  * add up, survive the file, and the last race leaves the best place; a fixed order gives the next race. */
+#include "game/sys/series_game.h"
 #include "game/sys/tournament_progress.h"
 #include "test.h"
+#include "game/platform/platform.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -87,6 +89,45 @@ static void test_a_bad_file_is_a_start(void)
     CHECK(!tournament_progress_save("../out", &(TournamentProgress){ .car = -1 }));
 }
 
+/* BYTES-728: a saved '26 Series game holds every series' progress; loading it puts them all as they were, the rest at a start */
+static void test_a_saved_series_game(void)
+{
+    static const char *const IDS[] = { "one-cup", "two-cup", "three-cup" };
+    const TournamentIni t = of("name=A\nrace=city\nrace=rusty\n");
+    for (int i = 0; i < 3; i++) { TournamentProgress p = tournament_progress_load(IDS[i]); tournament_progress_restart(&p); p.best = 0; CHECK(tournament_progress_save(IDS[i], &p)); }
+    CHECK_EQ_INT(series_game_save("NONE.SER", IDS, 3), 0);   /* nothing in play: nothing saved */
+    CHECK(!series_game_in_play(IDS, 3));
+    TournamentProgress one = tournament_progress_load("one-cup"), two = one;
+    CHECK_EQ_INT(tournament_progress_race(&one, &t, "rusty", 2, SECOND), 0);
+    CHECK_EQ_INT(tournament_progress_race(&two, &t, "rusty", 3, WON), 0);
+    CHECK_EQ_INT(tournament_progress_race(&two, &t, "city", 3, WON), 1);
+    CHECK(tournament_progress_save("one-cup", &one) && tournament_progress_save("two-cup", &two));
+    CHECK(series_game_in_play(IDS, 3));
+    CHECK_EQ_INT(series_game_save("MINE.SER", IDS, 3), 1);
+    int series = -1, finished = -1;
+    CHECK(series_game_summary("MINE.SER", &series, &finished));
+    CHECK_EQ_INT(series, 2);
+    CHECK_EQ_INT(finished, 1);
+    TournamentProgress three = tournament_progress_load("three-cup"), gone = three;
+    CHECK_EQ_INT(tournament_progress_race(&three, &t, "city", 1, WON), 0);
+    tournament_progress_restart(&gone);
+    CHECK(tournament_progress_save("three-cup", &three) && tournament_progress_save("one-cup", &gone));
+    CHECK_EQ_INT(series_game_load("MINE.SER", IDS, 3), 1);
+    TournamentProgress back = tournament_progress_load("one-cup");
+    CHECK(memcmp(&back, &one, sizeof back) == 0);
+    back = tournament_progress_load("two-cup");
+    CHECK(memcmp(&back, &two, sizeof back) == 0);
+    back = tournament_progress_load("three-cup");   /* not in the save: at a start */
+    CHECK_EQ_INT(back.done, 0);
+    CHECK_EQ_INT(back.car, -1);
+    /* a file that is not one changes nothing */
+    CHECK(platform_write_user_file("BAD.SER", (const uint8_t *)"[one-cup]\ndone=\npoints=x\n", 25));
+    CHECK_EQ_INT(series_game_load("BAD.SER", IDS, 3), 0);
+    CHECK_EQ_INT(series_game_load("ABSENT.SER", IDS, 3), 0);
+    back = tournament_progress_load("one-cup");
+    CHECK(memcmp(&back, &one, sizeof back) == 0);
+}
+
 int main(void)
 {
     snprintf(base, sizeof base, "%s/tnfs_tournament_progress_test_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
@@ -95,6 +136,7 @@ int main(void)
     mkdir(pref, 0777);
     setenv("TNFS_PREF_DIR", pref, 1);
     test_a_tournament_run_and_kept();
+    test_a_saved_series_game();
     test_the_fixed_order();
     test_a_bad_file_is_a_start();
     char cmd[400];
