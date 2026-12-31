@@ -126,6 +126,7 @@ static int kept_m_in, kept_r_in, kept_m_out, kept_r_out;   /* dep65: the choice 
 static int track_out;
 static int *lunar_in, lunar_list_in;   /* dep59 Lunar L5: TrackSelectPlus.lunar and lunar_list; NULL, none */
 static const TrackSelectCup *cup_in;   /* TrackSelectPlus.cup; NULL, no tournament of ours */
+static int weather_held;   /* TrackSelectPlus.weather_held */
 static const Edition *edition_in;   /* port (dep59 step 4): the edition the screen walks, NULL the standard one */
 
 /* the screen on track 3 (not a tournament), the keys, and what the weather and the console version time are afterwards */
@@ -137,7 +138,7 @@ static void run_on(const uint16_t *keys, int count, int *weather, int *light_tim
     config[TRACK_SELECT_LAPS] = 8;
     const TrackSelectInputs in = { "", 0, 0, 0, 1, 1, 1, edition_in };   /* Lost Vegas on (the standard edition's; an edition lists its own) */
     TrackSelectPlus plus = { switches || entries_unlocked, switches || entries_unlocked, &variant_m, &variant_r, 0, 1, weather, use_light_time ? light_time : NULL, reverse, custom_laps,
-                             switches, locked, kept_m_in, kept_r_in, lunar_in, lunar_list_in, cup_in };
+                             switches, locked, kept_m_in, kept_r_in, lunar_in, lunar_list_in, cup_in, weather_held };
     TrackSelectState st = { config, time_of_day, 0, palette, &plus };
     DialogPointer p = { 0, 0, 0, 0, 0, 0 };
     Script script = { keys, 0, count };
@@ -202,6 +203,19 @@ static void test_weather_row(void)
     CHECK_EQ_INT(weather, 0);   /* round */
 }
 
+/* no light effects: the weather reads Clear, shaded, and the keys pass it over */
+static void test_a_held_weather(void)
+{
+    int weather = 0, light_time = 0;
+    weather_held = 1, drawn_count = 0;
+    const uint16_t keys[] = { UP, ENTER, ENTER };   /* Up from Done passes the weather over */
+    run(keys, 3, &weather, &light_time, 0);
+    weather_held = 0;
+    CHECK_EQ_INT(weather, 0);
+    CHECK(drawn_as("Clear", TEXT_DIM) != NULL);
+    CHECK(drawn_as("Clear", TEXT_YELLOW) == NULL);
+}
+
 static void test_escape_puts_them_back(void)
 {
     int weather = 0, light_time = 0;
@@ -258,7 +272,7 @@ static void test_without_the_row_up_is_the_originals(void)
     uint8_t config[TRACK_SELECT_CONFIG] = { 0 }, palette[0x300] = { 0 };
     int32_t time_of_day[9] = { 1, 1, 1, 1, 1, 1, 1, 1, 1 }, vm = 0, vr = 0;
     config[TRACK_SELECT_TRACK] = 3;
-    TrackSelectPlus plus = { 0, 0, &vm, &vr, 0, 0, &weather, NULL, NULL, NULL, 0, 0, 0, 0, NULL, 0, NULL };   /* port_track_weather 0 */
+    TrackSelectPlus plus = { 0, 0, &vm, &vr, 0, 0, &weather, NULL, NULL, NULL, 0, 0, 0, 0, NULL, 0, NULL, 0 };   /* port_track_weather 0 */
     TrackSelectState st = { config, time_of_day, 0, palette, &plus };
     (void)light_time;
     const TrackSelectInputs in = { "", 0, 0, 0, 0, 1, 1, NULL };
@@ -296,7 +310,7 @@ static void test_night_label_is_text(void)
     palette_usable_set(after_a_race);
     for (int night = 0; night < 2; night++) {
         int light_time = night ? 3 : 2;
-        TrackSelectPlus plus = { 0, 0, &vm, &vr, 0, 1, &weather, &light_time, NULL, NULL, 0, 0, 0, 0, NULL, 0, NULL };
+        TrackSelectPlus plus = { 0, 0, &vm, &vr, 0, 1, &weather, &light_time, NULL, NULL, 0, 0, 0, 0, NULL, 0, NULL, 0 };
         TrackSelectState st = { config, time_of_day, 0, palette, &plus };
         const TrackSelectInputs in = { "", 0, 0, 0, 0, 1, 1, NULL };
         DialogPointer p = { 0, 0, 0, 0, 0, 0 };
@@ -557,7 +571,7 @@ static void test_which_rows(void)
 {
     int reverse = 0, rows[3];
     int32_t vm = 0, vr = 0;
-    TrackSelectPlus plus = { 1, 1, &vm, &vr, 0, 1, NULL, NULL, &reverse, NULL, 1, 0, 0, 0, NULL, 0, NULL };
+    TrackSelectPlus plus = { 1, 1, &vm, &vr, 0, 1, NULL, NULL, &reverse, NULL, 1, 0, 0, 0, NULL, 0, NULL, 0 };
     CHECK_EQ_INT(track_select_switch_rows(&plus, 3, rows), 3);
     CHECK(rows[0] == TRACK_SELECT_MIRROR && rows[1] == TRACK_SELECT_INVERSE && rows[2] == TRACK_SELECT_RALLY);
     CHECK_EQ_INT(track_select_switch_rows(&plus, 1, rows), 2);   /* a stage */
@@ -743,6 +757,7 @@ int main(void)
     test_a_tournament_leaves_the_conditions();
     test_which_rows();
     test_weather_row();
+    test_a_held_weather();
     test_reverse_row();
     test_escape_puts_them_back();
     test_custom_laps_and_escape();

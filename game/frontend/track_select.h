@@ -139,6 +139,7 @@ typedef struct TrackSelectPlus {
     int *lunar;
     int lunar_list;
     const TrackSelectCup *cup;   /* port: non-NULL in one of our tournaments */
+    int weather_held;   /* port: 1 without the light effects (port_weather_held): the weather row reads Clear, shaded, and does not turn */
 } TrackSelectPlus;
 
 /* port (dep59 Lunar L5): the track screen's bank for Lunar Springs, "tracksel/<this>.qfs": no file, the moon's made art (lunar_art.h)

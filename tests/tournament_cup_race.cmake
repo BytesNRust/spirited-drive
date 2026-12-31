@@ -1,9 +1,11 @@
-# usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> [-DLAPS_FILE=1] -P tournament_cup_race.cmake
+# usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> [-DLAPS_FILE=1 [-DEFFECTS_OFF=1|2]] -P tournament_cup_race.cmake
 # A race of a tournament of our own from the menus, in Restomod: Control Central's race type on to Tournament, the tournament card's
 # arrow from Class B (the starting track's) and C on to Circuit Masters, its first race (Rusty Springs, one lap by TNFS_LAPS, the autopilot driving), its
 # results screens and Control Central again. The cup's progress file holds the race, and no other tournament's has been made. With
 # LAPS_FILE the cup raced is a player's own file with laps=13, after Midnight Cup: the player's lap setting is as it was afterwards.
 # That file leaves the conditions free: the track screen's weather, turned once from the file's fog, is the race's rain, and the player's settings do not get it.
+# With EFFECTS_OFF as well, the light effects off. 1: the file's race is clear by day, so the weather does not turn and the race is run without the light.
+# 2: the file's race has fog, so the tournament is run with the light (and its weather turns), the player's setting left off.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 set(cup circuit-masters)
 set(arrow ",300:CLICK:615:156,300:CLICK:615:156")
@@ -26,8 +28,17 @@ string(APPEND script ",0:WAIT:mark:cup_scored=${cup}:60,1000:SHOT:after,0:WAIT:m
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/user" "${WORK}/pref" "${WORK}/mods")
 file(WRITE "${WORK}/user/port.cfg" "profile=restomod\n")
+set(expected "weather=2 light=1")
+set(file_weather fog)
+if(EFFECTS_OFF)
+    file(WRITE "${WORK}/user/restomod.cfg" "light_effects=0\n")
+endif()
+if(EFFECTS_OFF EQUAL 1)
+    set(expected "weather=0 light=0")
+    set(file_weather clear)
+endif()
 if(LAPS_FILE)
-    file(WRITE "${WORK}/user/tournaments/long-cup.ini" "name=Long Cup\nconditions=free\nrace=rusty laps=13 weather=fog\n")
+    file(WRITE "${WORK}/user/tournaments/long-cup.ini" "name=Long Cup\nconditions=free\nrace=rusty laps=13 weather=${file_weather}\n")
 endif()
 execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0
                         TNFS_INPUT_SETTLE=500 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=8 TNFS_VERBOSE=1 TNFS_SHOT_DIR=${WORK} "TNFS_INPUT_SCRIPT=${script}"
@@ -58,12 +69,15 @@ if(LAPS_FILE)
             string(APPEND settings "\n${text}")
         endif()
     endforeach()
-    if(NOT log MATCHES "mark:cup_round=long-cup rusty time=0 weather=2")
+    if(NOT log MATCHES "mark:cup_round=long-cup rusty time=0 ${expected}")
         string(REGEX MATCH "mark:cup_round=[^\n]*" round "${log}")
-        message(FATAL_ERROR "the race should be run in the rain turned to on the track screen: ${round}")
+        message(FATAL_ERROR "the race should be run with ${expected}: ${round}")
     endif()
     if(settings MATCHES "(^|\n)weather=(fog|rain|storm)")
         message(FATAL_ERROR "the tournament's weather was saved as the player's")
+    endif()
+    if(EFFECTS_OFF AND NOT settings MATCHES "(^|\n)light_effects=0")
+        message(FATAL_ERROR "the player's light effects should be off still")
     endif()
 endif()
 if(NOT progress MATCHES "/${cup}\\.ini$")

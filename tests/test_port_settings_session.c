@@ -299,8 +299,95 @@ static void test_the_host_sends_its_single_race_traffic(void)
     clear_files();
 }
 
+/* Restomod without the light effects has one weather, clear, whatever the file keeps; the file is left as it is */
+static void test_the_weather_follows_the_light_effects(void)
+{
+    for (int w = WEATHER_CLEAR; w < WEATHER_COUNT; w++) {
+        start_restomod_with(w);
+        PortSettings s = port_settings_load();
+        s.light_effects = 0;
+        CHECK(port_settings_save(&s));
+        CHECK_EQ_INT(port_weather(), WEATHER_CLEAR);
+        CHECK_EQ_INT(port_settings_load().weather, w);
+        s.light_effects = 1;
+        CHECK(port_settings_save(&s));
+        CHECK_EQ_INT(port_weather(), w);
+    }
+    PortSettings s = port_settings_load();
+    s.light_effects = 0;
+    CHECK(port_settings_save(&s));
+    SessionRules host;   /* a guest runs the host's */
+    memset(&host, 0, sizeof host);
+    host.weather = WEATHER_RAIN;
+    session_rules_set(&host);
+    CHECK_EQ_INT(port_weather(), WEATHER_RAIN);
+    session_rules_set(NULL);
+    port_conditions_force(1, LIGHT_TIME_DAY, WEATHER_RAIN);   /* a replay keeps its own */
+    CHECK_EQ_INT(port_weather(), WEATHER_RAIN);
+    port_conditions_force(0, 0, 0);
+    CHECK_EQ_INT(port_light_effects(), 0);
+    port_light_effects_force(1);   /* a tournament that needs the light: on for its race, the file left alone */
+    CHECK_EQ_INT(port_light_effects(), 1);
+    CHECK_EQ_INT(port_weather_held(), 0);
+    CHECK_EQ_INT(port_settings_load().light_effects, 0);
+    port_light_effects_force(0);
+    CHECK_EQ_INT(port_light_effects(), 0);
+    CHECK_EQ_INT(port_weather_held(), 1);
+    clear_files();
+}
+
+/* conditions somebody else fixed (a replay's, a link host's) that are not clear by day run under the light; a clear day keeps the player's look */
+static void test_fixed_conditions_bring_the_light(void)
+{
+    unsetenv("TNFS_LIGHT_TIME"), unsetenv("TNFS_WEATHER"), unsetenv("TNFS_LIGHT_EFFECTS"), unsetenv("TNFS_PSX_LIGHT");
+    start_restomod_with(WEATHER_CLEAR);
+    PortSettings s = port_settings_load();
+    s.light_effects = 0, s.light_time = LIGHT_TIME_NIGHT;
+    CHECK(port_settings_save(&s));
+    port_conditions_force(1, LIGHT_TIME_NIGHT, WEATHER_CLEAR);
+    CHECK_EQ_INT(port_light_effects(), 1);
+    port_conditions_force(1, LIGHT_TIME_DAY, WEATHER_RAIN);
+    CHECK_EQ_INT(port_light_effects(), 1);
+    port_conditions_force(1, LIGHT_TIME_DAY, WEATHER_CLEAR);
+    CHECK_EQ_INT(port_light_effects(), 0);
+    port_conditions_force(0, 0, 0);
+    SessionRules host;
+    memset(&host, 0, sizeof host);
+    host.light_time = LIGHT_TIME_DUSK;
+    session_rules_set(&host);
+    CHECK_EQ_INT(port_light_effects(), 1);
+    host.light_time = LIGHT_TIME_DAY, host.weather = WEATHER_FOG;
+    session_rules_set(&host);
+    CHECK_EQ_INT(port_light_effects(), 1);
+    host.weather = WEATHER_CLEAR;
+    session_rules_set(&host);
+    CHECK_EQ_INT(port_light_effects(), 0);
+    session_rules_set(NULL);
+    CHECK_EQ_INT(port_light_effects(), 0);
+    CHECK_EQ_INT(port_settings_load().light_effects, 0);
+    clear_files();
+}
+
+/* a host without the light effects races a clear day, whatever time its file keeps, and says so */
+static void test_a_host_without_the_light_sends_a_clear_day(void)
+{
+    start_restomod_with(WEATHER_RAIN);
+    PortSettings s = port_settings_load();
+    s.light_effects = 0, s.light_time = LIGHT_TIME_NIGHT;
+    CHECK(port_settings_save(&s));
+    static const uint8_t records[SESSION_SLOTS * 0x40];
+    SessionRules r;
+    link_rules_compose(records, 0, &r);
+    CHECK_EQ_INT(r.weather, WEATHER_CLEAR);
+    CHECK_EQ_INT(r.light_time, LIGHT_TIME_DAY);
+    clear_files();
+}
+
 int main(void)
 {
+    test_fixed_conditions_bring_the_light();
+    test_a_host_without_the_light_sends_a_clear_day();
+    test_the_weather_follows_the_light_effects();
     test_the_host_sends_its_single_race_traffic();
     test_the_host_refuses_a_guests_warrior();
     test_the_host_sends_its_warrior();

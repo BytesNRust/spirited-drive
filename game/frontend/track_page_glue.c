@@ -247,7 +247,8 @@ static void rows(const Page *p)
     row_text(p, TP_MIRROR, "Mirror", v->mirror ? "On" : "Off", SWITCH_VALUE_X);
     row_text(p, TP_REVERSE, "Reverse", v->reverse ? "On" : "Off", SWITCH_VALUE_X);
     row_text(p, TP_RALLY, "Rally", v->rally ? "On" : "Off", SWITCH_VALUE_X);
-    row_text(p, TP_WEATHER, "Weather", WEATHER_NAME[v->weather % WEATHER_COUNT], VALUE_X);
+    if (p->page.offer.weather_held) ui_label_value_held_row(&ROW_OPS, "Weather", WEATHER_NAME[0], ROW_LABEL_X, VALUE_X, track_page_row_y(&p->page, TP_WEATHER));
+    else row_text(p, TP_WEATHER, "Weather", WEATHER_NAME[v->weather % WEATHER_COUNT], VALUE_X);
     char said[MOD_INI_FIGURE_MAX + 1];
     if (text_small_words(p->piece->length, said, sizeof said) > 0) {   /* the CD's page's Track length row, its figure as the author wrote it */
         if (!words_cut) {
@@ -449,7 +450,7 @@ int cg_track_has_rally_art(const TrackPiece *t)
 /* the page's values from the pick as it is now */
 static void values_open(const TrackPiece *t, TrackPage *page)
 {
-    const TrackPageOffer offer = { t->spec.times, 0, port_light_effects(), 1, !cg_g.unlock_m, { 0 }, 0, 0 };
+    const TrackPageOffer offer = { t->spec.times, 0, port_light_effects(), 1, !cg_g.unlock_m, { 0 }, 0, 0, port_weather_held() };
     TrackPageValues values = { cg_g.variant_m != 0, cg_g.variant_r != 0, port_light_time(), port_weather(), 0, 0, 0 };
     TrackPageOffer with = offer;
     if (track_is_circuit(cg_g.track)) {   /* the CD's laps row; Restomod's own count, as on the track screen (dep55) */

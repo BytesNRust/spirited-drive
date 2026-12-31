@@ -359,6 +359,22 @@ static void test_the_conditions(void)
     CHECK(time == TOURNAMENT_DAY && weather == TOURNAMENT_CLEAR);
 }
 
+/* a tournament with a race that is not clear by day runs under the light effects, whatever the player's setting */
+static void test_which_need_the_light(void)
+{
+    static TournamentCards c;
+    tournament_cards_open(&c, NULL, 2);
+    CHECK_EQ_INT(tournament_cards_needs_light(&c), 0);   /* a class of the original's */
+    for (int i = 0; i < 3; i++) tournament_cards_step(&c, 1);   /* Circuit Masters: Rusty at dusk */
+    CHECK_EQ_INT(tournament_cards_needs_light(&c), 1);
+    for (int i = 0; i < c.ini.races; i++) c.ini.race[i].time = TOURNAMENT_DAY, c.ini.race[i].weather = TOURNAMENT_CLEAR;
+    CHECK_EQ_INT(tournament_cards_needs_light(&c), 0);
+    c.ini.race[c.ini.races - 1].weather = TOURNAMENT_FOG;   /* any of them */
+    CHECK_EQ_INT(tournament_cards_needs_light(&c), 1);
+    c.ini.race[c.ini.races - 1].weather = TOURNAMENT_CLEAR, c.ini.race[0].time = TOURNAMENT_NIGHT;
+    CHECK_EQ_INT(tournament_cards_needs_light(&c), 1);
+}
+
 int main(void)
 {
     char base[256], cmd[400];
@@ -369,6 +385,7 @@ int main(void)
     test_the_entries();
     test_the_tracks();
     test_the_conditions();
+    test_which_need_the_light();
     test_the_marks();
     test_entering();
     test_the_cars();

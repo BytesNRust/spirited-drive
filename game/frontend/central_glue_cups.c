@@ -2,6 +2,7 @@
  * conditions, and the race and the standings run on a copy of the menus' game state (tournament_cup.h). */
 #include "game/frontend/central_glue_private.h"
 #include "game/frontend/tournament_cup.h"
+#include "game/race/weather.h"
 #include "game/sys/port_settings.h"
 #include "formats/stock_content.h"
 #include "game/sys/text.h"
@@ -24,6 +25,8 @@ int cg_cup(void)
     return cg_g.race_type == RACE_TOURNAMENT && port_settings_profile() == PROFILE_RESTOMOD && menu_words.link_game == 0 &&
            tournament_cards_cup(&cg_cards);
 }
+
+int cg_cup_lit(void) { return cg_cup() && tournament_cards_needs_light(&cg_cards); }
 
 void cg_cup_variants(void)
 {
@@ -59,7 +62,8 @@ const TrackSelectCup *cg_cup_screen(void)
 void cg_cup_choose(int weather, const int *light_time)
 {
     int time = 0, was = 0;
-    if (cg_cup() && tournament_cards_conditions(&cg_cards, cg_g.track, &time, &was)) tournament_cards_choose(&cg_cards, cg_g.track, light_time != NULL ? *light_time : time, weather);
+    if (cg_cup() && tournament_cards_conditions(&cg_cards, cg_g.track, &time, &was))
+        tournament_cards_choose(&cg_cards, cg_g.track, light_time != NULL ? *light_time : time, port_weather_held() && !cg_cup_lit() ? was : weather);   /* a row held clear keeps the choice */
 }
 
 void cg_cup_standings(void *ctx, int32_t segment)
@@ -86,8 +90,10 @@ int cg_cup_begin(void)
     if (tournament_race_laps(r) != 0) cg_g.laps = (int16_t)tournament_race_laps(r);
     int time = 0, weather = 0;
     tournament_cards_conditions(&cg_cards, cg_g.track, &time, &weather);
+    port_light_effects_force(cg_cup_lit());   /* a tournament with a race that is not clear by day runs under the light, all of it */
+    if (port_weather_held()) weather = WEATHER_CLEAR;
     port_conditions_force(1, time, weather);   /* the file's words are in the settings' order */
-    port_log("mark:cup_round=%s %s time=%d weather=%d\n", cg_cards.entry[cg_cards.at].id, r->track, time, weather);
+    port_log("mark:cup_round=%s %s time=%d weather=%d light=%d\n", cg_cards.entry[cg_cards.at].id, r->track, time, weather, port_light_effects());
     return 1;
 }
 
@@ -98,6 +104,7 @@ void cg_cup_end(void)
     if (!racing) return;
     racing = 0;
     port_conditions_force(0, 0, 0);
+    port_light_effects_force(0);
     cg_g.laps = laps_kept;
     tournament_cup_leave(cg_game_state, kept);
     if (!scored) return;   /* a race given up is not run */

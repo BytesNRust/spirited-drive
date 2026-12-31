@@ -196,6 +196,7 @@ void cg_cup_variants(void);   /* its race's mirror, rally and reverse on the tra
 const TrackSelectCup *cg_cup_screen(void);   /* the track screen's conditions; NULL outside one */
 void cg_cup_choose(int weather, const int *light_time);   /* what the track screen left them at, for its next race (light_time NULL: not offered); nothing when fixed */
 void cg_cup_standings(void *ctx, int32_t segment);
+int cg_cup_lit(void);   /* 1 on a tournament of ours that runs under the light effects whatever the setting */
 int cg_cup_begin(void);       /* before a race: 1 when it is one of the port's tournaments' */
 void cg_cup_scored(void);     /* the race was scored */
 void cg_cup_end(void);        /* after it: the progress kept, the original's game state back */

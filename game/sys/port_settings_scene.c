@@ -29,6 +29,13 @@ void port_conditions_force(int on, int light_time, int weather)
     conditions_on = on != 0, conditions_time = light_time, conditions_weather = weather;
 }
 
+int port_conditions_need_light(void)
+{
+    const SessionRules *host = session_rules_active();
+    if (conditions_on) return conditions_time != LIGHT_TIME_DAY || conditions_weather != WEATHER_CLEAR;
+    return host != NULL && (host->light_time != LIGHT_TIME_DAY || host->weather != WEATHER_CLEAR);
+}
+
 int port_weather(void)
 {
     const char *v = getenv("TNFS_WEATHER");
@@ -36,7 +43,8 @@ int port_weather(void)
     if (w >= 0) return w;
     if (conditions_on) return conditions_weather;   /* port (replay conditions): a replay's own */
     const SessionRules *host = session_rules_active();   /* port (online): a link race runs the host's weather */
-    return host != NULL ? host->weather : port_settings_load().weather;
+    if (host != NULL) return host->weather;
+    return port_weather_held() ? WEATHER_CLEAR : port_settings_load().weather;   /* port: without the light effects every race is clear */
 }
 
 int port_render_scale(void)

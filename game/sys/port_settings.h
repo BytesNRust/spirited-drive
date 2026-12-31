@@ -117,6 +117,12 @@ int port_render_scale(void);
 
 /* 1 when the race draws with the the console version's light: TNFS_LIGHT_EFFECTS=0/1 when set, else the mode's track_node_light. */
 int port_light_effects(void);
+/* 1: the light effects on whatever the player's setting (a tournament of the port's that needs them, for its race); 0: the setting again */
+void port_light_effects_force(int on);
+/* 1 when the conditions somebody else fixed (port_conditions_force's, a link host's) are not clear by day: the light effects are on for them */
+int port_conditions_need_light(void);
+/* 1 when the weather is clear whatever is kept: Restomod without the light effects */
+int port_weather_held(void);
 /* 1 when the cars have the light effects' soft shadow: TNFS_CAR_SOFT_SHADOW=0/1 when set, else the mode's car_soft_shadow. */
 int port_car_soft_shadow(void);
 

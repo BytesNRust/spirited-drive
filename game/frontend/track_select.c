@@ -163,6 +163,7 @@ static int cup_free(const TrackSelectState *st) { return st->plus && st->plus->c
 /* port: a row of the race's conditions: fixed in one of our tournaments, but the weather and the time of one with free conditions */
 static int fixed_row(const TrackSelectState *st, int item)
 {
+    if (item == TRACK_SELECT_WEATHER && st->plus && st->plus->weather_held) return 1;   /* port: no light effects, no weather to pick */
     if (cup_free(st) && (item == TRACK_SELECT_WEATHER || (item == TIME_OF_DAY && st->plus->light_time))) return 0;
     return st->plus && st->plus->cup &&
            (item == LAPS || item == TIME_OF_DAY || item == TRACK_SELECT_WEATHER || item == TRACK_SELECT_REVERSE || is_switch(item));
@@ -358,7 +359,7 @@ static int has_variant(const TrackSelectPlus *plus, int track, int variant)
 void track_select_entry(int track, int variant, int direction, const TrackList *tracks, int unlock_m, int unlock_r,
                         int *to_track, int *to_variant)
 {
-    const TrackSelectPlus plus = { unlock_m, unlock_r, NULL, NULL, 0, 0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, NULL, 0, NULL };
+    const TrackSelectPlus plus = { unlock_m, unlock_r, NULL, NULL, 0, 0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, NULL, 0, NULL, 0 };
     for (int v = variant + direction; v >= 0 && v <= 2; v += direction)
         if (has_variant(&plus, track, v)) {
             *to_track = track, *to_variant = v;
@@ -449,7 +450,8 @@ static void draw_texts(const TrackSelectInputs *in, const TrackSelectState *st, 
     }
     const UiRowOps row = { (void *)ops, row_select, row_text };
     if (weather_on(st)) {   /* port: the weather row, in the game's text like the laps */
-        if (in_cup && !cup_free(st)) ui_label_value_held_row(&row, "Weather", weather_text(race.weather), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y);
+        if (st->plus->weather_held) ui_label_value_held_row(&row, "Weather", weather_text(0), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y);
+        else if (in_cup && !cup_free(st)) ui_label_value_held_row(&row, "Weather", weather_text(race.weather), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y);
         else ui_label_value_row(&row, "Weather", weather_text(*st->plus->weather), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y, item == TRACK_SELECT_WEATHER);
     }
     int rows[3];
