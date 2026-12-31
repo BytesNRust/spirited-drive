@@ -31,6 +31,7 @@ for os in macos windows linux; do
     printf '%s\n' "$step" | grep -q '^        if: inputs.catalogue$' || fail "$os turns the page on without being asked"
     printf '%s\n' "$step" | grep -q -- '-DTNFS_CATALOGUE=ON -DTNFS_CONTENT_PAGES=ON' || fail "$os does not turn on both pages"
     printf '%s\n' "$step" | grep -q -- '--target tnfs-launcher' || fail "$os does not rebuild the Manager"
+    printf '%s\n' "$step" | grep -qE -- '--target tnfs( |$)' || fail "$os does not rebuild the game, which installs edition mods only with the pages on"
     printf '%s\n' "$job" | grep -q "name: spirited-drive-$os-.*inputs.catalogue && 'CATALOGUE-TEST-'" || fail "$os's artifact does not say it is a catalogue test"
 done
 
