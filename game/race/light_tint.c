@@ -87,10 +87,16 @@ void light_tint_ratio(const PsxLgs *lgs, int segment, int segment_count, const f
 
 void light_tint_lit_table_floor(const uint8_t palette[768], const float ratio[3], int any_family, const uint8_t add[3], uint8_t out[256])
 {
+    light_tint_lit_table_rows(palette, ratio, any_family, add, NULL, out);
+}
+
+void light_tint_lit_table_rows(const uint8_t palette[768], const float ratio[3], int any_family, const uint8_t add[3], const uint8_t rows[256], uint8_t out[256])
+{
     enum { CHOICES = 0xfe };   /* 0xfe and 0xff mark shadow and see-through texels */
     const uint8_t *usable = palette_usable();   /* not the entries the race rewrites (the brake lamp, the police lights); the cars' own slots are here */
     const uint8_t *emissive = palette_emissive();   /* port (emissive lamps): a lamp is lit whatever the light */
     for (int c = 0; c < 256; c++) {
+        if (rows != NULL && !rows[c]) continue;
         if (c >= CHOICES || emissive[c] || (add == NULL && ratio[0] == 1.0f && ratio[1] == 1.0f && ratio[2] == 1.0f)) {
             out[c] = (uint8_t)c;
             continue;
@@ -119,12 +125,18 @@ void light_tint_lit_table(const uint8_t palette[768], const float ratio[3], uint
 
 void light_tint_car_tone_table(const uint8_t palette[768], const uint8_t *base, const uint8_t rgb[3], int percent, uint8_t out[256])
 {
+    light_tint_car_tone_table_rows(palette, base, rgb, percent, NULL, out);
+}
+
+void light_tint_car_tone_table_rows(const uint8_t palette[768], const uint8_t *base, const uint8_t rgb[3], int percent, const uint8_t rows[256], uint8_t out[256])
+{
     enum { CHOICES = 0xfe };
     const uint8_t *usable = palette_usable();
     const uint8_t *emissive = palette_emissive();
     const float p = (float)(percent < 0 ? 0 : percent > 100 ? 100 : percent) / 100.0f;
     const float tone_lum = 0.30f * rgb[0] + 0.59f * rgb[1] + 0.11f * rgb[2];
     for (int c = 0; c < 256; c++) {
+        if (rows != NULL && !rows[c]) continue;
         const int from = base != NULL ? base[c] : c;
         if (c >= CHOICES || emissive[c] || from >= CHOICES || p <= 0.0f || tone_lum < 1.0f) {
             out[c] = (uint8_t)from;
