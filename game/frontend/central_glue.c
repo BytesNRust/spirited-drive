@@ -500,10 +500,11 @@ static void step_race_type(void *ctx, int32_t cg_key)
     const int was_type = s.race_type, was_m = s.variant_m, was_r = s.variant_r;
     Unlocks u = cg_unlocks_of();
     FrontendSession f = cg_session_of();
-    const int right = cg_key == 0x4d00;
-    if (!f.tournament_on && cg_series_step(was_type, right)) return;   /* port: '96 Tournament and '26 Series are one type's two stops */
+    const int right = cg_key == 0x4d00, was_on = f.tournament_on;
+    if (!was_on && cg_series_step(was_type, right)) return;   /* port: '96 Tournament and '26 Series are one type's two stops */
     race_settings_type_step(&s, &u, &f, cg_game_state, config_current(), cg_key, quit_tournament, ctx);
     cg_series_landed(was_type, s.race_type, right);
+    if (was_on && !f.tournament_on) cg_auto_drop();
     cg_settings_put(&s), cg_unlocks_put(&u), cg_session_put(&f);
     if (s.race_type == RACE_TOURNAMENT && was_type != RACE_TOURNAMENT) cg_races_from_state();   /* a new tournament's: none run */
     tournament_entered(was_type, was_m, was_r);
@@ -695,6 +696,7 @@ int32_t glue_central(void)
         cg_chat, glue_yes_no, glue_drain, glue_banner, pre_race, sound_free, picture_free, cg_flush, cg_race, off,
         glue_soft_text, NULL, 1, pad_buttons, palette_colour, card_marks, card_plain, cg_variants_chosen, cg_load_added_card, cg_load_track_card, cg_added_gallery, cg_showcase_carousel, cg_track_page, cg_showcase_rival, cg_net_setup, cg_car_marks, card_badges_on, cg_card_overlay, cg_invite, cg_load_cup_card, cg_cup_marks, cg_cup_enter };
     link_mode_entering();   /* port (online): a guest's Control Central opens in the host's mode */
+    cg_auto_restore();   /* port (BYTES-728): before the menus read config.dat's race */
     cg_load();
     ControlCentralState st = {
         &cg_g.race_type, &cg_g.opponent, &cg_g.track, &cg_g.player_car, cg_g.other_car, &cg_g.net_car, &cg_g.laps, cg_g.difficulty,
@@ -704,7 +706,7 @@ int32_t glue_central(void)
         cg_g.was, cg_g.art, &cg_g.variant_m, &cg_g.variant_r, menu_words.single, menu_words.intro_seen, &cg_g.nomercy, &cg_g.warrior,
         &cg_g.explode, menu_audio_silent(), &cg_g.inverse, &cg_g.nitro, &cg_g.net_hover, &cg_g.net_self, &cg_g.net_second, &cg_g.letter_held,
         panel_players(), link_names(), pointer_active_word(), &cg_g.buttons, ea_screen_slot(), "", keys, &warrior_rival_flag, &warrior_keep_flag, &cg_edition,
-        &restomod_flag, &central_left, &warrior_host_flag, &cg_cards, 0 };
+        &restomod_flag, &central_left, &warrior_host_flag, &cg_cards, 0, 0 };
     const LinkMenu link_menu = { &cg_g.race_type, &cg_g.track, &cg_g.laps, &cg_g.difficulty, &cg_g.net_car, &cg_g.nomercy, &cg_g.tournament,
                                  &cg_g.player_car, cg_g.other_car, &cg_g.variant_m, &cg_g.variant_r };
     link_central_bind(&link_menu);
@@ -720,6 +722,7 @@ int32_t glue_central(void)
     const int32_t result = control_central(&st, &OPS);
     if (central_left != 0) net_return_left();   /* port: Multiplayer next, not Game Mode (net_return.h) */
     cg_volumes_sync();
+    if (st.quit_tournament) cg_auto_drop(); else cg_auto_sync();
     cg_central_up = 0, central_state = NULL;
     link_central_bind(NULL);
     cg_extras_apply();   /* port: 00432ff4's start clears the cheats; the switches come back for the race */

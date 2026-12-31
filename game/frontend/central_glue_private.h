@@ -190,6 +190,10 @@ void cg_standings(void *ctx, int32_t segment);
 void cg_race(void *ctx);
 /* central_glue_cups.c: Restomod's tournament card and the port's own tournaments */
 extern TournamentCards cg_cards;
+/* port (BYTES-728): the '96 Tournament kept by itself (central_glue_auto.c): read once at the first Control Central, then written or removed as it stands */
+void cg_auto_restore(void);
+void cg_auto_sync(void);
+void cg_auto_drop(void);
 void cg_cards_open(void);
 /* port (BYTES-728): tournament_series_step / _landed on the saved setting, the cards read again when it changes; 0 and nothing without the stop */
 int cg_series_step(int race_type, int right);

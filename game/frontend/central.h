@@ -226,6 +226,7 @@ typedef struct ControlCentralState {
     TournamentCards *cups;         /* port: Restomod's tournament card, which takes the rival card's place under Tournament outside a link game
                                     * (central_cups_on); NULL: the original's */
     int open_options;   /* port: Options opens as soon as the screen is up (TNFS_OPEN_SETTINGS) */
+    int quit_tournament;   /* port (BYTES-728): set when "Quit tournament ?" is answered yes */
 } ControlCentralState;
 
 /* 00432ff4: Control Central. The pointer, the arrows, Enter / space / the left button pick and change the
