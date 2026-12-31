@@ -79,3 +79,11 @@ off=0
 lit=$(road "$work/shade0.ppm") unlit=$(road "$work/shade1.ppm")
 echo "open road in shade at dusk: $unlit without headlights, $lit with (x100)"
 [ "$lit" -gt $((unlit + 30)) ] || { echo "engine 2: no pool on the shaded open road"; exit 1; }
+# a `lamp` line over a tunnel is out in the open (it enters by the mouth, not through the roof) unless it says `inside`
+for where in outdoor inside; do
+    mkdir -p "$work/$where/data/track_light"
+    [ $where = inside ] && word=' inside' || word=
+    awk -v line="lamp 991 150$word" '{print} /^time N/{print line}' "$repo/data/track_light/CY2.txt" > "$work/$where/data/track_light/CY2.txt"
+    (cd "$work/$where" && TNFS_START_NODE=990 time=night entry='--entry 120' frame "$where" 'profile=restomod\nlight_engine=2\n' 2)
+done
+if cmp -s "$work/outdoor.ppm" "$work/inside.ppm"; then echo "engine 2: a lamp over a tunnel lights it through the roof"; exit 1; fi
