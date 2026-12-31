@@ -142,7 +142,7 @@ static void sea(uint8_t *texels, const FshEntry *horz, const uint8_t *land, cons
 /* the mood's mist over the hills' foot (Vertigo Ridge, Industrial), in the colour its sky takes at the horizon */
 static void haze(uint8_t *texels, const FshEntry *horz, const uint8_t palette[768], int marker, const int under_it[GEN_SKY_MIRRORS])
 {
-    const GenSkyMood *const mood = gen_sky_mood(sky.track);
+    const GenSkyMood *const mood = gen_sky_mood(look());
     if (mood == NULL || mood->haze <= 0.0f || mood->hour[sky.hour] == NULL) return;
     uint8_t shown[768], usable[256];
     drive_light_palette(palette, shown);
