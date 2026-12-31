@@ -987,6 +987,54 @@ void point_keys(App *a)
     else if (sel > 0 && ImGui::IsKeyPressed(ImGuiKey_Delete, false)) app_kit_point_remove(a);
 }
 
+constexpr float BAR_ROW = 16.0f, BAR_LABEL = 110.0f;
+
+// the road's values along it, a row each: a bar is a run of nodes with one value, a click picks them (a track from scratch's Distance strip has them per key)
+void value_bars(App *a, const KitPlan &p, const std::vector<double> &along, float left, float width)
+{
+    static const struct { const char *label; KitRoadField field; const char *probe; } ROW[] = {
+        { "Shoulder left", KIT_ROAD_LEFT_SHOULDER, "left_shoulder" }, { "Shoulder right", KIT_ROAD_RIGHT_SHOULDER, "right_shoulder" },
+        { "Barrier left (m)", KIT_ROAD_LEFT_WALL, "left_wall" }, { "Barrier right (m)", KIT_ROAD_RIGHT_WALL, "right_wall" },
+        { "Barrier left", KIT_ROAD_LEFT_WALL_KIND, "left_kind" }, { "Barrier right", KIT_ROAD_RIGHT_WALL_KIND, "right_kind" },
+        { "Ground left", KIT_ROAD_LEFT_GROUND, "left_ground" }, { "Ground right", KIT_ROAD_RIGHT_GROUND, "right_ground" },
+        { "Lanes left", KIT_ROAD_LEFT_LANES, "left_lanes" }, { "Lanes right", KIT_ROAD_RIGHT_LANES, "right_lanes" },
+        { "Fence left", KIT_ROAD_LEFT_FENCE, "left_fence" }, { "Fence right", KIT_ROAD_RIGHT_FENCE, "right_fence" },
+        { "Road property", KIT_ROAD_PROPERTY, "property" }, { "Low fence", KIT_ROAD_LOW_FENCE, "low_fence" },
+        { "Fence picture", KIT_ROAD_FENCE_PICTURE, "fence_picture" },
+    };
+    ImDrawList *list = ImGui::GetWindowDrawList();
+    for (const auto &row : ROW) {
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const bool distance = row.field < KIT_ROAD_LEFT_LANES;
+        ImGui::PushClipRect(at, ImVec2(at.x + BAR_LABEL, at.y + BAR_ROW), true);
+        list->AddText(at, ImGui::GetColorU32(ImGuiCol_Text), row.label);
+        ImGui::PopClipRect();
+        for (int first = 0, run = 0; first < p.nodes; ++run) {
+            int end = first + 1;
+            while (end < p.nodes && p.field[row.field][end] == p.field[row.field][first]) ++end;
+            const float x0 = left + (float)(along[(size_t)first] / along.back()) * width;
+            const float x1 = std::max(left + (float)(along[(size_t)end - 1] / along.back()) * width, x0 + 2.0f);
+            const ImVec2 lo(x0, at.y + 2), hi(x1, at.y + BAR_ROW - 2);
+            ImVec4 fill = ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram);
+            if (run % 2 == 1) fill = ImVec4(fill.x * 0.8f, fill.y * 0.8f, fill.z * 0.8f, fill.w);
+            list->AddRectFilled(lo, hi, ImGui::GetColorU32(fill));
+            char value[24], probe[48];
+            std::snprintf(value, sizeof value, distance ? "%.3f m" : "%.0f", p.field[row.field][first] * (distance ? KIT_ROAD_UNIT : 1.0));
+            std::snprintf(probe, sizeof probe, "kit_bar_%s_%d", row.probe, run);
+            ui_probe_rect(probe, lo.x, lo.y, hi.x - lo.x, hi.y - lo.y);
+            if (ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(lo, hi)) {
+                ImGui::SetTooltip("%s: %s\nnodes %d to %d", row.label, value, first, end - 1);
+                if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+                    a->kit_from = first, a->kit_to = end - 1;
+                    std::snprintf(a->status, sizeof a->status, "nodes %d to %d picked: %s %s", first, end - 1, row.label, value);
+                }
+            }
+            first = end;
+        }
+        ImGui::Dummy(ImVec2(BAR_LABEL + width, BAR_ROW));
+    }
+}
+
 // the road's height along it, the points' marks on the line: a press picks one, a drag up or down raises it, written when let go
 void height_profile(App *a)
 {
@@ -1006,7 +1054,9 @@ void height_profile(App *a)
         const double middle = (*ends.first + *ends.second) / 2, tall = std::max<double>(*ends.second - *ends.first, 4.0);
         lo = middle - tall * 0.6, hi = middle + tall * 0.6;
     }
-    const ImVec2 origin = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, std::max(ImGui::GetContentRegionAvail().y, ImGui::GetFontSize() * 4));
+    const ImVec2 at_left = ImGui::GetCursorScreenPos();
+    const float wide = ImGui::GetContentRegionAvail().x - BAR_LABEL - ImGui::GetStyle().ScrollbarSize;
+    const ImVec2 origin(at_left.x + BAR_LABEL, at_left.y), size(wide, std::clamp(ImGui::GetContentRegionAvail().y, ImGui::GetFontSize() * 5, 130.0f));   // the bars under it, as wide
     if (size.x < 1 || along.back() <= 0) return;
     const auto at = [&](int node, double height) {
         return ImVec2(origin.x + (float)(along[(size_t)node] / along.back()) * size.x, origin.y + (float)((hi - height) / (hi - lo)) * size.y);
@@ -1020,6 +1070,7 @@ void height_profile(App *a)
     std::snprintf(text, sizeof text, "%.0f m", lo);
     list->AddText(ImVec2(origin.x + 2, origin.y + size.y - ImGui::GetFontSize()), ImGui::GetColorU32(ImGuiCol_TextDisabled), text);
 
+    ImGui::SetCursorScreenPos(origin);
     ImGui::InvisibleButton("##height", size);
     const ImGuiIO &io = ImGui::GetIO();
     if (ImGui::IsItemActivated()) {
@@ -1048,6 +1099,8 @@ void height_profile(App *a)
         held = -1;
         if (dragged) app_kit_point_shape(a, i, raised - from_height, 0, 0);
     } else if (held < 0 && ImGui::IsItemHovered()) ImGui::SetTooltip("Drag a point up or down to set its height.");
+    ImGui::SetCursorScreenPos(ImVec2(at_left.x, origin.y + size.y + 2));
+    value_bars(a, *p, along, origin.x, size.x);
 }
 
 }   // namespace
