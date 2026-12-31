@@ -63,6 +63,19 @@ static const struct { const char *track; unsigned slot; double gain; } GAINS[] =
     { "TR7", 13, 1.65 }, { "TR7", 14, 1.65 }, { "TR7", 15, 1.65 },
 };
 
+/* The textures of the table above that the open road levels too (`open`), as the shipped files say. */
+static const struct { const char *track; unsigned slot; } OPEN[] = {
+    { "AL1", 22 }, { "AL1", 27 }, { "AL3", 6 }, { "AL3", 39 }, { "CL2", 12 }, { "CY1", 6 }, { "CY1", 7 }, { "CY1", 18 }, { "CY1", 45 },
+    { "CY2", 6 },  { "CY2", 7 },  { "CY2", 9 },
+};
+
+static int levels_open_road(const char *track, unsigned slot)
+{
+    for (size_t i = 0; i < sizeof OPEN / sizeof OPEN[0]; i++)
+        if (OPEN[i].slot == slot && strcmp(OPEN[i].track, track) == 0) return 1;
+    return 0;
+}
+
 /* the track's gains that the file does not have yet; 1, or 0 with `why` */
 static int write_art(LightTrack *f, char *why, size_t cap)
 {
@@ -71,7 +84,7 @@ static int write_art(LightTrack *f, char *why, size_t cap)
         LightTrackGain g;
         int has = 0;
         for (int k = 0; !has && light_track_get_gain(f, k, &g); k++) has = g.slot == GAINS[i].slot;
-        g.slot = GAINS[i].slot, g.gain = GAINS[i].gain;
+        g.slot = GAINS[i].slot, g.gain = GAINS[i].gain, g.open = levels_open_road(f->track, GAINS[i].slot);
         if (!has && !light_track_set_gain(f, -1, &g, why, cap)) return 0;
     }
     return 1;
