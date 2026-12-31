@@ -817,6 +817,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
     confirm_popup(a);
     drive_dialog(a);
     ab_window(a, ab_texture(ren, a));
+    tweak_dialogs(a);
     zip_dialog(a);
     catalogue_panel(a);
     wizard_popup(a);
