@@ -1954,6 +1954,8 @@ if(NOT EMSCRIPTEN)
         add_test(NAME setup_cd_flow COMMAND sh ${CMAKE_SOURCE_DIR}/tests/setup_cd_flow.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR})
         set_tests_properties(setup_cd_flow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
         add_test(NAME manager_pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pages.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs-launcher-content>)
+        # the same on the Manager with every page (Catalogue, Editions, Mods), as a release with them on ships it
+        add_test(NAME manager_pages_all COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pages.sh $<TARGET_FILE:tnfs-launcher-catalogue> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs-launcher-content> all)
         add_test(NAME manager_play COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_play.sh $<TARGET_FILE:tnfs-launcher>)
         add_test(NAME manager_data_missing COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_data_missing.sh $<TARGET_FILE:tnfs-launcher>)
         add_test(NAME manager_pad COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pad.sh $<TARGET_FILE:tnfs-launcher-content>)
