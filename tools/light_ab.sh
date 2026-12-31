@@ -4,11 +4,12 @@
 # Per track: both pictures (TRACK_1.ppm, TRACK_2.ppm), how many pixels differ (TRACK_diff.png marks them) and each engine's frame time:
 # the lowest p50 of TNFS_FRAME_TIMES in REPEAT runs, the two engines taken in turns (a loaded machine only adds time). Exit 0 all identical, 1 some differ, 2 something failed.
 #   TRACKS=...  (default: the 16)     TICKS=400 (the race tick of the picture)     FRAMES=200 (frames timed, the last ticks)     REPEAT=3
-# The other capture switches (TNFS_VIEW, TNFS_WEATHER, TNFS_LIGHT_TIME, TNFS_SCREEN...) are taken from the environment, for both engines alike.
+# The setup is tools/capture_preset.sh's; a TNFS_VIEW, TNFS_WEATHER, TNFS_LIGHT_TIME, TNFS_SCREEN... in the environment replaces its value, for both engines alike.
 # DATA: $TNFS_DATA or $PWD/original. POSIX sh and python3 (tools/png_diff.py), so it runs on any of the machines.
 set -u
 build=${1:?usage: light_ab.sh BUILD [OUT_DIR]}
 here=$(cd "$(dirname "$0")" && pwd -P)
+. "$here/capture_preset.sh"   # the one setup of a capture, for both engines alike
 bin=$(cd "$build" 2>/dev/null && pwd -P)/tnfs
 data=${TNFS_DATA:-$PWD/original}
 [ -x "$bin" ] || { echo "light_ab.sh: no tnfs in $build" >&2; exit 2; }
@@ -28,8 +29,8 @@ render() {
     rm -rf "${r_dir:?}"
     rm -f "$out/$1_$2.ppm"
     mkdir -p "$r_dir/user" "$r_dir/mods/user" "$r_dir/pref" || return 1
-    echo "profile=restomod" > "$r_dir/user/port.cfg"
-    env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$r_dir/pref" TNFS_NO_SEND=1 TNFS_LIGHT_ENGINE="$2" TNFS_FRAME_TIMES=1 TNFS_FRAMES="$FRAMES" \
+    capture_preset "$r_dir/user" || return 1
+    env TNFS_PREF_DIR="$r_dir/pref" TNFS_LIGHT_ENGINE="$2" TNFS_FRAME_TIMES=1 TNFS_FRAMES="$FRAMES" \
         "$bin" --data "$data" --user "$r_dir/user" --mods "$r_dir/mods" --drive "$1" --entry "$TICKS" --screenshot "$out/$1_$2.ppm" >"$out/$1_$2.log" 2>&1
     [ -s "$out/$1_$2.ppm" ] || { why="no picture with engine $2 (see $out/$1_$2.log)"; return 1; }
     # the engine that really ran, from the game's own line (its output or its log file): without it the two pictures would compare one light with itself

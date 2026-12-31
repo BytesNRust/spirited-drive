@@ -115,5 +115,39 @@ check(rc == 2 and "binary" in err, "a missing binary is refused (%d)" % rc)
 rc, err = run(fake_bin, os.path.join(work, "no_cd"), "CY1", "70")
 check(rc == 2 and "CD data" in err, "a missing CD folder is refused (%d)" % rc)
 
+# a run with a made-up game: the player folder and camera are the one capture setup (tools/capture_preset.sh), VIEW still picks another camera
+seen = os.path.join(work, "seen.txt")
+with open(fake_bin, "w") as f:
+    f.write("""#!/bin/sh
+out= user=
+while [ $# -gt 0 ]; do
+    case $1 in --screenshot) out=$2; shift ;; --user) user=$2; shift ;; esac
+    shift
+done
+{ cat "$user/port.cfg" "$user/restomod.cfg"; echo "view=$TNFS_VIEW time=$TNFS_LIGHT_TIME"; } >> "%s"
+printf 'P6\\n2 1\\n255\\nabcabc' > "$out"
+""" % seen)
+
+
+def setup(view):
+    if os.path.exists(seen):
+        os.remove(seen)
+    env = dict(os.environ)
+    for name in [n for n in env if n.startswith("TNFS_")]:
+        del env[name]
+    env.pop("VIEW", None)
+    if view:
+        env["VIEW"] = view
+    done = subprocess.run(["sh", script, fake_bin, work, "CY1", "70", os.path.join(work, "run")], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    check(done.returncode == 0, "a run with a made-up game ends well: %s" % done.stderr)
+    with open(seen) as f:
+        return f.read()
+
+
+text = setup("")
+for line in ("profile=restomod", "format=16:9", "view_ultra=1", "light_effects=1", "view=2 time=dawn", "view=2 time=night"):
+    check(line in text, "the capture setup has %s:\n%s" % (line, text))
+check("view=1 time=day" in setup("1"), "VIEW picks another camera")
+
 print("light_photo_check: %s" % ("ok" if not failures else "%d failure(s)" % len(failures)))
 sys.exit(1 if failures else 0)

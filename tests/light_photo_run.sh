@@ -1,5 +1,5 @@
 #!/bin/sh
-# One real run of tools/light_photo.sh on a CD track: the sheet is 1280x960 (four halved pictures), and the four times of day give four different pictures.
+# One real run of tools/light_photo.sh on a CD track: the sheet is 1708x960 (four halved 16:9 pictures), and the four times of day give four different pictures.
 # Needs the CD's data (original/): the test is only registered when it is there. usage: light_photo_run.sh TNFS REPO WORK [DATA]
 set -u
 TNFS=$1 REPO=$2 WORK=$3 DATA=${4:-$2/original}
@@ -14,7 +14,7 @@ def size(path):
     with open(path, "rb") as f:
         head = f.read(24)
     return struct.unpack(">II", head[16:24])
-assert size(out + "/CY1_70_sheet.png") == (1280, 960), size(out + "/CY1_70_sheet.png")
+assert size(out + "/CY1_70_sheet.png") == (1708, 960), size(out + "/CY1_70_sheet.png")
 pics = [open(out + "/CY1_70_%s.png" % t, "rb").read() for t in "ABCN"]
 assert len({bytes(p) for p in pics}) == 4, "two times of day gave the same picture"
 sys.path.insert(0, sys.argv[2])

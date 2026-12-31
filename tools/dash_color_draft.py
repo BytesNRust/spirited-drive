@@ -173,6 +173,7 @@ def draft(art, lit, fallback=ORANGE):
     return image, colours
 
 
+# Not the one capture setup (tools/capture_preset.sh): these are pictures of the dash, so the cockpit view, at night, in 4:3 (the dash's own shape).
 def make_user_dir(folder, scale=2):
     """A scratch player folder: the Restomod profile at night, render scale 2 (the wide path the lit dash needs)."""
     with open(os.path.join(folder, "port.cfg"), "w") as f:
