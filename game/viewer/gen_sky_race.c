@@ -196,9 +196,6 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
     if (marker > 0) sea(texels, horz, land, palette, marker, under_it);
     for (int m = 0; m < GEN_SKY_MIRRORS; m++)
         if (under_it[m] >= 0) sea(behind[m], horz, land, palette, marker, under_it);
-    if (marker > 0) haze(texels, horz, palette, marker, under_it);
-    for (int m = 0; m < GEN_SKY_MIRRORS; m++)
-        if (under_it[m] >= 0) haze(behind[m], horz, palette, under_it[m], under_it);
     free(land);
     free(lit);
     port_log_detail("generated sky: markers %d %d %d\n", marker, under_it[0], under_it[1]);
@@ -212,6 +209,9 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
     free(sky.texels);
     sky.texels = texels, sky.marker = marker, sky.art = *horz, sky.art.payload = texels;
     gen_sky_foot_row(texels, horz->width, horz->height, (int16_t)horz->misc[1] > 0 ? (size_t)(int16_t)horz->misc[1] : 0, marker);
+    haze(texels, horz, palette, marker, under_it);   /* after the foot row: its flat rows are told by their one colour, which the dither would break */
+    for (int m = 0; m < GEN_SKY_MIRRORS; m++)
+        if (under_it[m] >= 0) haze(behind[m], horz, palette, under_it[m], under_it);
     sky.art.height++, sky.art.payload_size = n + (size_t)horz->width;
     for (int m = 0; m < GEN_SKY_MIRRORS; m++) {
         free(sky.mirror[m].texels);
