@@ -195,6 +195,13 @@ typedef struct {
     Object3D *mesh;             /* +0x52e */
 } RaceCarArt;
 
+/* How far a mapped bank's texels show from what its own palette says, `own` the bank as it was before mapping: the mean of the channels' differences, 6 bits
+ * (port: the log's check of a car painted anew). */
+int race_palette_bank_off(const RacePalette *p, const uint8_t *mapped, const uint8_t *own, const uint8_t *palette6);
+
+/* One slot of race_palette_remap_cars. */
+void race_palette_remap_car(RacePalette *p, int32_t slot, const RaceCarArt *art, uint32_t police);
+
 /* 004574ec: each of the race's cars (004fb7e8, up to RACE_CARS) has its
  * two banks mapped onto the race palette (004470e0, the slot passed) and,
  * for slots 0 and 1, its mesh's texture colours found again (00490cc0).

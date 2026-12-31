@@ -26,6 +26,7 @@
 #include "viewer/drive_replay.h"
 #include "viewer/drive_light.h"
 #include "viewer/drive_lamps.h"
+#include "viewer/drive_palette.h"
 #include "game/race/weather.h"
 #include "game/sys/bands.h"
 #include "game/race/race_replay_image.h"
@@ -275,6 +276,11 @@ void drive_traffic_recolour(void)
                             car_paint_traffic(drive_cars.colours.traffic_seed, slot, comeback));
         drive_cars.loaded[slot] = car_load_setup(&car, race, &drive_cars.tint, NULL, &drive_cars.load[slot], drive_cars.file[slot],
                                                  drive_cars.traffic[slot].size, car_popup_of(car.model)) == CAR_LOAD_OK;
+        if (drive_cars.loaded[slot]) {   /* the file is in its own colours' indices, as read: into the race palette, then its lamps' day texels read again */
+            const int off = drive_palette_remap_car(race, slot, &drive_cars.load[slot]);
+            drive_lamps_arm_slot(slot);
+            port_log_detail("traffic_paint: slot %d %s mapped, off %d\n", slot, drive_cars.traffic[slot].stem, off);
+        }
         ported_view_set_car_objects(slot, drive_cars.loaded[slot] ? &drive_cars.load[slot].object[0] : NULL,
                                     drive_cars.loaded[slot] ? &drive_cars.load[slot].object[1] : NULL);
     }

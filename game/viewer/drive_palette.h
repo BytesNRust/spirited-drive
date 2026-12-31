@@ -38,5 +38,8 @@ int drive_palette_build(const RaceState *race, const Chunk *fam, CarLoad *const 
 /* port (night): the tunnel lamp entries drive_light_lamps_night fills, written into the race's palette too, which later uses of it (the fades, the screen)
  * read again: one entry's colour after drive_palette_build. */
 void drive_palette_write(int entry, const uint8_t rgb[3]);
+/* A car loaded again after drive_palette_build (port: a traffic car painted anew): its banks and mesh colours into the race palette, as at the start.
+ * Returns how far its high detail texels then show from what its own palette says (mean of the channels' differences, 6 bits). */
+int drive_palette_remap_car(const RaceState *race, int slot, CarLoad *car);
 
 #endif
