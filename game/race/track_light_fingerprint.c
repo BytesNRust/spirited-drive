@@ -27,6 +27,7 @@ void track_light_fingerprint(const TrackNodeLight *light, char out[65])
         part(&s, &l->node, sizeof l->node);
         part(&s, l->rgb, sizeof l->rgb);
         part(&s, &l->tunnel, sizeof l->tunnel);
+        if (l->inside) part(&s, &l->inside, sizeof l->inside);   /* only when said: the sums of the files without it stay */
     }
     const int look = light->look_set;
     part(&s, &look, sizeof look);

@@ -129,14 +129,16 @@ static int parse_lamp(const char *rest, uint32_t nodes, TrackLightTweaks *tweaks
     int used = 0;
     if (sscanf(rest, "%u %u%n", &node, &percent, &used) != 2 || node >= nodes || percent < 1 || percent > TRACK_LIGHT_MAX_LAMP_PERCENT || tweaks->lamp_count >= TRACK_LIGHT_MAX_LAMPS) return 0;
     rest += used;
-    TrackLightLamp lamp = { node, (uint16_t)percent, TRACK_NODE_LIGHT_LAMP_RADIUS, 0, 100, { 0, 0, 0 }, 0 };
+    TrackLightLamp lamp = { node, (uint16_t)percent, TRACK_NODE_LIGHT_LAMP_RADIUS, 0, 100, { 0, 0, 0 }, 0, 0 };
     int have_radius = 0;
     char token[32];
     while (sscanf(rest, "%31s%n", token, &used) == 1) {
         rest += used;
         const size_t len = strlen(token);
         char *end = NULL;
-        if (lamp.mask != 0) return 0;   /* the strip is the last word of the line */
+        if (lamp.inside) return 0;   /* the last word of the line */
+        if (strcmp(token, "inside") == 0) { lamp.inside = 1; continue; }
+        if (lamp.mask != 0) return 0;   /* the strip comes last, but for `inside` */
         if (lamp_strip_word(token, &rest, &lamp.mask)) {
             if (lamp.mask == 0) return 0;
         } else if (len >= 6 && !lamp.coloured && !have_radius) {   /* the colour: RRGGBB or RRGGBB:strength */
@@ -498,6 +500,7 @@ static void apply_lamps(const TrackLightTweaks *tweaks, TrackNodeLight *light, i
         const TrackLightLamp *lamp = &tweaks->lamps[i];
         list[i].node = lamp->node;
         list[i].strip = lamp->mask;
+        list[i].inside = lamp->inside;
         list[i].reach = (float)lamp->radius;   /* in nodes until track_node_light_lamps_place turns it into metres */
         lamp_colour(lamp, list[i].rgb);
         reach = lamp->radius > reach ? lamp->radius : reach;

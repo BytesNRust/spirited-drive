@@ -25,7 +25,7 @@ static void add_line(LightFieldList *list, const TrackNodeLightLamp *lamp)
     if (lamp->tunnel || top <= 0.0f) return;
     LightFieldPoint *const p = &list->point[list->count++];
     *p = (LightFieldPoint){ .node = lamp->node, .x = lamp->x, .z = lamp->z, .strength = top, .reach = lamp->reach,
-                            .along = { lamp->along[0], lamp->along[1] }, .reach_along = lamp->reach_along, .strip = lamp->strip };
+                            .along = { lamp->along[0], lamp->along[1] }, .reach_along = lamp->reach_along, .strip = lamp->strip, .inside = lamp->inside };
     for (int k = 0; k < 3; k++) p->colour[k] = lamp->rgb[k] / top;
 }
 
@@ -78,7 +78,7 @@ static void add_one(const LightFieldPoint *p, float x, float z, float open, floa
         distance = sqrt(dx * dx + dz * dz);
     const float f = track_node_light_lamp_falloff((float)distance, p->reach);
     if (f <= 0.0f) return;
-    const float through = p->tunnel ? 1.0f : open;
+    const float through = p->tunnel || p->inside ? 1.0f : open;
     const float amount = through * fminf(p->strength * f, 1.0f);   /* clipped before the colour: a strong lamp is brighter near, not whiter */
     for (int k = 0; k < 3; k++) {
         const float own = p->colour[k] * amount, room = 1.0f - light[k];

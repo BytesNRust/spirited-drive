@@ -237,6 +237,7 @@ int light_track_set_lamp(LightTrack *f, int time, int i, const LightTrackLamp *v
         if (t == NULL) return light_track_fail(why, cap, "a strip is left, right, road, all or a list of points (none picked is no strip)");
         snprintf(body + strlen(body), sizeof body - strlen(body), " %s", t);
     }
+    if (v->inside) snprintf(body + strlen(body), sizeof body - strlen(body), " inside");
     return sorted(f, time, LT_LAMP, i, change(f, time, LT_LAMP, i, body, why, cap));
 }
 

@@ -473,6 +473,7 @@ int steps_at_once(App *a, const char *name, const double *arg)
         LightTrackLamp l;
         memset(&l, 0, sizeof l);
         l.node = (unsigned)a->light.node, l.percent = (unsigned)arg[0];
+        l.inside = light_track_in_tunnel(f, l.node);
         char why[LT_WHY];
         if (!light_track_set_lamp(f, a->light.time, -1, &l, why, sizeof why)) return fprintf(stderr, "light-lamp: %s\n", why), 0;
         return app_light_touch(a), 1;
