@@ -68,6 +68,7 @@ typedef struct {
     int vapour;          /* the exhaust while the car stands: 0 none, 1 dry, 2 a wet road, 3 snow (the sparser the drier) */
     int pipes;           /* how many of `pipe` */
     float pipe[CAR_PIPES_MAX][3];   /* metres: the exhausts' ends */
+    float rev;           /* how far the pedal has the revs up while standing in neutral: 0 idle, 1 the rev limit */
 } SprayV4Emit;
 
 void spray_v4_clear(SprayV4 *s);

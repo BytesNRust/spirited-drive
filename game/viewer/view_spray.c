@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "viewer/view_spray.h"
+#include "game/viewer/drive_session.h"
 #include "viewer/view_tables.h"
 #include "game/race/track_info.h"
 #include "viewer/sky_art_draw.h"
@@ -75,13 +76,13 @@ static void spray_v4_tick(const RaceState *race)
         default:                    surface = car->off_road != 0 ? SPRAY_V4_ON_GRAVEL : rain && rain_open_at(car->node) > 0 ? SPRAY_V4_WATER : SPRAY_V4_NONE; break;
         }
         SprayV4Emit e = { (int)i, (uint32_t)race->tick, car->node, (float)spray_car_pace(race, car, (int)i, (int32_t)race->tick) / 65536.0f,
-                          car->airborne_ticks == 0, surface, { { 0 } }, { 0 }, { 0 }, 0, 0, { { 0 } } };
+                          car->airborne_ticks == 0, surface, { { 0 } }, { 0 }, { 0 }, 0, 0, { { 0 } }, 0.0f };
         if (!spray_v4_on()) e.surface = SPRAY_V4_NONE;
         for (int w = 0; w < 2; w++)
             for (int k = 0; k < 3; k++) e.wheel[w][k] = (float)wheel[w][k] / 65536.0f;
         e.right[0] = (float)right[0] / 65536.0f, e.right[1] = (float)right[1] / 65536.0f;
         e.forward[0] = -e.right[1], e.forward[1] = e.right[0];   /* the heading (right is (fz, -fx)) */
-        if (vapour) vapour_car(race, (int)i, race_slot(race->player), vapour, car_pipes_of(car->model), &e);
+        if (vapour) vapour_car(race, (int)i, race_slot(race->player), vapour, car_pipes_of(car->model), race == &drive_sim.race ? &drive_sim.specs[i] : NULL, &e);
         spray_v4_emit(spray_v4_state(), &e);
     }
 }
