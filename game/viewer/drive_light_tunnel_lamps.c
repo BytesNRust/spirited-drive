@@ -51,8 +51,6 @@ void drive_light_field_make(const Tri *tri, const char *track, const TrackNodeLi
             to[0] = (float)(at.x / 65536.0), to[1] = (float)(at.z / 65536.0);
         }
     }
-    for (int i = 0; i < fixed_lights.count; i++)   /* a `lamp` line at a tunnel's node is the tunnel's */
-        if (track_node_light_tunnel(made, fixed_lights.point[i].node)) fixed_lights.point[i].tunnel = 1;
     light_field_set_lamps(&fixed_lights, (const float(*)[2])lamp_ground);
     port_log("light field: %d fixed lights\n", fixed_lights.count);
 }
