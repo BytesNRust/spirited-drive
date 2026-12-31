@@ -154,7 +154,7 @@ static void test_limits(void)
     memcpy(tri, base, size);
     RoadReshapeReport report;
     ExchangeError err;
-    RoadReshapeList list = { 1, { { 40, 44, 48, 20.0, 0.0, 0, 0, 0 } }, 0, { { 0, 0 } } };   /* 20 m aside over 4 nodes */
+    RoadReshapeList list = { 1, { { 40, 44, 48, 20.0, 0.0, 0, 0, 0 } }, 0, { { 0, 0 } }, 0, { { 0, 0, 0 } } };   /* 20 m aside over 4 nodes */
     CHECK_EQ_INT(apply(tri, size, &list, &report, &err), 0);
     CHECK(strstr(err.message, "node ") != NULL);
     CHECK_MEM(tri, base, size);
@@ -202,7 +202,7 @@ static void test_terrain_inside(void)
     memcpy(tri, base, size);
     RoadReshapeReport report;
     ExchangeError err;
-    const RoadReshapeList list = { 1, { { 30, 50, 70, 30.0, 0.0, 0, 0, 0 } }, 0, { { 0, 0 } } };
+    const RoadReshapeList list = { 1, { { 30, 50, 70, 30.0, 0.0, 0, 0, 0 } }, 0, { { 0, 0 } }, 0, { { 0, 0, 0 } } };
     CHECK_EQ_INT(apply(tri, size, &list, &report, &err), 1);
     CHECK(report.tighter_node > 30 && report.tighter_node < 70);
     int held = 0;
@@ -268,7 +268,7 @@ static void test_speeds_on_closed_curves(void)
     uint8_t made[3 * SEGMENTS];
     RoadReshapeReport report;
     ExchangeError err;
-    const RoadReshapeList list = { 1, { { 30, 50, 70, 30.0, 0.0, 0, 0, 0 } }, 0, { { 0, 0 } } };
+    const RoadReshapeList list = { 1, { { 30, 50, 70, 30.0, 0.0, 0, 0, 0 } }, 0, { { 0, 0 } }, 0, { { 0, 0, 0 } } };
     memcpy(tri, base, size);
     memset(&err, 0, sizeof err);
     CHECK_EQ_INT(road_reshape_apply(tri, size, &list, base + SPEEDS, &report, &err), 1);
@@ -312,7 +312,7 @@ static void test_speeds_on_closed_curves(void)
 
     /* a gentle bend changes no speed; a refused list none either */
     memcpy(tri, base, size);
-    const RoadReshapeList gentle = { 1, { { 30, 60, 90, 8.0, 0.0, 0, 0, 0 } }, 0, { { 0, 0 } } };
+    const RoadReshapeList gentle = { 1, { { 30, 60, 90, 8.0, 0.0, 0, 0, 0 } }, 0, { { 0, 0 } }, 0, { { 0, 0, 0 } } };
     CHECK_EQ_INT(road_reshape_apply(tri, size, &gentle, base + SPEEDS, &report, &err), 1);
     CHECK_MEM(tri + SPEEDS, base + SPEEDS, 3 * SEGMENTS);
     CHECK_EQ_INT(report.slowed, 0);
@@ -420,9 +420,54 @@ static void test_height_bank_width_text(void)
     CHECK_EQ_INT(road_reshape_parse(bad, strlen(bad), &list, &err), 0);
 }
 
+/* the road's width typed for a stretch: every node of it has that width, the road eases into it over a few nodes on each side, a later line
+ * wins over an earlier one, and the text keeps them */
+static double width_of(const uint8_t *tri, int i)
+{
+    const uint8_t *node = tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE;
+    return (node[0] + node[1]) / 8.0;
+}
+
+static void test_width_set(void)
+{
+    RoadReshapeList list = { 0 };
+    ExchangeError err;
+    const char *text = "first\tat\tlast\tdx\tdz\nwidth\t30\t60\t14\nwidth\t40\t45\t8\n";
+    CHECK_EQ_INT(road_reshape_parse(text, strlen(text), &list, &err), 1);
+    CHECK_EQ_INT(list.width_count, 2);
+    char out[512];
+    CHECK_EQ_INT((int)road_reshape_format(&list, out, sizeof out), (int)strlen(text));
+    CHECK(strcmp(out, text) == 0);
+    const char *bad = "first\tat\tlast\tdx\tdz\nwidth\t30\t60\t31\n";
+    RoadReshapeList other = { 0 };
+    CHECK(!road_reshape_parse(bad, strlen(bad), &other, &err));
+
+    size_t size = 0;
+    uint8_t *base = road(SPACING, &size), *tri = base != NULL ? malloc(size) : NULL;
+    CHECK(tri != NULL);
+    if (tri == NULL) { free(base); return; }
+    memcpy(tri, base, size);
+    RoadReshapeReport report;
+    CHECK_EQ_INT(apply(tri, size, &list, &report, &err), 1);
+    CHECK(report.moved > 0);
+    CHECK(width_of(base, 31) == 10.0);
+    CHECK(width_of(tri, 31) == 14.0);
+    CHECK(width_of(tri, 42) == 8.0);
+    CHECK(width_of(tri, 26) > 10.0 && width_of(tri, 26) < 14.0);
+    CHECK_MEM(tri + TRI_NODES_OFFSET + 10 * TRI_NODE_SIZE, base + TRI_NODES_OFFSET + 10 * TRI_NODE_SIZE, TRI_NODE_SIZE);
+    /* a width too great for the road's own edge is refused, the road untouched */
+    list.width_count = 1;
+    list.width[0].metres = 40;
+    memcpy(tri, base, size);
+    CHECK_EQ_INT(apply(tri, size, &list, &report, &err), 0);
+    CHECK_MEM(tri, base, size);
+    free(tri);
+    free(base);
+}
+
 static void test_text(void)
 {
-    RoadReshapeList list = { 2, { { 30, 60, 90, 8.5, -2.25, 0, 0, 0 }, { 100, 104, 110, 0.0, 3.0, 0, 0, 0 } }, 0, { { 0, 0 } } }, got;
+    RoadReshapeList list = { 2, { { 30, 60, 90, 8.5, -2.25, 0, 0, 0 }, { 100, 104, 110, 0.0, 3.0, 0, 0, 0 } }, 0, { { 0, 0 } }, 0, { { 0, 0, 0 } } }, got;
     ExchangeError err = { { 0 } };
     char text[512];
     const size_t len = road_reshape_format(&list, text, sizeof text);
@@ -628,7 +673,7 @@ static void test_splice_in_a_bend(void)
     CHECK(tri != NULL);
     if (tri == NULL) return;
     for (int i = 0; i <= 120; ++i) put_u32(tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE + 12, (uint32_t)(i * i * 500));   /* a climb, steeper and steeper */
-    const RoadReshapeList bend = { 1, { { 30, 60, 90, 25.0, 0.0, 0, 0, 0 } }, 0, { { 0, 0 } } };
+    const RoadReshapeList bend = { 1, { { 30, 60, 90, 25.0, 0.0, 0, 0, 0 } }, 0, { { 0, 0 } }, 0, { { 0, 0, 0 } } };
     RoadReshapeReport report;
     ExchangeError err;
     CHECK_EQ_INT(apply(tri, size, &bend, &report, &err), 1);
@@ -817,6 +862,7 @@ int main(void)
     test_height_bank_width();
     test_height_bank_width_limits();
     test_height_bank_width_text();
+    test_width_set();
     test_splice_text_and_index();
     test_splice_straight();
     test_splice_in_a_bend();

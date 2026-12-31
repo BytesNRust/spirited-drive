@@ -171,6 +171,28 @@ int kit_reshape_edit(const char *kit, int stage, const RoadReshape *by, KitRoadH
     return keep(kit, stage, path, &list, before, len, history, why, cap);
 }
 
+int kit_reshape_width(const char *kit, int stage, int first, int last, double metres, KitRoadHistory *history, char *why, size_t cap)
+{
+    char path[PATH_MAX];
+    size_t len = 0;
+    RoadReshapeList list;
+    char *before = read_list(kit, stage, path, sizeof path, &list, &len, why, cap);
+    if (before == NULL) return 0;
+    int left = 0;   /* a set this one covers says nothing any more */
+    for (int i = 0; i < list.width_count; ++i)
+        if (list.width[i].first < first || list.width[i].last > last) list.width[left++] = list.width[i];
+    list.width_count = left;
+    if (left == ROAD_WIDTH_MAX) {
+        snprintf(why, cap, "stage%d/%s holds %d widths at most", stage, KIT_RESHAPE_FILE, ROAD_WIDTH_MAX);
+        free(before);
+        return 0;
+    }
+    list.width[list.width_count++] = (RoadWidth){ first, last, metres };
+    for (int e = 0; e < list.count; ++e)
+        if (list.edit[e].at >= first && list.edit[e].at <= last) list.edit[e].width = 0;
+    return keep(kit, stage, path, &list, before, len, history, why, cap);
+}
+
 int kit_reshape_drag(const char *kit, int stage, int first, int at, int last, double dx, double dz, KitRoadHistory *history, char *why, size_t cap)
 {
     const RoadReshape by = { first, at, last, dx, dz, 0, 0, 0 };

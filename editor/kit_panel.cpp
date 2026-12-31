@@ -281,6 +281,27 @@ void drive_button(App *a)
     }
 }
 
+// the Layout step's: the stretch's road width typed, the first node's shown until then
+void stretch_width(App *a, const KitPlan &p, float width)
+{
+    static float typed;
+    static bool typing;
+    float now = typing ? typed : p.width[a->kit_from];
+    ImGui::SetNextItemWidth(width);
+    ImGui::InputFloat("##road_width", &now, 0, 0, "%.2f", ImGuiInputTextFlags_AutoSelectAll);
+    ui_probe("kit_road_width");
+    typing = ImGui::IsItemActive();
+    if (typing) typed = now;
+    if (ImGui::IsItemDeactivatedAfterEdit()) app_kit_road_width(a, std::min(std::max((double)now, 2.0), 30.0));
+    ImGui::SameLine();
+    ImGui::TextUnformatted("Road width (m)");
+    if (ImGui::Button("Whole road")) a->kit_from = 0, a->kit_to = p.nodes - 1;
+    ui_probe("kit_road_whole");
+    ImGui::SameLine();
+    help_marker("The tarmac's width, edge to edge, of every node of the picked stretch: the road eases into it over a few nodes on each side. Whole road picks all of it. "
+                "The walls, shoulders and objects beside the road move with its edge. A point's width (above) widens or narrows the road there on top of it.");
+}
+
 // the Layout step's: Repeat, Cut and taking them away
 void splice_buttons(App *a, const KitPlan &p)
 {
@@ -1020,6 +1041,7 @@ void kit_layout_panels(App *a, bool view, bool list, bool point)
             if (a->kit_plan != NULL && a->kit_plan->nodes > 0) {   // the stretch: the round handle in the plan, Repeat, Cut
                 ImGui::SeparatorText("Stretch");
                 stretch_ends(a, *a->kit_plan, ImGui::GetFontSize() * 4);
+                stretch_width(a, *a->kit_plan, ImGui::GetFontSize() * 4);
                 splice_buttons(a, *a->kit_plan);
                 redraw_buttons(a, *a->kit_plan);
                 drive_button(a);
