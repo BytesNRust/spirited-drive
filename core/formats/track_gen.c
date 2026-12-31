@@ -43,6 +43,8 @@ enum {
 #define SPACE_MISSES 4      /* this many misses in a row end the section */
 #define SPACE_WITHIN 0.5    /* m: a template's spacing that follows the ground's section this closely stays */
 #define SPACE_ALONG 4       /* rows each way a row's spacing is averaged over */
+#define SPACE_STEP_ROW 3.0  /* m a moved point may stand farther or nearer than in the row beside it that keeps the template's spacing */
+#define SPACE_BACK_ROWS 24  /* ... and how many rows off such a row still holds it */
 #define SPACE_NEAR 16.0     /* m beyond the shoulder where a line over the ground hides what stands on it (a guard rail at a bank's foot) */
 #define SPACE_LIFT 64.0     /* ... and how much worse that is than the same line anywhere else */
 #define GAP_RISE 8.0        /* m over the road's edge: the most a point past such a gap stands */
@@ -563,6 +565,12 @@ static int space_strips(uint8_t *terrain, int segments, const TrackGenNode *shap
             }
             for (int i = 0; i < 4; ++i) to[i] /= count;
             to[0] = first / count;   /* the first point as close as the closest row near it wants it: an average with a far bank lifts the ground by the road */
+            for (int d = 1; d <= SPACE_BACK_ROWS; ++d)   /* near a row that keeps the template's spacing: no farther from it than a row may step, or the two are far apart */
+                for (int way = -1; way <= 1; way += 2) {
+                    const int k = ring ? (n + way * d + rows) % rows : n + way * d;
+                    if (k < 0 || k >= rows || wanted[k][side].respaced) continue;
+                    for (int i = 0; i < 4; ++i) to[i] = fmin(fmax(to[i], wanted[k][side].at[i] - d * SPACE_STEP_ROW), wanted[k][side].at[i] + d * SPACE_STEP_ROW);
+                }
             const double cut = own->room > 0 && to[3] > own->room ? own->room / to[3] : 1;
             double moved = 0;
             for (int i = 0; i < 4; ++i) to[i] *= cut, moved = fmax(moved, fabs(to[i] - own->at[i]));
