@@ -429,13 +429,15 @@ const uint8_t *car_light(int32_t node, const double *xz, int car, const uint8_t 
     }
     if (neutral) return NULL;
     int make;
-    uint8_t *const table = light_cache_table(&cache, palette, key, &make);
+    uint8_t rows[256];
+    uint8_t *const table = light_cache_table(&cache, palette, key, &make, rows);
     if (!make) return table;
     static const uint8_t FLOOR[3][3] = { { 0, 0, 0 }, { 8, 9, 12 }, { 16, 18, 24 } };   /* a cool light, as the night's */
-    light_tint_lit_table_floor(palette, ratio, match_bright, floor_level > 0 && floor_level < 3 ? FLOOR[floor_level] : NULL, table);
+    const uint8_t *const only = make == 2 ? rows : NULL;
+    light_tint_lit_table_rows(palette, ratio, match_bright, floor_level > 0 && floor_level < 3 ? FLOOR[floor_level] : NULL, only, table);
     if (key[6] > 0) {
         const uint8_t rgb[3] = { (uint8_t)key[3], (uint8_t)key[4], (uint8_t)key[5] };
-        light_tint_car_tone_table(palette, table, rgb, key[6], table);   /* in place: each entry reads only its own */
+        light_tint_car_tone_table_rows(palette, table, rgb, key[6], only, table);   /* in place: each entry reads only its own */
     }
     return table;
 }

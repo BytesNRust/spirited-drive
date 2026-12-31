@@ -10,12 +10,12 @@
 enum { LIGHT_CACHE_TABLES = 64, LIGHT_CACHE_KEY = 8 };
 
 typedef struct {
-    struct { int key[LIGHT_CACHE_KEY]; uint8_t table[256]; int used; } at[LIGHT_CACHE_TABLES];
-    uint8_t made_for[768];
-    int next, valid;
+    struct { int key[LIGHT_CACHE_KEY]; uint8_t table[256], made_for[768], usable[256], emissive[256]; int used; } at[LIGHT_CACHE_TABLES];
+    int next;
 } LightCache;
 
-/* the table of `key` under `palette`; `*make` 1: it is new, for the caller to fill */
-uint8_t *light_cache_table(LightCache *cache, const uint8_t palette[768], const int key[LIGHT_CACHE_KEY], int *make);
+/* the table of `key` under `palette` (and the usable and emissive entries as they are). `*make` 0: ready; 1: new, for the caller to fill; 2: new, a copy of the one made under another
+ * palette that differs only in entries the searches cannot pick (a brake lamp lit), for the caller to fill the rows set in `rows` */
+uint8_t *light_cache_table(LightCache *cache, const uint8_t palette[768], const int key[LIGHT_CACHE_KEY], int *make, uint8_t rows[256]);
 
 #endif
