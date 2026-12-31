@@ -65,6 +65,7 @@ void start_screen(App *a, struct SDL_Renderer *ren);   // ren: for the Library's
 void tweak_list_view(App *a, float total);   // the main menu while Edit tweak is on: the cars or the tracks and Open (tweak_panel.cpp)
 void settings_popup(App *a);   // File > Settings: the game, the workspace and the game repo's data/ (settings_popup.cpp)
 void first_run_row(App *a);   // the main menu's first-start question: where the TNFS CD's files are, until answered
+void tweak_dialogs(App *a);  // Deliver > Game repo: the list with Apply, and the question about the repo's own changes (every frame)
 void tweak_panel(App *a);   // the Tweak window of an original car or track: its folder, its files against the game repo, Check, Apply to game repo...
 void car_panel(App *a);
 void kit_scenery_panel(App *a);   // the Edges and scenery step of a whole track (kit_scenery_panel.cpp)

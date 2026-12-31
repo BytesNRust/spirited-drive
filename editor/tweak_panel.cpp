@@ -166,6 +166,13 @@ void confirm_popup(App *a)
 
 }   // namespace
 
+// drawn with the other windows, not inside the panel: Deliver asks from any step, with the Tweak tab behind or not drawn
+void tweak_dialogs(App *a)
+{
+    confirm_popup(a);
+    own_popup(a);
+}
+
 void tweak_panel(App *a)
 {
     if (ImGui::Begin(PANEL_TWEAK)) {
@@ -250,8 +257,6 @@ void tweak_panel(App *a)
                 ImGui::EndChild();
                 ImGui::TextUnformatted(a->tweak_st.summary);
             }
-            confirm_popup(a);
-            own_popup(a);
         }
     }
     ImGui::End();

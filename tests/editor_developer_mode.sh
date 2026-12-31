@@ -35,5 +35,7 @@ TNFS_STUDIO_PICK="$work/repo/data" bare --steps repo-choose,tweak-open-row:CL1,u
 grep -q "tweak_apply: no such widget drawn" "$work/log" || fail "the Deliver check failed for another reason: $(tail -3 "$work/log")"
 printf 'developer\t1\n' > "$work/prefs/workspace.txt"
 TNFS_STUDIO_PICK="$work/repo/data" bare --steps repo-choose,tweak-open-row:CL1,ui-click:deliver,ui-rect:tweak_apply || fail "Deliver > Game repo is missing with developer mode on: $(tail -3 "$work/log")"
+# 7. the list and its Apply come up on a step where the Tweak panel is not drawn
+TNFS_STUDIO_PICK="$work/repo/data" bare --steps repo-choose,tweak-open-row:CL1,ui-click:step_Look,patience:30,ui-click:deliver,ui-click:tweak_apply,patience:60,ui-rect:tweak_confirm || fail "Deliver > Game repo does nothing away from the Card step: $(tail -3 "$work/log")"
 [ "$failures" -eq 0 ] && echo "editor_developer_mode: ok"
 exit "$failures"
