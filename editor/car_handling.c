@@ -16,7 +16,7 @@ enum { RACE_CARS = 8, PATH = 1024, STEPS = 64, GRIP_BYTES_MAX = 512 };
 
 /* how a setting reads its cell(s): a plain number, /65536, the same but negative in the file (reverse), /256, a share in percent, percent of the opened value, the gear count,
  * every forward gear's shift point, one gear's, a grip table's scale in percent */
-typedef enum { K_INT, K_Q16, K_Q16_NEG, K_Q8, K_SHARE, K_PERCENT, K_GEARS, K_SHIFT_ALL, K_SHIFT, K_GRIP } Kind;
+typedef enum { K_INT, K_Q16, K_Q16_NEG, K_Q8, K_SHARE, K_PERCENT, K_GEARS, K_SHIFT_ALL, K_SHIFT, K_GRIP, K_WEIGHT } Kind;
 
 typedef struct {
     const char *row;
@@ -63,7 +63,7 @@ static const Setting SETTINGS[CH_COUNT] = {
     [CH_SHIFT_5] = { "shift_rpm", 4, 6, K_SHIFT, { CH_GROUP_GEARBOX, "Up from 5th", UP, 2000, 15000, 0 } },
     [CH_FRONT_DRIVE] = { "front_drive_share", 0, 0, K_SHARE, { CH_GROUP_DRIVE, "Drive to the front %", "0 is rear-wheel drive. 100 is front-wheel drive, which no car of the game has: untested.", 0, 100, 0 } },
     [CH_FRONT_BRAKE] = { "front_brake_share", 0, 0, K_SHARE, { CH_GROUP_DRIVE, "Braking to the front %", "The brake balance.", 0, 100, 0 } },
-    [CH_MASS] = { "mass", 0, 0, K_INT, { CH_GROUP_BODY, "Weight", "Used with the weight's split and with the drag.", 10, 200, 0 } },
+    [CH_MASS] = { "0x008", 0, 0, K_WEIGHT, { CH_GROUP_BODY, "Weight", "The car's mass in kg, split front and rear as it was. A heavier car gets less from the engine and loses less to the drag.", 500, 3000, 0 } },
     [CH_DRAG] = { "drag", 0, 0, K_INT, { CH_GROUP_BODY, "Drag", "Air and rolling resistance.", 0, 100000, 0 } },
     [CH_GRIP_FRONT] = { "grip_front", 0, 0, K_GRIP, { CH_GROUP_BODY, "Front grip", "Scales the front tyres' grip table from what the car had when it was opened. The game has no springs or dampers.", 50, 150, 0 } },
     [CH_GRIP_REAR] = { "grip_rear", 0, 0, K_GRIP, { CH_GROUP_BODY, "Rear grip", "Scales the rear tyres' grip table from what the car had when it was opened. Arcade mode uses the front table for both.", 50, 150, 0 } },
@@ -103,7 +103,8 @@ static const char *cell_end(const char *p, const char *end)
     return t != NULL ? t : end;
 }
 
-/* the `index`th value cell of the row called `name` in `text`: its offset and length. A row is "offset, name, type, values...". */
+/* the `index`th value cell of the row called `name` in `text`: its offset and length. A row is "offset, name, type, values...".
+ * A `name` that starts with "0x" is the row's offset: for the rows that older kits call by another name. */
 static int find_cell(const char *text, size_t size, const char *name, int index, size_t *at, size_t *len)
 {
     const char *end = text + size;
@@ -113,7 +114,12 @@ static int find_cell(const char *text, size_t size, const char *name, int index,
         while (stop > p && stop[-1] == '\r') --stop;
         const char *cell = *p != '#' ? cell_end(p, stop) : stop;
         cell = cell < stop ? cell + 1 : stop;
-        if ((size_t)(cell_end(cell, stop) - cell) != strlen(name) || memcmp(cell, name, strlen(name)) != 0) {
+        if (*p != '#' && strncmp(name, "0x", 2) == 0) {          /* by offset: the key is the first cell, and the name follows it */
+            if ((size_t)(cell_end(p, stop) - p) != strlen(name) || memcmp(p, name, strlen(name)) != 0) {
+                p = next;
+                continue;
+            }
+        } else if ((size_t)(cell_end(cell, stop) - cell) != strlen(name) || memcmp(cell, name, strlen(name)) != 0) {
             p = next;
             continue;
         }
@@ -211,6 +217,7 @@ static int read_setting(const char *text, size_t size, const char *opened, size_
     case K_Q16: *value = (double)v / 65536; return 1;
     case K_Q16_NEG: *value = -(double)v / 65536; return 1;
     case K_Q8: *value = (double)v / 256; return 1;
+    case K_WEIGHT: *value = round((double)v / 65536); return 1;
     case K_SHARE: *value = 100.0 * (double)v / 65536; return 1;
     case K_GEARS: *value = (double)v - 2; return 1;
     case K_PERCENT:
@@ -249,6 +256,25 @@ static int seed_sixth(char **text, size_t *size)
     return ok;
 }
 
+/* the mass rows, all 16.16: the front's, the rear's and the total's kg, then their inverses in the same order; the torque and
+ * the drag are multiplied by the last */
+static const char *const MASSES[3] = { "0x000", "0x004", "0x008" }, *const INVERSES[3] = { "0x00c", "0x010", "0x014" };
+
+/* a total of `kg`, the front and rear in the shares they had */
+static int put_weight(char **text, size_t *size, double kg)
+{
+    long long total = 0;
+    if (!number(*text, *size, MASSES[2], 0, &total) || total <= 0) return 0;
+    const double factor = kg * 65536 / (double)total;
+    for (int i = 0; i < 3; ++i) {
+        long long was = 0;
+        if (!number(*text, *size, MASSES[i], 0, &was)) return 0;
+        const long long now = llround((double)was * factor);
+        if (now <= 0 || !put_number(text, size, MASSES[i], 0, now) || !put_number(text, size, INVERSES[i], 0, llround(65536.0 * 65536 / (double)now))) return 0;
+    }
+    return 1;
+}
+
 /* `value` into a copy of the text; 0 when the car has no such setting */
 static int write_setting(const CarHandling *h, char **text, size_t *size, double *grip, int id, double value)
 {
@@ -262,6 +288,7 @@ static int write_setting(const CarHandling *h, char **text, size_t *size, double
     case K_Q16_NEG: raw = -llround(value * 65536); break;
     case K_Q8: raw = llround(value * 256); break;
     case K_SHARE: raw = llround(value * 65536 / 100); break;
+    case K_WEIGHT: return put_weight(text, size, value);
     case K_GEARS: return put_number(text, size, s->row, 0, raw + 2) && (raw < 6 || seed_sixth(text, size));
     case K_PERCENT:
         if (!number(h->opened, h->opened_size, s->row, 0, &was)) return 0;
@@ -444,7 +471,8 @@ static const struct { int group; const char *row; int from, to; } OWNED[] = {
     { CH_GROUP_ENGINE, "engine_brake", 0, 0 }, { CH_GROUP_GEARBOX, "gear_limit", 0, 0 },  { CH_GROUP_GEARBOX, "wheel_rpm", 0, 0 },
     { CH_GROUP_GEARBOX, "shift_ticks", 0, 0 }, { CH_GROUP_GEARBOX, "shift_rpm", 3, 7 },   { CH_GROUP_GEARBOX, "gear_ratio", 0, 0 },
     { CH_GROUP_GEARBOX, "gear_ratio", 2, 7 },  { CH_GROUP_GEARBOX, "drive_ratio", 0, 5 }, { CH_GROUP_DRIVE, "front_drive_share", 0, 0 },
-    { CH_GROUP_DRIVE, "front_brake_share", 0, 0 }, { CH_GROUP_BODY, "mass", 0, 0 },      { CH_GROUP_BODY, "drag", 0, 0 },
+    { CH_GROUP_DRIVE, "front_brake_share", 0, 0 }, { CH_GROUP_BODY, "0x000", 0, 0 },     { CH_GROUP_BODY, "0x004", 0, 0 },     { CH_GROUP_BODY, "0x008", 0, 0 },
+    { CH_GROUP_BODY, "0x00c", 0, 0 },     { CH_GROUP_BODY, "0x010", 0, 0 },     { CH_GROUP_BODY, "0x014", 0, 0 },     { CH_GROUP_BODY, "drag", 0, 0 },
     { CH_GROUP_BODY, "grip_front", 0, 0 },     { CH_GROUP_BODY, "grip_rear", 0, 0 },
 };
 
@@ -544,6 +572,9 @@ static int take_setting(const CarHandling *h, Snapshot *next, int id, double val
     if (s->kind == K_SHIFT_ALL) {   /* every gear that changes up takes the base's, the last one it has when this box is longer */
         const int top = gear_count(h->base, h->base_size) - 1;
         for (int i = 0; ok && i < gear_count(next->text, next->size) - 1; ++i) ok = take_cell(next, h->base, h->base_size, s->row, 3 + i, 3 + (i < top ? i : top - 1));
+    } else if (s->kind == K_WEIGHT) {
+        for (int i = 0; ok && i < 3; ++i)
+            ok = take_cell(next, h->base, h->base_size, MASSES[i], 0, 0) && take_cell(next, h->base, h->base_size, INVERSES[i], 0, 0);
     } else {
         const int k = s->kind == K_SHIFT ? 3 + s->index : s->index;
         ok = take_cell(next, h->base, h->base_size, s->row, k, k);
