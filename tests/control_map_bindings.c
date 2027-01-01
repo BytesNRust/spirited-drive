@@ -1,0 +1,590 @@
+/* control_map: virtual keys, detecting and assigning sources, forces and the pedals' tuning. */
+#include "control_map_test.h"
+
+void test_race_menu_and_pause_defaults(void)
+{
+    const PortControls c = port_controls_defaults();
+    RawPad r = pad();
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 0);
+    r.button[6] = 1;   /* Start */
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 1u << ACT_RACE_MENU);
+    r.button[6] = 0, r.button[4] = 1;   /* Back */
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 1u << ACT_PAUSE);
+    CHECK(strcmp(control_map_action_name(ACT_RACE_MENU), "Race menu") == 0);
+}
+
+/* pad-only play, slice 3: every in-race hotkey is an action with no default button; once bound, its source down is its virtual key alone */
+void test_hotkeys_have_no_default_button(void)
+{
+    static const char *const NAME[] = { "Rear-view mirror", "Police radar", "View distance", "Sound on and off", "Rival markers",
+                                        "HUD", "Top row", "Replay", "3D stats", "Dash map", "Next car view", "Previous car view", "Rev counter gauge" };
+    const PortControls c = port_controls_defaults();
+    RawPad r = pad();
+    for (int b = 0; b < 16; b++) r.button[b] = 1;
+    for (int a = ACT_MIRROR; a < ACT_MENU_ACCEPT; a++) {
+        CHECK_EQ_INT(c.bind[a][0].kind, SRC_NONE);
+        CHECK_EQ_INT(c.bind[a][1].kind, SRC_NONE);
+        CHECK_EQ_INT(control_map_apply(&c, &r).keys & (1u << a), 0);   /* every button down: still none of them */
+        CHECK(strcmp(control_map_action_name((PortAction)a), NAME[a - ACT_MIRROR]) == 0);
+    }
+    for (int a = ACT_MIRROR; a < ACT_MENU_ACCEPT; a++) {
+        const PortControls bound = control_map_assign(&c, (PortAction)a, 0, (ControlSource){ SRC_BUTTON, 7, 0, 0 });
+        RawPad one = pad();
+        one.button[7] = 1;
+        CHECK_EQ_INT(control_map_apply(&bound, &one).keys, 1u << a);
+    }
+}
+
+void test_virtual_keys(void)
+{
+    PortControls c = port_controls_defaults();
+    c.bind[ACT_PAUSE][0] = (ControlSource){ SRC_BUTTON, 6, 0, 0 };
+    c.bind[ACT_RACE_MENU][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };   /* Start is the pause here */
+    c.bind[ACT_HORN][0] = (ControlSource){ SRC_HAT, 0, 1, 0 };
+    c.bind[ACT_NITRO][0] = (ControlSource){ SRC_AXIS_POS, 3, 0, 0 };
+    RawPad r = pad();
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 0);
+    r.button[6] = 1;
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 1u << ACT_PAUSE);
+    r.hat[0] = 1, r.hats = 1;
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 1u << ACT_PAUSE | 1u << ACT_HORN);
+    r.axis[3] = 30000;                       /* an axis past half its travel is a press */
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 1u << ACT_PAUSE | 1u << ACT_HORN | 1u << ACT_NITRO);
+}
+
+/* Nitro is a virtual key of the pad's right shoulder by default: the four face buttons are taken. */
+void test_nitro_is_a_virtual_key(void)
+{
+    const PortControls c = port_controls_defaults();
+    RawPad r = pad();
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys & (1u << ACT_NITRO), 0);
+    r.button[RIGHT_SHOULDER] = 1;
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 1u << ACT_NITRO);
+    CHECK(strcmp(control_map_action_name(ACT_NITRO), "Nitro") == 0);
+}
+
+/* Look back is a virtual key of the pad's left shoulder by default (the 360 camera's, race_follow.h), away from the others' */
+void test_look_back_is_a_virtual_key(void)
+{
+    const PortControls c = port_controls_defaults();
+    RawPad r = pad();
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys & (1u << ACT_LOOK_BACK), 0);
+    r.button[LEFT_SHOULDER] = 1;
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 1u << ACT_LOOK_BACK);
+    CHECK(strcmp(control_map_action_name(ACT_LOOK_BACK), "Look back") == 0);
+    const PortControls moved = control_map_assign(&c, ACT_LOOK_BACK, 0, (ControlSource){ SRC_BUTTON, NORTH, 0, 0 });
+    CHECK_EQ_INT(moved.bind[ACT_HANDBRAKE][0].kind, SRC_NONE);   /* a button belongs to one action: the handbrake gave it up */
+    CHECK_EQ_INT(moved.bind[ACT_LOOK_BACK][0].index, NORTH);
+}
+
+void test_a_wheel_without_a_file_passes_through(void)
+{
+    PortControls c = port_controls_defaults();   /* custom 0 */
+    c.curve = CURVE_ORIGINAL;                /* the axes as they came (Auto steers a wheel through the Modern curve) */
+    RawPad r = wheel(12, 4);
+    r.button[0] = 1, r.button[5] = 1, r.button[11] = 1;
+    r.axis[0] = -500, r.axis[1] = 7, r.axis[2] = 32767, r.axis[3] = -32768;
+    const VirtualPad v = control_map_apply(&c, &r);
+    CHECK_EQ_INT(v.buttons, 1u << 0 | 1u << 5 | 1u << 11);
+    CHECK_EQ_INT(v.axis[0], MIDDLE - 500);
+    CHECK_EQ_INT(v.axis[1], MIDDLE + 7);
+    CHECK_EQ_INT(v.axis[2], TOP);
+    CHECK_EQ_INT(v.axis[3], 0);
+    r = wheel(3, 2);                         /* fewer axes than four: the middle */
+    const VirtualPad w = control_map_apply(&c, &r);
+    CHECK_EQ_INT(w.axis[2], MIDDLE);
+    CHECK_EQ_INT(w.axis[3], MIDDLE);
+}
+
+void test_a_wheel_with_a_file_keeps_its_other_buttons(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1;
+    c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_BUTTON, 8, 0, 0 };
+    RawPad r = wheel(12, 4);
+    r.button[8] = 1, r.button[9] = 1;
+    const VirtualPad v = control_map_apply(&c, &r);
+    CHECK_EQ_INT(v.buttons & 1, 1);          /* button 8 is gear up now */
+    CHECK_EQ_INT(v.buttons & (1u << 9), 1u << 9);   /* the others as they were, for the controls screen */
+}
+
+void test_invert_two_sources_and_thresholds(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1, c.curve = CURVE_ORIGINAL;
+    c.bind[ACT_STEER][0] = (ControlSource){ SRC_AXIS_FULL, 0, 0, 1 };      /* inverted */
+    c.bind[ACT_STEER][1] = (ControlSource){ SRC_AXIS_FULL, 2, 0, 0 };      /* a second stick */
+    c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_POS, 5, 0, 0 };
+    c.bind[ACT_GAS][1] = (ControlSource){ SRC_BUTTON, 0, 0, 0 };
+    c.bind[ACT_PAUSE][0] = (ControlSource){ SRC_AXIS_POS, 3, 0, 0 };
+    RawPad r = wheel(12, 6);
+    r.axis[0] = 5000;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE - 5000);        /* the other way */
+    r.axis[2] = -9000;                                                     /* the larger push wins */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE - 9000);
+    r.axis[5] = 0x2000, r.button[0] = 1;                                   /* the button's all, over the trigger's */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP - 2 * 0x7fff);
+    r.axis[3] = 100;                                                       /* a hair of an axis is not a press */
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 0);
+    c.bind[ACT_BRAKE][0] = (ControlSource){ SRC_AXIS_POS, 4, 0, 1 };       /* a pedal that reads backwards */
+    r.axis[4] = -20000;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[3], TOP - 2 * 20000);
+}
+
+void test_a_wheel_with_a_file_keeps_the_second_axis(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1;
+    RawPad r = wheel(12, 4);
+    r.axis[1] = 7;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], MIDDLE + 7);
+}
+
+/* A wheel's second axis is often a pedal that rests at an end: the menus read it as up or down held all the time, which starves their clicks and Enter (#549).
+ * A wheel's menu vertical is its hat instead; a two-axis one keeps the axis, which is the race's pedals. */
+void test_a_wheels_menu_vertical_is_its_hat(void)
+{
+    PortControls c = port_controls_defaults();
+    for (int custom = 0; custom < 2; custom++) {
+        c.custom = custom;
+        RawPad r = wheel(12, 4);
+        r.wheel = 1, r.hats = 1;
+        r.axis[1] = -32768;                              /* the pedal at rest */
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], MIDDLE);
+        r.hat[0] = 1;                                    /* up */
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], 0);
+        r.hat[0] = 4;                                    /* down */
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], TOP);
+        r.hats = 0;
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], MIDDLE);
+        r.axes = 2;
+        r.axis[1] = 7;
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], MIDDLE + 7);
+    }
+}
+
+/* the same for a stick SDL does not call a wheel whose second axis is bound to a pedal */
+void test_a_pedal_axis_is_not_the_menus_vertical(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1;
+    c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_FULL, 1, -32768, 0 };
+    RawPad r = wheel(12, 4);
+    r.axis[1] = -32768;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], MIDDLE);
+}
+
+void test_detect_a_wheel_pedal_resting_at_an_end(void)
+{
+    RawPad rest = wheel(12, 4), now = wheel(12, 4);
+    rest.axis[2] = -32768, now.axis[2] = 32767;                       /* pressed to the floor */
+    ControlSource s = control_map_detect(&rest, &now, false);
+    CHECK_EQ_INT(s.kind, SRC_AXIS_FULL);
+    CHECK_EQ_INT(s.index, 2);
+    CHECK_EQ_INT(s.rest, -32768);
+    rest.axis[2] = 32767, now.axis[2] = -32768;                       /* one that rests at the top */
+    s = control_map_detect(&rest, &now, false);
+    CHECK_EQ_INT(s.kind, SRC_AXIS_FULL);
+    CHECK_EQ_INT(s.rest, 32767);
+    rest.axis[2] = -32768, now.axis[2] = -32768 + 20000;              /* not half way yet */
+    CHECK_EQ_INT(control_map_detect(&rest, &now, false).kind, SRC_NONE);
+}
+
+void test_detect_a_gamepad_trigger_and_steering(void)
+{
+    RawPad rest = pad(), now = pad();
+    now.axis[RIGHT_TRIGGER] = 30000;
+    ControlSource s = control_map_detect(&rest, &now, false);
+    CHECK_EQ_INT(s.kind, SRC_AXIS_POS);
+    CHECK_EQ_INT(s.index, RIGHT_TRIGGER);
+    now = pad(), now.axis[LEFTX] = -30000;                            /* a stick that rests in the middle */
+    s = control_map_detect(&rest, &now, false);
+    CHECK_EQ_INT(s.kind, SRC_AXIS_NEG);
+    CHECK_EQ_INT(s.index, LEFTX);
+    s = control_map_detect(&rest, &now, true);                        /* asked for an axis to steer with */
+    CHECK_EQ_INT(s.kind, SRC_AXIS_FULL);
+    CHECK_EQ_INT(s.index, LEFTX);
+}
+
+void test_detect_ignores_drift_and_needs_a_press(void)
+{
+    RawPad rest = pad(), now = pad();
+    now.axis[LEFTX] = 3000, now.axis[RIGHTY] = -2500;                 /* a worn stick's drift */
+    CHECK_EQ_INT(control_map_detect(&rest, &now, false).kind, SRC_NONE);
+    now = pad(), now.button[NORTH] = 1;
+    ControlSource s = control_map_detect(&rest, &now, false);
+    CHECK_EQ_INT(s.kind, SRC_BUTTON);
+    CHECK_EQ_INT(s.index, NORTH);
+    CHECK_EQ_INT(control_map_detect(&rest, &now, true).kind, SRC_NONE);   /* a button cannot steer */
+    rest.button[NORTH] = 1;                                           /* held when the capture began */
+    CHECK_EQ_INT(control_map_detect(&rest, &now, false).kind, SRC_NONE);
+}
+
+void test_detect_a_hat_and_the_most_moved_axis(void)
+{
+    RawPad rest = wheel(12, 4), now = wheel(12, 4);
+    rest.hats = now.hats = 1;
+    now.hat[0] = 8;
+    ControlSource s = control_map_detect(&rest, &now, false);
+    CHECK_EQ_INT(s.kind, SRC_HAT);
+    CHECK_EQ_INT(s.index, 0);
+    CHECK_EQ_INT(s.rest, 8);
+    CHECK_EQ_INT(control_map_detect(&rest, &now, true).kind, SRC_NONE);
+    rest.hat[0] = 8;                                                  /* held when the capture began */
+    CHECK_EQ_INT(control_map_detect(&rest, &now, false).kind, SRC_NONE);
+    now.hat[0] = 8 | 1;                                               /* up pressed too: that one */
+    s = control_map_detect(&rest, &now, false);
+    CHECK_EQ_INT(s.rest, 1);
+    now = wheel(12, 4);
+    now.axis[0] = 20000, now.axis[3] = 32000;                         /* two moved: the larger travel */
+    s = control_map_detect(&rest, &now, false);
+    CHECK_EQ_INT(s.index, 3);
+}
+
+void test_swap_gives_the_taker_what_the_action_gave_up(void)
+{
+    PortControls c = port_controls_defaults();
+    c.bind[ACT_STEER][0] = (ControlSource){ SRC_AXIS_FULL, LEFTX, 0, 0 };   /* a controls.cfg of before: its whole axis */
+    const ControlSource south = c.bind[ACT_GEAR_UP][0], east = c.bind[ACT_GEAR_DOWN][0];
+    /* gear down takes A (gear up's) and gives up B: gear up gets B, so neither is left bare */
+    PortControls base = c;
+    base.bind[ACT_GEAR_DOWN][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };
+    PortControls d = control_map_swap(&base, ACT_GEAR_DOWN, 0, south, east);
+    CHECK_EQ_INT(d.bind[ACT_GEAR_DOWN][0].index, SOUTH);
+    CHECK_EQ_INT(d.bind[ACT_GEAR_UP][0].kind, SRC_BUTTON);
+    CHECK_EQ_INT(d.bind[ACT_GEAR_UP][0].index, EAST);
+    /* nothing given up: the one that had it loses it, as assign does */
+    d = control_map_swap(&base, ACT_GEAR_DOWN, 0, south, (ControlSource){ SRC_NONE, 0, 0, 0 });
+    CHECK_EQ_INT(d.bind[ACT_GEAR_UP][0].kind, SRC_NONE);
+    /* a button is no use to the steering axis: Steering takes gear up's button and gear up is left bare */
+    PortControls s = c;
+    s.bind[ACT_STEER][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };
+    d = control_map_swap(&s, ACT_STEER, 0, south, c.bind[ACT_STEER][0]);   /* gives up its axis: gear up may take it */
+    CHECK_EQ_INT(d.bind[ACT_GEAR_UP][0].kind, SRC_AXIS_FULL);
+    d = control_map_swap(&c, ACT_GEAR_DOWN, 0, c.bind[ACT_STEER][0], south);   /* the axis taken from Steering */
+    CHECK_EQ_INT(d.bind[ACT_STEER][0].kind, SRC_NONE);                         /* a button does not steer */
+}
+
+void test_assign_takes_the_source_from_the_other_action(void)
+{
+    PortControls c = port_controls_defaults();
+    const ControlSource a = { SRC_BUTTON, SOUTH, 0, 0 };              /* gear up's today */
+    PortControls d = control_map_assign(&c, ACT_HORN, 0, a);
+    CHECK_EQ_INT(d.bind[ACT_HORN][0].kind, SRC_BUTTON);
+    CHECK_EQ_INT(d.bind[ACT_HORN][0].index, SOUTH);
+    CHECK_EQ_INT(d.bind[ACT_GEAR_UP][0].kind, SRC_NONE);              /* gone from where it was */
+    CHECK_EQ_INT(d.bind[ACT_GEAR_DOWN][0].index, EAST);               /* the others untouched */
+    CHECK_EQ_INT(c.bind[ACT_GEAR_UP][0].kind, SRC_BUTTON);            /* and the input is not changed */
+}
+
+/* Menu accept and Menu back are a wheel's menus only: they share their buttons with the race, never with each other */
+void test_a_menu_button_may_be_a_race_button_too(void)
+{
+    PortControls c = port_controls_defaults();
+    const ControlSource a = { SRC_BUTTON, SOUTH, 0, 0 };              /* gear up's today */
+    PortControls d = control_map_assign(&c, ACT_MENU_ACCEPT, 0, a);
+    CHECK_EQ_INT(d.bind[ACT_GEAR_UP][0].index, SOUTH);
+    CHECK_EQ_INT(d.bind[ACT_MENU_ACCEPT][0].index, SOUTH);
+    d = control_map_assign(&d, ACT_HORN, 0, a);                       /* a race action takes it from the race only */
+    CHECK_EQ_INT(d.bind[ACT_GEAR_UP][0].kind, SRC_NONE);
+    CHECK_EQ_INT(d.bind[ACT_MENU_ACCEPT][0].index, SOUTH);
+    d = control_map_assign(&d, ACT_MENU_BACK, 0, a);                  /* the two menu actions never share one */
+    CHECK_EQ_INT(d.bind[ACT_MENU_ACCEPT][0].kind, SRC_NONE);
+    CHECK_EQ_INT(d.bind[ACT_HORN][0].index, SOUTH);
+    /* and no swap across the two: gear up is not given what Menu accept gave up */
+    const ControlSource b = { SRC_BUTTON, 9, 0, 0 };
+    d = control_map_swap(&c, ACT_MENU_ACCEPT, 0, a, b);
+    CHECK_EQ_INT(d.bind[ACT_GEAR_UP][0].index, SOUTH);
+}
+
+/* a button given to one menu action means only that in the menus, whatever the other one's default or gear paddle says */
+void test_a_menu_button_of_its_own_wins_over_the_other_default(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1;
+    c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_BUTTON, 13, 0, 0 };
+    c.bind[ACT_GEAR_DOWN][0] = (ControlSource){ SRC_BUTTON, 12, 0, 0 };
+    RawPad r = wheel(14, 3);
+    r.wheel = 1;
+    MenuInput m;
+    const int taken[4] = { 1, 12, 0, 13 };
+    for (int k = 0; k < 4; k++) {
+        const int accepts = k < 2;
+        PortControls d = control_map_assign(&c, accepts ? ACT_MENU_ACCEPT : ACT_MENU_BACK, 0, (ControlSource){ SRC_BUTTON, taken[k], 0, 0 });
+        memset(r.button, 0, sizeof r.button), r.button[taken[k]] = 1;
+        CHECK_EQ_INT(control_map_menu(&d, &r, &m), 1);
+        CHECK_EQ_INT(m.accept, accepts);
+        CHECK_EQ_INT(m.back, !accepts);
+    }
+}
+
+void test_assign_slots_compact_and_keep_two(void)
+{
+    PortControls c = port_controls_defaults();
+    c.bind[ACT_STEER_LEFT][1] = (ControlSource){ SRC_HAT, 0, 8, 0 };  /* the d-pad's button and a hat */
+    PortControls d = control_map_assign(&c, ACT_PAUSE, 0, c.bind[ACT_STEER_LEFT][0]);   /* the button leaves */
+    CHECK_EQ_INT(d.bind[ACT_STEER_LEFT][0].kind, SRC_HAT);            /* the hat moved up to slot 0 */
+    CHECK_EQ_INT(d.bind[ACT_STEER_LEFT][1].kind, SRC_NONE);
+    d = control_map_assign(&d, ACT_STEER_LEFT, 1, (ControlSource){ SRC_BUTTON, 5, 0, 0 });
+    CHECK_EQ_INT(d.bind[ACT_STEER_LEFT][0].kind, SRC_HAT);
+    CHECK_EQ_INT(d.bind[ACT_STEER_LEFT][1].index, 5);
+    d = control_map_assign(&d, ACT_STEER_LEFT, 0, (ControlSource){ SRC_BUTTON, 5, 0, 0 });   /* the same one again */
+    CHECK_EQ_INT(d.bind[ACT_STEER_LEFT][0].index, 5);                 /* in slot 0; the copy in slot 1 is gone */
+    CHECK_EQ_INT(d.bind[ACT_STEER_LEFT][1].kind, SRC_NONE);
+    d = control_map_assign(&d, ACT_GAS, 0, (ControlSource){ SRC_AXIS_POS, 5, 0, 0 });   /* the one it already has */
+    CHECK_EQ_INT(d.bind[ACT_GAS][0].index, 5);
+    CHECK_EQ_INT(d.bind[ACT_GAS][1].kind, SRC_NONE);
+    d = control_map_assign(&d, ACT_PAUSE, 0, (ControlSource){ SRC_NONE, 0, 0, 0 });   /* clearing */
+    CHECK_EQ_INT(d.bind[ACT_PAUSE][0].kind, SRC_NONE);
+}
+
+void test_assign_hats_differ_by_direction(void)
+{
+    PortControls c = port_controls_defaults();
+    c.bind[ACT_STEER_LEFT][0] = (ControlSource){ SRC_HAT, 0, 8, 0 };
+    c.bind[ACT_STEER_RIGHT][0] = (ControlSource){ SRC_HAT, 0, 2, 0 };
+    const PortControls d = control_map_assign(&c, ACT_HORN, 0, (ControlSource){ SRC_HAT, 0, 1, 0 });   /* up */
+    CHECK_EQ_INT(d.bind[ACT_STEER_LEFT][0].kind, SRC_HAT);            /* left and right stay */
+    CHECK_EQ_INT(d.bind[ACT_STEER_RIGHT][0].kind, SRC_HAT);
+}
+
+void test_source_names(void)
+{
+    char t[40];
+    control_map_source_name(&(ControlSource){ SRC_BUTTON, 0, 0, 0 }, 1, t, sizeof t);
+    CHECK(strcmp(t, "A") == 0);
+    control_map_source_name(&(ControlSource){ SRC_BUTTON, 5, 0, 0 }, 0, t, sizeof t);
+    CHECK(strcmp(t, "Button 5") == 0);                                  /* a wheel's own number */
+    control_map_source_name(&(ControlSource){ SRC_AXIS_POS, 5, 0, 0 }, 1, t, sizeof t);
+    CHECK(strcmp(t, "RT") == 0);
+    control_map_source_name(&(ControlSource){ SRC_AXIS_FULL, 0, 0, 0 }, 1, t, sizeof t);
+    CHECK(strcmp(t, "Left X") == 0);
+    control_map_source_name(&(ControlSource){ SRC_AXIS_NEG, 2, 0, 0 }, 0, t, sizeof t);
+    CHECK(strcmp(t, "Axis 2-") == 0);
+    control_map_source_name(&(ControlSource){ SRC_AXIS_FULL, 1, 0, 1 }, 0, t, sizeof t);
+    CHECK(strcmp(t, "Axis 1 inv") == 0);
+    control_map_source_name(&(ControlSource){ SRC_HAT, 0, 8, 0 }, 0, t, sizeof t);
+    CHECK(strcmp(t, "Hat 0 Left") == 0);
+    control_map_source_name(&(ControlSource){ SRC_NONE, 0, 0, 0 }, 0, t, sizeof t);
+    CHECK(strcmp(t, "-") == 0);
+    control_map_source_name(&(ControlSource){ SRC_BUTTON, 40, 0, 0 }, 1, t, sizeof t);
+    CHECK(strcmp(t, "Button 40") == 0);                                 /* past the gamepad's names */
+    control_map_source_name(&(ControlSource){ SRC_BUTTON, 5, 0, 0 }, 0, t, 4);
+    CHECK(strcmp(t, "But") == 0);                                       /* cut, not overrun */
+}
+
+void test_binding_text_joins_the_sources(void)
+{
+    char t[64];
+    PortControls c = port_controls_defaults();
+    control_map_binding_text(&c, ACT_STEER_LEFT, 1, t, sizeof t);
+    CHECK(strcmp(t, "Left X-, Left") == 0);   /* the stick's left half and the d-pad */
+    c.bind[ACT_GAS][1] = (ControlSource){ SRC_BUTTON, 7, 0, 0 };
+    control_map_binding_text(&c, ACT_GAS, 1, t, sizeof t);
+    CHECK(strcmp(t, "RT, L3") == 0);
+    control_map_binding_text(&c, ACT_HORN, 1, t, sizeof t);
+    CHECK(strcmp(t, "-") == 0);                                         /* nothing bound */
+    CHECK(strcmp(control_map_action_name(ACT_HANDBRAKE), "Handbrake") == 0);
+    CHECK(strcmp(control_map_action_name(ACT_STEER), "Analog steering") == 0);
+}
+
+/* a gear wheel does not move under a small force: the minimum force lifts every non-zero level to it, the rest keeps its order up to the full level */
+void test_the_minimum_force_lifts_the_weak_levels(void)
+{
+    CHECK_EQ_INT(control_map_min_force(0, 20, 1000), 0);        /* nothing stays nothing */
+    CHECK_EQ_INT(control_map_min_force(1, 0, 1000), 1);         /* no minimum: as it is */
+    CHECK_EQ_INT(control_map_min_force(-500, 0, 1000), -500);
+    CHECK_EQ_INT(control_map_min_force(1, 20, 1000), 200);
+    CHECK_EQ_INT(control_map_min_force(-1, 20, 1000), -200);    /* the side stays */
+    CHECK_EQ_INT(control_map_min_force(500, 20, 1000), 600);
+    CHECK_EQ_INT(control_map_min_force(1000, 20, 1000), 1000);  /* the top stays the top */
+    CHECK_EQ_INT(control_map_min_force(-1000, 20, 1000), -1000);
+}
+
+/* the wheel adds its forces up: the screen warns when the steering force and a vibration together pass the wheel's top */
+void test_strong_forces_hide_each_other(void)
+{
+    PortControls c = port_controls_defaults();
+    CHECK(!control_map_forces_clip(&c));
+    c.ffb_strength = 60;
+    CHECK(!control_map_forces_clip(&c));              /* 60 steering + 30 shoulder */
+    c.ffb_strength = 100;
+    CHECK(control_map_forces_clip(&c));
+    c.ffb_slip = c.ffb_road = 0;
+    CHECK(!control_map_forces_clip(&c));              /* the steering alone never passes the top */
+    c.ffb_slip = 100;
+    CHECK(control_map_forces_clip(&c));
+}
+
+void test_force_strength_scales_the_games_level(void)
+{
+    CHECK_EQ_INT(control_map_force(80, 100), 80);     /* 100 % leaves the level as it is */
+    CHECK_EQ_INT(control_map_force(100, 100), 100);
+    CHECK_EQ_INT(control_map_force(80, 0), 0);        /* 0 % is nothing */
+    CHECK_EQ_INT(control_map_force(80, 50), 40);
+    CHECK_EQ_INT(control_map_force(-80, 50), -40);    /* a force's direction stays */
+    CHECK_EQ_INT(control_map_force(150, 100), 100);   /* never past 100 */
+    CHECK_EQ_INT(control_map_force(-150, 100), -100);
+    /* a gain past 100 % lifts the weak effects at once and presses the strong ones toward the top softly (never past it, never a flat clip) */
+    CHECK_EQ_INT(control_map_force(20, 200), 40);     /* under the knee (50 at 200 %): exactly the gain */
+    CHECK_EQ_INT(control_map_force(-20, 200), -40);
+    CHECK_EQ_INT(control_map_force(100, 200), 100);   /* the top stays the top (200 would clip, the curve's 87 is under its own value) */
+    CHECK_EQ_INT(control_map_force(90, 200), 90);
+    CHECK_EQ_INT(control_map_force(70, 200), 82);     /* between: the curve, 50 + 90 * 50 / 140 */
+    CHECK_EQ_INT(control_map_force(50, 200), 75);
+    CHECK_EQ_INT(control_map_force(-70, 200), -82);
+    CHECK_EQ_INT(control_map_force(90, 300), control_map_force(90, 200));   /* 200 % is the most */
+    int last = -1;
+    for (int p = 0; p <= 100; p++) {                  /* rising with the effect, and never past 100 */
+        const int o = control_map_force(p, 200);
+        CHECK(o >= last && o <= 100);
+        last = o;
+    }
+    for (int k = 100; k <= 200; k += 10) CHECK(control_map_force(100, k) >= control_map_force(100, k - 10));   /* and with the gain */
+    CHECK_EQ_INT(control_map_force(100, 100), 100);   /* up to 100 % nothing is pressed */
+    CHECK_EQ_INT(control_map_force(90, -5), 0);       /* and one below 0 is 0 */
+    CHECK_EQ_INT(control_map_force(1, 50), 0);        /* cut toward zero */
+}
+
+/* The CD's files are not read by this test (the tables start as the built-in defaults). */
+uint8_t *platform_read_file(const char *path, size_t *size) { (void)path; (void)size; return NULL; }
+
+/* a wheel's pedals as they came: released at the top of the axis, the floor at the bottom */
+static int released_axis_at(int share_percent)
+{
+    return 32767 - (int)(65535LL * share_percent / 100);
+}
+
+void test_a_wheel_pedal_dead_zone_end_stop_and_linearity(void)
+{
+    PortControls c = port_controls_defaults();
+    c.curve = CURVE_LINEAR;
+    c.pedal[PEDAL_GAS] = (PedalTune){ 10, 80, 100, 0 };
+    RawPad r = wheel(12, 4);
+    r.axis[2] = r.axis[3] = 32767;
+    VirtualPad v = control_map_apply(&c, &r);
+    CHECK_EQ_INT(v.axis[2], TOP);
+    r.axis[2] = (int16_t)released_axis_at(9);                 /* inside the dead zone */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);
+    r.axis[2] = (int16_t)released_axis_at(45);                /* half way between the dead zone and the end stop */
+    CHECK(abs(control_map_apply(&c, &r).axis[2] - 0x8001) < 8);
+    r.axis[2] = (int16_t)released_axis_at(81);                /* past the end stop: the floor */
+    CHECK(control_map_apply(&c, &r).axis[2] <= 2);
+    r.axis[3] = (int16_t)released_axis_at(45);                /* the brake has its own: untouched */
+    v = control_map_apply(&c, &r);
+    CHECK(abs(v.axis[3] - (TOP - 2 * (int)(32767LL * 45 / 100))) < 8);
+    c.pedal[PEDAL_GAS] = (PedalTune){ 0, 100, 200, 0 };       /* linearity 2: a quarter at half the travel */
+    r.axis[2] = (int16_t)released_axis_at(50);
+    CHECK(abs(control_map_apply(&c, &r).axis[2] - (TOP - 2 * 8192)) < 16);
+}
+
+void test_a_pedals_tuning_applies_under_any_curve(void)
+{
+    PortControls c = port_controls_defaults();
+    c.curve = CURVE_ORIGINAL;                                 /* the curve is the steering's: the pedals have their own */
+    c.pedal[PEDAL_GAS] = (PedalTune){ 10, 80, 100, 1 };
+    RawPad r = wheel(12, 4);
+    r.axis[2] = -32768;                                       /* an inverted pedal rests at the bottom */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);
+    r.axis[2] = 32767;
+    CHECK(control_map_apply(&c, &r).axis[2] <= 2);
+    c.pedal[PEDAL_GAS].invert = 0;
+    r.axis[2] = (int16_t)released_axis_at(5);                 /* inside the dead zone */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);
+}
+
+void test_a_bound_pedal_axis_is_shaped_too(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1, c.curve = CURVE_LINEAR;
+    c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_FULL, 2, 32767, 0 };
+    c.pedal[PEDAL_GAS] = (PedalTune){ 10, 80, 100, 0 };
+    RawPad r = wheel(12, 4);
+    r.axis[2] = 32767;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);
+    r.axis[2] = (int16_t)released_axis_at(45);
+    CHECK(abs(control_map_apply(&c, &r).axis[2] - 0x8001) < 8);
+    r.axis[2] = (int16_t)released_axis_at(81);
+    CHECK(control_map_apply(&c, &r).axis[2] <= 2);
+    c.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 0, 0, 0 };   /* a button is all or nothing: not shaped */
+    r.button[0] = 1;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP - 2 * 0x7fff);
+}
+
+/* `gas_invert` is a raw wheel pedal's fact: a binding already counts from its own rest, so there it changes nothing (released never reads as full gas) */
+void test_invert_leaves_a_bound_pedal_alone(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1, c.curve = CURVE_LINEAR;
+    c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_POS, 2, 0, 0 };      /* a trigger: rest 0 */
+    c.bind[ACT_BRAKE][0] = (ControlSource){ SRC_AXIS_FULL, 3, 32767, 0 };   /* a wheel's pedal */
+    c.pedal[PEDAL_GAS].invert = c.pedal[PEDAL_BRAKE].invert = 1;
+    RawPad r = wheel(12, 4);
+    r.axis[2] = 0, r.axis[3] = 32767;                                   /* both released */
+    VirtualPad v = control_map_apply(&c, &r);
+    CHECK_EQ_INT(v.axis[2], TOP);
+    CHECK_EQ_INT(v.axis[3], TOP);
+    r.axis[2] = 32767, r.axis[3] = -32768;                              /* both floored */
+    v = control_map_apply(&c, &r);
+    CHECK(v.axis[2] <= 2);
+    CHECK(v.axis[3] <= 2);
+}
+
+void test_a_pads_trigger_is_shaped_too(void)
+{
+    PortControls c = port_controls_defaults();
+    RawPad r = pad();
+    r.axis[RIGHT_TRIGGER] = (int16_t)(32767 * 10 / 100);
+    CHECK(control_map_apply(&c, &r).axis[2] < TOP);
+    c.pedal[PEDAL_GAS] = (PedalTune){ 20, 100, 100, 0 };
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);    /* inside the dead zone */
+}
+
+void test_the_default_pedal_tuning_changes_nothing(void)
+{
+    PortControls c = port_controls_defaults();
+    c.curve = CURVE_LINEAR;
+    RawPad r = wheel(12, 4);
+    for (int raw = -32768; raw <= 32767; raw += 4097) {
+        r.axis[2] = r.axis[3] = (int16_t)raw;
+        const VirtualPad v = control_map_apply(&c, &r);
+        CHECK_EQ_INT(v.axis[2], MIDDLE + raw);
+        CHECK_EQ_INT(v.axis[3], MIDDLE + raw);
+    }
+    PortControls zero;                                        /* a zero-initialised setup counts as the identity too */
+    memset(&zero, 0, sizeof zero);
+    zero.curve = CURVE_LINEAR;
+    r.axis[2] = 12345;
+    CHECK_EQ_INT(control_map_apply(&zero, &r).axis[2], MIDDLE + 12345);
+}
+
+/* #549: a wheel's directional forces run mirrored unless the player says otherwise; a pad's stay as they were */
+void test_a_wheels_forces_are_mirrored_by_default(void)
+{
+    PortControls c = port_controls_defaults();
+    CHECK_EQ_INT(control_map_ffb_x(&c, 1, 40), -40);
+    CHECK_EQ_INT(control_map_ffb_x(&c, 0, 40), 40);
+    CHECK_EQ_INT(control_map_ffb_degrees(&c, 1, 90), 270);
+    CHECK_EQ_INT(control_map_ffb_degrees(&c, 1, 0), 0);
+    CHECK_EQ_INT(control_map_ffb_degrees(&c, 0, 90), 90);
+    c.ffb_invert = 0;
+    CHECK_EQ_INT(control_map_ffb_x(&c, 1, 40), 40);
+    c.ffb_invert = 1;
+    CHECK_EQ_INT(control_map_ffb_x(&c, 0, 40), -40);
+    CHECK_EQ_INT(control_map_ffb_degrees(&c, 0, 270), 90);
+}
+
+/* #549: the bases seen as plain joysticks in PlayStation compatibility mode, by their IDs; a maker's other parts (pedals) are not wheels */
+void test_known_wheels_by_id(void)
+{
+    CHECK_EQ_INT(control_map_known_wheel(0x0eb7, 0x0e07), 1);
+    CHECK_EQ_INT(control_map_known_wheel(0x0eb7, 0x0e04), 1);
+    CHECK_EQ_INT(control_map_known_wheel(0x0eb7, 0x6204), 0);
+    CHECK_EQ_INT(control_map_known_wheel(0x046d, 0x0e07), 0);
+    CHECK_EQ_INT(control_map_known_wheel(0, 0), 0);
+}
+
+void control_map_bindings_tally(int *checks, int *failures)
+{
+    *checks += test_checks, *failures += test_failures;
+}

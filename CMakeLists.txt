@@ -2363,6 +2363,7 @@ if(NOT EMSCRIPTEN)
         target_compile_options(test_${name} PRIVATE ${TNFS_WARNINGS})
         add_test(NAME ${name} COMMAND test_${name})
     endforeach()
+    target_sources(test_car_import PRIVATE tests/car_import_fixtures.c tests/car_import_obj.c tests/car_import_raw.c tests/car_import_paint.c)
     target_sources(test_mod_no_cd PRIVATE game/sys/data_manifest.c)   # the wizard's key files, against the table of the CD's files
     target_include_directories(test_mod_no_cd PRIVATE ${CMAKE_SOURCE_DIR})
     add_test(NAME release_assets COMMAND sh ${CMAKE_SOURCE_DIR}/tests/release_assets.sh WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # the release workflows and the Windows packer agree on the files one release offers
@@ -2397,6 +2398,7 @@ foreach(name track_shade track_light_engine_file replay_vhs car_horn hud_place w
             set_tests_properties(large_file PROPERTIES TIMEOUT 120)
         endif()
     endforeach()
+    target_sources(test_control_map PRIVATE tests/control_map_steering.c tests/control_map_bindings.c)
     # The network tests on one clock and an in-memory network (tests/support/net_sim.h): the game's network logic without tnfs_net_os, so no system socket,
     # clock or entropy; deterministic for a seed
     add_library(tnfs_net_sim STATIC tests/support/net_sock_mem.c tests/support/net_sim.c)
