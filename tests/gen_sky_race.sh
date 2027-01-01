@@ -1,10 +1,10 @@
 #!/bin/sh
-# usage: gen_sky_race.sh <tnfs> <repository> <scratch dir> sky|tracks   (two tests, each about half the frames: one alone came near its timeout)
+# usage: gen_sky_race.sh <tnfs> <repository> <scratch dir> sky|sun|tracks   (three tests, each about a third of the frames: one alone came near its timeout)
 # The generated sky in a race: Restomod's frame of a CD track shows the painted sky where the horizon picture was sky, by the track's shipped mask
 # (data/track_masks/<TRACK>/sky.png), over the noon art; Stock keeps the CD's, and so does TNFS_CD_SKY=1.
 set -eu
 tnfs=$1 repo=$2 work=$3 part=$4
-case $part in sky|tracks) ;; *) echo "part: sky or tracks"; exit 2 ;; esac
+case $part in sky|sun|tracks) ;; *) echo "part: sky, sun or tracks"; exit 2 ;; esac
 rm -rf "${work:?}"
 mkdir -p "$work/user" "$work/pref"
 for t in AL1 AL2 AL3 CL1 CL2 CL3 CY1 CY2 CY3 TR1 TR2 TR3 TR4 TR5 TR6 TR7; do
@@ -23,6 +23,7 @@ frame() {   # frame <name> <profile> <TNFS_CD_SKY>
 if [ "$part" = sky ]; then
 
 frame sky restomod 0
+grep -q 'generated sky: CY1' "$work"/user/logs/spirited-drive*.log || { echo "restomod: no generated sky for CY1"; exit 1; }
 frame plain restomod 1
 frame stock stock 0
 frame stock_plain stock 1
@@ -204,6 +205,10 @@ brighter = sum(sum(a[i:i + 3]) > sum(b[i:i + 3]) + 6 for i in range(0, len(a), 3
 if brighter < 100:
     sys.exit('restomod: no lamp halo on the generated sky (%d pixels brighter)' % brighter)
 PY
+fi
+
+if [ "$part" = sun ]; then   # the flares, then the track's own evening art and the banked roads
+
 # the dawn sun has its flare, under «Particle effects»: CL1's sun clear in the windscreen, with the row on and off; the mirror has none
 track=CL1 node=450 hour=dawn
 frame flare restomod 0
@@ -280,7 +285,6 @@ art=TNFS_MIDDAY=0   # the CD's art, the track's own
 frame evening restomod 0
 frame evening_plain restomod 1
 cmp "$work/evening.ppm" "$work/evening_plain.ppm" || { echo "restomod: the noon mask cuts the evening art"; exit 1; }
-grep -q 'generated sky: CY1' "$work"/user/logs/spirited-drive*.log
 # a banked road turns the sky with the camera (TR1's bend at node 150, 100 ticks on so the car has taken the road's lean), in Restomod and not in Stock or Restored
 banked() {   # banked <name> <profile>: that frame's log says the sky was turned
     rm -rf "${work:?}/user/logs"
