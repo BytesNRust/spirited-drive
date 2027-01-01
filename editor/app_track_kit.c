@@ -1,15 +1,12 @@
 /* See app.h: whole clones of a CD track, kept as track kits (track_kit_project.h). */
-#include "app_kit_track_psd.h"
-#include "kit_track_psd.h"
 #include "kit_unsaved.h"
 #include "app.h"
+#include "app_internal.h"
 #include "aw6_import.h"
 #include "build.h"
 
 #include "formats/mod_ini.h"
-#include "formats/png.h"
 #include "formats/track_piece.h"
-#include "formats/validate.h"
 #include "kit_art.h"
 #include "kit_reshape.h"
 #include "project_art.h"
@@ -279,7 +276,7 @@ static void points_read(App *a)
     if (a->kit_point_sel >= a->kit_points->count) a->kit_point_sel = -1;
 }
 
-static void plan_reread(App *a)
+void app_kit_plan_reread(App *a)
 {
     char why[APP_MSG] = "";
     a->kit_scenery_stage = 0;
@@ -309,7 +306,7 @@ int app_kit_road_set(App *a, KitRoadField field, int value)
     const int span = kit_road_span(field);   /* a segment's field reaches the whole segments the stretch touches */
     snprintf(a->status, sizeof a->status, "nodes %d to %d: %s %s; a changed road starts its records anew", a->kit_from / span * span, a->kit_to / span * span + span - 1,
              NAME[field], shown);
-    plan_reread(a);
+    app_kit_plan_reread(a);
     return 1;
 }
 
@@ -323,7 +320,7 @@ int app_kit_reshape_drag(App *a, int first, int at, int last, double dx, double 
         return 0;
     }
     snprintf(a->status, sizeof a->status, "nodes %d to %d reshaped, node %d moved %.1f m; a changed road starts its records anew", first, last, at, hypot(dx, dz));
-    plan_reread(a);
+    app_kit_plan_reread(a);
     return 1;
 }
 
@@ -344,7 +341,7 @@ int app_kit_point_move(App *a, int i, double dx, double dz)
         return 0;
     }
     snprintf(a->status, sizeof a->status, "point %d moved %.1f m; a changed road starts its records anew", i, hypot(dx, dz));
-    plan_reread(a);
+    app_kit_plan_reread(a);
     return 1;
 }
 
@@ -357,7 +354,7 @@ int app_kit_point_shape(App *a, int i, double dy, double bank, double width)
         return 0;
     }
     snprintf(a->status, sizeof a->status, "point %d changed; a changed road starts its records anew", i);
-    plan_reread(a);
+    app_kit_plan_reread(a);
     return 1;
 }
 
@@ -370,7 +367,7 @@ int app_kit_road_width(App *a, double metres)
         return 0;
     }
     snprintf(a->status, sizeof a->status, "nodes %d to %d are %.2f m wide; a changed road starts its records anew", a->kit_from, a->kit_to, metres);
-    plan_reread(a);
+    app_kit_plan_reread(a);
     return 1;
 }
 
@@ -385,7 +382,7 @@ int app_kit_point_insert(App *a)
     }
     snprintf(a->status, sizeof a->status, "a point put after point %d", i);
     a->kit_point_sel = i + 1;
-    plan_reread(a);
+    app_kit_plan_reread(a);
     return 1;
 }
 
@@ -400,7 +397,7 @@ int app_kit_point_remove(App *a)
     }
     snprintf(a->status, sizeof a->status, "point %d removed", i);
     a->kit_point_sel = -1;
-    plan_reread(a);
+    app_kit_plan_reread(a);
     return 1;
 }
 
@@ -416,7 +413,7 @@ int app_kit_reshape_splice(App *a, int repeat)
         return 0;
     }
     const int from = a->kit_from / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT, to = a->kit_to / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT + TRI_NODES_PER_SEGMENT - 1;
-    plan_reread(a);
+    app_kit_plan_reread(a);
     const int left = repeat > 0 && a->kit_plan != NULL ? a->kit_plan->scenery_left : 0;
     char missed[96] = "";
     if (left > 0) snprintf(missed, sizeof missed, "; %d objects of the repeated stretch did not fit (a road holds %d)", left, TRI_SCENERY_MAX);
@@ -438,7 +435,7 @@ int app_kit_redraw(App *a, int remove)
         return 0;
     }
     a->kit_drawing = 0;
-    plan_reread(a);
+    app_kit_plan_reread(a);
     const int after = a->kit_plan != NULL ? a->kit_plan->built_nodes : 0;
     if (remove) snprintf(a->status, sizeof a->status, "the stretch is the road's own again: %d nodes (%d before); a changed road starts its records anew", after, before);
     else snprintf(a->status, sizeof a->status, "nodes %d to %d drawn anew: the road has %d nodes (%d before); a changed road starts its records anew", a->kit_draw_first, a->kit_draw_last, after, before);
@@ -456,7 +453,7 @@ int app_kit_mirror(App *a, int how)
         return 0;
     }
     a->kit_drawing = 0;
-    plan_reread(a);
+    app_kit_plan_reread(a);
     const int now = kit_redraw_mirrored(a->dir, stage, from, to);
     snprintf(a->status, sizeof a->status, "nodes %d to %d %s", from / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT,
              (to + TRI_NODES_PER_SEGMENT - 1) / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT,
@@ -477,7 +474,7 @@ int app_kit_road_raise(App *a, double metres)
     }
     snprintf(a->status, sizeof a->status, "nodes %d to %d: terrain %s %d raised %.3f m; a changed road starts its records anew", a->kit_from, a->kit_to,
              a->kit_point <= 5 ? "right" : "left", (a->kit_point - 1) % 5 + 1, steps * KIT_ROAD_HEIGHT_UNIT);
-    plan_reread(a);
+    app_kit_plan_reread(a);
     return 1;
 }
 
@@ -492,7 +489,7 @@ int app_kit_road_smooth(App *a)
     }
     snprintf(a->status, sizeof a->status, "nodes %d to %d: terrain %s %d smoothed; a changed road starts its records anew", a->kit_from, a->kit_to,
              a->kit_point <= 5 ? "right" : "left", (a->kit_point - 1) % 5 + 1);
-    plan_reread(a);
+    app_kit_plan_reread(a);
     return 1;
 }
 
@@ -506,7 +503,7 @@ int app_kit_road_step(App *a, int redo)
     snprintf(a->status, sizeof a->status, redo ? "redone" : "undone");
     a->kit_sel = -1;   /* the list changes under it: the same place can be another object */
     read_card(a, a->dir);   /* the step may be the card's */
-    plan_reread(a);
+    app_kit_plan_reread(a);
     return 1;
 }
 
@@ -541,12 +538,12 @@ static int scenery_done(App *a, int ok, int sel, char *why)
     if (ok) ok = kit_scenery_commit(a->kit_scenery, a->kit_road, why, APP_MSG);
     if (!ok) {
         a->kit_sel = -1;
-        plan_reread(a);   /* what is in memory is read again from the table */
+        app_kit_plan_reread(a);   /* what is in memory is read again from the table */
         snprintf(a->status, sizeof a->status, "objects: %s", why);
         return 0;
     }
     const int room = a->kit_scenery->room, count = a->kit_scenery->count;
-    plan_reread(a);
+    app_kit_plan_reread(a);
     a->kit_sel = sel;
     snprintf(a->status, sizeof a->status, "%d of %d objects; a changed road starts its records anew", count, room);
     return 1;
@@ -572,7 +569,7 @@ int app_kit_scenery_add_model(App *a)
         snprintf(a->status, sizeof a->status, "model: %s", why);
         return 0;
     }
-    plan_reread(a);
+    app_kit_plan_reread(a);
     a->kit_kind = kind;
     if (why[0] != '\0') snprintf(a->status, sizeof a->status, "%s", why);   /* added, but something to say: it may name a file */
     else snprintf(a->status, sizeof a->status, "the model is kind %d: place it by clicking", kind);
@@ -588,7 +585,7 @@ int app_kit_scenery_take_out(App *a, int kind)
         snprintf(a->status, sizeof a->status, "model: %s", why);
         return 0;
     }
-    plan_reread(a);
+    app_kit_plan_reread(a);
     a->kit_sel = -1;
     snprintf(a->status, sizeof a->status, "%s", why[0] != '\0' ? why : "the model was taken out of the track; Undo brings it back");
     return 1;
@@ -643,7 +640,7 @@ int app_kit_make(const char *dir, int *masks_written, char *why, size_t why_cap)
 
 int app_kit_built(App *a)
 {
-    plan_reread(a);   /* the road's tables may have been changed outside */
+    app_kit_plan_reread(a);   /* the road's tables may have been changed outside */
     if (!read_card(a, a->dir)) return 0;   /* the card the build took, should it have been edited outside since the open */
     snprintf(a->zip, sizeof a->zip, "%s/build/%s.zip", a->dir, a->kit_info.id);
     snprintf(a->status, sizeof a->status, "built %s.zip", a->kit_info.id);
@@ -741,246 +738,5 @@ int app_kit_sky_back(App *a)
     snprintf(a->status, sizeof a->status, "sky of stage %d put back", a->ksky.stage);
     library_changed();
     app_live_art_changed(a);
-    return 1;
-}
-
-/* the path of an own track's art=; 0 when it has none */
-static int own_art(const App *a, char *out, size_t cap)
-{
-    if (a->project.art[0] == '\0') return 0;
-    if (a->project.art[0] == '/') return snprintf(out, cap, "%s", a->project.art) < (int)cap;
-    return snprintf(out, cap, "%s/%s", a->dir, a->project.art) < (int)cap;
-}
-
-/* an own track's pictures were written: what shows them reads them again */
-void app_track_pictures_changed(App *a)
-{
-    library_changed();
-    app_live_art_changed(a);
-    if (a->kind != APP_KIND_TRACK) return;
-    a->scenery_art_path[0] = '\0';
-    a->scenery_art_serial++;
-    char why[200] = "";
-    a->live_art_count = build_scenery_pictures(&a->project, a->dir, a->live_art, TRACK_SCENERY_OWN_MAX, why, sizeof why);
-    if (a->live_art_count < 0) a->live_art_count = 0;
-}
-
-int app_kit_art_show(App *a, int stage, int part)
-{
-    char why[200] = "";
-    if (a->kart.scanned && a->kart.stage == stage && a->kart.part == part) return 1;
-    kit_art_free(&a->kart.art);
-    png_free(a->kart.rgba);
-    a->kart.rgba = NULL;
-    a->kart.stage = stage, a->kart.part = part, a->kart.sel = -1, a->kart.scanned = 1;   /* scanned even when it fails: not again at each frame */
-    if (a->kind == APP_KIND_TRACK) {   /* a track made from scratch: its art= unpacked in the project first */
-        char art[APP_PATH];
-        if (!own_art(a, art, sizeof art) || !project_art_unpack(a->dir, art, why, sizeof why)) {
-            snprintf(a->status, sizeof a->status, "pictures: %s", why);
-            return 0;
-        }
-    }
-    if (kit_art_scan(a->dir, stage, part, &a->kart.art, why, sizeof why)) return 1;
-    snprintf(a->status, sizeof a->status, "pictures: %s", why);
-    return 0;
-}
-
-/* The file's pixels as RGBA; NULL when it is no PNG. */
-static uint8_t *rgba_of(const char *path, int *w, int *h)
-{
-    ExchangeError err = { { 0 } };
-    size_t size = 0;
-    PngImage img;
-    uint8_t *data = fsio_read_file(path, &size, &err), *out = NULL;
-    if (data != NULL && png_read(data, size, &img) == PNG_OK) {
-        const size_t n = (size_t)img.width * img.height;
-        out = img.indexed ? malloc(n * 4) : img.pixels;
-        for (size_t i = 0; img.indexed && out != NULL && i < n; ++i) memcpy(out + i * 4, img.palette + img.pixels[i] * 3, 3), out[i * 4 + 3] = 255;
-        if (img.indexed) png_free(img.pixels);
-        *w = (int)img.width, *h = (int)img.height;
-    }
-    free(data);
-    return out;
-}
-
-static int picked_path(App *a, char *path, size_t cap)
-{
-    return a->kart.sel >= 0 && a->kart.sel < a->kart.art.count && kit_art_path(a->dir, a->kart.stage, a->kart.part, a->kart.art.item[a->kart.sel].name, path, cap);
-}
-
-int app_kit_art_pick(App *a, int i)
-{
-    char path[APP_PATH];
-    a->kart.sel = i;
-    png_free(a->kart.rgba);
-    a->kart.rgba = NULL;
-    if (!picked_path(a, path, sizeof path)) return 0;
-    a->kart.rgba = rgba_of(path, &a->kart.w, &a->kart.h);
-    a->kart.new_w = a->kart.w, a->kart.new_h = a->kart.h;
-    a->kart.serial++;
-    return a->kart.rgba != NULL;
-}
-
-const KitSizeNote *app_kit_size_notes(App *a, int *count)
-{
-    if (!a->kart.sizes_read) {
-        free(a->kart.sizes);
-        a->kart.sizes = malloc(KIT_ART_SIZE_NOTES * sizeof *a->kart.sizes);
-        a->kart.size_count = a->kart.sizes != NULL ? kit_art_size_notes(a->dir, a->kart.sizes, KIT_ART_SIZE_NOTES) : 0;
-        a->kart.sizes_read = 1;
-    }
-    *count = a->kart.size_count;
-    return a->kart.sizes;
-}
-
-void app_kit_art_reread(App *a)
-{
-    app_live_art_changed(a);
-    a->kart.sizes_read = 0;
-    char name[KIT_ART_NAME] = "";
-    if (!a->kart.scanned) return;
-    if (a->kind == APP_KIND_TRACK) app_track_pictures_changed(a);   /* painted outside: what shows them elsewhere reads them again too */
-    if (a->kart.sel >= 0 && a->kart.sel < a->kart.art.count) snprintf(name, sizeof name, "%s", a->kart.art.item[a->kart.sel].name);
-    a->kart.scanned = 0;
-    app_kit_art_show(a, a->kart.stage, a->kart.part);
-    for (int i = 0; name[0] != '\0' && i < a->kart.art.count; ++i)
-        if (strcmp(a->kart.art.item[i].name, name) == 0) app_kit_art_pick(a, i);
-}
-
-/* a picture of the day bank put in or back: its texture PSD takes it, or the next save of that PSD would bring the old one back */
-static void psd_follows(App *a, const char *name, int all_banks)
-{
-    char why[200] = "";
-    if (a->kind != APP_KIND_KIT || (!all_banks && strcmp(TRACK_KIT_PARTS[a->kart.part].kit, "art/day-english") != 0)) return;
-    if (!kit_track_psd_follow(a->dir, a->kart.stage, name, why, sizeof why)) snprintf(a->status, sizeof a->status, "%s", why);
-}
-
-int app_kit_art_revert(App *a)
-{
-    a->kart.sizes_read = 0;
-    char why[200] = "";
-    const int i = a->kart.sel;
-    if (i < 0 || i >= a->kart.art.count) return 0;
-    const int added = a->kart.art.item[i].added;
-    char name[KIT_ART_NAME];
-    snprintf(name, sizeof name, "%s", a->kart.art.item[i].name);
-    if (added && a->kind == APP_KIND_TRACK && strncmp(name, "c1/c", 4) == 0) {   /* an own track's objects name the picture by its bank */
-        const int picture = atoi(name + 4);
-        for (int k = 0; k < a->trace.scenery_count; ++k)
-            if (a->trace.scenery[k].picture == picture) {
-                snprintf(a->status, sizeof a->status, "revert: object %d shows this picture: remove it first", k + 1);
-                return 0;
-            }
-    }
-    if (added && a->kind == APP_KIND_TRACK && strncmp(name, "c0/c", 4) == 0) {   /* an own track's points name a road texture by its bank */
-        const int texture = atoi(name + 4);
-        for (int k = 0; k < a->trace.key_count; ++k)
-            if ((a->trace.keys[k].has & TRACE_KEY_ROAD_PICTURE) && a->trace.keys[k].road_picture == texture) {
-                snprintf(a->status, sizeof a->status, "revert: the road shows this texture from point %d: give it another first", a->trace.keys[k].point + 1);
-                return 0;
-            }
-    }
-    app_kit_track_psd_stop(a);   /* one writer of the kit at a time */
-    if (!kit_art_revert(a->dir, a->kart.stage, a->kart.part, name, why, sizeof why)) {
-        snprintf(a->status, sizeof a->status, "revert: %s", why);
-        return 0;
-    }
-    app_track_pictures_changed(a);
-    if (added) {   /* it is gone from the list: read the bank again */
-        a->kart.scanned = 0;
-        app_kit_art_show(a, a->kart.stage, a->kart.part);
-        plan_reread(a);
-        snprintf(a->status, sizeof a->status, "%s is taken out", name);
-        return 1;
-    }
-    snprintf(a->status, sizeof a->status, "%s is the original's again", a->kart.art.item[i].name);
-    a->kart.art.changed -= a->kart.art.item[i].changed;
-    a->kart.art.item[i].changed = 0;
-    psd_follows(a, name, 0);
-    app_kit_art_pick(a, i);
-    return 1;
-}
-
-int app_kit_art_set(App *a, int png, int w, int h)
-{
-    a->kart.sizes_read = 0;
-    char why[200] = "";
-    const int i = a->kart.sel;
-    if (i < 0 || i >= a->kart.art.count) return 0;
-    char name[KIT_ART_NAME];
-    snprintf(name, sizeof name, "%s", a->kart.art.item[i].name);
-    int banks = 1;
-    app_kit_track_psd_stop(a);
-    const int ok = a->kart.all_banks ? kit_art_set_all(a->dir, a->kart.stage, name, png ? a->tex_png : NULL, w, h, &banks, why, sizeof why)
-                                     : kit_art_set(a->dir, a->kart.stage, a->kart.part, name, png ? a->tex_png : NULL, w, h, why, sizeof why);
-    if (!ok) {
-        snprintf(a->status, sizeof a->status, "picture: %s", why);
-        return 0;
-    }
-    app_track_pictures_changed(a);
-    app_kit_art_reread(a);
-    if (banks > 1) snprintf(a->status, sizeof a->status, "%s is %d x %d in %d banks", name, a->kart.w, a->kart.h, banks);
-    else snprintf(a->status, sizeof a->status, "%s is %d x %d", name, a->kart.w, a->kart.h);
-    psd_follows(a, name, a->kart.all_banks);
-    return 1;
-}
-
-int app_kit_art_add(App *a)
-{
-    a->kart.sizes_read = 0;
-    char why[200] = "";
-    int id = 0, kind = 0;
-    if (!kit_art_add(a->dir, a->kart.stage, a->tex_png, 0, 0, &id, &kind, why, sizeof why)) {
-        snprintf(a->status, sizeof a->status, "add: %s", why);
-        return 0;
-    }
-    app_track_pictures_changed(a);
-    a->kart.scanned = 0;
-    app_kit_art_show(a, a->kart.stage, a->kart.part);
-    plan_reread(a);
-    char folder[32], end[32];   /* a bank of its own (c1/c<id>/...), or an entry NN00 of the one bank */
-    snprintf(folder, sizeof folder, "c1/c%d/", id);
-    snprintf(end, sizeof end, "_%02d00.png", id);
-    for (int i = 0; i < a->kart.art.count; ++i) {
-        const KitPicture *p = &a->kart.art.item[i];
-        const size_t n = strlen(p->name), e = strlen(end);
-        if (p->added && (strncmp(p->name, folder, strlen(folder)) == 0 || (n > e && strcmp(p->name + n - e, end) == 0))) app_kit_art_pick(a, i);
-    }
-    if (kind < 0) snprintf(a->status, sizeof a->status, "added: roadside picture %d", id + 1);
-    else snprintf(a->status, sizeof a->status, "added: texture %d, object kind %d", id, kind);
-    return 1;
-}
-
-int app_kit_art_add_road(App *a)
-{
-    a->kart.sizes_read = 0;
-    char why[200] = "", like[KIT_ART_NAME];
-    int id = 0;
-    if (a->kart.sel < 0 || a->kart.sel >= a->kart.art.count) return 0;
-    snprintf(like, sizeof like, "%s", a->kart.art.item[a->kart.sel].name);
-    if (!kit_art_add_road(a->dir, a->kart.stage, like, a->tex_png, &id, why, sizeof why)) {
-        snprintf(a->status, sizeof a->status, "add road texture: %s", why);
-        return 0;
-    }
-    app_track_pictures_changed(a);
-    a->kart.scanned = 0;
-    app_kit_art_show(a, a->kart.stage, a->kart.part);
-    plan_reread(a);
-    char folder[32];
-    snprintf(folder, sizeof folder, "c0/c%d/", id);
-    const char *file = strrchr(like, '/');   /* the new group's picture of the same letter and size */
-    for (int i = 0; file != NULL && i < a->kart.art.count; ++i) {
-        const char *name = a->kart.art.item[i].name;
-        if (strncmp(name, folder, strlen(folder)) == 0 && strcmp(name + strlen(folder) - 1, file) == 0) app_kit_art_pick(a, i);
-    }
-    snprintf(a->status, sizeof a->status, "added: road texture %d", id);
-    return 1;
-}
-
-int app_kit_art_open(App *a)
-{
-    char path[APP_PATH];
-    if (!picked_path(a, path, sizeof path)) return 0;
-    snprintf(a->open_file, sizeof a->open_file, "%s", path);
     return 1;
 }

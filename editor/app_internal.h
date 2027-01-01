@@ -15,5 +15,7 @@ int app_car_zip_path(const App *a, char *out, size_t cap);
 int app_build_car(App *a, int files_only);
 /* a track's check is recorded when the track is opened or saved */
 void app_record_track_check(App *a);
+/* the open whole track's plan, points and scenery are read again after a write, the view as it was */
+void app_kit_plan_reread(App *a);
 
 #endif
