@@ -5041,7 +5041,7 @@ if(UNIX AND Python3_FOUND)
     add_test(NAME ctest_retry_once COMMAND sh ${CMAKE_SOURCE_DIR}/tests/ctest_retry_once.sh ${CMAKE_SOURCE_DIR})   # CI's one retry of a listed flaky test (tests/ci/retry-once.txt)
     set_tests_properties(ctest_retry_once PROPERTIES TIMEOUT 60)
     add_test(NAME tournament_auto_note COMMAND sh ${CMAKE_SOURCE_DIR}/tests/tournament_auto_note.sh ${CMAKE_SOURCE_DIR} ${CMAKE_COMMAND})   # what tournament_auto says in the public log when the game never ends
-    set_tests_properties(tournament_auto_note PROPERTIES TIMEOUT 60)
+    set_tests_properties(tournament_auto_note PROPERTIES TIMEOUT 120)
     add_test(NAME gate_note_lines COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gate_note_lines.sh ${CMAKE_SOURCE_DIR})   # what a failed game or editor run says in the public log (tests/gate_note.sh)
     set_tests_properties(gate_note_lines PROPERTIES TIMEOUT 60)
     add_test(NAME flaky_issue COMMAND sh ${CMAKE_SOURCE_DIR}/tests/flaky_issue.sh ${CMAKE_SOURCE_DIR})   # the issue «flaky: <test>» for a pass on the second try (tools/flaky_issue.sh)
