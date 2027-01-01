@@ -253,6 +253,8 @@ The first yellow layer of the five tracks with a table was drawn from it by `too
 
 **Green is a lit area.** A **green** texel (green 128 or more, red and blue below 128; `0, 255, 0` is the colour to paint), in a slot's mask or a board's, keeps its own colour at night and in a tunnel: lit windows, an illuminated sign. It has no halo, no flare and no pool of light, and it is not reflective. A texture can have several areas. The colours of all a track's lit areas are folded into at most four palette entries (the most shown first, then the ones that differ most), so paint areas of a few flat colours; a fine picture comes out posterised. A rally keeps the lit areas of its road too.
 
+**Another colour at night.** A window drawn dark by day can light up warm: add a `color` layer to the PSD (or put `<name>_color.png` beside the mask `<name>.png`, RGBA, transparent everywhere else) and paint the colour over the green. It is only used when the game takes light away, so the day picture does not change; where nothing is painted the texel keeps the texture's own colour. Keep it to a few flat colours.
+
 ### Lamps for a track, step by step
 
 For a track the built-in table does not know (or one you changed), the lamps are yellow marks in the road textures' masks:

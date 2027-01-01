@@ -62,7 +62,7 @@ uint8_t *kit_texture_psd(const uint8_t *indices, uint32_t w, uint32_t h, const u
 }
 
 /* 0 with `why` when a layer would be silently lost: paint showing outside `texture` and `mask`, or a layer mask on one of those */
-static int nothing_ignored(const PsdFile *psd, const PsdLayer *texture, const PsdLayer *mask, char *why, size_t cap)
+static int nothing_ignored(const PsdFile *psd, const PsdLayer *texture, const PsdLayer *mask, const PsdLayer *colour, char *why, size_t cap)
 {
     int hidden[MAX_GROUPS] = { 0 }, depth = 0;   /* top-down: a folder opens its group, its divider closes it */
     for (int i = psd->count - 1; i >= 0; --i) {
@@ -73,7 +73,7 @@ static int nothing_ignored(const PsdFile *psd, const PsdLayer *texture, const Ps
             if (depth > 0) --depth;
         } else if (l == texture || l == mask) {
             if (l->masked) return snprintf(why, cap, "\"%.40s\" has a layer mask: apply it, the mask is not read", l->name), 0;
-        } else if (!l->hidden && !hidden[depth] && l->right > l->left && l->bottom > l->top) {
+        } else if (l != colour && !l->hidden && !hidden[depth] && l->right > l->left && l->bottom > l->top) {
             return snprintf(why, cap, "the layer \"%.40s\" would be ignored: merge it into \"texture\" or hide it", l->name), 0;
         }
     }
@@ -101,19 +101,20 @@ static int painted(const PsdLayer *l)
     return 0;
 }
 
-int kit_psd_read(const uint8_t *bytes, size_t len, uint32_t w, uint32_t h, KitPsd *out, char *why, size_t why_cap)
+/* `track`: a "color" (or "colour") layer, a track mask's night colour (psd_mask.h), is let be */
+static int read_psd(const uint8_t *bytes, size_t len, uint32_t w, uint32_t h, int track, KitPsd *out, char *why, size_t why_cap)
 {
-    static const char *const WANT[] = { "texture", "mask" };
+    static const char *const WANT[] = { "texture", "mask", "color", "colour" };
     memset(out, 0, sizeof *out);
     PsdFile psd;
     if (!psd_parse(bytes, len, WANT, 2, &psd, why, why_cap)) return 0;
-    const PsdLayer *texture = psd_find_layer(&psd, &WANT[0], 1), *mask = psd_find_layer(&psd, &WANT[1], 1);
+    const PsdLayer *texture = psd_find_layer(&psd, &WANT[0], 1), *mask = psd_find_layer(&psd, &WANT[1], 1), *colour = track ? psd_find_layer(&psd, &WANT[2], 2) : NULL;
     int ok = 0;
     if (psd.width != w || psd.height != h)
         snprintf(why, why_cap, "the PSD is %ux%u and the texture %ux%u: resize it in Studio", (unsigned)psd.width, (unsigned)psd.height, (unsigned)w, (unsigned)h);
     else if (texture == NULL)
         snprintf(why, why_cap, "no layer named \"texture\"");
-    else if (nothing_ignored(&psd, texture, mask, why, why_cap)) {
+    else if (nothing_ignored(&psd, texture, mask, colour, why, why_cap)) {
         ok = (out->rgba = on_canvas(&psd, texture)) != NULL;
         if (!ok) snprintf(why, why_cap, "out of memory");
     }
@@ -123,6 +124,16 @@ int kit_psd_read(const uint8_t *bytes, size_t len, uint32_t w, uint32_t h, KitPs
     if (has_mask && !psd_car_mask_bytes(bytes, len, &out->mask, &mw, &mh, why, why_cap)) ok = 0;
     if (!ok) kit_psd_free(out);
     return ok;
+}
+
+int kit_psd_read(const uint8_t *bytes, size_t len, uint32_t w, uint32_t h, KitPsd *out, char *why, size_t why_cap)
+{
+    return read_psd(bytes, len, w, h, 0, out, why, why_cap);
+}
+
+int kit_psd_read_track(const uint8_t *bytes, size_t len, uint32_t w, uint32_t h, KitPsd *out, char *why, size_t why_cap)
+{
+    return read_psd(bytes, len, w, h, 1, out, why, why_cap);
 }
 
 void kit_psd_free(KitPsd *psd)

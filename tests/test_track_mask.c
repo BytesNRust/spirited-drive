@@ -305,29 +305,33 @@ static void test_lit_colours(void)
     set_rgb(palette, 13, 200, 0, 0);       /* red, not marked */
     uint8_t pixels[9] = { 10, 10, 10, 11, 11, 12, 13, 0xFF, 0xFE };
     static const uint8_t LIT[9] = { 1, 1, 1, 1, 1, 1, 0, 1, 1 };
-    unsigned count[256] = { 0 };
-    lit_areas_count(pixels, LIT, 9, count);
+    static LitColours colours;
+    memcpy(colours.rgb, palette, sizeof palette);
+    colours.extra = 0;
+    unsigned count[LIT_KEYS] = { 0 };
+    lit_areas_count(pixels, LIT, NULL, 9, &colours, count);
     CHECK_EQ_INT(count[10], 3);
     CHECK_EQ_INT(count[11], 2);
     CHECK_EQ_INT(count[12], 1);
     CHECK_EQ_INT(count[13] + count[0xFE] + count[0xFF], 0);
 
-    uint8_t picked[LIT_AREA_ENTRIES] = { 0 }, nearest[256] = { 0 };
-    CHECK_EQ_INT(lit_areas_pick(count, palette, LIT_AREA_ENTRIES, picked, nearest), 3);   /* as many as there are colours */
+    uint16_t picked[LIT_AREA_ENTRIES] = { 0 };
+    uint8_t nearest[LIT_KEYS] = { 0 };
+    CHECK_EQ_INT(lit_areas_pick(count, &colours, LIT_AREA_ENTRIES, picked, nearest), 3);   /* as many as there are colours */
     CHECK_EQ_INT(picked[0], 10);                                                          /* the most shown */
-    CHECK_EQ_INT(lit_areas_pick(count, palette, 2, picked, nearest), 2);
+    CHECK_EQ_INT(lit_areas_pick(count, &colours, 2, picked, nearest), 2);
     CHECK_EQ_INT(picked[0], 10);
     CHECK_EQ_INT(picked[1], 12);   /* the blue text, not the second white */
     CHECK_EQ_INT(nearest[11], 0);
     CHECK_EQ_INT(nearest[12], 1);
 
     static const uint8_t ENTRY[2] = { 100, 101 };
-    CHECK_EQ_INT((int)lit_areas_paint(pixels, LIT, 9, count, nearest, ENTRY), 6);
+    CHECK_EQ_INT((int)lit_areas_paint(pixels, LIT, NULL, 9, &colours, count, nearest, ENTRY), 6);
     static const uint8_t WANT[9] = { 100, 100, 100, 100, 100, 101, 13, 0xFF, 0xFE };
     CHECK_MEM(pixels, WANT, sizeof WANT);
 
-    unsigned nothing[256] = { 0 };
-    CHECK_EQ_INT(lit_areas_pick(nothing, palette, LIT_AREA_ENTRIES, picked, nearest), 0);
+    unsigned nothing[LIT_KEYS] = { 0 };
+    CHECK_EQ_INT(lit_areas_pick(nothing, &colours, LIT_AREA_ENTRIES, picked, nearest), 0);
 }
 
 /* the whole step: the masks' green texels of a slot (every variant) and a board move to the given entries, with their colours, and nothing else changes */
@@ -361,6 +365,35 @@ static void test_lit_areas_repaint_the_art(void)
     CHECK_EQ_INT(palette[3 * board[0] + 1], 180);
     CHECK_EQ_INT(palette[3 * board[1] + 2], 160);
     CHECK(board[2] == 20 && board[3] == 31);
+    unsetenv("TNFS_TRACK_MASKS");
+    track_masks_set(NULL, NULL);
+}
+
+/* the optional colour beside a mask (NAME_color.png): the colour a lit texel has at night, whatever the texture shows by day */
+static void test_lit_colour_layer(void)
+{
+    static TrackArt art;
+    memset(&art, 0, sizeof art);
+    static uint8_t road[2 * 2];
+    memcpy(road, (const uint8_t[]){ 20, 20, 30, 30 }, 4);
+    art.slots[3][0] = texture(2, 2, road);
+    const uint8_t lit[4 * 4] = { 0, 255, 0, 255, 0, 255, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0 };          /* the top row */
+    const uint8_t colour[4 * 4] = { 236, 190, 96, 255, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0 };   /* texel 0 warm; texel 2 is not lit */
+    write_rgba(ROOT "/env", "TAPP", "slot_03.png", lit, 2, 2);
+    write_rgba(ROOT "/env", "TAPP", "slot_03_color.png", colour, 2, 2);
+    setenv("TNFS_TRACK_MASKS", ROOT "/env", 1);
+    track_masks_set("TAPP", &art);
+    static uint8_t palette[768];
+    memset(palette, 0, sizeof palette);
+    palette[3 * 20] = 40;
+    static const uint8_t ENTRY[LIT_AREA_ENTRIES] = { 100, 101, 102, 103 };
+    int used = -1;
+    CHECK_EQ_INT((int)lit_areas_apply(&art, palette, ENTRY, &used), 2);
+    CHECK_EQ_INT(used, 2);   /* the warm one and, beside it, colour 20 as the texture has it */
+    CHECK(road[0] != road[1] && road[2] == 30);
+    CHECK(palette[3 * road[0]] == 236 && palette[3 * road[0] + 1] == 190 && palette[3 * road[0] + 2] == 96);
+    CHECK_EQ_INT(palette[3 * road[1]], 40);
+    remove(ROOT "/env/TAPP/slot_03_color.png");
     unsetenv("TNFS_TRACK_MASKS");
     track_masks_set(NULL, NULL);
 }
@@ -477,6 +510,7 @@ int main(void)
     test_registry_keeps_lit_areas();
     test_lit_colours();
     test_lit_areas_repaint_the_art();
+    test_lit_colour_layer();
     test_yellow_marks_make_lamps();
     test_marks_follow_the_remapped_texels();
     return TEST_REPORT();

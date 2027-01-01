@@ -118,6 +118,23 @@ int psd_track_mask_bytes(const uint8_t *bytes, size_t len, uint8_t **marks, int 
     return 1;
 }
 
+uint8_t *psd_track_color_bytes(const uint8_t *bytes, size_t len, uint32_t *w, uint32_t *h)
+{
+    PsdFile psd;
+    char why[160];
+    if (!psd_parse(bytes, len, COLOR_NAMES, 2, &psd, why, sizeof why)) return NULL;
+    const PsdLayer *layer = psd_find_layer(&psd, COLOR_NAMES, 2);
+    const size_t n = (size_t)psd.width * psd.height;
+    uint8_t *out = layer != NULL ? calloc(n, 4) : NULL;
+    if (out != NULL) paint(&psd, layer, out, color_texel);
+    size_t painted = 0;
+    while (out != NULL && painted < n && out[painted * 4 + 3] == 0) ++painted;
+    if (out != NULL && painted == n) free(out), out = NULL;
+    *w = psd.width, *h = psd.height;
+    psd_free(&psd);
+    return out;
+}
+
 int psd_dash_mask_bytes(const uint8_t *bytes, size_t len, uint8_t **classes, uint8_t **color_rgba, uint32_t *w, uint32_t *h, char *why, size_t why_cap)
 {
     PsdFile psd;
@@ -179,6 +196,15 @@ int psd_track_mask(const char *psd_path, uint8_t **marks, int *has_lamp, uint32_
     const int ok = psd_track_mask_bytes(bytes, len, marks, has_lamp, w, h, why, why_cap);
     free(bytes);
     return ok;
+}
+
+uint8_t *psd_track_color(const char *psd_path, uint32_t *w, uint32_t *h)
+{
+    size_t len;
+    uint8_t *bytes = slurp(psd_path, &len, NULL, 0);
+    uint8_t *const out = bytes != NULL ? psd_track_color_bytes(bytes, len, w, h) : NULL;
+    free(bytes);
+    return out;
 }
 
 int psd_dash_mask(const char *psd_path, uint8_t **classes, uint8_t **color_rgba, uint32_t *w, uint32_t *h, char *why, size_t why_cap)

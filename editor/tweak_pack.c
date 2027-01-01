@@ -68,7 +68,7 @@ static int classes_ok(const PngImage *img, int kind, char *bad, size_t cap)
     return 1;
 }
 
-/* dash_color.png carries a colour: a few flat ones, not a picture (a picture could hold the original dash) */
+/* dash_color.png and a track's NAME_color.png carry a colour: a few flat ones, not a picture (a picture could hold the original dash) */
 static int few_colours(const PngImage *img, char *bad, size_t cap)
 {
     uint8_t seen[COLOUR_TEXT_MAX][3];
@@ -97,7 +97,9 @@ static int check_png(const char *dir, const char *sub, const char *folder, const
         return snprintf(report, cap, "%s/%s/%s does not read as a PNG", sub, folder, file), 0;
     }
     free(data);
-    const int ok = strcmp(file, "dash_color.png") == 0 ? few_colours(&img, bad, sizeof bad) : classes_ok(&img, kind, bad, sizeof bad);
+    const size_t len = strlen(file);
+    const int colour = strcmp(file, "dash_color.png") == 0 || (kind == 2 && len > 10 && strcmp(file + len - 10, "_color.png") == 0);
+    const int ok = colour ? few_colours(&img, bad, sizeof bad) : classes_ok(&img, kind, bad, sizeof bad);
     png_free(img.pixels);
     if (!ok) snprintf(report, cap, "%s/%s/%s: %s: a mask holds classes only, so it cannot carry the game's picture", sub, folder, file, bad);
     return ok;

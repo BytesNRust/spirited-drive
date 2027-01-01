@@ -196,7 +196,7 @@ int kit_track_psd_make(const char *kit, int stage, const KitTrackTexture *t, cha
     if (marks == NULL) psd = kit_texture_psd(p.img.pixels, p.img.width, p.img.height, p.img.palette, 1, NULL, &len);
     else {
         uint8_t *const rgba = shown(p.img.pixels, (size_t)p.img.width * p.img.height, p.img.palette);
-        if (rgba != NULL) psd = track_mask_psd_marked(rgba, (int)p.img.width, (int)p.img.height, marks, mw, mh, TRACK_MASK_TEXTURE_LAYER, &len);
+        if (rgba != NULL) psd = track_mask_psd_marked(rgba, (int)p.img.width, (int)p.img.height, marks, NULL, mw, mh, TRACK_MASK_TEXTURE_LAYER, &len);
         free(rgba), free(marks);
     }
     ExchangeError err = { { 0 } };
@@ -260,7 +260,7 @@ int kit_track_psd_apply(const char *kit, int stage, const KitTrackTexture *t, in
     why[0] = '\0';
     uint8_t *bytes = kit_track_psd_path(kit, stage, t->name, path, sizeof path) ? fsio_read_file(path, &size, &err) : NULL;
     int ok = bytes != NULL && picture_read(kit, stage, EN, t->near_picture, &near_one[EN], why, why_cap);
-    ok = ok && kit_psd_read(bytes, size, near_one[EN].img.width, near_one[EN].img.height, &psd, why, why_cap);
+    ok = ok && kit_psd_read_track(bytes, size, near_one[EN].img.width, near_one[EN].img.height, &psd, why, why_cap);
     const uint32_t w = near_one[EN].img.width, h = near_one[EN].img.height;
     const size_t n = (size_t)w * h;
     int changed = 0;
@@ -380,7 +380,10 @@ int kit_track_psd_follow(const char *kit, int stage, const char *near_picture, c
         return free(old), free(marks), 0;
     }
     uint8_t *const rgba = shown(p.img.pixels, (size_t)p.img.width * p.img.height, p.img.palette);
-    uint8_t *const psd = rgba != NULL ? track_mask_psd_marked(rgba, (int)p.img.width, (int)p.img.height, marks, mw, mh, TRACK_MASK_TEXTURE_LAYER, &len) : NULL;
+    uint32_t cw = 0, ch = 0;
+    uint8_t *night = old != NULL ? psd_track_color_bytes(old, size, &cw, &ch) : NULL;
+    uint8_t *const psd = rgba != NULL ? track_mask_psd_marked(rgba, (int)p.img.width, (int)p.img.height, marks, cw == mw && ch == mh ? night : NULL, mw, mh, TRACK_MASK_TEXTURE_LAYER, &len) : NULL;
+    free(night);
     snprintf(kept, sizeof kept, "%.*s.before-picture.psd", (int)strlen(path) - 4, path);
     for (int i = 2; stat(kept, &st) == 0 && i < 100; ++i) snprintf(kept, sizeof kept, "%.*s.before-picture-%d.psd", (int)strlen(path) - 4, path, i);
     const int ok = psd != NULL && kit_unsaved_write_atomic(kept, old, size, &err) && kit_unsaved_write_atomic(path, psd, len, &err);

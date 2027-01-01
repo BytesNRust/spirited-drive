@@ -77,8 +77,9 @@ double track_masks_newest_psd(const char *dir);
  * classes (formats/psd_mask.h), malloc'd. */
 uint8_t *track_mask_old_marks(const char *old_psd, const char *png, uint32_t *w, uint32_t *h);
 
-/* A PSD of `rgba` (w x h) as its texture layer, named `layer` (track_mask_make_psd.h), with `marks` (mw x mh, NULL for none) painted in its "mask" layer, scaled by nearest neighbour as the game does. NULL on no memory. */
-uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t *marks, uint32_t mw, uint32_t mh, const char *layer, size_t *len);
+/* A PSD of `rgba` (w x h) as its texture layer, named `layer` (track_mask_make_psd.h), with `marks` (mw x mh, NULL for none) painted in its "mask" layer and `colour` (mw x mh x 4,
+ * NULL for none) as its "color" layer, scaled by nearest neighbour as the game does. NULL on no memory. */
+uint8_t *track_mask_psd_marked(const uint8_t *rgba, int w, int h, const uint8_t *marks, const uint8_t *colour, uint32_t mw, uint32_t mh, const char *layer, size_t *len);
 
 /* Paints the mask layer of `name`'s PSD with the marks of its PNG, over the PSD's own texture layer (which keeps its name) or, when there is none, `tex_rgba` (w x h x 4; NULL: none), keeps the PSD as it was
  * as <name>.before-masks.psd and makes the PNG from the new one. 1, or 0 with `why` and the files as they were. */

@@ -42,6 +42,9 @@ const uint8_t *track_mask_for(const TrackTexture *t);
 
 /* The lit areas (green marks) of such a texture, the same way; NULL when it has none. A rally keeps them on the road too. */
 const uint8_t *track_lit_for(const TrackTexture *t);
+/* The colour those texels have at night, from NAME_color.png beside the mask (width x height RGBA, a transparent texel keeps the texture's); NULL when there is none. */
+const uint8_t *track_lit_colour_for(const TrackTexture *t);
+
 /* 1 when any texture of the track has a lit area. */
 int track_has_lit(void);
 
