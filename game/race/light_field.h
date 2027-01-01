@@ -1,5 +1,6 @@
 /* port: the light engine's seam. The renderer asks the light only through these; each is the question track_node_light.h answers under the
- * same name. Engine 1 is that light; engine 2, the new one, answers the same questions here and is, so far, that light too. */
+ * same name. Engine 1 is that light; engine 2, the new one, answers the same questions with its own light: in a tunnel the sum of the fixed lamps,
+ * the sky at the mouths and the headlights, with its colour; on the open road the walls' sky and sun. */
 #ifndef TNFS_LIGHT_FIELD_H
 #define TNFS_LIGHT_FIELD_H
 
@@ -11,8 +12,8 @@ void light_field_select(int engine);
 int light_field_engine(void);
 
 /* The light the tunnel's colour tables are made from. Engine 2 with a light file holds a tunnel's fill and the sky coming in at its mouths in the points' light, so its tables are the whole light's (100 percent, or the
- * file's when over), one look from mouth to mouth: a copy of `light` saying so, good until the next call (its arrays are `light`'s). Otherwise `light` itself. */
-const TrackNodeLight *light_field_table_view(const TrackNodeLight *light);
+ * file's when over), one look from mouth to mouth: `view`, the caller's, made a copy of `light` saying so (its arrays are `light`'s). Otherwise `light` itself, `view` untouched. */
+const TrackNodeLight *light_field_table_view(const TrackNodeLight *light, TrackNodeLight *view);
 
 /* The race's fixed point lights and where each row point stands (`ground`: x, z in metres, TRACK_NODE_LIGHT_POINTS a node, list->nodes nodes, as the race runs); engine 2's. The caller keeps both until it sets others.
  * NULL, NULL none. */

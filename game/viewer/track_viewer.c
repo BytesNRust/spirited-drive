@@ -46,6 +46,7 @@
 #include "viewer/drive_smoke.h"
 #include "game/sys/port_log.h"
 #include "game/viewer/view_lamps.h"
+#include "game/viewer/view_tables.h"
 #include "game/viewer/replay_mode.h"
 #include "game/sys/shape_bank.h"
 #include "game/race/lunar_springs.h"
@@ -504,6 +505,7 @@ static int start_drive(Track *t, const char *data_root, const char *name, int mo
 
 static void free_drive(void)
 {
+    hue_tables_race_end();
     for (int i = 0; i < RACE_CARS; i++) {
         ported_view_set_car_slot(i, NULL, NULL);
         car_load_free(&drive_cars.load[i]);

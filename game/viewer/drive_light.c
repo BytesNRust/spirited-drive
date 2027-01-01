@@ -739,7 +739,7 @@ static void pool_cd_light(const Tri *tri)
 {
     cd_lamp_count = 0;
     if (tri == NULL || light.data == NULL || light.pooled || synth_on || made_wanted || !headlights_on || synth_time != LIGHT_SYNTH_NIGHT) return;
-    if (!port_light_effects() && !port_light_effects() && !port_light_effects()) return;
+    if (!port_light_effects()) return;
     cd_lamp_count = street_lamp_pool_nodes(tri, cd_lamp_nodes);
     cd_lamp_ring = tri_is_circuit(tri);
 }

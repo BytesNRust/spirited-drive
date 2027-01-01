@@ -61,5 +61,6 @@ extern float tone_shown[3];
 extern float tone_mean;
 
 void hue_tables_forget(void);   /* port (the new light): the tunnel colours' tables are made again */
+void hue_tables_race_end(void);   /* and the race's log line: how full their cache was and how many sets were replaced; nothing when none was made */
 
 #endif

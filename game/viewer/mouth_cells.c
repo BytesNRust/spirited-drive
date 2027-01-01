@@ -33,7 +33,8 @@ static int step_id(const TrackNodeLight *light, uint32_t node)
  * step's look, the wall gain its tables give back), so the two meet with no step on any track. `light_here` is the node's own, `piece_id` and `at_id` the polygon's step and the node's */
 static int mouth_corner_light(const TrackNodeLight *light, int light_here, uint32_t at, uint32_t texture_node, uint32_t piece_node)
 {
-    const TrackNodeLight *const look_of = light_field_table_view(light);
+    TrackNodeLight view;   /* its own: the frame's tables keep theirs (table_light) */
+    const TrackNodeLight *const look_of = light_field_table_view(light, &view);
     double inside = 100.0, piece = 100.0;
     float cast[3];
     const float mean = track_node_light_time_mean();
