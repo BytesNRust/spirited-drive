@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "studio/nfs2_dress.h"
+#include "studio/nfs2_dress_private.h"
 
 #include "formats/chunk.h"
 #include "formats/fam_build.h"
@@ -23,103 +24,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum {
-    BANKS_MOST = 46, SLOTS_MOST = BANKS_MOST * FAM_LETTERS,   /* banks of 3 ground pictures: with the fences two, the 48 the game reads (TRACK_TEXTURE_IDS) */
-    MODELS_MOST = 2048,  /* PIECE.OBJECTS */
-    FENCE_BANK = 10, BANKS_FENCED = BANKS_MOST + 2,   /* the fence byte's slots 0..3 are bank 10's C and bank 11's A, B, C */
-    BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64, TREE_SIDE = 128,
-    LINES = 10, KERB_MARK = LINES + 1, PAINTED_MOST = 512, LAID_WIDTH = 128, LAID_HEIGHT = 256, REPEATS_MOST = 8, SAME_TONE = 24,   /* NFS III's lane marks "lin0".."lin9"; the ground's pictures made with them */
-    LINE_PICTURE = 0x7d,   /* 32 bits a pixel: blue, green, red, alpha */
-    /* the track's own horizon, half a turn from left to right */
-    SKY_WIDTH = NFS3_SKY_WIDTH, SKY_HEIGHT = NFS3_SKY_HEIGHT,
-};
-
-#define PI 3.14159265358979323846
-#define HS_KERB_M 2.0      /* High Stakes' posts, signs and bushes stand this far inside the verges as ours are: its own edge line is 4.6 m out */
-#define WALL_REACH_M 2.5   /* how near the fence's place a face of the disc stands to be it */
-
-typedef struct {
-    uint8_t *pair;
-    size_t len;
-} Model;
-
-typedef struct {
-    FamPicture picture;
-    uint8_t *owned;
-    int width_px, height_px;   /* the size it stands in the world, track_scenery's */
-} Billboard;
-
-typedef struct {
-    uint32_t width, height;
-    uint8_t *rgba;   /* NULL: not read yet, or the .QFS lacks it (tried) */
-    int tried, mean[3];
-    int is_kerb;   /* 0: not asked; 1, -1 */
-    /* how the ground's polygons wear it */
-    int worn, inward;          /* asked for this many times; whether corner 0 to 1 runs towards the road */
-    double along;              /* their lengths along the road, summed */
-    const float *uv;           /* their corners' places in it; NULL: the whole picture */
-    /* how a fence's face wears it (formats/track_dress.h, track_dress_stand) */
-    int stands;                /* seen on a face */
-    const float *face_uv;
-    double face_y[4];
-} Picture;
-
-/* a ground's picture with lane marks laid over it */
-typedef struct {
-    unsigned under;
-    uint8_t paint[TRACK_DRESS_ACROSS];
-    Picture picture;
-} Painted;
-
-typedef struct {
-    uint32_t width, height;
-    const uint8_t *bgra;   /* NULL: the disc lacks it */
-    int rgb[3];            /* its opaque pixels' mean */
-} Line;
-
-struct Nfs2Dress {
-    int lit;   /* the land has baked light (NFS III) */
-    const Nfs3Frd *quads;
-    const Nfs3Surface *surface;
-    const double *start;
-    uint16_t *numbers;   /* the .COL's texture table */
-    uint8_t *turns;      /* how each of its pictures lies (NFS II; NULL in NFS III, whose records say it in u, v) */
-    int number_count;
-    Nfs2Pictures art;
-    double segment_m, mark_m;   /* the game's segment and the disc's lane mark, along the road */
-    double kerb_m;      /* an object may stand this far inside the verges */
-    double under_m;     /* what stands lower than this over the road is left out; 0: NFS2_UNDER_M */
-    double median_m;    /* and this near the road's middle, on a median; 0: none does */
-    int solid_median;   /* High Stakes: the median's pillars stop the car */
-    uint16_t *median;   /* one a road node, the solid strip (nfs2_median_strip); NULL: none */
-    int median_nodes;
-    uint8_t *sky;   /* the track's own horizon, SKY_WIDTH x SKY_HEIGHT RGBA; NULL: the donor's sky stays */
-    int (*load)(const Nfs2Pictures *, unsigned, uint32_t *, uint32_t *, uint8_t **, ExchangeError *);   /* a table number's picture */
-    Picture *pictures;   /* by the table's index, then each again as the outward side wears it (ground_picture) */
-    Painted *painted;    /* their numbers follow the pictures' */
-    int painted_count;
-    Nfs3Marks *marks;    /* NULL: none to paint */
-    Nfs2Pictures line_art;
-    Line lines[LINES];
-    int kerbs;   /* High Stakes: a kerb narrower than its strip is painted on it, as a lane mark is */
-    const Picture *kerb;   /* the first kerb found, and the length of its quad along the road */
-    float kerb_uv[8];
-    int kerb_uv_given;
-    double kerb_along_m;
-    unsigned slots[SLOTS_MOST];   /* table indices */
-    int slot_count;
-    TrackDressFences fences;
-    Nfs2Objects objects;
-    uint8_t *walled;   /* NFS III and High Stakes: one a quad, those the ground's walls and fences show */
-    int rails;   /* High Stakes: the fences the ground does not show are objects, made once the ground is dressed */
-    int ceilings;      /* High Stakes: the faces seen from below are dressed too */
-    Nfs2Pick pick;
-    Model models[MODELS_MOST];
-    Billboard billboards[BILLBOARDS_MOST];
-    int model_count, billboard_count, models_fit;
-    int *kind_picture;   /* a kind's place: a billboard's n, a model's -1 - n; INT16_MIN: not built */
-};
-
 int disc_land_height(void *context, double x, double z, double near_y, double *y)
 {
     const DiscLand *land = context;
@@ -129,256 +33,16 @@ int disc_land_height(void *context, double x, double z, double near_y, double *y
     return 1;
 }
 
-static void mean_of(Picture *p)
-{
-    long long sum[3] = { 0, 0, 0 }, seen = 0;
-    for (size_t i = 0; i < (size_t)p->width * p->height; ++i) {
-        if (p->rgba[4 * i + 3] == 0) continue;
-        for (int c = 0; c < 3; ++c) sum[c] += p->rgba[4 * i + c];
-        ++seen;
-    }
-    for (int c = 0; c < 3; ++c) p->mean[c] = seen ? (int)(sum[c] / seen) : 0;
-}
-
-static Picture *picture_of(Nfs2Dress *d, unsigned index)
-{
-    const unsigned count = (unsigned)d->number_count;
-    if (index >= 2 * count) return &d->painted[index - 2 * count].picture;
-    Picture *p = &d->pictures[index];
-    if (p->tried) return p;
-    p->tried = 1;
-    if (index >= count) {   /* the same picture: its rgba is the first's */
-        const Picture *first = picture_of(d, index - count);
-        p->width = first->width, p->height = first->height, p->rgba = first->rgba;
-        memcpy(p->mean, first->mean, sizeof p->mean);
-        return p;
-    }
-    ExchangeError why = {{0}};
-    if (!d->load(&d->art, d->numbers[index], &p->width, &p->height, &p->rgba, &why)) return p;
-    mean_of(p);
-    return p;
-}
-
-/* the table index a quad shows; two entries of one picture are one */
-static int quad_picture(Nfs2Dress *d, int quad, unsigned *out)
-{
-    unsigned index = d->quads->quads[quad].texture;
-    if (index >= (unsigned)d->number_count) return 0;
-    for (unsigned i = 0; i < index; ++i)
-        if (d->numbers[i] == d->numbers[index] && (d->turns == NULL || d->turns[i] == d->turns[index])) { index = i; break; }
-    if (picture_of(d, index)->rgba == NULL) return 0;
-    *out = index;
-    return 1;
-}
-
-static int ground_picture(void *context, double x, double z, double near_y, double out_x, double out_z, unsigned *out)
-{
-    Nfs2Dress *d = context;
-    int quad;
-    double y;
-    if (!nfs3_surface_at(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], &y, &quad) || !quad_picture(d, quad, out)) return 0;
-    const Nfs3Quad *q = &d->quads->quads[quad];
-    /* a strip is laid from its inner edge: a picture the quad turns the other way from the road's middle is another, or that side would show it mirrored */
-    const int inward = (q->corner[1][0] - q->corner[0][0]) * out_x + (q->corner[1][2] - q->corner[0][2]) * out_z < 0;
-    if (!inward) *out += (unsigned)d->number_count;
-    Picture *p = picture_of(d, *out);
-    ++p->worn;
-    p->inward = inward;
-    p->along += hypot((double)q->corner[2][0] - q->corner[1][0], (double)q->corner[2][2] - q->corner[1][2]);
-    if (p->uv == NULL && d->quads->textures != NULL && q->texture < d->quads->texture_count) p->uv = d->quads->textures[q->texture].uv;
-    if (p->uv == NULL && d->turns != NULL) p->uv = nfs2_turn_uv(d->turns[q->texture]);
-    return 1;
-}
-
-static int wall_picture(void *context, double x, double z, double near_y, unsigned *out, double *height)
-{
-    Nfs2Dress *d = context;
-    int quad;
-    if (!nfs3_surface_wall(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], WALL_REACH_M, height, &quad)) return 0;
-    if (d->rails && hs_board(&d->quads->quads[quad])) return 0;   /* drawn by itself (hs_rails): the ground's wall would cover it */
-    if (d->walled != NULL) d->walled[quad] = 1;   /* an NFS II track has walls and no faces to add */
-    if (!quad_picture(d, quad, out)) return 0;
-    Picture *p = picture_of(d, *out);
-    if (!p->stands) {
-        const Nfs3Quad *q = &d->quads->quads[quad];
-        p->stands = 1;
-        p->face_uv = d->quads->textures != NULL && q->texture < d->quads->texture_count ? d->quads->textures[q->texture].uv : d->turns != NULL ? nfs2_turn_uv(d->turns[q->texture]) : NULL;
-        for (int c = 0; c < 4; ++c) p->face_y[c] = q->corner[c][1];
-    }
-    return 1;
-}
-
-static int line_opaque(const Line *l, uint32_t column, uint32_t row) { return l->bgra[4 * ((size_t)row * l->width + column) + 3] > 128; }
-
-static int painted_line(void *context, double x, double z, double near_y)
-{
-    Nfs2Dress *d = context;
-    int mark;
-    double across;
-    if (!nfs3_marks_at(d->marks, x + d->start[0], z + d->start[2], near_y + d->start[1], &mark, &across)) return 0;
-    const unsigned texture = d->quads->marks[mark].texture;                    /* High Stakes' says the line itself (formats/hs_terrain.h) */
-    const unsigned kind = d->quads->textures != NULL ? d->quads->textures[texture].bitmap : texture;
-    if (kind >= LINES || d->lines[kind].bgra == NULL) return 0;
-    const Line *l = &d->lines[kind];
-    const uint32_t column = across < 1 ? (uint32_t)(across * l->width) : l->width - 1;
-    for (uint32_t y = 0; y < l->height; ++y)
-        if (line_opaque(l, column, y)) return (int)kind + 1;
-    return 0;
-}
-
-static int kerb_at(Nfs2Dress *d, double x, double z, double near_y)
-{
-    int quad;
-    double y;
-    unsigned index;
-    if (!nfs3_surface_at(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], &y, &quad) || !quad_picture(d, quad, &index)) return 0;
-    Picture *p = picture_of(d, index);
-    if (p->is_kerb == 0) p->is_kerb = nfs2_is_kerb(p->rgba, p->width, p->height) ? 1 : -1;
-    if (p->is_kerb < 0) return 0;
-    if (d->kerb == NULL) {
-        const Nfs3Quad *q = &d->quads->quads[quad];
-        const float *uv = d->quads->textures != NULL && q->texture < d->quads->texture_count ? d->quads->textures[q->texture].uv : NULL;
-        d->kerb = p, d->kerb_uv_given = uv != NULL;
-        if (uv != NULL) memcpy(d->kerb_uv, uv, sizeof d->kerb_uv);
-        d->kerb_along_m = hypot((double)q->corner[2][0] - q->corner[1][0], (double)q->corner[2][2] - q->corner[1][2]);
-    }
-    return 1;
-}
-
-/* the lane line at (x, z), else the kerb */
-static int line_mark(void *context, double x, double z, double near_y)
-{
-    Nfs2Dress *d = context;
-    const int line = d->marks != NULL ? painted_line(context, x, z, near_y) : 0;
-    return line != 0 || !d->kerbs ? line : kerb_at(d, x, z, near_y) ? KERB_MARK : 0;
-}
-
-/* whether the line is painted at all in its row `row`: the gap of a dashed one is not */
-static int line_row(const Line *l, uint32_t row)
-{
-    for (uint32_t x = 0; x < l->width; ++x)
-        if (line_opaque(l, x, row)) return 1;
-    return 0;
-}
-
-/* whether two asphalts are one to the eye */
-static int near_colour(const int a[3], const int b[3]) { return abs(a[0] - b[0]) <= SAME_TONE && abs(a[1] - b[1]) <= SAME_TONE && abs(a[2] - b[2]) <= SAME_TONE; }
-
-static unsigned ground_marked(void *context, unsigned under, const uint8_t paint[TRACK_DRESS_ACROSS])
-{
-    Nfs2Dress *d = context;
-    const int *mean = picture_of(d, under)->mean;
-    const Picture *bare = picture_of(d, under);
-    for (int i = 0; i < d->painted_count; ++i) {
-        if (!near_colour(d->painted[i].picture.mean, mean) || !track_dress_alike(d->painted[i].paint, paint)) continue;
-        const Picture *other = picture_of(d, d->painted[i].under);
-        if (track_dress_looks_alike(bare->rgba, (int)bare->width, (int)bare->height, other->rgba, (int)other->width, (int)other->height))
-            return (unsigned)(2 * d->number_count + i);
-    }
-    if (d->painted_count >= PAINTED_MOST) return under;
-    Painted *made = &d->painted[d->painted_count];
-    memcpy(made->picture.mean, picture_of(d, under)->mean, sizeof made->picture.mean);
-    made->picture.tried = 1;
-    made->under = under;
-    memcpy(made->paint, paint, TRACK_DRESS_ACROSS);
-    return (unsigned)(2 * d->number_count + d->painted_count++);
-}
-
-/* whether two of the ground's pictures show the same lane marks: both none, or both alike */
-static int same_marks(void *context, unsigned a, unsigned b)
-{
-    const Nfs2Dress *d = context;
-    const unsigned first = 2 * (unsigned)d->number_count;
-    if (a < first || b < first) return a < first && b < first;
-    return track_dress_alike(d->painted[a - first].paint, d->painted[b - first].paint);
-}
-
-static int times(double length, double each)
-{
-    const long n = each > 0 ? lround(length / each) : 1;
-    return n < 1 ? 1 : n > REPEATS_MOST ? REPEATS_MOST : (int)n;
-}
-
-/* the lane marks over a laid picture: across it each place's kind, along it as many of the line's lengths as a segment holds */
-static void paint_lines(const Nfs2Dress *d, const uint8_t paint[TRACK_DRESS_ACROSS], uint8_t *rgba)
-{
-    const int lengths = times(d->segment_m, d->mark_m);
-    uint8_t kerb[LAID_WIDTH * LAID_HEIGHT * 4];
-    if (d->kerb != NULL)
-        track_dress_lay(d->kerb->rgba, (int)d->kerb->width, (int)d->kerb->height, d->kerb_uv_given ? d->kerb_uv : NULL, times(d->segment_m, d->kerb_along_m), 0, kerb, LAID_WIDTH, LAID_HEIGHT);
-    for (int y = 0; y < LAID_HEIGHT; ++y)
-        for (int x = 0; x < LAID_WIDTH; ++x) {
-            const unsigned kind = paint[(LAID_HEIGHT - 1 - y) * TRACK_DRESS_ACROSS / LAID_HEIGHT];   /* the inner edge is at the bottom */
-            if (kind == 0) continue;
-            if (kind == KERB_MARK) {
-                memcpy(rgba + 4 * ((size_t)y * LAID_WIDTH + x), kerb + 4 * ((size_t)y * LAID_WIDTH + x), 4);
-                continue;
-            }
-            const Line *l = &d->lines[kind - 1];
-            if (!line_row(l, (uint32_t)((uint64_t)x * (unsigned)lengths * l->height / LAID_WIDTH) % l->height)) continue;
-            uint8_t *px = rgba + 4 * ((size_t)y * LAID_WIDTH + x);
-            for (int c = 0; c < 3; ++c) px[c] = (uint8_t)l->rgb[c];
-            px[3] = 255;
-        }
-}
-
-/* the FAM's picture of the table's `index` (malloc'd): the disc's laid as the game wants it, its lines over it; a face's, which no ground wears, as it is */
-static uint8_t *laid_of(Nfs2Dress *d, unsigned index, FamPicture *out)
-{
-    const uint8_t *paint = NULL;
-    if (index >= 2 * (unsigned)d->number_count) {
-        const Painted *made = &d->painted[index - 2 * (unsigned)d->number_count];
-        paint = made->paint, index = made->under;
-    }
-    const Picture *p = picture_of(d, index);
-    const int worn = p->worn > 0;
-    const uint32_t width = worn ? LAID_WIDTH : p->width, height = worn ? LAID_HEIGHT : p->height;
-    uint8_t *rgba = malloc((size_t)4 * width * height);
-    if (rgba == NULL) return NULL;
-    if (worn) track_dress_lay(p->rgba, (int)p->width, (int)p->height, p->uv, times(d->segment_m, p->along / p->worn), p->inward > 0, rgba, LAID_WIDTH, LAID_HEIGHT);
-    else memcpy(rgba, p->rgba, (size_t)4 * width * height);
-    if (paint != NULL) paint_lines(d, paint, rgba);
-    *out = (FamPicture){ width, height, rgba };
-    return rgba;
-}
-
-/* the lane marks of the disc, when it has their pictures: without them the road goes without lines */
-static void read_lines(Nfs2Dress *d, const char *disc, const char *effects)
-{
-    size_t size = 0;
-    ExchangeError missing = {{0}};
-    uint8_t *file = nfs3_disc_read(disc, effects, &size, &missing);
-    const int open = file != NULL && nfs2_pictures_open(&d->line_art, file, size, &missing);
-    free(file);
-    for (int i = 0; open && i < LINES; ++i) {
-        const char name[4] = { 'l', 'i', 'n', (char)('0' + i) };
-        uint32_t at;
-        FshEntry e;
-        if (fsh_find(&d->line_art.fsh, name, &at) != FSH_OK || fsh_entry(&d->line_art.fsh, at, &e) != FSH_OK || e.type != LINE_PICTURE || e.width == 0
-            || e.height == 0 || e.payload_size / e.width / 4 < e.height)
-            continue;
-        Line *l = &d->lines[i];
-        *l = (Line){ e.width, e.height, e.payload, { 0 } };
-        long long sum[3] = { 0 }, seen = 0;
-        for (size_t p = 0; p < (size_t)e.width * e.height; ++p) {
-            if (e.payload[4 * p + 3] <= 128) continue;
-            for (int c = 0; c < 3; ++c) sum[c] += e.payload[4 * p + 2 - c];
-            ++seen;
-        }
-        for (int c = 0; c < 3; ++c) l->rgb[c] = seen ? (int)(sum[c] / seen) : 0;
-    }
-}
-
 static void ground_colour(void *context, unsigned index, int rgb[3])
 {
-    memcpy(rgb, picture_of(context, index)->mean, 3 * sizeof *rgb);
+    memcpy(rgb, nfs2_dress_picture_of(context, index)->mean, 3 * sizeof *rgb);
 }
 
 static int object_texture(void *context, unsigned index, FamPicture *out)
 {
     Nfs2Dress *d = context;
     if (index >= (unsigned)d->number_count) return 0;
-    const Picture *p = picture_of(d, index);
+    const Picture *p = nfs2_dress_picture_of(d, index);
     if (p->rgba == NULL) return 0;
     *out = (FamPicture){ p->width, p->height, p->rgba };
     return 1;
@@ -623,7 +287,7 @@ static double segment_length(const uint8_t *tri_data, size_t size)
 static int dress_tri(void *context, uint8_t *tri, size_t size, ExchangeError *err)
 {
     Nfs2Dress *d = context;
-    const TrackDressGround ground = { ground_picture, ground_colour, d, wall_picture, d->marks != NULL || d->kerbs ? line_mark : NULL, ground_marked, same_marks };
+    const TrackDressGround ground = { nfs2_dress_ground_picture, ground_colour, d, nfs2_dress_wall_picture, d->marks != NULL || d->kerbs ? nfs2_dress_line_mark : NULL, nfs2_dress_ground_marked, nfs2_dress_same_marks };
     d->segment_m = segment_length(tri, size);
     if (!track_dress(tri, size, &ground, SLOTS_MOST, d->slots, &d->slot_count, &d->fences, err)) return 0;
     if (d->fences.count > 0) track_dress_leave_fences(tri, size);
@@ -653,32 +317,6 @@ static int donor_horizon(const uint8_t *fam, size_t size, FamPicture *out, int16
     *out = (FamPicture){ pic.width, pic.height, *rgba };
     memcpy(place, pic.misc, 4 * sizeof *place);
     return 1;
-}
-
-/* NFS II's sky (formats/nfs3_sky.h): its .QFS's first pictures, where its .HRZ puts them, over the .HRZ's colours; NULL when the disc lacks either: the donor's sky stays */
-static uint8_t *own_sky(const Nfs2Pictures *art, const char *disc, int number)
-{
-    char rel[64];
-    snprintf(rel, sizeof rel, "GAMEDATA/TRACKS/PC/TR%02d.HRZ", number);
-    size_t size = 0;
-    ExchangeError none = {{0}};
-    uint8_t *hrz = nfs3_disc_read(disc, rel, &size, &none), *pieces[NFS3_SKY_PIECES] = { 0 }, above[3], below[3], *sky = NULL;
-    int land_top = 0, land_end = 0;
-    uint32_t width = 0, height = 0;
-    int ok = hrz != NULL && nfs2_hrz_sky((const char *)hrz, size, above, below, &land_top, &land_end);
-    for (unsigned k = 0; ok && k < NFS3_SKY_PIECES; ++k) {
-        uint32_t wide = 0, high = 0;
-        ok = nfs2_picture(art, k, &wide, &high, &pieces[k], &none) && (k == 0 || (wide == width && high == height));
-        width = wide, height = high;
-    }
-    if (ok) {
-        const int land = width > 2;   /* the pictures of a track without a panorama are dots */
-        sky = nfs2_sky(land ? (const uint8_t *const *)pieces : NULL, (int)width, (int)height, above, below, land_top, land_end);
-        if (sky != NULL) nfs3_sky_edges(sky, above, NFS3_SKY_HEIGHT);
-    }
-    for (int k = 0; k < NFS3_SKY_PIECES; ++k) free(pieces[k]);
-    free(hrz);
-    return sky;
 }
 
 /* the donor's <stem>INFO with the ring the track's own horizon needs (track_sky.h): ring type 2, where it stands and no final flag. The file is read by
@@ -747,7 +385,7 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
     }
     uint8_t *laid[BANKS_FENCED * FAM_LETTERS] = { 0 };
     int all = 1;
-    for (int i = 0; all && i < d->slot_count; ++i) all = (laid[i] = laid_of(d, d->slots[i], &terrain[i])) != NULL;
+    for (int i = 0; all && i < d->slot_count; ++i) all = (laid[i] = nfs2_dress_laid_of(d, d->slots[i], &terrain[i])) != NULL;
     size_t banks = (size_t)d->slot_count / FAM_LETTERS;
     uint8_t *stood[TRACK_DRESS_FENCES] = { 0 };
     if (d->fences.count > 0) {   /* the fences' banks stand at 10 and 11, the ground's past them; what is before them and no ground's is tiny and unused */
@@ -759,7 +397,7 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
         for (int i = d->slot_count; i < from; ++i) terrain[i] = terrain[0];
         for (int i = from; i < from + gap; ++i) terrain[i] = terrain[0];
         for (int k = 0; all && k < TRACK_DRESS_FENCES; ++k) {
-            const Picture *p = picture_of(d, d->fences.picture[k < d->fences.count ? k : 0]);
+            const Picture *p = nfs2_dress_picture_of(d, d->fences.picture[k < d->fences.count ? k : 0]);
             FamPicture *fence = &terrain[FENCE_BANK * FAM_LETTERS + FAM_LETTERS - 1 + k];
             *fence = (FamPicture){ p->width, p->height, p->rgba };
             if (!p->stands) continue;
@@ -869,104 +507,16 @@ Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     }
     free(col);
     free(qfs);
-    if (ok) d->sky = own_sky(&d->art, disc, number);
+    if (ok) d->sky = nfs2_dress_own_sky(&d->art, disc, number);
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;
-}
-
-/* the day's cloud noise of a sky's pictures (RGBA, malloc'd), NULL when they have none: a clear sky */
-static uint8_t *clouds_of(const Fsh *fsh)
-{
-    FshEntry e;
-    uint32_t n = 0;
-    uint8_t *clouds = NULL;
-    if (fsh_find(fsh, "CLDD", &n) == FSH_OK && fsh_entry(fsh, n, &e) == FSH_OK && e.type == LINE_PICTURE && e.width == NFS3_SKY_SIDE && e.height == NFS3_SKY_SIDE &&
-        e.payload_size >= (size_t)4 * NFS3_SKY_SIDE * NFS3_SKY_SIDE && (clouds = malloc((size_t)4 * NFS3_SKY_SIDE * NFS3_SKY_SIDE)) != NULL)
-        for (size_t p = 0; p < (size_t)NFS3_SKY_SIDE * NFS3_SKY_SIDE; ++p)
-            for (int c = 0; c < 4; ++c) clouds[4 * p + (size_t)c] = e.payload[4 * p + (size_t)(c < 3 ? 2 - c : 3)];
-    return clouds;
-}
-
-/* NFS III keeps them in the track's SKY.FSH */
-static uint8_t *nfs3_own_clouds(const char *disc, int number)
-{
-    char rel[64];
-    snprintf(rel, sizeof rel, "GAMEDATA/TRACKS/TRK%03d/SKY.FSH", number);
-    size_t size = 0;
-    ExchangeError none = {{0}};
-    uint8_t *file = nfs3_disc_read(disc, rel, &size, &none);
-    Fsh fsh;
-    uint8_t *clouds = file != NULL && fsh_open(&fsh, file, size) == FSH_OK ? clouds_of(&fsh) : NULL;
-    free(file);
-    return clouds;
-}
-
-/* NFS III's sky (formats/nfs3_sky.h): its .QFS's first pictures, where it has a horizon, over its .HRZ's colours; NULL when the disc lacks either: the donor's sky stays */
-static uint8_t *nfs3_own_sky(const Nfs2Pictures *art, const char *disc, int number)
-{
-    char rel[64];
-    snprintf(rel, sizeof rel, "GAMEDATA/TRACKS/TRK%03d/3TR%02d.HRZ", number, number);
-    size_t size = 0;
-    ExchangeError none = {{0}};
-    uint8_t *hrz = nfs3_disc_read(disc, rel, &size, &none), *pieces[NFS3_SKY_PIECES] = { 0 }, top[3], base[3], *sky = NULL;
-    int ok = hrz != NULL && nfs3_hrz_sky((const char *)hrz, size, top, base), land_top = 0, land_end = 0, cloudy = 0;
-    uint32_t side = 0;
-    if (ok) nfs3_hrz_land((const char *)hrz, size, &land_top, &land_end, &cloudy);
-    const int land = ok && land_top < NFS3_SKY_HEIGHT;
-    for (unsigned k = 0; ok && land && k < NFS3_SKY_PIECES; ++k) {
-        uint32_t width = 0, height = 0;
-        ok = nfs2_picture_at(art, k, &width, &height, &pieces[k], &none) && width == height && (k == 0 || width == side);
-        side = width;
-    }
-    if (ok) {
-        uint8_t *clouds = cloudy ? nfs3_own_clouds(disc, number) : NULL;
-        sky = nfs3_sky(land ? (const uint8_t *const *)pieces : NULL, (int)side, top, base, clouds, land_top, land_end);
-        if (sky != NULL) nfs3_sky_edges(sky, top, land_end);
-        free(clouds);
-    }
-    for (int k = 0; k < NFS3_SKY_PIECES; ++k) free(pieces[k]);
-    free(hrz);
-    return sky;
-}
-
-/* High Stakes' sky: the eight pictures "HDC0".."HDC7" of its SKY.QFS (day, clear) over its TR.INI's colours; NULL when the disc lacks either: the donor's sky stays */
-static uint8_t *hs_own_sky(const char *disc, const char *track)
-{
-    char rel[64];
-    snprintf(rel, sizeof rel, "DATA/TRACKS/%s/TR.INI", track);
-    size_t ini_size = 0, size = 0;
-    ExchangeError none = {{0}};
-    uint8_t *ini = nfs3_disc_read(disc, rel, &ini_size, &none), *pieces[NFS3_SKY_PIECES] = { 0 }, top[3], base[3], *sky = NULL, *qfs = NULL;
-    int cloudy = 0;
-    snprintf(rel, sizeof rel, "DATA/TRACKS/%s/SKY.QFS", track);
-    if (ini != NULL && hs_ini_sky((const char *)ini, ini_size, top, base, &cloudy)) qfs = nfs3_disc_read(disc, rel, &size, &none);
-    Nfs2Pictures art;
-    if (qfs != NULL && nfs2_pictures_open(&art, qfs, size, &none)) {
-        int ok = 1;
-        for (unsigned k = 0; ok && k < NFS3_SKY_PIECES; ++k) {
-            const char name[4] = { 'H', 'D', 'C', (char)('0' + k) };
-            uint32_t at = 0, width = 0, height = 0;
-            ok = fsh_find(&art.fsh, name, &at) == FSH_OK && nfs2_picture_at(&art, at, &width, &height, &pieces[k], &none) && width == NFS3_SKY_SIDE && height == NFS3_SKY_SIDE;
-        }
-        if (ok) {
-            uint8_t *clouds = cloudy ? clouds_of(&art.fsh) : NULL;
-            sky = nfs3_sky((const uint8_t *const *)pieces, NFS3_SKY_SIDE, top, base, clouds, HS_SKY_LAND_TOP, HS_SKY_LAND_END);
-            if (sky != NULL) nfs3_sky_edges(sky, top, HS_SKY_LAND_END);
-            free(clouds);
-        }
-        for (int k = 0; k < NFS3_SKY_PIECES; ++k) free(pieces[k]);
-        nfs2_pictures_free(&art);
-    }
-    free(qfs);
-    free(ini);
-    return sky;
 }
 
 /* the lane lines of `disc`'s `effects` file and where the track's marks lay them. 0 out of memory */
 static int lines_of(Nfs2Dress *d, const char *disc, const char *effects, ExchangeError *err)
 {
     const Nfs3Frd *quads = d->quads;
-    read_lines(d, disc, effects);
+    nfs2_dress_read_lines(d, disc, effects);
     d->marks = quads->mark_count > 0 ? nfs3_marks_new(quads) : NULL;
     if (quads->mark_count > 0 && d->marks == NULL) return exchange_fail(err, "out of memory"), 0;
     for (int i = 0; i < quads->mark_count; ++i) {   /* a mark's longer side */
@@ -1044,7 +594,7 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
         if (d->walled == NULL) ok = 0, exchange_fail(err, "out of memory");
     }
     ok = ok && lines_of(d, disc, "DATA/GAMEART/SFX.FSH", err);
-    if (ok) d->sky = hs_own_sky(disc, track);
+    if (ok) d->sky = nfs2_dress_hs_sky(disc, track);
     free(qfs);
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;
@@ -1110,7 +660,7 @@ Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
         if (ok && d->painted == NULL) ok = 0, exchange_fail(err, "out of memory");
         ok = ok && lines_of(d, disc, "GAMEDATA/RENDER/PC/SFX.FSH", err);
     }
-    if (ok) d->sky = nfs3_own_sky(&d->art, disc, number);
+    if (ok) d->sky = nfs2_dress_nfs3_sky(&d->art, disc, number);
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;
 }
