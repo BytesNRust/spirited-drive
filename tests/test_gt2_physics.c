@@ -80,7 +80,7 @@ int main(void)
     const float top = gt2_car_top_speed(&car);
     CHECK(fabs(get(pbs, 0x038) - (double)top * 65536) <= 16);
     CHECK(get(pbs, 0x034) != 1234);
-    CHECK(pdn_i32(pdn, 0x014) == 10 << 16 && pdn_i32(pdn, 0x1c4) == 7000 << 16);
+    CHECK(pdn_i32(pdn, 0x014) == 20 << 16 && pdn_i32(pdn, 0x1c4) == 7000 << 16);   /* the bend tolerance stays the donor's: it is no weight */
     CHECK(fabs(pdn_i32(pdn, 0x1ac) - 7000.0 / (wheel_rpm * 3) * 65536) <= 16);
     CHECK(fabs(pdn_i32(pdn, 0x1ac + 4 * 5) - (double)top * 65536) <= 16);
 

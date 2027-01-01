@@ -95,7 +95,7 @@ int main(void)
     CHECK(get(pbs, 0x034) >= 33702 && get(pbs, 0x034) <= 33706);
     CHECK(get(pbs, 0x038) == 80 << 16);   /* past it the race holds the car back */
 
-    CHECK(pdn_i32(pdn, 0x014) == 10 << 16);
+    CHECK(pdn_i32(pdn, 0x014) == 20 << 16);   /* the bend tolerance stays the donor's: it is no weight */
     CHECK(pdn_i32(pdn, 0x1c4) == 7000 << 16);
     /* the speed at the redline in each gear, never over the car's top speed: 7000 / (80 * 3) m/s in first, 80 m/s cap */
     CHECK(pdn_i32(pdn, 0x1ac) == (int32_t)(7000.0 / 240.0 * 65536.0));
