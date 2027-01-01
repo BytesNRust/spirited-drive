@@ -33,7 +33,7 @@ case $(uname -s) in
         exit 0 ;;
 esac
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy ASAN_OPTIONS=detect_leaks=0
-mkdir -p "$work/probe" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/probe"
+mkdir -p "$work/probe" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/probe"
 timeout -k 5 60 "$tnfs" --data "$orig" --user "$work/probe" --drive TR1 --car no-such-car --node 1 --screenshot "$work/probe.ppm" \
     >/dev/null 2>"$work/err"
 grep -q "no car no-such-car" "$work/err" || { echo "car_card: the game's --car takes no id: skipped"; exit 77; }

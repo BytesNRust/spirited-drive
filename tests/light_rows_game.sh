@@ -8,7 +8,7 @@ original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_rows.XXXXXX")
 mkdir -p "$work/user" "$work/mods/track_light"
-. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 awk '{ print } $1 == "time" && $2 == "C" { print "  rows 1590 1595 200 200 200 200 200 200 200 200 200 200 200"; print "  paint 1600 255 255 255 255 255 255 255 255 255 255 255" }' data/track_light/AL1.txt > "$work/mods/track_light/AL1.txt"
 TNFS_LIGHT_TIME=dusk TNFS_WEATHER=clear TNFS_LIGHT_ROWS_DUMP="$work/after" TNFS_LIGHT_ROWS_BEFORE="$work/before" TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
   timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --mods "$work/mods" --drive AL1 --node 30 --screenshot "$work/s.ppm" > /dev/null 2>&1

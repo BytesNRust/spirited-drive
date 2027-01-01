@@ -14,7 +14,7 @@ export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy
 
 [ -f "$orig/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no AL1.TRI"; exit 77; }
 printf 'section 24\nsection 40 turn=90 grade=3 bank=6 width=50\nsection 30 turn=-120 grade=-3 bank=-6\nsection 30 bank=0 grade=0 width=40\n' > "$work/loop.trk"
-mkdir -p "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user"
+mkdir -p "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user"
 
 run() { "$tnfs" --data "$orig" --user "$work/user" "$@" --car 5 --racers 1 --node 200 >"$work/out" 2>"$work/err"; }
 

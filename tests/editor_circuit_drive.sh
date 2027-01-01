@@ -10,7 +10,7 @@ data=$4
 export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software ASAN_OPTIONS=detect_leaks=0
 ws="$work/ws"
 mkdir -p "$ws/tracks" "$work/u" "$work/driver" "$work/race" "$work/piece"
-. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/race"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/race"
 
 "$editor" --workspace "$ws" --user "$work/u" --cd "$orig" --port-data "$data" --game "$tnfs" --frames 6 \
     --steps ui-click:origin_new,patience:10,ui-click:wizard_track,patience:5,ui-click:wizard_circuit,patience:5,ui-click:wizard_name,patience:5,ui-text:Ring,patience:5,ui-click:wizard_create,patience:30,title >"$work/log" 2>&1 ||
@@ -39,7 +39,7 @@ grep -q "mark:results=circuit" "$log" 2>/dev/null || fail "no circuit results sc
 ini=$(find "$work/piece" -name mod.ini | head -1)
 printf 'traffic=yes\npolice=yes\n' >>"$ini"
 mkdir -p "$work/chase"
-. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/chase"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/chase"
 TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_FRAMES=300 "$tnfs" --data "$orig" --mods "$work/piece" --user "$work/chase" --drive ring --car 5 --type 1 --screenshot "$work/chase.ppm" >"$work/chase.out" 2>"$work/err" ||
     fail "the head to head with police: $(tail -3 "$work/err")"
 log="$work/chase/logs/spirited-drive.log"

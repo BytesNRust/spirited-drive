@@ -9,7 +9,7 @@ original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_portal.XXXXXX")
 mkdir -p "$work/user"
-. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 status=0
 # shot REVERSE BOTH OUT (BOTH empty: the default)
 shot() {

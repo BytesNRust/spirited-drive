@@ -10,7 +10,7 @@ original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_mirror_night.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 mkdir -p "$work/user"
-. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 for t in night day; do
     TNFS_NO_SEND=1 TNFS_WEATHER=clear TNFS_LIGHT_TIME=$t TNFS_VIEW=0 TNFS_SCREEN=4:3 TNFS_START_NODE=1601 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
         TNFS_PREF_DIR="$work/pref" timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive AL1 --car 0 --racers 1 --node 1 --screenshot "$work/$t.ppm" > "$work/log" 2>&1

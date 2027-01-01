@@ -17,7 +17,7 @@ sed 's/^tunnel 1596 1607$/tunnel 1596 1607 gradient 0/' "$fixture/track_light/AL
 shot() {   # node, name (the picture $work/NAME.ppm), [mods dir]; each shot its own user and pref folders, so four run side by side
   m="--mods ${3:-$fixture}"
   mkdir -p "$work/u_$2"
-  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/u_$2" && printf 'psx_dir=\n' >> "$work/u_$2/port.cfg"
+  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/u_$2" && printf 'psx_dir=\n' >> "$work/u_$2/port.cfg"
   TNFS_LIGHT_TIME=1 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=1 TNFS_NO_HUD=1 TNFS_START_NODE=$1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/p_$2" TNFS_MIDDAY=1 \
     timeout -k 5 300 "$bin" --data "$original" --user "$work/u_$2" $m --drive AL1 --car 3 --type 0 --node 3 --screenshot "$work/$2.ppm" > /dev/null 2>&1
 }

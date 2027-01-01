@@ -20,7 +20,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 
 user_in() {   # a fresh player folder in Restomod, the mode's liveries off (an added car has no paint catalogue)
     rm -rf "$work/user"
-    mkdir -p "$work/user" && echo "profile=restomod" > "$work/user/port.cfg" && echo "extra_liveries=0" > "$work/user/restomod.cfg"
+    mkdir -p "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user" && echo "extra_liveries=0" >> "$work/user/restomod.cfg"
 }
 shot() {   # the mods folder $1, the car $2, the frame $3 (env before: TNFS_VIEW, TNFS_SCRIPT)
     user_in

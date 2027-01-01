@@ -12,7 +12,7 @@ shot() {   # NAME NO_HUD SETTINGS-LINES...
     name=$1 nohud=$2
     shift 2
     mkdir -p "$WORK/$name/user" "$WORK/$name/mods"
-    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$WORK/$name/user" && printf 'light_effects=1\n' >> "$WORK/$name/user/port.cfg"
+    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$WORK/$name/user" && printf 'light_effects=1\n' >> "$WORK/$name/user/port.cfg"
     for line in "$@"; do printf '%s\n' "$line"; done >> "$WORK/$name/user/restomod.cfg"
     env TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_WEATHER=clear TNFS_VIEW=3 TNFS_LIGHT_TIME=day TNFS_START_NODE=5 TNFS_NO_HUD="$nohud" TNFS_NO_SEND=1 \
         SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy \

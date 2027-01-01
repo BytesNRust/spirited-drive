@@ -9,7 +9,7 @@ original=$2
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_night_tunnel.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 mkdir -p "$work/user"
-. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 shot() {   # name, Light %, headlights off (1) or not (0)
   mkdir -p "$work/$1/track_light"
   printf '# tnfs track light 2\ntrack AL1\ntunnel 1596 1607 gradient 1\n\ntime N\n  tunnel_look %s lamps 0\n' "$2" > "$work/$1/track_light/AL1.txt"

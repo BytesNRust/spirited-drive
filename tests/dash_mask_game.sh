@@ -12,7 +12,7 @@ for e in "$original"/SIMDATA/*; do [ "${e##*/}" = DASH ] || [ "${e##*/}" = MISC 
 for d in DASH MISC; do for e in "$original/SIMDATA/$d"/*; do ln -s "$e" "$work/data/SIMDATA/$d/"; done; done
 run() {
   mkdir -p "$work/$1"
-  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/$1" && printf 'psx_dir=\n' >> "$work/$1/port.cfg"
+  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/$1" && printf 'psx_dir=\n' >> "$work/$1/port.cfg"
   TNFS_VIEW=0 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
     timeout -k 5 300 "$bin" --data "$work/data" --user "$work/$1" --drive CL1 --car 3 --node 30 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
 }

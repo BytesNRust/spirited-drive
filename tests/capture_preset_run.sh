@@ -7,6 +7,9 @@ mkdir -p "$WORK"
 WORK=$(mktemp -d "$WORK/run.XXXXXX")
 trap 'rc=$?; if [ "$rc" -ne 0 ] && [ "${TNFS_KEEP_RUN:-0}" = 1 ]; then echo "kept: $WORK" >&2; else find "$WORK" -delete; fi' EXIT
 . "$REPO/tools/capture_preset.sh"
+# the folder alone, for a test that names its own hour and camera: the same settings files, no variable set
+(unset TNFS_VIEW TNFS_LIGHT_TIME TNFS_WEATHER TNFS_FRAMES; capture_preset_files "$WORK/files" && [ -z "${TNFS_VIEW+x}${TNFS_LIGHT_TIME+x}${TNFS_WEATHER+x}${TNFS_FRAMES+x}" ]) \
+    && grep -qx 'profile=restomod' "$WORK/files/port.cfg" && grep -qx 'format=16:9' "$WORK/files/restomod.cfg" || { echo "FAIL: capture_preset_files" >&2; exit 1; }
 TNFS_LIGHT_TIME=dusk
 capture_preset "$WORK/user" || { echo "FAIL: capture_preset failed" >&2; exit 1; }
 [ "$TNFS_LIGHT_TIME" = dusk ] && [ "$TNFS_VIEW" = 2 ] || { echo "FAIL: hour $TNFS_LIGHT_TIME, camera $TNFS_VIEW" >&2; exit 1; }

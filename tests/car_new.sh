@@ -172,7 +172,7 @@ grep -q "TR1.TRI" "$work/log" && grep -q "race" "$work/log" || fail "the refusal
 export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy ASAN_OPTIONS=detect_leaks=0
 restomod() {
     rm -rf "$work/user"
-    mkdir -p "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && echo "extra_liveries=0" >> "$work/user/restomod.cfg"
+    mkdir -p "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user" && echo "extra_liveries=0" >> "$work/user/restomod.cfg"
 }
 if [ -n "$tnfs" ]; then
     # the game takes an id in --car and answers an unknown one with "no car <id>": a game that does not (or dies) fails, it does not skip the race

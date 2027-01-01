@@ -12,7 +12,7 @@ original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 command -v python3 > /dev/null 2>&1 || { echo "skipped: no python3"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_flicker.XXXXXX")
 mkdir -p "$work/user"
-. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 (cd "$work" && TNFS_LAMP_FLARE_TRACE=1 TNFS_AUTOPILOT=1 TNFS_FRAMES=120 TNFS_LIGHT_TIME=day SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
   timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive TR3 --node 480 --screenshot "$work/s.ppm" --verbose > "$work/log.txt" 2>&1)
 python3 - "$work/log.txt" << 'PY'

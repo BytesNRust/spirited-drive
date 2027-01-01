@@ -11,7 +11,7 @@ trap 'rm -rf "$work"' EXIT
 drive() {   # view node: the lamps' flips of the player's car, from the game's log
     u="$work/u_$1_$2"
     mkdir -p "$u"
-    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$u" && printf 'psx_dir=\nlight_effects=1\n' >> "$u/port.cfg"
+    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$u" && printf 'psx_dir=\nlight_effects=1\n' >> "$u/port.cfg"
     printf 'light_effects=1\n' >> "$u/restomod.cfg"
     TNFS_FRAMES=${TNFS_FRAMES:-3} TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=$1 TNFS_START_NODE=$2 TNFS_NO_HUD=1 TNFS_NO_SEND=1 \
         SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$u/pref" \

@@ -13,7 +13,7 @@ failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 player="$work/player"
 mkdir -p "$player"
-. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$player"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$player"
 
 # the heights of the 15 points of a new project, as the Points window's h cell takes them
 steps_for() { i=0; out=; for h in "$@"; do out="$out${out:+,}height:$i,$h"; i=$((i + 1)); done; echo "$out"; }

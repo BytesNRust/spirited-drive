@@ -46,7 +46,7 @@ PY
 race() {   # light time
     rm -rf "$work/user"
     mkdir -p "$work/user"
-    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'light_effects=1\n' >> "$work/user/port.cfg"
+    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user" && printf 'light_effects=1\n' >> "$work/user/port.cfg"
     printf 'light_effects=1\nextra_liveries=0\n' >>"$work/user/restomod.cfg"
     TNFS_LIGHT_TIME=$1 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_FRAMES=90 timeout -k 5 120 "$tnfs" --data "$orig" --user "$work/user" --mods "$work/piece" \
         --drive TR1 --car box-car --racers 1 --node 200 --screenshot "$work/shot.ppm" >/dev/null 2>"$work/err" ||

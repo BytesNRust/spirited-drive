@@ -43,7 +43,7 @@ for template in AL1 TR1; do
     pc="$work/piece_$template"
     "$studio" track new "$work/loop.trk" --template "$template" --piece --id "walk-$(echo "$template" | tr 'A-Z' 'a-z')" --stem MYSTAGE --out "$pc" --data "$orig" >"$work/log" 2>&1 || { fail "$template: track new --piece: $(cat "$work/log")"; continue; }
     walk="walk-$(echo "$template" | tr 'A-Z' 'a-z')"
-    mkdir -p "$work/user_$template" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user_$template"
+    mkdir -p "$work/user_$template" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user_$template"
 
     # the viewer walks the track: first node, the curves, the end. With --drive, --node counts ticks, so each shot
     # drives the race from the start; the shots are queued here and run two at a time after this loop

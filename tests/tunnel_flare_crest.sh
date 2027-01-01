@@ -10,7 +10,7 @@ original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 command -v python3 > /dev/null 2>&1 || { echo "skipped: no python3"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_crest.XXXXXX")
 mkdir -p "$work/user"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 shot() {   # FLARES OUT
   (cd "$work" && TNFS_LAMP_FLARES="$1" TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_LIGHT_TIME=day SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
     timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive TR3 --node 400 --screenshot "$2" > /dev/null 2>&1)

@@ -87,7 +87,7 @@ done
 [ "$(grep '^police=' "$proj/project.ini")" = police=no ] || fail "the edited police line was not kept: $(cat "$proj/project.ini")"
 [ "$(grep '^traffic=' "$proj/project.ini")" = traffic=yes ] || fail "the missing traffic line was not added: $(cat "$proj/project.ini")"
 
-mkdir -p "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user"
+mkdir -p "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user"
 for node in 0 400; do
     "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --drive my-loop --car 5 --racers 1 --node "$node" --screenshot "$work/$node.ppm" </dev/null >"$work/log" 2>&1 ||
         fail "the game does not drive it at node $node: $(tail -3 "$work/log")"
