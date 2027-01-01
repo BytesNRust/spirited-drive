@@ -14,6 +14,7 @@ static uint32_t seed = 12345;
 static uint32_t rnd(void) { return seed = seed * 1664525u + 1013904223u; }
 
 static float shown[3] = { 1, 1, 1 };   /* the tint the colours are compared through (modern_tunnel_tables_hue only) */
+static float greener = 0;   /* the further cost of a turn to green (the same ones only) */
 
 static int plain_nearest(const uint8_t palette[768], const uint8_t *usable, const float want[3], int weight)
 {
@@ -27,6 +28,7 @@ static int plain_nearest(const uint8_t palette[768], const uint8_t *usable, cons
         if (weight) {
             const float rg = (r - g) - (want[0] - want[1]), gb = (g - b) - (want[1] - want[2]);
             d += (float)weight * (rg * rg + gb * gb);
+            if (rg < 0) d += greener * rg * rg;
         }
         if (d < best_d) best = i, best_d = d;
     }
@@ -98,8 +100,10 @@ static void one_round(int kind)
     modern_tunnel_tables_add_hue(palette, tint, cast, 0.0f, add, got), plain_light(palette, grey, cast, 1, add, 4, want);
     CHECK(memcmp(got, want, sizeof got) == 0);
     for (int k = 0; k < 3; k++) shown[k] = (rnd() >> 24) / 200.0f;   /* as the picture is shown, a channel all but out among them */
+    greener = 3;
     modern_tunnel_tables_hue(palette, tint, cast, shown, got), plain_light(palette, tint, cast, 1, NULL, 2, want);
     for (int k = 0; k < 3; k++) shown[k] = 1.0f;
+    greener = 0;
     CHECK(memcmp(got, want, sizeof got) == 0);
     modern_fog_tables(palette, fogc, got), plain_fog(palette, fogc, want);
     CHECK(memcmp(got, want, sizeof got) == 0);

@@ -548,6 +548,20 @@ static void test_hue_tables_match_as_shown(void)
     CHECK(dusk[0][0xfe] == 0xfe && dusk[0][0xff] == 0xff);
 }
 
+/* of two colours as far from the wanted one, the one turned to green loses: on grey asphalt it is the one the eye picks out */
+static void test_hue_tables_avoid_a_turn_to_green(void)
+{
+    enum { GREY = 10, TEAL = 11, WARM = 12 };
+    uint8_t palette[768];
+    memset(palette, 0, sizeof palette);
+    const uint8_t grey[3] = { 100, 100, 100 }, teal[3] = { 44, 50, 50 }, warm[3] = { 56, 50, 46 };
+    memcpy(palette + 3 * GREY, grey, 3), memcpy(palette + 3 * TEAL, teal, 3), memcpy(palette + 3 * WARM, warm, 3);
+    static uint8_t got[MODERN_FOG_LEVELS][256];
+    const float half[3] = { 0.5f, 0.5f, 0.5f }, white[3] = { 1, 1, 1 };
+    modern_tunnel_tables_hue(palette, half, white, white, got);   /* wanted: (50, 50, 50) */
+    CHECK_EQ_INT(got[0][GREY], WARM);
+}
+
 int main(void)
 {
     exe_tables_for_test();
@@ -556,6 +570,7 @@ int main(void)
     test_lamp_tables_keep_the_hue();
     test_hue_tables_take_the_colour_at_full_light();
     test_hue_tables_match_as_shown();
+    test_hue_tables_avoid_a_turn_to_green();
     test_lit_warm();
     test_lit_steps();
     test_lit_darkness_out_of_range();
