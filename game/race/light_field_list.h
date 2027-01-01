@@ -1,5 +1,5 @@
 /* port (the new light, phase 2 of its plan): the fixed point lights of a race as one list - the tunnels' lamps (where their textures hang, tunnel_lamps.h) and the track light file's `lamp` lines - each
- * with its strength, colour and reach, and the light they add at a point. A module on its own: nothing of the game asks it yet, and the light the game draws does not change.
+ * with its strength, colour and reach, and the light they add at a point. Light engine 2 draws a race with it (light_field.h); engine 1 makes none.
  *
  * The one rule: a lamp adds to what is there the room left to full light times its own light, a channel at a time, so the order of the lamps does not matter and no sum passes full light. */
 #ifndef TNFS_LIGHT_FIELD_LIST_H

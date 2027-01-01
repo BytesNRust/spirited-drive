@@ -126,7 +126,8 @@ void light_tables_prepare(const TrackArt *art)
     }
     light_tables_time();   /* port (tunnel hue): before the tables and the car ask */
     TrackNodeTunnelLook look;
-    table_light = light_field_table_view(light_effects);
+    static TrackNodeLight table_view;   /* table_light's, all frame long */
+    table_light = light_field_table_view(light_effects, &table_view);
     track_node_light_tunnel_look(table_light, shown, lit_tint, view_lamps_count(), &look);   /* the tunnel's tables: the file's look, else the made light's (track_node_light.h) */
     const int has_pool = light_effects->pool_class != NULL;
     uint8_t rows[256];   /* the entries the palette moved in, when all of them are ones the searches cannot pick (the brake lamp's flip): the tables then change in those rows only */

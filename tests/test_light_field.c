@@ -138,12 +138,12 @@ static void test_engine_2_lights_a_dark_tunnel_only_at_its_lamps(void)
 
 static void test_engine_2_draws_a_tunnel_with_one_look(void)   /* the fill and the sky are in the points' light: the tables are the whole light's, the same on every node in */
 {
-    TrackNodeLight light;
+    TrackNodeLight light, own;
     make_file_tunnel(&light);
     light_field_select(1);
-    CHECK(light_field_table_view(&light) == &light);
+    CHECK(light_field_table_view(&light, &own) == &light);
     light_field_select(2);
-    const TrackNodeLight *const view = light_field_table_view(&light);
+    const TrackNodeLight *const view = light_field_table_view(&light, &own);
     CHECK(view->look_light == 100.0);
     CHECK_EQ_INT(view->tone[0].blend, 100);
     CHECK(view->tone[0].light == 100.0f);
@@ -152,14 +152,29 @@ static void test_engine_2_draws_a_tunnel_with_one_look(void)   /* the fill and t
     CHECK(light.look_light == 40.0);   /* the light itself keeps the file's numbers */
     CHECK_EQ_INT(light.tone[0].blend, 50);
     light.look_light = 150;   /* over full light the tables hold it */
-    CHECK(light_field_table_view(&light)->look_light == 150.0);
+    CHECK(light_field_table_view(&light, &own)->look_light == 150.0);
     light.look_set = 0;
-    CHECK(light_field_table_view(&light) == &light);
+    CHECK(light_field_table_view(&light, &own) == &light);
     light_field_select(1);
     track_node_light_free(&light);
 }
 
 /* the headlights are lights of the same sum: white, in the cone's shape, by the one rule */
+static void test_a_mouths_view_leaves_the_frames_alone(void)   /* the frame's tables read one view all frame long; a mouth's corner asks for its own meanwhile */
+{
+    TrackNodeLight light, own, corner;
+    make_file_tunnel(&light);
+    light_field_select(2);
+    const TrackNodeLight *const frame = light_field_table_view(&light, &own);
+    TrackNodeLight room = light;
+    room.look_light = 150;
+    const TrackNodeLight *const mouth = light_field_table_view(&room, &corner);
+    CHECK(mouth->look_light == 150.0);
+    CHECK(frame->look_light == 100.0);
+    light_field_select(1);
+    track_node_light_free(&light);
+}
+
 static void test_engine_2_adds_the_headlights_to_the_sum(void)
 {
     TrackNodeLight light;
@@ -503,6 +518,7 @@ int main(void)
     test_engine_2_gives_a_files_tunnel_its_fill();
     test_engine_2_lights_a_dark_tunnel_only_at_its_lamps();
     test_engine_2_draws_a_tunnel_with_one_look();
+    test_a_mouths_view_leaves_the_frames_alone();
     test_engine_2_an_open_air_lamp_reaches_two_nodes_in();
     test_engine_2_says_the_hue_of_a_tunnels_light();
     test_engine_2_adds_the_headlights_to_the_sum();

@@ -309,8 +309,15 @@ enum { HUE_CACHE = 64, HUE_STEPS = 12 };
 typedef struct { uint8_t key[3], lamp_made; float gain; uint8_t tables[MODERN_FOG_LEVELS][256], lamp[VIEW_LAMPS_MAX][MODERN_FOG_LEVELS][256]; } HueSlot;
 static HueSlot hue_cache[HUE_CACHE];
 static int hue_used, hue_next;
+static int hue_most, hue_replaced;   /* of the race so far: the most sets kept at once, and the sets put out for another colour (a colour that comes back is then made again) */
 
 void hue_tables_forget(void) { hue_used = hue_next = 0; }
+
+void hue_tables_race_end(void)
+{
+    if (hue_most > 0) port_log("light hue: %d of %d table sets used, %d replaced\n", hue_most, HUE_CACHE, hue_replaced);
+    hue_most = hue_replaced = 0;
+}
 
 static const HueSlot *hue_of(const uint8_t (*tables)[256])
 {
@@ -337,7 +344,9 @@ static HueSlot *hue_slot(const float hue[3])
     for (int k = 0; k < 3; k++) key[k] = (uint8_t)(hue[k] * HUE_STEPS + 0.5f);
     for (int i = 0; i < hue_used; i++)
         if (memcmp(hue_cache[i].key, key, sizeof key) == 0) return &hue_cache[i];
+    if (hue_used == HUE_CACHE) hue_replaced++;
     HueSlot *const slot = &hue_cache[hue_used < HUE_CACHE ? hue_used++ : (hue_next++ % HUE_CACHE)];
+    if (hue_used > hue_most) hue_most = hue_used;
     memcpy(slot->key, key, sizeof key);
     slot->lamp_made = 0;
     hue_make(slot);

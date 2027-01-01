@@ -45,6 +45,8 @@ done
 # phase 3: in a tunnel engine 2 draws with tables of the light's own colour; engine 1 makes none
 TNFS_START_NODE=665 entry='--entry 120' frame hue 'profile=restomod\nlight_engine=2\n' 2
 grep -qh "light hue: tables made" "$work"/user/logs/spirited-drive*.log || { echo "engine 2: no tables of the light's colour in a tunnel"; exit 1; }
+# and the race says once how full their cache was and how many sets were put out of it
+[ "$(cat "$work"/user/logs/spirited-drive*.log | grep -c "light hue: [1-9][0-9]* of 64 table sets used, [0-9][0-9]* replaced")" = 1 ] || { echo "engine 2: the race does not say once how full the colours' tables were"; exit 1; }
 # the fixtures' textures too: a ceiling with lamps takes the light's colour, not the time's
 grep -qh "light hue: lamp tables made" "$work"/user/logs/spirited-drive*.log || { echo "engine 2: the lamp textures keep the time's colour in a tunnel"; exit 1; }
 TNFS_START_NODE=665 entry='--entry 120' frame hue_old 'profile=restomod\n' 1

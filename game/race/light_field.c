@@ -282,19 +282,18 @@ float light_field_lamp_at(const TrackNodeLight *light, const int idx[], int n, d
     return track_node_light_lamp_at(light, idx, n, x, z, rgb);
 }
 
-const TrackNodeLight *light_field_table_view(const TrackNodeLight *light)
+const TrackNodeLight *light_field_table_view(const TrackNodeLight *light, TrackNodeLight *view)
 {
-    static TrackNodeLight view;
     if (!own_light(light)) return light;
-    view = *light;
-    view.road_bytes = 0;   /* the tables' view: what is read from it is a tunnel's */
-    view.look_light = 100.0 * table_unit(light);
-    for (int i = 0; i < view.tone_count && i < TRACK_NODE_LIGHT_TONES; i++) {
-        TrackNodeLightTone *const slot = &view.tone[i];
+    *view = *light;
+    view->road_bytes = 0;   /* the tables' view: what is read from it is a tunnel's */
+    view->look_light = 100.0 * table_unit(light);
+    for (int i = 0; i < view->tone_count && i < TRACK_NODE_LIGHT_TONES; i++) {
+        TrackNodeLightTone *const slot = &view->tone[i];
         if (slot->look == 2) slot->blend = 100;   /* a step inside the mouth has the tunnel's tables: its share of sky is in the points */
-        if (slot->look == 1 || slot->look == 2) slot->light = (float)view.look_light;
+        if (slot->look == 1 || slot->look == 2) slot->light = (float)view->look_light;
     }
-    return &view;
+    return view;
 }
 
 int light_field_road(const TrackNodeLight *light, const int32_t world[4][3], const int32_t *const cam[4])
