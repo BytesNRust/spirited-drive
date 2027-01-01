@@ -28,6 +28,10 @@ function(walk name script)
         message(FATAL_ERROR "${name}: the walk did not come to its end (status ${rc}): ${err}\n${seen}")
     endif()
 endfunction()
+# nothing saved yet: Load and Delete are shaded and the keys step over them, for either kind, so so many Downs end on Done
+set(downs5 "300:DOWN,300:DOWN,300:DOWN,300:DOWN,300:DOWN")
+set(downs4 "300:DOWN,300:DOWN,300:DOWN,300:DOWN")
+walk(empty "${page},${downs5},300:ENTER,0:WAIT:mark:options=shown:60,500:CLICK:215:324,0:WAIT:mark:load_save=series:60,500:LEFT,0:WAIT:mark:load_save=tournament:60,${downs4},300:ENTER,0:WAIT:mark:options=shown:60,0:WAIT:mark:walk_end:1")
 # the page opens on the series: Save (the first row), the name box's name kept
 walk(save "${page},500:LEFT,0:WAIT:mark:load_save=tournament:60,500:LEFT,0:WAIT:mark:load_save=series:60,500:CLICK:215:120,1500:TEXT:R,300:ENTER,0:WAIT:mark:series_game=saved:60,0:WAIT:mark:walk_end:1")
 if(NOT EXISTS "${WORK}/user/R.SER")

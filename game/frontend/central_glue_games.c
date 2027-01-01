@@ -65,6 +65,13 @@ static int series_in_play(void)
     return series_game_in_play(ids, n);
 }
 
+/* whether the player's folder has a saved game of each kind, as the list would show it */
+static void series_saved(void)
+{
+    series_page.saved[0] = find_first(NULL, "*.SAV") != NULL;
+    series_page.saved[1] = find_first(NULL, "*.SER") != NULL;
+}
+
 static void draw_selector(void *ctx, int on, const uint8_t *palette)
 {
     (void)ctx;
@@ -107,6 +114,7 @@ static int32_t game_list(void *ctx, int32_t mode)
     const int32_t result = game_list_screen(mode, &st, &ops);
     cg_tournament_variants_apply();   /* port (dep56): a game loaded runs its own variants */
     series_page.in_play = series_in_play();
+    series_saved();
     /* port (BYTES-728): a '96 game loaded from the series stop leaves Control Central on '96 */
     if (mode == GAME_LIST_LOAD_GAME && cg_g.tournament) {
         PortSettings saved = port_settings_load();
@@ -125,9 +133,11 @@ static void save_box(void *ctx, char *name)
         const int n = cg_series_ids(&ids);
         glue_series_save_box(name, config_current()->image, cg_game_state, (int16_t)cg_g.lost_vegas, ids, n);
         series_page.in_play = series_in_play();
+        series_saved();
         return;
     }
     glue_save_box(name, config_current()->image, cg_game_state, (int16_t)cg_g.lost_vegas);
+    series_saved();
 }
 /* 004275f8 on a replay's bytes, in the menus' window with their volumes and no game state to write; `added`: a Replay.rpx's
  * (track_viewer.h) */
@@ -207,6 +217,7 @@ void cg_load_save(void *ctx, int32_t mode)
     if (mode == 0 && cg_series_offered()) {
         if (cg_image_short(0x6d) == 3) series_page.on = port_settings_load().series_mode != 0;
         series_page.in_play = series_in_play();
+        series_saved();
         st.series = &series_page;
     } else {
         series_page.on = 0;
