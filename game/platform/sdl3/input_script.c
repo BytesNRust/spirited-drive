@@ -39,8 +39,8 @@
  * containing `text` (port_log_watch, armed when the event before the WAIT begins, so the mark that event's reaction logs counts; a line logged before it does not) -- the game's marks are the
  * "mark:..." lines (tools/link_loopback.sh) -- and goes on; if no such line comes in `secs` seconds the process says which step
  * it stopped at ("input script: step N: WAIT text timed out after S s") and exits with status 3.
- * ms:ELSE:KEY:secs (with TNFS_INPUT_SETTLE only), just before a WAIT: KEY is pressed only when that WAIT's line has not come `secs` seconds on; the line is watched from
- * the event before the ELSE. For a screen that takes one press or two (a race's first results screen): a second press sent anyway can arrive after the screen has changed.
+ * ms:ELSE:KEY:secs (with TNFS_INPUT_SETTLE only), before a WAIT: KEY is pressed only when that WAIT's line has not come `secs` seconds on; the line is watched from
+ * the event before the ELSE. Several in a row before one WAIT press up to once each, all on that one line. For a screen that takes one press or two (a race's first results screen): a second press sent anyway can arrive after the screen has changed.
  * ms:PAD:NAME (with TNFS_INPUT_SETTLE only; port, test harness): a gamepad's button pressed and let go, as a click is: NAME is A, B, X, Y, BACK, START,
  * LB, RB, UP, DOWN, LEFT or RIGHT (the D-pad's). The script's pad is an SDL virtual gamepad the game finds and opens as it would a real one, so the
  * press goes the whole way (the menus' keys, the bindings' virtual keys); it is attached at load when the script has a PAD, and is the only pad then
@@ -485,14 +485,16 @@ static void script_sequence(void)
         if (e->scancode == -4) {   /* WAIT: from now on (its own line first: it holds the text it waits for) */
             if (e->watched) port_log("input script: step %d: waiting (its watch armed with the event before)\n", script_next + 1);   /* no text: this line must not be the line the watch is for */
             else port_log("input script: step %d: waiting for %s\n", script_next + 1, e->text), port_log_watch(e->text);
-        } else if (script_next + 2 < script_count && script[script_next + 1].scancode == -7 && script[script_next + 2].scancode == -4) {
-            port_log_watch(script[script_next + 2].text);   /* ELSE then WAIT: the line is watched from the event before them */
-            script[script_next + 2].watched = true;
-        } else if (script_next + 1 < script_count && script[script_next + 1].scancode == -4 && !script[script_next + 1].watched) {   /* (an ELSE leaves its WAIT's watch as it is) */
+        } else {
             /* the event before a WAIT begins: the watch is armed now, not when the WAIT's turn comes, since the screen this event opens logs its mark in
-             * the frame that reads it, before the script gets to the next step (a line logged between the event and the WAIT counts) */
-            port_log_watch(script[script_next + 1].text);
-            script[script_next + 1].watched = true;
+             * the frame that reads it, before the script gets to the next step (a line logged between the event and the WAIT counts). ELSEs between them
+             * are looked past: the event before the first one arms it, and none of them arms it again */
+            int wait = script_next + 1;
+            while (wait < script_count && script[wait].scancode == -7) wait++;
+            if (wait < script_count && script[wait].scancode == -4 && !script[wait].watched) {
+                port_log_watch(script[wait].text);
+                script[wait].watched = true;
+            }
         }
         return;
     }

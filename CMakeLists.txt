@@ -4373,7 +4373,7 @@ if(NOT EMSCRIPTEN)
         target_link_libraries(test_script_else PRIVATE m)
     endif()
     target_compile_options(test_script_else PRIVATE ${TNFS_WARNINGS})
-    foreach(screen once twice)
+    foreach(screen once twice four)
         add_test(NAME script_else_${screen} COMMAND test_script_else ${screen})
         set_tests_properties(script_else_${screen} PROPERTIES TIMEOUT 60)
     endforeach()
@@ -5171,9 +5171,9 @@ endforeach()
 if(TEST track_new)
     set_tests_properties(track_new PROPERTIES TIMEOUT 300)
 endif()
-# tournament_auto runs the game three times, one of them a whole race: about 140 s in a sanitizer build on a loaded Mac
+# tournament_auto runs the game five times, the first a whole tournament of three races: about 180 s here, and some 410 s on a loaded CI Mac
 if(TEST tournament_auto)
-    set_tests_properties(tournament_auto PROPERTIES TIMEOUT 400)
+    set_tests_properties(tournament_auto PROPERTIES TIMEOUT 700)
 endif()
 
 # ---- ctest labels: every test gets a layer and a product, so `ctest -L unit` (or -L editor, -L "e2e;game" with -L twice) picks a set.
