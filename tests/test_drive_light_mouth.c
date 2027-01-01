@@ -46,5 +46,19 @@ int main(void)
         CHECK(fabsf(mouth_ratio(NULL, 9, 5) - 0.5f) < 0.01f);   /* segment 2 over segment 1 */
         CHECK(mouth_ratio(NULL, 5, 5) == 1.0f);
     }
+    {
+        /* a file's `texture_gain` draws the tunnel's road lighter: the ratio is of what is drawn, on the open road only with `open` */
+        static TrackLightArt lines;
+        lines.texture_gain[0x11] = 2.0f;
+        mouth_ratio_set_lines(&lines);
+        CHECK(fabsf(mouth_ratio(NULL, 5, 2) - 1.0f) < 0.01f);               /* 100 drawn at 200 over 200 */
+        CHECK(fabsf(mouth_ratio(NULL, 9, 5) - 0.25f / 0.5f) < 0.01f);       /* node 5 is the open side: no gain there */
+        CHECK(fabsf(mouth_ratio_between(9, 5, 1) - 0.25f) < 0.01f);         /* node 5 a tunnel's own: its gain */
+        lines.texture_open[0x11] = 1;
+        mouth_ratio_set_lines(&lines);
+        CHECK(fabsf(mouth_ratio(NULL, 9, 5) - 0.25f) < 0.01f);
+        mouth_ratio_set_lines(NULL);
+        CHECK(fabsf(mouth_ratio(NULL, 5, 2) - 0.5f) < 0.01f);
+    }
     return TEST_REPORT();
 }

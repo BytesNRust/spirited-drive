@@ -713,6 +713,7 @@ static int make_light_from(const Tri *tri, const char *track, TrackNodeLight *ou
     }
     rows_dump(&made, "TNFS_LIGHT_ROWS_DUMP", 0);
     drive_shade_set_lines(have && light_field_engine() == 2 ? &file.art : NULL);
+    mouth_ratio_set_lines(have && light_field_engine() == 2 ? &file.art : NULL);
     track_light_file_free(&file);
     if (port_settings_profile() == PROFILE_RESTOMOD && getenv("TNFS_CAR_ROW") != NULL && atoi(getenv("TNFS_CAR_ROW")) != 0) made.car_row = 1;   /* port (cars read the row): our drive on a light with no file, Restomod '26 only */
     *out = made;
