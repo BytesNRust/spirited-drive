@@ -40,8 +40,10 @@ static int mouth_corner_light(const TrackNodeLight *light, int light_here, uint3
     if (!track_node_light_zone_look_blend(look_of, track_node_light_old_node(light, at), mean, &inside, cast) ||
         !track_node_light_zone_look_blend(look_of, track_node_light_old_node(light, piece_node), mean, &piece, cast) || piece <= 0.0)
         return light_here;
-    const double shown = (double)light_here * (double)track_node_light_wall_gain(light) * (double)mouth_ratio(NULL, at, texture_node) * inside / piece;
-    return shown < (double)light_here ? (int)(shown + 0.5) : light_here;
+    const double shown = (double)light_here * (double)track_node_light_wall_gain(light) * (double)mouth_ratio_between(at, texture_node, track_node_light_tunnel(light, texture_node - texture_node % TRI_NODES_PER_SEGMENT)) * inside / piece;
+    /* engine 2: a tunnel's bytes are down by what its tables give back, so the road's byte for the same look may be over the tunnel node's own, up to full */
+    const double most = light_field_engine() == 2 ? 255.0 : (double)light_here;
+    return (int)((shown < most ? shown : most) + 0.5);
 }
 
 int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *texture, const int32_t uv[8], const int32_t *const cam[4], int transparent, const uint8_t corner[4])
