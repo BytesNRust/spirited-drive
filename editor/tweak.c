@@ -1,5 +1,6 @@
 /* The tweak folder and Apply to the game repo (tweak.h). */
 #include "tweak.h"
+#include "tweak_internal.h"
 #include "formats/car_pipes.h"
 #include "formats/car_popup.h"
 
@@ -19,9 +20,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
-enum { PATH = 4096, LINE = 1024 };
-
-static int say(char *why, size_t cap, const char *fmt, const char *a, const char *b)
+int tweak_say(char *why, size_t cap, const char *fmt, const char *a, const char *b)
 {
     if (why != NULL && cap > 0) snprintf(why, cap, fmt, a, b);
     return 0;
@@ -47,7 +46,7 @@ static int make_dir(const char *path)
     return mkdir(tmp, 0777) == 0 || errno == EEXIST;
 }
 
-static int has_extension(const char *name, const char *ext)
+int tweak_has_extension(const char *name, const char *ext)
 {
     const size_t n = strlen(name), e = strlen(ext);
     return n > e && strcmp(name + n - e, ext) == 0;
@@ -58,9 +57,9 @@ static int copy_files(const char *from, const char *to, const char *ext, char *w
 {
     DIR *d = from != NULL ? opendir(from) : NULL;
     if (d == NULL) return 1;
-    if (!make_dir(to)) return closedir(d), say(why, cap, "cannot make %s%s", to, ""), 0;
+    if (!make_dir(to)) return closedir(d), tweak_say(why, cap, "cannot make %s%s", to, ""), 0;
     for (struct dirent *e = readdir(d); e != NULL; e = readdir(d)) {
-        if (!has_extension(e->d_name, ext)) continue;
+        if (!tweak_has_extension(e->d_name, ext)) continue;
         char a[PATH], b[PATH];
         snprintf(a, sizeof a, "%s/%s", from, e->d_name);
         snprintf(b, sizeof b, "%s/%s", to, e->d_name);
@@ -69,13 +68,13 @@ static int copy_files(const char *from, const char *to, const char *ext, char *w
         uint8_t *data = fsio_read_file(a, &size, &err);
         const int ok = data != NULL && fsio_write_file(b, data, size, 1, &err);
         free(data);
-        if (!ok) return closedir(d), say(why, cap, "cannot copy %s into %s", a, to), 0;
+        if (!ok) return closedir(d), tweak_say(why, cap, "cannot copy %s into %s", a, to), 0;
     }
     closedir(d);
     return 1;
 }
 
-static int write_text(const char *path, const char *text)
+int tweak_write_text(const char *path, const char *text)
 {
     ExchangeError err;
     return fsio_write_file(path, (const uint8_t *)text, strlen(text), 1, &err);
@@ -97,16 +96,10 @@ static int write_card(const char *path, const char *id, const char *name)
     int n = snprintf(text, sizeof text, "id=%s\nname=%s tweak\nversion=1\ntype=tweak\n", id, name);
     for (int i = 0; i < 3; i++)
         if (value[i][0] != '\0' && n < (int)sizeof text) n += snprintf(text + n, sizeof text - (size_t)n, "%s=%s\n", KEPT[i], value[i]);
-    return n < (int)sizeof text && write_text(path, text);
+    return n < (int)sizeof text && tweak_write_text(path, text);
 }
 
-/* the card's lines a tweak carries as files of their own, <sub>/<STEM>.txt with `key`=value */
-typedef struct {
-    const char *sub, *key;
-    int (*read)(const char *path, char *out, size_t cap);
-} CarFile;
-enum { CAR_FILES = 2 };
-static const CarFile CAR_FILE[CAR_FILES] = { { "car_pipes", "pipes", tweak_pipes_read }, { "car_popup", "popup", tweak_popup_read } };
+const CarFile TWEAK_CAR_FILE[CAR_FILES] = { { "car_pipes", "pipes", tweak_pipes_read }, { "car_popup", "popup", tweak_popup_read } };
 
 static int folder_of(const char *dir, const char *sub, char *out, size_t cap)
 {
@@ -123,8 +116,8 @@ int tweak_make_car(const char *dir, const ExportCar *car, const char *masks_dir,
 {
     char to[PATH], text[LINE], id[64];
     tweak_id(car->folder, id, sizeof id);
-    if (!make_dir(dir)) return say(why, cap, "cannot make %s%s", dir, "");
-    if (!folder_of(dir, "mod.ini", to, sizeof to) || !write_card(to, id, car->label)) return say(why, cap, "cannot write %s%s", to, "");
+    if (!make_dir(dir)) return tweak_say(why, cap, "cannot make %s%s", dir, "");
+    if (!folder_of(dir, "mod.ini", to, sizeof to) || !write_card(to, id, car->label)) return tweak_say(why, cap, "cannot write %s%s", to, "");
     if (!folder_of(dir, "car_masks", to, sizeof to) || snprintf(to + strlen(to), sizeof to - strlen(to), "/%s", car->folder) >= (int)sizeof to) return 0;
     if (!copy_files(masks_dir, to, ".png", why, cap)) return 0;
     if (car->kind == EXPORT_DRIVABLE && dash_dir != NULL) {
@@ -135,23 +128,23 @@ int tweak_make_car(const char *dir, const ExportCar *car, const char *masks_dir,
     const char *const value[CAR_FILES] = { pipes, popup };
     for (int i = 0; i < CAR_FILES; ++i) {
         char file[PATH];
-        if (snprintf(file, sizeof file, "%s/%s/%s.txt", dir, CAR_FILE[i].sub, car->folder) >= (int)sizeof file) return 0;
+        if (snprintf(file, sizeof file, "%s/%s/%s.txt", dir, TWEAK_CAR_FILE[i].sub, car->folder) >= (int)sizeof file) return 0;
         remove(file);   /* made again from the card: one the card no longer has goes */
         if (value[i] == NULL || value[i][0] == '\0') continue;
         char body[CAR_POPUP_TEXT_MAX + 16];
-        snprintf(body, sizeof body, "%s=%s\n", CAR_FILE[i].key, value[i]);
-        if (!write_text(file, body)) return say(why, cap, "cannot write %s%s", file, "");
+        snprintf(body, sizeof body, "%s=%s\n", TWEAK_CAR_FILE[i].key, value[i]);
+        if (!tweak_write_text(file, body)) return tweak_say(why, cap, "cannot write %s%s", file, "");
     }
     snprintf(text, sizeof text, "kind=car\nfolder=%s\nfile=%s\nmodel=%d\ncolors=%d\n", car->folder, car->file, car->model, car->kind == EXPORT_DRIVABLE ? 1 : 0);
-    if (!folder_of(dir, "studio/target.txt", to, sizeof to) || !write_text(to, text)) return say(why, cap, "cannot write %s%s", to, "");
+    if (!folder_of(dir, "studio/target.txt", to, sizeof to) || !tweak_write_text(to, text)) return tweak_say(why, cap, "cannot write %s%s", to, "");
     if (car->model == EXPORT_WARRIOR_MODEL && paint_count == 0) {   /* an empty list is written down: the Warrior's colors may all have been taken off (dep120) */
-        if (!folder_of(dir, "studio/paints.txt", to, sizeof to) || !write_text(to, "\n")) return say(why, cap, "cannot write %s%s", to, "");
+        if (!folder_of(dir, "studio/paints.txt", to, sizeof to) || !tweak_write_text(to, "\n")) return tweak_say(why, cap, "cannot write %s%s", to, "");
     } else if (car->kind == EXPORT_DRIVABLE && paint_count > 0) {
         char value[2048], err[160];
-        if (!mod_ini_paints_format(paints, paint_count, value, sizeof value, err, sizeof err)) return say(why, cap, "the colors do not format: %s%s", err, "");
+        if (!mod_ini_paints_format(paints, paint_count, value, sizeof value, err, sizeof err)) return tweak_say(why, cap, "the colors do not format: %s%s", err, "");
         char body[2100];
         snprintf(body, sizeof body, "%s\n", value);
-        if (!folder_of(dir, "studio/paints.txt", to, sizeof to) || !write_text(to, body)) return say(why, cap, "cannot write %s%s", to, "");
+        if (!folder_of(dir, "studio/paints.txt", to, sizeof to) || !tweak_write_text(to, body)) return tweak_say(why, cap, "cannot write %s%s", to, "");
     }
     return 1;
 }
@@ -183,14 +176,12 @@ static void emptied_scan(const char *psd_dir, Emptied *out)
     closedir(d);
 }
 
-static int copy_one(const char *from, const char *to);
-
 int tweak_make_track(const char *dir, const char *stem, const char *light_file, const char *masks_dir, const char *psd_dir, char *why, size_t cap)
 {
     char to[PATH], text[LINE], id[64];
     tweak_id(stem, id, sizeof id);
-    if (!make_dir(dir)) return say(why, cap, "cannot make %s%s", dir, "");
-    if (!folder_of(dir, "mod.ini", to, sizeof to) || !write_card(to, id, stem)) return say(why, cap, "cannot write %s%s", to, "");
+    if (!make_dir(dir)) return tweak_say(why, cap, "cannot make %s%s", dir, "");
+    if (!folder_of(dir, "mod.ini", to, sizeof to) || !write_card(to, id, stem)) return tweak_say(why, cap, "cannot write %s%s", to, "");
     if (light_file != NULL) {
         ExchangeError err;
         size_t size = 0;
@@ -199,12 +190,12 @@ int tweak_make_track(const char *dir, const char *stem, const char *light_file, 
         snprintf(dest, sizeof dest, "%s/track_light/%s.txt", dir, stem);
         const int ok = data != NULL && fsio_write_file(dest, data, size, 1, &err);
         free(data);
-        if (!ok) return say(why, cap, "cannot copy %s into the tweak%s", light_file, "");
+        if (!ok) return tweak_say(why, cap, "cannot copy %s into the tweak%s", light_file, "");
         char from2[PATH], to2[PATH];   /* the second light engine's file goes along; a tweak made again without one drops the old one */
         snprintf(to2, sizeof to2, "%s/track_light/%s.engine2.txt", dir, stem);
         struct stat st;
         if (!original_track_engine2_path(light_file, from2, sizeof from2) || stat(from2, &st) != 0) remove(to2);
-        else if (!copy_one(from2, to2)) return say(why, cap, "cannot copy %s into the tweak%s", from2, "");
+        else if (!tweak_copy_one(from2, to2)) return tweak_say(why, cap, "cannot copy %s into the tweak%s", from2, "");
     }
     snprintf(to, sizeof to, "%s/track_masks/%s", dir, stem);
     if (!copy_files(masks_dir, to, ".png", why, cap)) return 0;
@@ -217,7 +208,7 @@ int tweak_make_track(const char *dir, const char *stem, const char *light_file, 
     }
     if (!studio_psds(dir, psd_dir, why, cap)) return 0;
     snprintf(text, sizeof text, "kind=track\nstem=%s\n", stem);
-    if (!folder_of(dir, "studio/target.txt", to, sizeof to) || !write_text(to, text)) return say(why, cap, "cannot write %s%s", to, "");
+    if (!folder_of(dir, "studio/target.txt", to, sizeof to) || !tweak_write_text(to, text)) return tweak_say(why, cap, "cannot write %s%s", to, "");
     return 1;
 }
 
@@ -229,7 +220,7 @@ static int is_dir(const char *path)
     return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
-static char *read_text(const char *path)
+char *tweak_read_text(const char *path)
 {
     ExchangeError err;
     size_t size = 0;
@@ -254,7 +245,7 @@ static void target_value(const char *text, const char *key, char *out, size_t ca
     }
 }
 
-static void table_path(const char *repo_data, char *out, size_t cap)
+void tweak_table_path(const char *repo_data, char *out, size_t cap)
 {
     char root[PATH];
     snprintf(root, sizeof root, "%s", repo_data);
@@ -277,7 +268,7 @@ static int apply_colors(const char *dir, const char *repo_data, const char *fold
 {
     char path[PATH];
     snprintf(path, sizeof path, "%s/studio/paints.txt", dir);
-    char *value = read_text(path);
+    char *value = tweak_read_text(path);
     if (value == NULL) return 1;   /* no colors in this tweak */
     ModPaint paints[MOD_INI_PAINTS_MAX];
     int count = 0;
@@ -285,29 +276,29 @@ static int apply_colors(const char *dir, const char *repo_data, const char *fold
     value[strcspn(value, "\n")] = '\0';
     const int parsed = parse_colors(value, model, paints, &count, err, sizeof err);
     free(value);
-    if (!parsed) return say(why, cap, "studio/paints.txt: %s%s", err, "");
+    if (!parsed) return tweak_say(why, cap, "studio/paints.txt: %s%s", err, "");
     if (count > CAR_TABLE_MAX_PAINTS) return out->colors_skipped = count, 1;   /* the table holds up to CAR_PAINT_MAX: the colors are not compared */
-    table_path(repo_data, path, sizeof path);
+    tweak_table_path(repo_data, path, sizeof path);
     ExchangeError xerr;
     size_t len = 0;
     uint8_t *src = fsio_read_file(path, &len, &xerr);
     if (src == NULL) {   /* not a game repo's data/ (a folder to try things in): fine while the colors are the ones the game has */
         int same = count == car_paint_count(model);
         for (int k = 0; same && k < count; k++) same = strcmp(paints[k].name, car_paint(model, k)->name) == 0 && memcmp(paints[k].rgb, car_paint(model, k)->rgb, 3) == 0;
-        return same ? 1 : say(why, cap, "the colors are not the game's and %s is not there: the game repo's data/ must sit in the repo (core/formats/car_paint.c is rewritten)", path, "");
+        return same ? 1 : tweak_say(why, cap, "the colors are not the game's and %s is not there: the game repo's data/ must sit in the repo (core/formats/car_paint.c is rewritten)", path, "");
     }
     char before[CAR_TABLE_LIST], after[CAR_TABLE_LIST], msg[256] = "";
     int changed = 0;
     char *text = car_table_rewrite((const char *)src, len, folder, paints, count, &changed, before, after, msg, sizeof msg);
     free(src);
-    if (text == NULL) return say(why, cap, "%s%s", msg, "");
+    if (text == NULL) return tweak_say(why, cap, "%s%s", msg, "");
     if (changed) {
         char scratch[PATH + 8];
         snprintf(scratch, sizeof scratch, "%s.new", path);
         FILE *f = fopen(scratch, "wb");
         const int ok = f != NULL && fputs(text, f) >= 0;
-        if (f != NULL && fclose(f) != 0) { remove(scratch); free(text); return say(why, cap, "cannot write %s%s", path, ""); }
-        if (!ok || rename(scratch, path) != 0) { remove(scratch); free(text); return say(why, cap, "cannot write %s%s", path, ""); }
+        if (f != NULL && fclose(f) != 0) { remove(scratch); free(text); return tweak_say(why, cap, "cannot write %s%s", path, ""); }
+        if (!ok || rename(scratch, path) != 0) { remove(scratch); free(text); return tweak_say(why, cap, "cannot write %s%s", path, ""); }
         out->colors = 1;
     }
     free(text);
@@ -335,7 +326,7 @@ static int apply_masks(const char *from, const char *to, int dash, int model, in
 
 int tweak_pipes_read(const char *path, char *out, size_t cap)
 {
-    char *text = read_text(path);
+    char *text = tweak_read_text(path);
     CarPipes pipes;
     const int ok = text != NULL && car_pipes_file(text, strlen(text), &pipes) && car_pipes_format(&pipes, out, cap);
     free(text);
@@ -344,7 +335,7 @@ int tweak_pipes_read(const char *path, char *out, size_t cap)
 
 int tweak_popup_read(const char *path, char *out, size_t cap)
 {
-    char *text = read_text(path);
+    char *text = tweak_read_text(path);
     CarPopup popup;
     const int ok = text != NULL && car_popup_file(text, strlen(text), &popup) && car_popup_format(&popup, out, cap);
     free(text);
@@ -365,8 +356,8 @@ int tweak_apply(const char *dir, const char *repo_data, TweakApplied *out, char 
     char path[PATH], target[LINE], kind[16], folder[64], file[64], stem[16], model[8], from[PATH], to[PATH];
     memset(out, 0, sizeof *out);
     snprintf(path, sizeof path, "%s/studio/target.txt", dir);
-    char *text = read_text(path);
-    if (text == NULL) return say(why, cap, "%s is not a tweak made by Studio (no studio/target.txt)", dir, "");
+    char *text = tweak_read_text(path);
+    if (text == NULL) return tweak_say(why, cap, "%s is not a tweak made by Studio (no studio/target.txt)", dir, "");
     snprintf(target, sizeof target, "%s", text);
     free(text);
     target_value(target, "kind", kind, sizeof kind);
@@ -382,10 +373,10 @@ int tweak_apply(const char *dir, const char *repo_data, TweakApplied *out, char 
         if (is_dir(from) && !apply_masks(from, to, 1, atoi(model), &out->dash, why, cap)) return 0;
         for (int i = 0; i < CAR_FILES; ++i) {
             struct stat st;
-            snprintf(from, sizeof from, "%s/%s/%s.txt", dir, CAR_FILE[i].sub, folder);
-            snprintf(to, sizeof to, "%s/%s/%s.txt", repo_data, CAR_FILE[i].sub, folder);
-            if (stat(from, &st) != 0 || same_value(&CAR_FILE[i], from, to)) continue;
-            if (!copy_one(from, to)) return say(why, cap, "cannot write %s%s", to, "");
+            snprintf(from, sizeof from, "%s/%s/%s.txt", dir, TWEAK_CAR_FILE[i].sub, folder);
+            snprintf(to, sizeof to, "%s/%s/%s.txt", repo_data, TWEAK_CAR_FILE[i].sub, folder);
+            if (stat(from, &st) != 0 || same_value(&TWEAK_CAR_FILE[i], from, to)) continue;
+            if (!tweak_copy_one(from, to)) return tweak_say(why, cap, "cannot write %s%s", to, "");
             if (i == 0) out->pipes = 1;
             else out->popup = 1;
         }
@@ -409,12 +400,12 @@ int tweak_apply(const char *dir, const char *repo_data, TweakApplied *out, char 
             char png[PATH];
             snprintf(png, sizeof png, "%s/track_masks/%s/%s.png", repo_data, stem, emptied.name[i]);
             if (stat(png, &st) != 0) continue;
-            if (remove(png) != 0) return say(why, cap, "cannot remove %s%s", png, "");
+            if (remove(png) != 0) return tweak_say(why, cap, "cannot remove %s%s", png, "");
             ++out->removed;
         }
         return 1;
     }
-    return say(why, cap, "%s: studio/target.txt says neither a car nor a track%s", dir, "");
+    return tweak_say(why, cap, "%s: studio/target.txt says neither a car nor a track%s", dir, "");
 }
 
 /* ---- status and check ---- */
@@ -458,7 +449,7 @@ static int colors_same_as_game(const char *dir, int model)
 {
     char path[PATH];
     snprintf(path, sizeof path, "%s/studio/paints.txt", dir);
-    char *value = read_text(path);
+    char *value = tweak_read_text(path);
     if (value == NULL) return -1;   /* no colors in the tweak */
     ModPaint paints[MOD_INI_PAINTS_MAX];
     int count = 0;
@@ -490,19 +481,17 @@ static void summarize(TweakStatus *s)
     snprintf(s->summary, sizeof s->summary, "%s%s%s", head, files > 0 && colors ? ", " : colors && files == 0 ? "changed " : "", colors ? "colors" : "");
 }
 
-static void mark_own(const char *dir, const char *repo_data, TweakStatus *s);
-
 int tweak_status(const char *dir, const char *base_data, TweakStatus *out, char *why, size_t cap)
 {
     char path[PATH], target[LINE], folder[64], file[64], stem[16], model[8], from[PATH], to[PATH];
     memset(out, 0, sizeof *out);
     snprintf(path, sizeof path, "%s/studio/target.txt", dir);
-    char *text = read_text(path);
-    if (text == NULL) return say(why, cap, "%s is not a tweak made by Studio (no studio/target.txt)", dir, "");
+    char *text = tweak_read_text(path);
+    if (text == NULL) return tweak_say(why, cap, "%s is not a tweak made by Studio (no studio/target.txt)", dir, "");
     snprintf(target, sizeof target, "%s", text);
     free(text);
     target_value(target, "kind", out->target, sizeof out->target);
-    if (base_data == NULL || !is_dir(base_data)) return say(why, cap, "the game's data/ is not there to compare with: %s", base_data != NULL ? base_data : "(none)", "");
+    if (base_data == NULL || !is_dir(base_data)) return tweak_say(why, cap, "the game's data/ is not there to compare with: %s", base_data != NULL ? base_data : "(none)", "");
     if (strcmp(out->target, "car") == 0) {
         static MaskChanges changes;
         target_value(target, "folder", folder, sizeof folder), target_value(target, "file", file, sizeof file), target_value(target, "model", model, sizeof model);
@@ -525,12 +514,12 @@ int tweak_status(const char *dir, const char *base_data, TweakStatus *out, char 
         }
         for (int i = 0; i < CAR_FILES; ++i) {
             struct stat st;
-            snprintf(from, sizeof from, "%s/%s/%s.txt", dir, CAR_FILE[i].sub, folder);
-            snprintf(to, sizeof to, "%s/%s/%s.txt", base_data, CAR_FILE[i].sub, folder);
+            snprintf(from, sizeof from, "%s/%s/%s.txt", dir, TWEAK_CAR_FILE[i].sub, folder);
+            snprintf(to, sizeof to, "%s/%s/%s.txt", base_data, TWEAK_CAR_FILE[i].sub, folder);
             if (stat(from, &st) != 0) continue;
             char file[TWEAK_NAME];
-            snprintf(file, sizeof file, "%s/%s.txt", CAR_FILE[i].sub, folder);
-            add_item(out, file, same_value(&CAR_FILE[i], from, to) ? TWEAK_SAME : stat(to, &st) == 0 ? TWEAK_CHANGED : TWEAK_NEW, "");
+            snprintf(file, sizeof file, "%s/%s.txt", TWEAK_CAR_FILE[i].sub, folder);
+            add_item(out, file, same_value(&TWEAK_CAR_FILE[i], from, to) ? TWEAK_SAME : stat(to, &st) == 0 ? TWEAK_CHANGED : TWEAK_NEW, "");
         }
         const int colors = colors_same_as_game(dir, atoi(model));
         if (colors >= 0) add_item(out, "colors", colors ? TWEAK_SAME : TWEAK_CHANGED, colors ? "" : "go into core/formats/car_paint.c");
@@ -560,9 +549,9 @@ int tweak_status(const char *dir, const char *base_data, TweakStatus *out, char 
             add_item(out, from, TWEAK_REMOVED, "the PSD marks nothing: removed");
         }
     } else {
-        return say(why, cap, "%s: studio/target.txt says neither a car nor a track%s", dir, "");
+        return tweak_say(why, cap, "%s: studio/target.txt says neither a car nor a track%s", dir, "");
     }
-    mark_own(dir, base_data, out);
+    tweak_mark_own(dir, base_data, out);
     summarize(out);
     return 1;
 }
@@ -574,23 +563,23 @@ int tweak_check(const char *dir, char *report, size_t cap)
     ExchangeError err;
     size_t size = 0;
     uint8_t *ini = fsio_read_file(path, &size, &err);
-    if (ini == NULL) return say(report, cap, "no mod.ini in %s", dir, "");
+    if (ini == NULL) return tweak_say(report, cap, "no mod.ini in %s", dir, "");
     ModInfo info;
     const int parsed = mod_ini_parse(ini, size, &info, ini_why, sizeof ini_why);
     free(ini);
-    if (!parsed) return say(report, cap, "mod.ini: %s%s", ini_why, "");
-    if (info.type != MOD_TYPE_TWEAK) return say(report, cap, "mod.ini is not type=tweak%s%s", "", "");
+    if (!parsed) return tweak_say(report, cap, "mod.ini: %s%s", ini_why, "");
+    if (info.type != MOD_TYPE_TWEAK) return tweak_say(report, cap, "mod.ini is not type=tweak%s%s", "", "");
     snprintf(path, sizeof path, "%s/studio/target.txt", dir);
-    char *text = read_text(path);
-    if (text == NULL) return say(report, cap, "no studio/target.txt in %s", dir, "");
+    char *text = tweak_read_text(path);
+    if (text == NULL) return tweak_say(report, cap, "no studio/target.txt in %s", dir, "");
     snprintf(target, sizeof target, "%s", text);
     free(text);
     target_value(target, "kind", kind, sizeof kind);
     const int car = strcmp(kind, "car") == 0;
-    if (!car && strcmp(kind, "track") != 0) return say(report, cap, "studio/target.txt names no car or track%s%s", "", "");
+    if (!car && strcmp(kind, "track") != 0) return tweak_say(report, cap, "studio/target.txt names no car or track%s%s", "", "");
     char object[64];
     target_value(target, car ? "folder" : "stem", object, sizeof object);
-    if (object[0] == '\0') return say(report, cap, "studio/target.txt has no %s", car ? "folder" : "stem", "");
+    if (object[0] == '\0') return tweak_say(report, cap, "studio/target.txt has no %s", car ? "folder" : "stem", "");
     /* every folder under the tweak's data/ paths is the object's: a stray one would be applied to another car or track */
     static const char *const SUBS[] = { "car_masks", "dash_masks", "track_masks" };
     char own_dash[64];
@@ -624,11 +613,11 @@ int tweak_check(const char *dir, char *report, size_t cap)
     }
     if (d != NULL) closedir(d);
     for (int i = 0; i < CAR_FILES; ++i) {
-        snprintf(path, sizeof path, "%s/%s", dir, CAR_FILE[i].sub);
+        snprintf(path, sizeof path, "%s/%s", dir, TWEAK_CAR_FILE[i].sub);
         d = opendir(path);
         for (struct dirent *e; d != NULL && (e = readdir(d)) != NULL;) {
             if (e->d_name[0] != '.' && (!car || strcmp(e->d_name, own_light) != 0)) {
-                snprintf(report, cap, "%s/%s is for another car than the tweak's (%s)", CAR_FILE[i].sub, e->d_name, object);
+                snprintf(report, cap, "%s/%s is for another car than the tweak's (%s)", TWEAK_CAR_FILE[i].sub, e->d_name, object);
                 closedir(d);
                 return 0;
             }
@@ -637,222 +626,4 @@ int tweak_check(const char *dir, char *report, size_t cap)
     }
     snprintf(report, cap, "ok");
     return 1;
-}
-
-/* ---- the game's fingerprints and Apply that skips the repo's own changes ---- */
-
-#include <unistd.h>
-
-enum { REL_MAX = 400 };
-
-typedef struct {
-    char rel[REL_MAX][TWEAK_NAME];
-    int count;
-} Rels;
-
-static void rels_add(Rels *r, const char *rel)
-{
-    if (r->count < REL_MAX) snprintf(r->rel[r->count++], TWEAK_NAME, "%s", rel);
-}
-
-static void rels_files(Rels *r, const char *dir, const char *sub, const char *ext)   /* sub/<file>.ext */
-{
-    char path[PATH];
-    snprintf(path, sizeof path, "%s/%s", dir, sub);
-    DIR *d = opendir(path);
-    for (struct dirent *e; d != NULL && (e = readdir(d)) != NULL;) {
-        char rel[TWEAK_NAME];
-        if (!has_extension(e->d_name, ext) || snprintf(rel, sizeof rel, "%s/%s", sub, e->d_name) >= (int)sizeof rel) continue;
-        rels_add(r, rel);
-    }
-    if (d != NULL) closedir(d);
-}
-
-/* every file of the tweak that Apply reads: the objects' folders below car_masks, dash_masks, track_masks, and track_light's files */
-static void rels_of(const char *dir, Rels *r)
-{
-    static const char *const SUBS[] = { "car_masks", "dash_masks", "track_masks" };
-    memset(r, 0, sizeof *r);
-    for (int i = 0; i < 3; ++i) {
-        char path[PATH];
-        snprintf(path, sizeof path, "%s/%s", dir, SUBS[i]);
-        DIR *d = opendir(path);
-        for (struct dirent *e; d != NULL && (e = readdir(d)) != NULL;) {
-            char sub[TWEAK_NAME];
-            if (e->d_name[0] == '.' || snprintf(sub, sizeof sub, "%s/%s", SUBS[i], e->d_name) >= (int)sizeof sub) continue;
-            rels_files(r, dir, sub, ".png");
-        }
-        if (d != NULL) closedir(d);
-    }
-    rels_files(r, dir, "track_light", ".txt");
-    for (int i = 0; i < CAR_FILES; ++i) rels_files(r, dir, CAR_FILE[i].sub, ".txt");
-}
-
-static int fingerprint(const char *path, unsigned long long *out)   /* FNV-1a 64 of the file; 0 when it is not there */
-{
-    ExchangeError err;
-    size_t size = 0;
-    uint8_t *data = fsio_read_file(path, &size, &err);
-    if (data == NULL) return 0;
-    unsigned long long h = 1469598103934665603ULL;
-    for (size_t i = 0; i < size; ++i) h = (h ^ data[i]) * 1099511628211ULL;
-    free(data);
-    *out = h;
-    return 1;
-}
-
-int tweak_base_write(const char *dir, const char *base_data, char *why, size_t cap)
-{
-    char path[PATH], body[REL_MAX * (TWEAK_NAME + 24)];
-    struct stat st;
-    snprintf(path, sizeof path, "%s/studio/base.txt", dir);
-    if (stat(path, &st) == 0) return 1;
-    static Rels rels;
-    rels_of(dir, &rels);
-    size_t n = 0;
-    body[0] = '\0';
-    for (int i = 0; i < rels.count && n + TWEAK_NAME + 24 < sizeof body; ++i) {
-        char file[PATH];
-        unsigned long long h;
-        snprintf(file, sizeof file, "%s/%s", base_data, rels.rel[i]);
-        if (fingerprint(file, &h)) n += (size_t)snprintf(body + n, sizeof body - n, "%s\t%016llx\n", rels.rel[i], h);
-        else n += (size_t)snprintf(body + n, sizeof body - n, "%s\t-\n", rels.rel[i]);
-    }
-    if (!write_text(path, body)) return say(why, cap, "cannot write %s%s", path, "");
-    return 1;
-}
-
-/* the fingerprint studio/base.txt has for `rel`: 1 with it in `h`, 2 when the game had no such file, 0 when the file says nothing about it */
-static int base_of(const char *text, const char *rel, unsigned long long *h)
-{
-    const size_t n = strlen(rel);
-    for (const char *line = text; line != NULL && *line != '\0'; line = strchr(line, '\n') != NULL ? strchr(line, '\n') + 1 : NULL) {
-        if (strncmp(line, rel, n) != 0 || line[n] != '\t') continue;
-        if (line[n + 1] == '-') return 2;
-        *h = strtoull(line + n + 1, NULL, 16);
-        return 1;
-    }
-    return 0;
-}
-
-/* marks the items of `s` whose repo copy is neither the base's nor... (the item is changed or new against the repo, and the repo's file is not the one the tweak was made from) */
-static void mark_own(const char *dir, const char *repo_data, TweakStatus *s)
-{
-    char path[PATH];
-    snprintf(path, sizeof path, "%s/studio/base.txt", dir);
-    char *base = read_text(path);
-    if (base == NULL) return;
-    for (int i = 0; i < s->count; ++i) {
-        TweakFile *f = &s->item[i];
-        unsigned long long was, now;
-        char repo[PATH];
-        if (f->state == TWEAK_SAME || strcmp(f->file, "colors") == 0) continue;
-        snprintf(repo, sizeof repo, "%s/%s", repo_data, f->file);
-        const int known = base_of(base, f->file, &was);
-        if (known == 0 || !fingerprint(repo, &now)) continue;   /* nothing known, or the repo has no such file: nothing of its own */
-        if (known == 2 || now != was) f->own = 1, ++s->own;
-    }
-    free(base);
-}
-
-static int copy_one(const char *from, const char *to)
-{
-    ExchangeError err;
-    size_t size = 0;
-    uint8_t *data = fsio_read_file(from, &size, &err);
-    const int ok = data != NULL && fsio_write_file(to, data, size, 1, &err);
-    free(data);
-    return ok;
-}
-
-static int apply_inner(const char *dir, const char *repo_data, TweakApplied *out, char *why, size_t cap)
-{
-    static TweakStatus status;
-    if (!tweak_status(dir, repo_data, &status, why, cap)) return 0;
-    if (status.own == 0) {
-        if (!tweak_apply(dir, repo_data, out, why, cap)) return 0;
-        char base[PATH];
-        snprintf(base, sizeof base, "%s/studio/base.txt", dir);
-        remove(base);   /* the repo is the tweak's now: the next base is the repo as it is then */
-        return 1;
-    }
-    char tmp[PATH];
-    snprintf(tmp, sizeof tmp, "%s/tweak-skip-XXXXXX", fsio_temp_dir());
-    if (mkdtemp(tmp) == NULL) return say(why, cap, "cannot make a folder to apply from in %s%s", tmp, "");
-    int ok = 1;
-    static const char *const KEEP[] = { "studio/target.txt", "studio/paints.txt" };
-    for (int i = 0; i < 2 && ok; ++i) {
-        char from[PATH], to[PATH];
-        struct stat st;
-        snprintf(from, sizeof from, "%s/%s", dir, KEEP[i]);
-        snprintf(to, sizeof to, "%s/%s", tmp, KEEP[i]);
-        if (stat(from, &st) == 0) ok = copy_one(from, to);
-    }
-    for (int i = 0; i < status.count && ok; ++i) {
-        char from[PATH], to[PATH];
-        if (status.item[i].own || strcmp(status.item[i].file, "colors") == 0) continue;
-        char name[TWEAK_NAME];
-        snprintf(name, sizeof name, "%s", status.item[i].file);
-        if (status.item[i].state == TWEAK_REMOVED) {   /* nothing of its own in the tweak: the emptied PSD says it */
-            const char *base = strrchr(name, '/');
-            char psd[TWEAK_NAME];
-            snprintf(psd, sizeof psd, "studio/psd/%.*s.psd", (int)strlen(base != NULL ? base + 1 : name) - 4, base != NULL ? base + 1 : name);
-            snprintf(name, sizeof name, "%s", psd);
-        }
-        snprintf(from, sizeof from, "%s/%s", dir, name);
-        snprintf(to, sizeof to, "%s/%s", tmp, name);
-        ok = copy_one(from, to);
-    }
-    if (!ok) say(why, cap, "cannot copy the tweak's files to apply them%s%s", "", "");
-    else ok = tweak_apply(tmp, repo_data, out, why, cap);
-    fsio_remove_tree(tmp);
-    if (ok) out->skipped = status.own;
-    return ok;
-}
-
-/* ---- all or nothing ---- */
-
-typedef struct {
-    char path[PATH];
-    uint8_t *data;   /* the file as the repo had it; NULL when it was not there */
-    size_t size;
-} Backup;
-
-int tweak_apply_skipping(const char *dir, const char *repo_data, TweakApplied *out, char *why, size_t cap)
-{
-    static TweakStatus status;
-    if (!tweak_status(dir, repo_data, &status, why, cap)) return 0;
-    /* what Apply may write, kept as it is now: a failure anywhere puts every one of them back */
-    Backup *kept = calloc((size_t)status.count + 1, sizeof *kept);
-    if (kept == NULL) return say(why, cap, "out of memory%s%s", "", "");
-    int n = 0;
-    for (int i = 0; i < status.count; ++i) {
-        if (status.item[i].state == TWEAK_SAME || status.item[i].own) continue;
-        if (strcmp(status.item[i].file, "colors") == 0) table_path(repo_data, kept[n].path, sizeof kept[n].path);
-        else snprintf(kept[n].path, sizeof kept[n].path, "%s/%s", repo_data, status.item[i].file);
-        ExchangeError err;
-        kept[n].data = fsio_read_file(kept[n].path, &kept[n].size, &err);
-        ++n;
-    }
-    const int ok = apply_inner(dir, repo_data, out, why, cap);
-    if (!ok) {
-        int bad = 0;
-        for (int i = 0; i < n; ++i) {
-            ExchangeError err;
-            size_t now_size = 0;
-            uint8_t *now = fsio_read_file(kept[i].path, &now_size, &err);
-            const int untouched = kept[i].data != NULL ? now != NULL && now_size == kept[i].size && memcmp(now, kept[i].data, now_size) == 0 : now == NULL;
-            free(now);
-            if (untouched) continue;   /* the write that failed never changed it */
-            if (kept[i].data != NULL) bad += !fsio_write_file(kept[i].path, kept[i].data, kept[i].size, 1, &err);
-            else remove(kept[i].path);
-        }
-        if (why != NULL && cap > 0) {
-            const size_t used = strlen(why);
-            snprintf(why + used, cap - used, bad == 0 ? " (nothing was written: the repo is as it was)" : " (%d files could not be put back: check the repo)", bad);
-        }
-    }
-    for (int i = 0; i < n; ++i) free(kept[i].data);
-    free(kept);
-    return ok;
 }

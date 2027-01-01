@@ -1360,7 +1360,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/original_track_trace.c editor/path_expand.c editor/pipes_view.c editor/point_ops.c editor/police_cars.c editor/proc_run.c editor/project_trace.c editor/project.c editor/provenance.c editor/format2.c
         editor/psd_convert.c editor/psd_job.c editor/psd_stale.c editor/race_colours.c editor/race_sheet.c editor/selection.c editor/session.c
         editor/shortcut_keys.c editor/slope_block.c editor/sources.c editor/status_log.c editor/studio_log.c editor/texture_file.c editor/track_help.c
-        editor/track_mask_make_psd.c editor/track_masks.c editor/track_tex.c editor/track_undo.c editor/trash.c editor/tweak.c editor/value_help.c
+        editor/track_mask_make_psd.c editor/track_masks.c editor/track_tex.c editor/track_undo.c editor/trash.c editor/tweak.c editor/tweak_skip.c editor/value_help.c
         editor/view.c editor/window_fit.c editor/wizard.c editor/workspace.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c game/sys/port_log.c game/sys/log_path.c
        )
     target_include_directories(tnfs_editor_core PRIVATE editor ${CMAKE_SOURCE_DIR})
