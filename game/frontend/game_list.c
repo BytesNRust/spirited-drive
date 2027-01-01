@@ -24,6 +24,7 @@ typedef struct List {
     int32_t bank;     /* ebp */
     int32_t window;   /* esp + 0x104: 0xcd x 0x106, the list drawn in it */
     int32_t under;    /* esp + 0x100: 0x280 x 0xc8, the screen under a banner */
+    int32_t line;     /* port (BYTES-728): the screen under the summary line; 0: no line */
     int16_t mode;     /* esp + 0x110 */
     int16_t count;    /* esp + 0x114 */
     int16_t top;      /* esp + 0x118: the first name shown */
@@ -153,6 +154,21 @@ static void follow(List *l, const GameListOps *ops)
     l->redraw = 1;
 }
 
+enum { LINE_X = 0x148, LINE_Y = 0x176, LINE_W = 0x110, LINE_H = 0x14 };   /* wider than the window, for "99 series, 99 finished" */
+
+/* port (BYTES-728): under the window, what the highlighted saved series game holds, over the screen as it was */
+static void draw_summary(const List *l, const GameListState *st, const GameListOps *ops)
+{
+    if (l->line == 0) return;
+    ops->blit_at(ops->ctx, ops->picture_shape(ops->ctx, l->line), LINE_X, LINE_Y);
+    if (l->item < 1 || l->item > ROWS) return;
+    const uint8_t *const name = name_at(st, l->top + l->item - 1);
+    const char *const text = name[0] ? ops->summary(ops->ctx, (const char *)name) : NULL;
+    if (text == NULL) return;
+    ops->text_select(ops->ctx, 0);
+    ops->text_fit(ops->ctx, text, LINE_X + 4, LINE_Y, LINE_W - 8);
+}
+
 /* the window: its frames while it opens (the names lit from frame 7), then once a change */
 static void draw(List *l, const GameListState *st, const GameListOps *ops)
 {
@@ -193,6 +209,7 @@ static void draw(List *l, const GameListState *st, const GameListOps *ops)
         if (l->frame < FRAMES) l->frame++;
         ops->select(ops->ctx, st->screen);
         ops->blit_at(ops->ctx, ops->picture_shape(ops->ctx, l->window), 0x161, 0x6c);
+        draw_summary(l, st, ops);
         show(st, ops);
         const int16_t frame = l->frame;
         ops->pointer_show(ops->ctx);
@@ -408,6 +425,11 @@ int32_t game_list_screen(int32_t mode, GameListState *st, const GameListOps *ops
     ops->text_styles(ops->ctx);
     l.window = ops->picture_new(ops->ctx, 0xcd, 0x106, 0x20);
     l.under = ops->picture_new(ops->ctx, 0x280, 0xc8, 0);
+    if (ops->summary != NULL && (mode == GAME_LIST_LOAD_SERIES || mode == GAME_LIST_DELETE_SERIES)) {
+        l.line = ops->picture_new(ops->ctx, LINE_W, LINE_H, 0x20);
+        ops->select(ops->ctx, st->screen);
+        ops->grab(ops->ctx, ops->picture_shape(ops->ctx, l.line), LINE_X, LINE_Y);
+    }
     ops->select(ops->ctx, st->screen);
     ops->grab(ops->ctx, ops->picture_shape(ops->ctx, l.window), 0, 0);
     l.bank = ops->load_art(ops->ctx, st->check ? "check/loadanim.qfs" : "option/loadanim.qfs");
@@ -517,6 +539,7 @@ int32_t game_list_screen(int32_t mode, GameListState *st, const GameListOps *ops
     }
     ops->picture_free(ops->ctx, l.window);
     ops->picture_free(ops->ctx, l.under);
+    if (l.line != 0) ops->picture_free(ops->ctx, l.line);
     ops->free(ops->ctx, l.bank);
     ops->clip(ops->ctx, 0, 0, 0x280, 0x1e0);
     return l.result;
