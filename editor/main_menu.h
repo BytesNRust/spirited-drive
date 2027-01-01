@@ -7,7 +7,7 @@ extern "C" {
 }
 
 void main_menu(App *a);
-void window_menu(const App *a);   // defined in ui.cpp (it reads the closed panels)
+void window_menu(const App *a);   // defined in ui_panels.cpp (it reads the closed panels)
 void open_error_popup(App *a);
 void car_wait_popup(App *a);
 void open_wait_popup(App *a);
