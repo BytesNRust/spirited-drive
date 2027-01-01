@@ -258,6 +258,7 @@ void cg_load_save(void *ctx, int32_t mode)
 void cg_load_save2(void *ctx, int32_t mode)
 {
     port_usage_screen(USAGE_SCREEN_LOAD_REPLAY);
+    series_page.on = series_shown = 0;   /* this page has no selector: what Options' was left on does not count */
     cg_level_to_image();
     enum { RACES_AT = 0x592, EXTRA_AT = 0x5a2, RACES = 8 };
     ConfigDat *const config = config_current();
