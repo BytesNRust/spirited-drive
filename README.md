@@ -5,7 +5,7 @@
 <p align="center">
   <em>The Need for Speed</em> Special Edition (1996) on a new open-source engine.<br/>
   Keep it stock as it played in 1996, play it restored for a modern screen, or go full restomod.<br/>
-  Whichever you pick, the art stays dithered palette art, true to its SVGA look: the patina stays.
+  Whichever you pick, the art stays dithered palette art, true to its SVGA look: the patina stays. Every picture is drawn pixel by pixel on the processor, as in 1996; your graphics card only puts it on the screen.
 </p>
 
 <p align="center">
