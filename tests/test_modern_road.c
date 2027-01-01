@@ -524,10 +524,28 @@ static void test_hue_tables_take_the_colour_at_full_light(void)
     memcpy(palette + 3 * ORANGE, orange, 3), memcpy(palette + 3 * DIM_BLUE, dim_blue, 3);
     static uint8_t hue[MODERN_FOG_LEVELS][256], white[MODERN_FOG_LEVELS][256];
     const float full[3] = { 1, 1, 1 }, blue[3] = { 0.17f, 0.25f, 1.0f };
-    modern_tunnel_tables_hue(palette, full, blue, hue);
+    modern_tunnel_tables_hue(palette, full, blue, full, hue);
     CHECK_EQ_INT(hue[0][ORANGE], DIM_BLUE);
-    modern_tunnel_tables_hue(palette, full, full, white);
+    modern_tunnel_tables_hue(palette, full, full, full, white);
     CHECK_EQ_INT(white[0][ORANGE], ORANGE);   /* white light keeps the texture as it is */
+}
+
+/* the new light: the picture is shown through the hour's tint, so the nearest colour is the one nearest as shown. A dusk tunnel's warm light asks the art's palette for a violet grey (the tint's hue taken back);
+ * by the art's own distance a teal is nearest, and it showed as teal patches on the asphalt */
+static void test_hue_tables_match_as_shown(void)
+{
+    enum { GREY = 10, TEAL = 11, WARM = 12 };
+    uint8_t palette[768];
+    memset(palette, 0, sizeof palette);
+    const uint8_t grey[3] = { 60, 60, 60 }, teal[3] = { 28, 44, 60 }, warm[3] = { 46, 40, 46 };
+    memcpy(palette + 3 * GREY, grey, 3), memcpy(palette + 3 * TEAL, teal, 3), memcpy(palette + 3 * WARM, warm, 3);
+    static uint8_t dusk[MODERN_FOG_LEVELS][256], day[MODERN_FOG_LEVELS][256];
+    const float full[3] = { 1, 1, 1 }, cast[3] = { 0.667f, 0.667f, 1.0f }, shown[3] = { 0.97f, 0.66f, 0.38f };   /* wanted: (40, 40, 60), shown as (39, 26, 23) */
+    modern_tunnel_tables_hue(palette, full, cast, shown, dusk);
+    CHECK_EQ_INT(dusk[0][GREY], WARM);   /* shown (45, 26, 17); the teal is shown (27, 29, 23) */
+    modern_tunnel_tables_hue(palette, full, full, shown, day);
+    CHECK_EQ_INT(day[0][GREY], GREY);
+    CHECK(dusk[0][0xfe] == 0xfe && dusk[0][0xff] == 0xff);
 }
 
 int main(void)
@@ -537,6 +555,7 @@ int main(void)
     test_light_tables_add();
     test_lamp_tables_keep_the_hue();
     test_hue_tables_take_the_colour_at_full_light();
+    test_hue_tables_match_as_shown();
     test_lit_warm();
     test_lit_steps();
     test_lit_darkness_out_of_range();

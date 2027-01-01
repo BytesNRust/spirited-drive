@@ -104,7 +104,8 @@ int modern_tables_patchable(const uint8_t before[768], const uint8_t after[768],
     return moved;
 }
 
-enum { HUE_WEIGHT = 4 };   /* i193 (keep_hue): CY1N node 1097, tunnel_tone 100: the pink share of the road 15.9 % at 2, 0.4 % at 4; 8 and more turn the pools olive-brown */
+enum { HUE_WEIGHT = 4 };   /* i193 (the lamps' tables): CY1N node 1097, tunnel_tone 100: the pink share of the road 15.9 % at 2, 0.4 % at 4; 8 and more turn the pools olive-brown */
+enum { SHOWN_HUE_WEIGHT = 2 };   /* the new light's tunnels, matched as shown: TR7 node 604 at dusk, greenish road 30 % at 0, 0.6 % at 2; 4 only flattens the asphalt's grain */
 
 /* the colours a table's colours may be changed to (the usable ones), gathered once for a table's whole run, by their red (then their entry) so a search looks at the ones near the wanted red only */
 typedef struct {
@@ -113,7 +114,9 @@ typedef struct {
     int hint;   /* where the last search ended: the next wanted colour is often near */
 } Candidates;
 
-static void candidates_gather(Candidates *cand, const uint8_t palette[768])
+static const float AS_IT_IS[3] = { 1, 1, 1 };
+/* `shown`: the tint the picture is shown through, by channel: the colours as they are seen (1, 1, 1: as they are in the palette) */
+static void candidates_gather(Candidates *cand, const uint8_t palette[768], const float shown[3])
 {
     const uint8_t *usable = palette_world_usable();   /* not the entries the race rewrites (the brake lamp, the police lights) */
     cand->n = cand->hint = 0;
@@ -128,33 +131,34 @@ static void candidates_gather(Candidates *cand, const uint8_t palette[768])
     }
     for (int q = 0; q < cand->n; q++) {
         const int i = cand->index[q];
-        cand->r[q] = palette[3 * i], cand->g[q] = palette[3 * i + 1], cand->b[q] = palette[3 * i + 2];
+        cand->r[q] = palette[3 * i] * shown[0], cand->g[q] = palette[3 * i + 1] * shown[1], cand->b[q] = palette[3 * i + 2] * shown[2];
         cand->rg[q] = cand->r[q] - cand->g[q], cand->gb[q] = cand->g[q] - cand->b[q];
     }
 }
 
-/* the cost of candidate q for a wanted colour: the distance squared (red, green, blue, summed in that order) and, with keep_hue, the cost of its colour turning away from the wanted colour's: its red - green and
- * green - blue against the wanted's, squared, HUE_WEIGHT times. A neutral grey nearby costs less than a colour of the wrong hue: a tunnel lamp's warm light on a dark grey wants red > green > blue; by the RGB
+/* the cost of candidate q for a wanted colour: the distance squared (red, green, blue, summed in that order) and, with a hue_weight, the cost of its colour turning away from the wanted colour's: its red - green and
+ * green - blue against the wanted's, squared, hue_weight times. A neutral grey nearby costs less than a colour of the wrong hue: a tunnel lamp's warm light on a dark grey wants red > green > blue; by the RGB
  * distance alone the nearest entry was often a pinkish grey and the pools' edges went mauve */
-static float candidate_cost(const Candidates *cand, int q, const float want[3], int keep_hue)
+static float candidate_cost(const Candidates *cand, int q, const float want[3], int hue_weight)
 {
     const float dr = cand->r[q] - want[0], dg = cand->g[q] - want[1], db = cand->b[q] - want[2];
     float d = dr * dr + dg * dg + db * db;
-    if (keep_hue) {
+    if (hue_weight) {
         const float rg = cand->rg[q] - (want[0] - want[1]), gb = cand->gb[q] - (want[1] - want[2]);
-        d += HUE_WEIGHT * (rg * rg + gb * gb);
+        d += (float)hue_weight * (rg * rg + gb * gb);
     }
     return d;
 }
 
 /* the entry at the least cost, the lowest entry of equals (what a search of every usable colour in the palette's order finds). The cost of the last answer bounds the search: a colour whose red alone is farther
  * than that costs more, so only the reds within reach are looked at (a margin over the root keeps the rounding out of it) */
-static int candidates_nearest(Candidates *cand, const float want[3], int keep_hue)
+static int candidates_nearest(Candidates *cand, const float want[3], int hue_weight)
 {
     const int n = cand->n;
     if (n == 0) return 0;
-    const float bound = candidate_cost(cand, cand->hint, want, keep_hue);
-    const float reach = sqrtf(bound) * 1.001f + 0.01f;
+    const float bound = candidate_cost(cand, cand->hint, want, hue_weight);
+    const float w = (float)hue_weight, least = 1.0f + w - w * w / (1.0f + 2.0f * w - w * w / (1.0f + w));   /* the least a red off by 1 costs, whatever the green and blue: 1 with no hue_weight, more with one */
+    const float reach = sqrtf(bound / least) * 1.001f + 0.01f;
     int lo = 0, hi = n;   /* the first q with r >= want - reach, the first with r > want + reach */
     for (int a = 0, b = n; a < b;) {
         const int m = (a + b) / 2;
@@ -169,7 +173,7 @@ static int candidates_nearest(Candidates *cand, const float want[3], int keep_hu
     int best = cand->hint;
     float best_d = bound;
     for (int q = lo; q < hi; q++) {
-        const float d = candidate_cost(cand, q, want, keep_hue);
+        const float d = candidate_cost(cand, q, want, hue_weight);
         if (d < best_d || (d == best_d && cand->index[q] < cand->index[best])) best = q, best_d = d;
     }
     cand->hint = best;
@@ -179,7 +183,7 @@ static int candidates_nearest(Candidates *cand, const float want[3], int keep_hu
 void modern_fog_tables(const uint8_t palette[768], const uint8_t rgb[3], uint8_t out[MODERN_FOG_LEVELS][256])
 {
     Candidates cand;
-    candidates_gather(&cand, palette);
+    candidates_gather(&cand, palette, AS_IT_IS);
     const uint8_t *emissive = palette_emissive();   /* port (emissive lamps): a lamp is not fogged */
     for (int c = 0; c < 256; c++) out[0][c] = (uint8_t)c;
     for (int l = 1; l < MODERN_FOG_LEVELS; l++) {
@@ -205,11 +209,11 @@ void modern_light_tables(const uint8_t palette[768], const float tint[3], uint8_
 
 /* light_tables' `cast_full`: 0 the cast from the second level on, 1 the first too (but see as_texture), 2 the first even when the tint is 1 */
 enum { CAST_AT_FULL = 2 };
-static void light_tables(const uint8_t palette[768], const float tint[3], const float cast[3], int cast_full, const float *add, int keep_hue, uint8_t out[MODERN_FOG_LEVELS][256])
+static void light_tables(const uint8_t palette[768], const float tint[3], const float cast[3], int cast_full, const float *add, int hue_weight, const float shown[3], uint8_t out[MODERN_FOG_LEVELS][256])
 {
     enum { CHOICES = 0xfe };   /* 0xfe and 0xff mark shadow and see-through texels: they stay */
     Candidates cand;
-    candidates_gather(&cand, palette);
+    candidates_gather(&cand, palette, shown);
     const uint8_t *emissive = palette_emissive();   /* port (emissive lamps): a lamp is not darkened */
     /* the first level of a light at full is the texture itself; a CAST_AT_FULL light's colour shows there too */
     const int as_texture = add == NULL && tint[0] == 1.0f && tint[1] == 1.0f && tint[2] == 1.0f && (cast_full != CAST_AT_FULL || (cast[0] == 1.0f && cast[1] == 1.0f && cast[2] == 1.0f));
@@ -225,34 +229,34 @@ static void light_tables(const uint8_t palette[768], const float tint[3], const 
             for (int k = 0; k < 3; k++) {
                 float v = palette[3 * c + k] * tint[k] * f * (l > 0 || cast_full ? cast[k] : 1.0f);
                 if (add != NULL) v += add[k];   /* port (`lamp`): a coloured lamp's light, added to what the surface has (never darkens) */
-                want[k] = fminf(v, 255.0f);
+                want[k] = fminf(v, 255.0f) * shown[k];
             }
-            out[l][c] = (uint8_t)candidates_nearest(&cand, want, keep_hue);
+            out[l][c] = (uint8_t)candidates_nearest(&cand, want, hue_weight);
         }
     }
 }
 
 void modern_light_tables_cast(const uint8_t palette[768], const float tint[3], const float cast[3], uint8_t out[MODERN_FOG_LEVELS][256])
 {
-    light_tables(palette, tint, cast, 0, NULL, 0, out);
+    light_tables(palette, tint, cast, 0, NULL, 0, AS_IT_IS, out);
 }
 
 void modern_light_tables_add(const uint8_t palette[768], const float tint[3], const float add[3], uint8_t out[MODERN_FOG_LEVELS][256])
 {
     static const float neutral[3] = { 1, 1, 1 };
-    light_tables(palette, tint, neutral, 0, add, 0, out);
+    light_tables(palette, tint, neutral, 0, add, 0, AS_IT_IS, out);
 }
 
 void modern_tunnel_tables(const uint8_t palette[768], const float tint[3], const float cast[3], float min_light, uint8_t out[MODERN_FOG_LEVELS][256])
 {
     const float mean = (tint[0] + tint[1] + tint[2]) / 3.0f, m = mean > min_light ? mean : min_light, grey[3] = { m, m, m };
-    light_tables(palette, grey, cast, 1, NULL, 0, out);
+    light_tables(palette, grey, cast, 1, NULL, 0, AS_IT_IS, out);
 }
 
 void modern_tunnel_tables_add(const uint8_t palette[768], const float tint[3], const float cast[3], float min_light, const float add[3], uint8_t out[MODERN_FOG_LEVELS][256])
 {
     const float mean = (tint[0] + tint[1] + tint[2]) / 3.0f, m = mean > min_light ? mean : min_light, grey[3] = { m, m, m };
-    light_tables(palette, grey, cast, 1, add, 0, out);
+    light_tables(palette, grey, cast, 1, add, 0, AS_IT_IS, out);
 }
 
 /* the 4x4 ordered dither's thresholds, (BAYER + 0.5) / 16 by (y & 3, x & 3) */
@@ -773,16 +777,16 @@ void modern_flat(const QuadTarget *q, const View *view, uint8_t colour, const in
 void modern_light_tables_add_hue(const uint8_t palette[768], const float tint[3], const float add[3], uint8_t out[MODERN_FOG_LEVELS][256])
 {
     static const float neutral[3] = { 1, 1, 1 };
-    light_tables(palette, tint, neutral, 0, add, 1, out);
+    light_tables(palette, tint, neutral, 0, add, HUE_WEIGHT, AS_IT_IS, out);
 }
 
 void modern_tunnel_tables_add_hue(const uint8_t palette[768], const float tint[3], const float cast[3], float min_light, const float add[3], uint8_t out[MODERN_FOG_LEVELS][256])
 {
     const float mean = (tint[0] + tint[1] + tint[2]) / 3.0f, m = mean > min_light ? mean : min_light, grey[3] = { m, m, m };
-    light_tables(palette, grey, cast, 1, add, 1, out);
+    light_tables(palette, grey, cast, 1, add, HUE_WEIGHT, AS_IT_IS, out);
 }
 
-void modern_tunnel_tables_hue(const uint8_t palette[768], const float tint[3], const float cast[3], uint8_t out[MODERN_FOG_LEVELS][256])
+void modern_tunnel_tables_hue(const uint8_t palette[768], const float tint[3], const float cast[3], const float shown[3], uint8_t out[MODERN_FOG_LEVELS][256])
 {
-    light_tables(palette, tint, cast, CAST_AT_FULL, NULL, 0, out);
+    light_tables(palette, tint, cast, CAST_AT_FULL, NULL, SHOWN_HUE_WEIGHT, shown, out);
 }
