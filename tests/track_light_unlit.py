@@ -2,7 +2,7 @@
 
 A range a file switches the lamps off in is off at all four times, and at night its colour is neutral: no time may leave
 it to the lit tunnel's default look (the orange of the lamps). The places below are known: the unlit ones must say so, and
-the ones that are open road must not be declared as a tunnel.
+the ones that are open road must not be declared as a tunnel. The second light engine's files (*.engine2.txt) follow the same rules.
 usage: track_light_unlit.py SOURCE_DIR
 """
 import pathlib
@@ -20,20 +20,30 @@ OPEN = {'TR2': [(88, 102)], 'AL2': [(724, 812)]}
 TIMES = ('A', 'B', 'C', 'N')
 
 
+def colour_of(words):
+    """the colour of a tunnel_look's words (the lamps' own, after `lamps`, is not it), None with none"""
+    return next((w for w in words[:words.index('lamps') if 'lamps' in words else len(words)]
+                 if '/' in w or re.fullmatch('[0-9a-fA-F]{6}', w)), None)
+
+
 def looks(text):
-    """{(from, to): {time: (colour or None, lamps or None)}} of the ranged tunnel_look lines"""
-    out, time = {}, None
+    """{(from, to): {time: (colour or None, lamps or None)}} of the ranged tunnel_look lines; a range with no colour has the time's default one"""
+    out, time, default = {}, None, {}
     for line in text.splitlines():
         words = line.split()
         if words[:1] == ['time']:
             time = words[1]
-        if words[:1] != ['tunnel_look'] or len(words) < 3 or not (words[1].isdigit() and words[2].isdigit()):
+        if words[:1] != ['tunnel_look']:
+            continue
+        if len(words) < 3 or not (words[1].isdigit() and words[2].isdigit()):
+            default[time] = colour_of(words[1:])
             continue
         rest = words[3:]
-        lamps = int(rest[rest.index('lamps') + 1]) if 'lamps' in rest else None
-        colour = next((w for w in rest[:rest.index('lamps') if 'lamps' in rest else len(rest)]
-                       if '/' in w or re.fullmatch('[0-9a-fA-F]{6}', w)), None)
-        out.setdefault((int(words[1]), int(words[2])), {})[time] = (colour, lamps)
+        lamps = float(rest[rest.index('lamps') + 1]) if 'lamps' in rest else None
+        out.setdefault((int(words[1]), int(words[2])), {})[time] = (colour_of(rest), lamps)
+    for by in out.values():
+        for t, (colour, lamps) in by.items():
+            by[t] = (colour or default.get(t) or 'ffffff', lamps)   # with no colour anywhere the game casts none (AL1)
     return out
 
 
@@ -49,18 +59,18 @@ def neutral(colour):
 
 def main(source):
     bad = []
-    for path in sorted(pathlib.Path(source, 'data', 'track_light').glob('???.txt')):
-        track, text = path.stem, path.read_text()
+    for path in sorted(pathlib.Path(source, 'data', 'track_light').glob('*.txt')):
+        track, text = path.name.split('.')[0], path.read_text()
         found = looks(text)
         unlit = set(UNLIT.get(track, [])) | {r for r, by in found.items() if any(lamps == 0 for _, lamps in by.values())}
         for r in sorted(unlit):
             by = found.get(r, {})
-            bad += [f'{track} {r[0]}-{r[1]}: no `lamps 0` at time {t}' for t in TIMES if by.get(t, (None, None))[1] != 0]
+            bad += [f'{path.stem} {r[0]}-{r[1]}: no `lamps 0` at time {t}' for t in TIMES if by.get(t, (None, None))[1] != 0]
             if not neutral(by.get('N', (None, None))[0]):
-                bad.append(f'{track} {r[0]}-{r[1]}: the night colour is not neutral')
+                bad.append(f'{path.stem} {r[0]}-{r[1]}: the night colour is not neutral')
         for a, b in OPEN.get(track, []):
             if re.search(rf'^\s*tunnel(_look)? {a} {b}\b', text, re.M):
-                bad.append(f'{track} {a}-{b}: open road declared as a tunnel')
+                bad.append(f'{path.stem} {a}-{b}: open road declared as a tunnel')
     print('\n'.join(bad) or 'ok')
     return 1 if bad else 0
 
