@@ -1,4 +1,4 @@
-# usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> -P tournament_auto.cmake
+# usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> [-DBUDGET=<seconds>] -P tournament_auto.cmake
 # BYTES-728: with TNFS_SERIES, Restomod's '96 Tournament is kept by itself. A race of it, then the game ends; the next start has the tournament under
 # way (the race type arrows ask to quit it), and quitting it removes the copy.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
@@ -9,18 +9,54 @@ file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/user" "${WORK}/pref" "${WORK}/mods")
 file(WRITE "${WORK}/user/port.cfg" "profile=restomod\n")
 set(copy "${WORK}/user/tournament96.aut")
+# The seconds for all the walks, under ctest's limit (CMakeLists.txt, 400): ctest's own stop leaves no word of which walk it was.
+if(NOT BUDGET)
+    set(BUDGET 380)
+endif()
+unset(ENV{SOURCE_DATE_EPOCH})   # a nix shell sets it, and string(TIMESTAMP) would stand still
+string(TIMESTAMP began "%s" UTC)
+set(walks "")
+# a red walk's note for CI's public log (tests/gate_note.sh, tools/ci_gate_notes.sh): the walks' times tell a slow machine from a walk that stands still
+function(note name what status)
+    string(TIMESTAMP now "%s" UTC)
+    set(log "${WORK}/user/logs/spirited-drive.log")
+    set(still "no log")
+    if(EXISTS "${log}")
+        file(TIMESTAMP "${log}" written "%s" UTC)
+        math(EXPR still "${now} - ${written}")
+        set(still "log still for ${still} s")
+    endif()
+    message("GATE-LOG: tournament_auto: walks${walks}, ${still}")
+    execute_process(COMMAND sh -c ". tests/gate_note.sh; gate_t0=$1; gate_note tournament_auto \"$2\" \"$3\" \"$4\"" sh ${walk_began} "walk ${name} ${what}" "${status}" "${log}"
+                    WORKING_DIRECTORY "${REPO}" OUTPUT_VARIABLE lines ERROR_QUIET)
+    message("${lines}")
+endfunction()
 function(walk name script)
+    string(TIMESTAMP walk_began "%s" UTC)
+    math(EXPR left "${BUDGET} - (${walk_began} - ${began})")
+    if(left LESS 1)
+        set(left 1)
+    endif()
     file(REMOVE "${WORK}/user/logs/spirited-drive.log")
     execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0
                             TNFS_SERIES=1 TNFS_INPUT_SETTLE=500 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=8 TNFS_VERBOSE=1 "TNFS_INPUT_SCRIPT=${script}"
                             ${TNFS} --data ${REPO}/original --mods ${WORK}/mods --user ${WORK}/user
-                    WORKING_DIRECTORY "${REPO}" RESULT_VARIABLE rc OUTPUT_QUIET ERROR_VARIABLE err TIMEOUT 400)
+                    WORKING_DIRECTORY "${REPO}" RESULT_VARIABLE rc OUTPUT_QUIET ERROR_VARIABLE err TIMEOUT ${left})
+    string(TIMESTAMP now "%s" UTC)
+    math(EXPR took "${now} - ${walk_began}")
+    string(APPEND walks " ${name} ${took} s")
+    set(walks "${walks}" PARENT_SCOPE)
+    if(rc MATCHES "timeout")
+        note(${name} "stopped at the limit" "${rc}")
+        message(FATAL_ERROR "${name}: still running ${BUDGET} s after the test's start:${walks}")
+    endif()
     if(err MATCHES "AddressSanitizer|runtime error")
         message(FATAL_ERROR "sanitizer error: ${err}")
     endif()
     file(READ "${WORK}/user/logs/spirited-drive.log" log)
     string(FIND "${err}" "WAIT mark:walk_end timed out" reached)
     if(NOT rc EQUAL 3 OR reached EQUAL -1)
+        note(${name} "did not come to its end" "${rc}")
         string(REGEX MATCHALL "(mark:screen|mark:tournament96|mark:results|input script)[^\n]*" seen "${log}")
         message(FATAL_ERROR "${name}: the walk did not come to its end (status ${rc}): ${err}\n${seen}")
     endif()
