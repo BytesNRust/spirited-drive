@@ -59,8 +59,8 @@ static void body_from_pdn(Car *car, const CarPdn *pdn)
     body_reset(car, pdn->unknown_10, pdn->unknown_0c, pdn->extents);
     car->body_radius = body_radius(car);
     car->speed_factor = 0;
-    car->ai_bend_slowdown = pdn->bend_slowdown;
-    car->ai_bend_slowdown_inverse = fx_div(ONE, pdn->bend_slowdown);
+    car->ai_bend_tolerance = pdn->bend_tolerance;
+    car->ai_bend_tolerance_inverse = fx_div(ONE, pdn->bend_tolerance);
     car->ai_top_speed = pdn->ai_top_speed;
     for (int i = 0; i < CAR_PDN_FACTORS; i++) {
         car->gear_top_speed[i] = pdn->factors[i];

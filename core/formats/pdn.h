@@ -13,7 +13,7 @@
 
 enum {
     PDN_SIZE = 0x1cc,
-    PDN_BEND_SLOWDOWN = 0x14,  /* i32, car +0x168 (0040fa3c): how much a bend slows a computer's car */
+    PDN_BEND_TOLERANCE = 0x14,  /* i32, car +0x168 (0040fa3c): the bend a computer's car takes: the higher, the less it slows */
     PDN_AI_SPEEDS = 0x1c,      /* PDN_AI_SPEED_COUNT x i32, car +0x178 (0046f3e8) */
     PDN_AI_SPEED_COUNT = 100,
     PDN_GEAR_TOP_SPEEDS = 0x1ac  /* 6 x i32, car +0x308 */

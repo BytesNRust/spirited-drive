@@ -51,7 +51,7 @@ for disc in "$work/disc" "$work/disc.iso"; do
     "$studio" validate "$piece" > "$work/out" 2>&1 || fail "the piece does not validate"
     "$studio" unpack "$(find "$piece" -name GAXEMN.PBS | head -n 1)" "$piece.specs" > "$work/out" 2>&1 || fail "the piece's PBS does not unpack"
     # 1500 kg, five gears + 2, 7000 rpm: the disc's physics over the donor's
-    for row in "0x008	unknown_008	i32	98304000" "0x058	gear_limit	i32	7" "0x0ac	unknown_0ac	i32	7000"; do
+    for row in "0x008	mass_total	i32	98304000" "0x058	gear_limit	i32	7" "0x0ac	redline_rpm	i32	7000"; do
         grep -qxF "$row" "$piece.specs/specs.tsv" || fail "the PBS has no '$row'"
     done
 done

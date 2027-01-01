@@ -84,7 +84,7 @@ static void gearbox(const RaceSpec *c, uint8_t *pbs)
 /* the opponent's record: its weight by this car's, its redline, and the speed at the redline in each gear (the top speed at most) */
 static void opponent(const RaceSpec *c, double wheel_rpm, double donor_mass, uint8_t *pdn)
 {
-    race_record_put(pdn, PDN_BEND_SLOWDOWN, round(pdn_i32(pdn, PDN_BEND_SLOWDOWN) * c->mass / donor_mass));
+    race_record_put(pdn, PDN_BEND_TOLERANCE, round(pdn_i32(pdn, PDN_BEND_TOLERANCE) * c->mass / donor_mass));
     race_record_put(pdn, PDN_REDLINE, c->redline * 65536);
     double speed = 0;
     for (int g = 0; g < FORWARD; ++g) {

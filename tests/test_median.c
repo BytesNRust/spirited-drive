@@ -26,7 +26,7 @@ static Car *car_at(RaceState *race, int32_t across, int32_t sideways)
     if (car == NULL) return NULL;
     CarPdn pdn;
     memset(&pdn, 0, sizeof pdn);
-    pdn.unknown_10 = pdn.unknown_0c = pdn.bend_slowdown = 0x10000;
+    pdn.unknown_10 = pdn.unknown_0c = pdn.bend_tolerance = 0x10000;
     pdn.extents[0] = 0x10000, pdn.extents[1] = 0x8000, pdn.extents[2] = 0x20000;
     car_body_init(car, &pdn);
     const TriNode n = race_node(race, AT);
