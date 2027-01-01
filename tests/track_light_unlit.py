@@ -3,6 +3,8 @@
 A range a file switches the lamps off in is off at all four times, and at night its colour is neutral: no time may leave
 it to the lit tunnel's default look (the orange of the lamps). The places below are known: the unlit ones must say so, and
 the ones that are open road must not be declared as a tunnel. The second light engine's files (*.engine2.txt) follow the same rules.
+With that engine CY1's short underpasses have at dawn the colour the generated sky gives the road outside (gen_sky.c): another one
+reads as an olive road. Their wall's texture is not lightened so much that it shows blotches.
 usage: track_light_unlit.py SOURCE_DIR
 """
 import pathlib
@@ -17,6 +19,7 @@ UNLIT = {
     'TR7': [(465, 470), (571, 609), (682, 695)],
 }
 OPEN = {'TR2': [(88, 102)], 'AL2': [(724, 812)]}
+CY1_WALL = 'texture_gain 18 2.4 open'
 TIMES = ('A', 'B', 'C', 'N')
 
 
@@ -57,8 +60,22 @@ def neutral(colour):
     return max(r, g, b) - min(r, g, b) < 0.05
 
 
+def rgb(colour):
+    return tuple(round(float(c), 2) for c in colour.split('/')) if '/' in colour else None
+
+
+def underpasses(source):
+    """what is wrong in CY1's short underpasses with the second light engine"""
+    dawn = re.search(r'int gen_sky_tint\([^{]*\{[^}]*?DAWN\[3\] = \{ ([\d.]+)f, ([\d.]+)f, ([\d.]+)f \}', pathlib.Path(source, 'game', 'viewer', 'gen_sky.c').read_text())
+    sky = tuple(float(c) for c in dawn.groups())
+    text = pathlib.Path(source, 'data', 'track_light', 'CY1.engine2.txt').read_text()
+    found = looks(text)
+    bad = [f'CY1.engine2 {a}-{b}: the dawn colour is not the sky\'s {sky}' for a, b in UNLIT['CY1'] if rgb(found[(a, b)]['A'][0]) != sky]
+    return bad + ([] if CY1_WALL in text.splitlines() else [f'CY1.engine2: no line `{CY1_WALL}`'])
+
+
 def main(source):
-    bad = []
+    bad = underpasses(source)
     for path in sorted(pathlib.Path(source, 'data', 'track_light').glob('*.txt')):
         track, text = path.name.split('.')[0], path.read_text()
         found = looks(text)
