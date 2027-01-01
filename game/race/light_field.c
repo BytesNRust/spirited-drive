@@ -49,13 +49,15 @@ static const HeadlightPool *pools(const TrackNodeLight *light) { return light->p
 
 int light_field_beam_in_points(const TrackNodeLight *light) { return own_light(light) && pools(light) != NULL && pools(light)->cone; }
 
-/* port (the new light, phase 4): the cars' headlights as white lights of the same sum, in the cone's shape. Without the cone (no Perspective Correction) the beam stays the drawing's (tunnel_beam). */
+/* port (the new light, phase 4): the cars' headlights as white lights of the same sum, in the cone's shape.
+ * At night a beam brings the open road to the night's own light (its tint), and a tunnel's road takes the same: towards full light it was up to twice as strong inside as outside. Without the cone (no Perspective Correction) the beam stays the drawing's (tunnel_beam). */
 static void headlights_add(const TrackNodeLight *light, double x, double z, float rgb[3])
 {
     const HeadlightPool *const pool = pools(light);
     if (pool == NULL || !pool->cone || pool->count <= 0) return;
     const float beam = (float)headlight_pool_lift_xz(pool, x, z) / 256.0f;
-    for (int k = 0; k < 3; k++) rgb[k] += (1.0f - fminf(rgb[k], 1.0f)) * beam;
+    const float strength = light->pool != NULL ? track_node_light_time_mean() : 1.0f;
+    for (int k = 0; k < 3; k++) rgb[k] += (1.0f - fminf(rgb[k], 1.0f)) * beam * strength;
 }
 
 /* a lamp out in the open reaches into a tunnel as the sky does at its mouth, but never less than this many nodes (a tunnel with no gradient still takes some of it) */
