@@ -14,7 +14,7 @@ original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_vegas.XXXXXX")
 mkdir -p "$work/user"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 LT=   # LT: the time of day asked for (empty: the track's own)
 NODE=   # NODE: --node, the ticks driven, of which the last TICKS (TNFS_FRAMES) are drawn (empty: TICKS)
 run() {   # TRACK TICKS [PROFILE] (NODE, LT: see above): the log's lines in $work/run.out; the run's status

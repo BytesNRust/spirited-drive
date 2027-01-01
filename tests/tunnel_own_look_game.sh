@@ -11,7 +11,7 @@ original=$2
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_ownlook.XXXXXX")
 shot() {   # name, the default line after `tunnel_look`, the tunnel's own line after `tunnel_look 1064 1172` or "" (the picture $work/NAME.ppm); each shot its own user, pref and mods folders
   mkdir -p "$work/u_$1" "$work/m_$1/track_light"
-  printf 'profile=restomod\npsx_dir=\n' > "$work/u_$1/port.cfg"
+  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/u_$1" && printf 'psx_dir=\n' >> "$work/u_$1/port.cfg"
   { printf 'track CY1\ntunnel 1064 1172\n\ntime B\n  tunnel_look %s\n' "$2"; [ -z "$3" ] || printf '  tunnel_look 1064 1172 %s\n' "$3"; } > "$work/m_$1/track_light/CY1.txt"
   TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=cockpit TNFS_NO_HUD=1 TNFS_START_NODE=1100 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/p_$1" \
     timeout -k 5 300 "$bin" --data "$original" --user "$work/u_$1" --mods "$work/m_$1" --drive CY1 --racers 1 --node 25 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
@@ -30,7 +30,7 @@ wait
 # City 2's first tunnel (592..767) on the shipped rows, whose walls carry full light: 10 % on the default line or on the tunnel's own
 cy2() {   # name, the default line after `tunnel_look`, the tunnel's own line or ""
   mkdir -p "$work/u_$1" "$work/m_$1/track_light"
-  printf 'profile=restomod\npsx_dir=\n' > "$work/u_$1/port.cfg"
+  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/u_$1" && printf 'psx_dir=\n' >> "$work/u_$1/port.cfg"
   awk -v d="$2" -v o="$3" '$1 == "time" { b = $2 } b == "B" && $1 == "tunnel_look" { next } { print } $1 == "time" && $2 == "B" { print "  tunnel_look " d; if (o != "") print "  tunnel_look 592 767 " o }' data/track_light/CY2.txt > "$work/m_$1/track_light/CY2.txt"
   TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_MIDDAY=1 TNFS_FRAMES=1 TNFS_VIEW=1 TNFS_NO_HUD=1 TNFS_START_NODE=632 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/p_$1" \
     timeout -k 5 300 "$bin" --data "$original" --user "$work/u_$1" --mods "$work/m_$1" --drive CY2 --racers 1 --node 4 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1

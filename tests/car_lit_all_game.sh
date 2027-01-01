@@ -10,7 +10,7 @@ original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_carlitall.XXXXXX")
 mkdir -p "$work/user"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 status=0
 checked=0
 tracks=${TRACKS:-$(for file in data/track_light/*.txt; do case $file in *.engine2.txt) continue;; esac; basename "$file" .txt; done)}

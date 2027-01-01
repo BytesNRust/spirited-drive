@@ -9,7 +9,7 @@ root=$(cd "$3" && pwd)
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_hue.XXXXXX")
 mkdir -p "$work/user" "$work/mods/track_light"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 cp "$work/user/port.cfg" "$work/mods/port.cfg"
 sed -E 's|^( *tunnel_look .*)[[:space:]][0-9.]+/[0-9.]+/[0-9.]+|\1 ffffff|' "$root/data/track_light/CY1.txt" > "$work/mods/track_light/CY1.txt"
 for t in dawn day dusk; do

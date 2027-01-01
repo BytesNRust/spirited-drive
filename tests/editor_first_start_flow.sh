@@ -64,12 +64,12 @@ case "$names" in *studio/*|*.psd*) fail "the zip carries what it must not: $name
 if [ -n "$tnfs" ] && [ -x "$tnfs" ]; then
     export SDL_RENDER_DRIVER=software
     U=$work/user
-    mkdir -p "$U/editions" && echo profile=restomod > "$U/port.cfg"
+    mkdir -p "$U/editions" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$U"
     id=$(sed -n 's/^id=//p' "$t/mod.ini")
     race_err=$work/err
     gate_start; "$tnfs" --user "$U" --install "$zip" >"$work/out" 2>"$work/err"; rc=$?; [ "$rc" -eq 0 ] || fail "--install of the zip: $(cat "$work/err")"
     printf 'name=Test\ncars=viper\ntracks=city\ntweaks=%s\n' "$id" > "$U/editions/first.ini"
-    echo "edition=first" > "$U/restomod.cfg"
+    echo "edition=first" >> "$U/restomod.cfg"
     gate_start; timeout -k 5 120 "$tnfs" --data "$orig" --user "$U" --drive TR1 --node 200 --car 5 --screenshot "$work/f.ppm" >/dev/null 2>"$work/err"; rc=$?; [ "$rc" -eq 0 ] || fail "a race with the zip: $(tail -3 "$work/err")"
     grep -q "car mask: .*mods/$id/car_masks/DVIPER/" "$U/logs/spirited-drive.log" || fail "the race did not read the changed mask: $(grep 'car mask' "$U/logs/spirited-drive.log" | head -3)"
 fi

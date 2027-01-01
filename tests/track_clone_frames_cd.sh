@@ -19,7 +19,7 @@ mkdir -p "$work/none"
 # shot LIGHT MODS DRIVE STAGE NODE OUT
 shot() {
     mkdir -p "$work/user-$1"
-    printf 'profile=restomod\nlight_time=%s\n' "$1" >"$work/user-$1/port.cfg"
+    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user-$1" && printf 'light_time=%s\n' "$1" >>"$work/user-$1/port.cfg"
     TNFS_DRIVE_STAGE=$4 TNFS_START_NODE=$5 "$tnfs" --data "$orig" --mods "$2" --user "$work/user-$1" --drive "$3" --car 5 --racers 1 --node 30 \
         --screenshot "$6" >"$work/log" 2>&1 || { fail "$3 $1: $(tail -5 "$work/log")"; return 1; }
 }

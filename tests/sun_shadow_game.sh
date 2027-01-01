@@ -8,7 +8,7 @@ original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_sun.XXXXXX")
 mkdir -p "$work/user"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 run() {   # name sun weather time: one game run, its fingerprint in fp_name and its made rows in rows_name
   TNFS_SUN_SHADOW=$2 TNFS_WEATHER=$3 TNFS_LIGHT_TIME=$4 TNFS_LIGHT_FINGERPRINT="$work/fp_$1" TNFS_LIGHT_ROWS_DUMP="$work/rows_$1" TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
     timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive AL1 --node 30 --screenshot "$work/s.ppm" > /dev/null 2>&1

@@ -14,8 +14,8 @@ original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 command -v python3 > /dev/null 2>&1 || { echo "skipped: no python3"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_fade.XXXXXX")
 mkdir -p "$work/user"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
-echo "extra_liveries=0" > "$work/user/restomod.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
+echo "extra_liveries=0" >> "$work/user/restomod.cfg"
 for start in 1585 1700; do
   (cd "$work" && TNFS_START_NODE=$start TNFS_LAMP_FLARE_TRACE=1 TNFS_AUTOPILOT=1 TNFS_FRAMES=300 TNFS_LIGHT_TIME=day TNFS_WEATHER=clear SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
     timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive CY3 --car 3 --node 20 --screenshot "$work/s.ppm" --verbose > "$work/log$start.txt" 2>&1)

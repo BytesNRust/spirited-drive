@@ -43,7 +43,7 @@ for pair in TR1:long TR2:short TR3:short TR4:long TR5:long TR6:short TR7:short; 
 done
 
 # the built TR3 races, from its zip as the game installs it
-mkdir -p "$work/mods/my-ring" "$work/user" && echo "profile=restomod" > "$work/user/port.cfg"
+mkdir -p "$work/mods/my-ring" "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user"
 ( cd "$work/mods/my-ring" && unzip -q "$work/TR3/build/my-ring.zip" ) || fail "the zip does not unpack"
 timeout -k 5 180 "$tnfs" --data "$orig" --mods "$work/mods/my-ring" --user "$work/user" --drive my-ring --car 5 --racers 1 --node 100 --screenshot "$work/a.ppm" >"$work/out" 2>"$work/err" ||
     fail "the built track did not race: $(tail -3 "$work/err")"
@@ -51,7 +51,7 @@ timeout -k 5 180 "$tnfs" --data "$orig" --mods "$work/mods/my-ring" --user "$wor
 grep -q "track piece: my-ring is track" "$work/user/logs/spirited-drive.log" || fail "the log does not say my-ring is a track piece"
 
 # the built TR1's rally, from the menus' race with the player's Rally switch on, races its second road (TR5's)
-mkdir -p "$work/mods/rally" "$work/user-rally" "$work/pref" && printf 'profile=restomod\nvariant_rally=1\n' > "$work/user-rally/port.cfg"
+mkdir -p "$work/mods/rally" "$work/user-rally" "$work/pref" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user-rally" && printf 'variant_rally=1\n' >> "$work/user-rally/port.cfg"
 ( cd "$work/mods/rally" && unzip -q "$work/TR1/build/my-ring.zip" ) || fail "TR1: the zip does not unpack"
 TNFS_PREF_DIR="$work/pref" TNFS_VERBOSE=1 TNFS_TRACE_FAM=1 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT="0:WAIT:mark:race_keys:90,0:WAIT:mark:never:1" \
     timeout -k 5 180 "$tnfs" --data "$orig" --mods "$work/mods/rally" --user "$work/user-rally" --drive my-ring >"$work/out" 2>"$work/err"
@@ -62,7 +62,7 @@ grep -qi 'fam .*/MYRING2_001.FAM' "$work/user-rally/logs/spirited-drive.log" || 
 grep -q 'rally art, ' "$work/user-rally/logs/spirited-drive.log" && fail "TR1: the second road is the rally's own: its far road is as the CD has it"
 
 # Studio's Drive on the rally road (TNFS_DRIVE_STAGE=2), with the player's Rally switch off: the second road is raced, as a rally
-mkdir -p "$work/user-road2" && printf 'profile=restomod\nvariant_rally=0\n' > "$work/user-road2/port.cfg"
+mkdir -p "$work/user-road2" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user-road2" && printf 'variant_rally=0\n' >> "$work/user-road2/port.cfg"
 TNFS_DRIVE_STAGE=2 TNFS_PREF_DIR="$work/pref" TNFS_VERBOSE=1 TNFS_TRACE_FAM=1 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT="0:WAIT:mark:race_keys:90,0:WAIT:mark:never:1" \
     timeout -k 5 180 "$tnfs" --data "$orig" --mods "$work/mods/rally" --user "$work/user-road2" --drive my-ring >"$work/out" 2>"$work/err"
 rc=$?

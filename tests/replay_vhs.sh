@@ -65,8 +65,8 @@ echo ok
 # VHS replay display set to Fades: the label is there as the replay starts and gone a few seconds in; the tape stays
 fade() {   # NAME FADES REPLAY_AT STEPS (--node: STEPS frames of 2 race ticks, so the picture is 2 x (STEPS - REPLAY_AT) ticks into the replay; 5 s are 300)
     mkdir -p "$work/$1"
-    echo "profile=restomod" > "$work/$1/port.cfg"
-    printf 'replay_vhs=2\nreplay_vhs_display=%s\n' "$2" > "$work/$1/restomod.cfg"
+    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/$1"
+    printf 'replay_vhs=2\nreplay_vhs_display=%s\n' "$2" >> "$work/$1/restomod.cfg"
     TNFS_REPLAY_AT=$3 TNFS_AUDIO_DUMP="$work/$1.wav" TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_NO_SEND=1 TNFS_WEATHER=clear SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
         "$tnfs" --data "$orig" --user "$work/$1" --drive CL1 --car 3 --node "$4" --screenshot "$work/$1.ppm" >"$work/out" 2>"$work/err" ||
         { echo "FAIL: $1 did not race: $(tail -3 "$work/err")" >&2; exit 1; }

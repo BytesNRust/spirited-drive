@@ -42,7 +42,7 @@ ls "$kit"/build/piece/car_masks/*/rsid_mask.png >/dev/null 2>&1 || fail "the bui
 grep -q '^ok-no-cd' "$work/log" || fail "the zip is not a mod without CD files: $(tail -5 "$work/log")"
 
 if [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ]; then
-    mkdir "$work/race" && echo profile=restomod >"$work/race/port.cfg"
+    mkdir "$work/race" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/race"
     SDL_RENDER_DRIVER=software TNFS_NO_SEND=1 "$tnfs" --data "$repo/original" --user "$work/race" --mods "$kit/build/piece" --drive TR1 --car my-box --racers 1 --node 200 \
         --screenshot "$work/race.ppm" >"$work/log" 2>&1 || fail "the empty car did not race: $(tail -5 "$work/log")"
     [ -s "$work/race.ppm" ] || fail "no frame of the empty car"
