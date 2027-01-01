@@ -294,7 +294,7 @@ static void pick(List *l, GameListState *st, const GameListOps *ops)
             }
         } else if (l->mode == GAME_LIST_LOAD_SERIES) {
             if (ops->series_load != NULL
-                && (int16_t)ops->yes_no(ops->ctx, st->series_in_play ? "Load ? The series in play is replaced." : "Load '26 Series ?")) {
+                && (int16_t)ops->yes_no(ops->ctx, st->series_in_play ? "Replace series in play ?" : "Load '26 Series ?")) {
                 ops->series_load(ops->ctx, (const char *)name);
                 l->done = 1;
             }
