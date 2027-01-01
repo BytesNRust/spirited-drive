@@ -45,7 +45,7 @@ static const struct { const char *track; unsigned from, to; double ratio; } RATI
     { "TR7", 1011, 1023, 0.61 },
 };
 
-/* Textures too dark even with the tunnel's Light lowered: the gain the second engine paints each with (dev2's table, notes: twin gain, else the dark road gain of its tunnel). */
+/* Textures too dark even with the tunnel's Light lowered: the gain the second engine paints each with (dev2's table, notes: twin gain, else the dark road gain of its tunnel), kept lower where the copy showed blocks. None for TR6: its tunnel is dark on purpose. */
 static const struct { const char *track; unsigned slot; double gain; } GAINS[] = {
     { "AL1", 21, 3 },    { "AL1", 22, 2.5 },  { "AL1", 23, 3 },    { "AL1", 25, 3 },    { "AL1", 27, 3.03 },
     { "AL2", 12, 1.35 }, { "AL2", 13, 1.35 },
@@ -55,10 +55,8 @@ static const struct { const char *track; unsigned slot; double gain; } GAINS[] =
     { "CY1", 6, 1.79 },  { "CY1", 7, 1.92 },  { "CY1", 10, 1.43 }, { "CY1", 18, 4.17 }, { "CY1", 19, 1.79 }, { "CY1", 20, 1.79 },
     { "CY1", 36, 1.43 }, { "CY1", 37, 1.43 }, { "CY1", 38, 1.43 }, { "CY1", 45, 4.17 },
     { "CY2", 6, 1.72 },  { "CY2", 7, 1.82 },  { "CY2", 9, 1.56 },  { "CY2", 11, 1.41 }, { "CY2", 13, 1.41 }, { "CY2", 24, 1.72 },
-    { "CY2", 25, 1.72 }, { "CY2", 26, 1.72 }, { "CY2", 36, 1.41 }, { "CY2", 37, 1.41 },
-    { "TR3", 22, 3.24 }, { "TR3", 33, 3.24 }, { "TR3", 34, 3.24 }, { "TR3", 35, 3.24 }, { "TR3", 36, 3.24 }, { "TR3", 37, 3.24 },
-    { "TR6", 9, 4.64 },  { "TR6", 10, 4.64 }, { "TR6", 21, 4.64 }, { "TR6", 27, 4.64 }, { "TR6", 28, 4.64 }, { "TR6", 29, 4.64 },
-    { "TR6", 30, 4.64 }, { "TR6", 31, 4.64 },
+    { "CY2", 25, 1.72 }, { "CY2", 26, 1.72 }, { "CY2", 36, 1.25 }, { "CY2", 37, 1.25 },
+    { "TR3", 22, 2 }, { "TR3", 33, 2 }, { "TR3", 34, 2 }, { "TR3", 35, 2 }, { "TR3", 36, 2 }, { "TR3", 37, 2 },
     { "TR7", 6, 1.65 },  { "TR7", 7, 1.65 },  { "TR7", 9, 1.65 },  { "TR7", 10, 1.65 }, { "TR7", 11, 1.65 }, { "TR7", 12, 1.65 },
     { "TR7", 13, 1.65 }, { "TR7", 14, 1.65 }, { "TR7", 15, 1.65 },
 };

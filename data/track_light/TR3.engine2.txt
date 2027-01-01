@@ -4,12 +4,12 @@ track TR3
 tunnel 76 107
 tunnel 328 351
 tunnel 525 540
-texture_gain 22 3.24
-texture_gain 33 3.24
-texture_gain 34 3.24
-texture_gain 35 3.24
-texture_gain 36 3.24
-texture_gain 37 3.24
+texture_gain 22 2
+texture_gain 33 2
+texture_gain 34 2
+texture_gain 35 2
+texture_gain 36 2
+texture_gain 37 2
 
 time A
   tunnel_look 42.2483 1/0.62/0.12 walls 100
