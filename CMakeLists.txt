@@ -353,6 +353,7 @@ add_library(tnfs_game_logic STATIC
     game/frontend/config_dat.c
     game/frontend/extras_apply.c
     game/frontend/extras_menu.c
+    game/frontend/extras_menu_draw.c
     game/sys/close_ask.c
     game/frontend/control_central_art.c
     game/frontend/disk_room.c

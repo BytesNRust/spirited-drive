@@ -15,6 +15,7 @@
 #include "game/race/race_sim.h"
 #include "game/sys/usage_counts.h"
 #include "game/frontend/extras_menu.h"
+#include "game/frontend/extras_menu_private.h"
 #include <string.h>
 #include "game/frontend/edition_rules.h"
 #include "game/frontend/unlock_level.h"
@@ -26,30 +27,6 @@
 #include "game/race/police_look.h"
 
 #include <stdio.h>
-
-/* the screen's own name, in the words the player clicked to open it */
-static const char *const TITLE = "Customize Spirited Drive";   /* title case, as "Game Mode": the font makes the rest small capitals */
-
-enum { ENTER = 0xd, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, LEFT = 0x4b00, RIGHT = 0x4d00, DOWN = 0x5000,
-       PAGE_DOWN = 0x5100 };
-enum { MOVED = 0x47, CHOSEN = 0x48, REST = 0x19, WIDE = 0x280, LEFT_BUTTON = 1, RIGHT_BUTTON = 2 };
-/* port: the styles, as text.h's TextStyle: 0 cream, 1 yellow, 2 red. A row is yellow while the selection is on it and cream otherwise. */
-enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4 /* TEXT_DIM (text.h) */ };
-enum { LABEL_X = 16, VALUE_RIGHT = 600 };
-/* port: a sub-screen's rows go at the hub's pitch (24), from SCREEN_TOP: the title's band ends at 95 and the background's own
- * DONE/CANCEL (its CORNERS) start at 430. ROW_TALL, the selection and hit height, is no taller than the pitch, so a selected row's band
- * never reaches the next row. The fallback panel runs that band, 96..422. */
-enum { SCREEN_TOP = 112, ROW_PITCH = 24, ROW_TALL = 24, HEADING_GAP = 8, HEADING_UP = 22 };   /* a block's heading: room above it, and its rows this far under it, as Controls Setup's */
-enum { PANEL_X0 = 4, PANEL_Y0 = 96, PANEL_X1 = 635, PANEL_Y1 = 422 };
-/* the hub's rows at the Controls hub's pitch: the five sub-screens, then a gap, then the three actions. The triangle sits a little right of
- * the values' edge (VALUE_RIGHT) as the Controls hub's does */
-enum { HUB_TOP = 108, HUB_PITCH = 24, HUB_ACTIONS_TOP = 252, HUB_ARROW_GAP = 4, LETTERS_MIDDLE = 13 /* graver18's capitals' middle in a line */ };
-/* port: the screen's own title where the originals' are: under the logo at the left, its letters' tops on Game
- * Mode's (y 65) -- config_bgnd.c patches the burnt-in one out of (0,60)-(124,94). The sub-screen's name is the subtitle, as on the
- * controls pages: on the line under the title, ending at the rows' right edge (the title, Customize Spirited Drive, is about 440 px wide, so beside it the subtitle would touch it) */
-enum { TITLE_X = 8, TITLE_Y = 56, SUBTITLE_RIGHT = 600, SUBTITLE_Y = 92 };
-enum { BUTTON_Y = 445, DONE_X = 40, CANCEL_RIGHT = 600, DONE_X1 = 0x141, CANCEL_X0 = 0x143, BUTTONS_Y0 = 432,
-       BUTTONS_Y1 = 476 };
 
 /* port: the row-to-screen table: which switch is on which sub-screen, in the order a screen shows them. Every row of extras_menu.h's list is
  * here once, but the three actions (Open the log folder, Star us on GitHub, Restore profile defaults), which are the hub's own */
@@ -69,12 +46,12 @@ static const UsageScreen SCREEN_USAGE[EXTRAS_SCREENS] = { USAGE_SCREEN_CUSTOMIZE
                                                            USAGE_SCREEN_CUSTOMIZE_2, USAGE_SCREEN_CUSTOMIZE_3 };
 
 /* Open the log folder, Star us and Restore profile defaults, New usage ID: the rows that run something and have no value to change */
-static int action_row(int row) { return row == ROW_LOG_FOLDER || row == ROW_STAR || row == ROW_RESET || row == ROW_USAGE_ID; }
-static int sharing_of(const PortExtras *e) { return e->usage_data ? 2 : e->update_check ? 1 : 0; }
-static int shows_kmh(const PortExtras *e) { return e->units == UNITS_KMH; }
+int extras_action_row(int row) { return row == ROW_LOG_FOLDER || row == ROW_STAR || row == ROW_RESET || row == ROW_USAGE_ID; }
+int extras_sharing_of(const PortExtras *e) { return e->usage_data ? 2 : e->update_check ? 1 : 0; }
+int extras_shows_kmh(const PortExtras *e) { return e->units == UNITS_KMH; }
 
 /* port: the switches' words, in extras_menu.h's order */
-static const char *const LABEL[EXTRAS_ROWS] = {
+const char *const EXTRAS_LABEL[EXTRAS_ROWS] = {
     "Explode mode", "Nitro mode", "Turbo mode", "No flip on crash", "Warrior Player Car", "Lunar Gravity",
     "Warrior Rival Car", "Lunar Springs Track",
     "Unlock Level", "Car Colours", "Body shine", "Particle effects",
@@ -94,7 +71,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
 };
 
 /* a switch's field, NULL for the rows with more than two values and the actions */
-static int *flag_of(PortExtras *e, int row)
+int *extras_flag_of(PortExtras *e, int row)
 {
     switch (row) {
     case ROW_EXPLODE: return &e->explode;
@@ -127,7 +104,7 @@ static int *flag_of(PortExtras *e, int row)
 
 /* port: Unlock Level 1 or more gives the Warrior, as the exe does (extras_apply.c's settle), whatever the switch says:
  * the row shows that, dimmed and with its reason, instead of a switch that goes back by itself */
-static int warrior_by_level(int16_t unlock, int row) { return unlock >= 1 && row == ROW_WARRIOR; }
+int extras_warrior_by_level(int16_t unlock, int row) { return unlock >= 1 && row == ROW_WARRIOR; }
 
 /* port: Lunar Springs Track is level 2's (the rally's): below it the row is dimmed, Off, with its reason */
 static int lunar_below_level(int16_t unlock, int row) { return unlock < 2 && row == ROW_LUNAR; }
@@ -135,7 +112,7 @@ static int lunar_below_level(int16_t unlock, int row) { return unlock < 2 && row
 /* port (dep59 step 4): an edition of the player's own decides the unlocks itself (edition_rules.h): the level (2), the Warrior as the
  * player's car and as the rival (by cars=), and Lunar Springs Track without rusty are held, dimmed with the reason; 1 and the value in
  * `out` (NULL: only the answer). The level holds nothing there. */
-static int held_by_edition(const ExtrasMenuOps *o, int row, char out[16])
+int extras_held_by_edition(const ExtrasMenuOps *o, int row, char out[16])
 {
     char scratch[16];
     char *const v = out != NULL ? out : scratch;
@@ -146,12 +123,12 @@ static int held_by_edition(const ExtrasMenuOps *o, int row, char out[16])
     return 0;
 }
 
-static int fixed_by_level(int16_t unlock, int row) { return warrior_by_level(unlock, row) || lunar_below_level(unlock, row); }
+static int fixed_by_level(int16_t unlock, int row) { return extras_warrior_by_level(unlock, row) || lunar_below_level(unlock, row); }
 
 /* held by the edition or, in the standard one, by the level */
 static int fixed_by_unlocks(const ExtrasMenuOps *o, int16_t unlock, int row)
 {
-    return o->edition != NULL ? held_by_edition(o, row, NULL) : fixed_by_level(unlock, row);
+    return o->edition != NULL ? extras_held_by_edition(o, row, NULL) : fixed_by_level(unlock, row);
 }
 
 /* port (modes): the mode does not leave the row free: dimmed, its value the mode's */
@@ -162,7 +139,7 @@ static int fixed_by_mode(const ExtrasMenuOps *o, int row)
 }
 
 /* port (online): the host decides the row (it wins over the mode, the edition and the level) */
-static int fixed_by_host(const ExtrasMenuOps *o, int row)
+int extras_fixed_by_host(const ExtrasMenuOps *o, int row)
 {
     if (!o->host_game) return 0;
     if (row == ROW_UNLOCK) return port_session_holds_key("unlock_level");
@@ -173,7 +150,7 @@ static int fixed_by_host(const ExtrasMenuOps *o, int row)
 
 /* the host's value of a row it decides, of the screens a guest can open (the cheats are all the host's, so theirs does not); "Host's" where its
  * rules do not say (and when none came) */
-static void host_value(const ExtrasMenuOps *o, int row, char out[16])
+void extras_host_value(const ExtrasMenuOps *o, int row, char out[16])
 {
     static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
     const SessionRules *const h = o->host;
@@ -233,7 +210,7 @@ static void police_car_stepped(PortExtras *e, int step)
     snprintf(e->police_car, sizeof e->police_car, "%s", at == 0 ? "" : at == 1 ? POLICE_LOOK_RANDOM : car_registry_piece(cars[at - 2])->id);
 }
 
-static void value(PortExtras *e, int16_t unlock, int row, char out[16])
+void extras_value(PortExtras *e, int16_t unlock, int row, char out[16])
 {
     static const char *const START[3] = { "Game Mode", "Multiplayer", "Single player" };   /* by StartScreen; the row's order is START_ORDER */
     static const char *const MIRRORS[4] = { "Inside only", "Hidden", "No reflection", "All" };   /* MirrorsShown's order */
@@ -245,16 +222,16 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     static const char *const POLICE[2] = { "Off", "Original" };   /* police_of's order */
     static const char *const GRAVITY[3] = { "Off", "Lunar Springs", "All Tracks" };   /* LunarGravity's order */
     static const char *const SHARING[3] = { "Off", "Only updates", "Usage data" };
-    const int *const flag = flag_of(e, row);
+    const int *const flag = extras_flag_of(e, row);
     /* port: the movies and radar beep switches read the other way round ("Intro video" and "Police radar beep" On while
      * the mode's file's no_movies / no_radar_beep is 0), so the files keep their meaning */
     const int on = flag != NULL && (flag == &e->no_movies || flag == &e->no_radar_beep ? !*flag : *flag);
-    if (warrior_by_level(unlock, row)) snprintf(out, 16, "On (level)");
+    if (extras_warrior_by_level(unlock, row)) snprintf(out, 16, "On (level)");
     else if (lunar_below_level(unlock, row)) snprintf(out, 16, "Off (level 2)");
     else if (row == ROW_PARTICLES) snprintf(out, 16, "%s", on ? "Improved" : "Original");
     else if (row == ROW_REPLAY_VHS_DISPLAY) snprintf(out, 16, "%s", on ? "Fades" : "Always");
     else if (flag != NULL) snprintf(out, 16, "%s", on ? "On" : "Off");
-    else if (row == ROW_UNITS) snprintf(out, 16, "%s", shows_kmh(e) ? "km/h" : "mph");
+    else if (row == ROW_UNITS) snprintf(out, 16, "%s", extras_shows_kmh(e) ? "km/h" : "mph");
     else if (row == ROW_UNLOCK) snprintf(out, 16, "%d", unlock);
     else if (row == ROW_LUNAR_GRAVITY) snprintf(out, 16, "%s", GRAVITY[(unsigned)e->lunar_gravity % 3]);
     else if (row == ROW_MIRRORS) snprintf(out, 16, "%s", MIRRORS[(unsigned)e->mirrors % 4]);
@@ -266,52 +243,31 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     else if (row == ROW_POLICE_CAR) snprintf(out, 16, "%s", police_car_word(e->police_car));
     else if (row == ROW_BODY_SHINE) snprintf(out, 16, "%s", PAINT_SHINE[(unsigned)e->paint_shine % 3]);
     else if (row == ROW_REPLAY_VHS) snprintf(out, 16, "%s", REPLAY_VHS[(unsigned)e->replay_vhs % 3]);
-    else if (action_row(row)) out[0] = '\0';
-    else if (row == ROW_STATISTICS) snprintf(out, 16, "%s", SHARING[sharing_of(e)]);
+    else if (extras_action_row(row)) out[0] = '\0';
+    else if (row == ROW_STATISTICS) snprintf(out, 16, "%s", SHARING[extras_sharing_of(e)]);
     else snprintf(out, 16, "%s", START[(unsigned)e->start % 3]);
 }
 
 /* port (2026-12-09): Miscellaneous has a small line under each of the two rows of Updates and statistics (the one under Statistics, the one
  * under New usage ID: the ID, or a warning), and (2026-12-12) a blank line under VHS replay parts the two groups. Each is a line of
  * the pitch left blank: only room on the screen, never a row: Up / Down step over them and the pointer finds no band there. */
-static const char *heading_of(int row) { return row == ROW_GHOST ? "Time trial" : row == ROW_TRAFFIC ? "Head-to-head" : row == ROW_SINGLE_TRAFFIC ? "Single race" : NULL; }   /* the block a row of Driving starts */
+const char *extras_heading_of(int row) { return row == ROW_GHOST ? "Time trial" : row == ROW_TRAFFIC ? "Head-to-head" : row == ROW_SINGLE_TRAFFIC ? "Single race" : NULL; }   /* the block a row of Driving starts */
 static int before_heading(int row) { return row == ROW_DIFFICULTY || row == ROW_GHOST || row == ROW_POLICE_CAR; }   /* the last row of the block above one */
 static int blank_after(int row) { return row == ROW_STATISTICS || row == ROW_REPLAY_VHS_DISPLAY || before_heading(row); }
 
-enum { NONE = -1 };   /* port: no row selected */
-
-typedef struct Page {
-    int level;        /* 0 the hub, 1 a sub-screen */
-    int screen;       /* the sub-screen open at level 1, and the hub row it came from */
-    int16_t selected; /* a row of the level, or its Done or Cancel (done_of, cancel_of) */
-    int redraw, armed;
-    int released;     /* the buttons seen up since the last click */
-    int back_down;    /* the right button is down: going back waits for it to come up */
-    int palette_on;   /* the palette is on the display for the page shown; 0: the next draw goes there through black (the screen opening, a sub-screen's way in and back) */
-    int32_t rest;
-    int result;   /* 1 Done, 0 Cancel / Escape, -1 still running */
-    int confirming;   /* port (modes): the Restore row asks for its second Return; moving off the row forgets it */
-    PortExtras *e;   /* port: what a held row depends on, for held_row (the screen's own, set as it opens) */
-    int16_t *unlock;
-    PortExtras snap;   /* the rows as the open sub-screen found them: its Cancel and Escape put them back */
-    int16_t snap_unlock;
-    PortExtras *kept;   /* what the hub's Cancel puts back: the rows as the screen opened, or as a sub-screen's Done last saved them */
-    int16_t *kept_unlock;
-} Page;
-
 /* how many rows a level has, which is where its Done sits: Cancel is the one past it */
-static int count_of(const Page *p) { return p->level == 0 ? EXTRAS_HUB_ROWS : EXTRAS_SCREEN[p->screen].count; }
-static int done_of(const Page *p) { return count_of(p); }
-static int cancel_of(const Page *p) { return count_of(p) + 1; }
+int extras_count_of(const Page *p) { return p->level == 0 ? EXTRAS_HUB_ROWS : EXTRAS_SCREEN[p->screen].count; }
+int extras_done_of(const Page *p) { return extras_count_of(p); }
+int extras_cancel_of(const Page *p) { return extras_count_of(p) + 1; }
 /* the switch (or action) a row of the level stands for; -1 for a hub row that opens a sub-screen */
-static int row_of(const Page *p, int index)
+int extras_row_of(const Page *p, int index)
 {
     if (p->level == 1) return EXTRAS_SCREEN[p->screen].rows[index];
     return index < EXTRAS_SCREENS ? -1 : HUB_ACTION[index - EXTRAS_SCREENS];
 }
 
 /* where a row of the level is drawn: a sub-screen's at the pitch with its blank lines, the hub's apart */
-static int y_of(const Page *p, int index)
+int extras_y_of(const Page *p, int index)
 {
     if (p->level == 0 && index >= EXTRAS_SCREENS) {   /* Restore stands apart: a blank row above it, as Controls Setup's */
         return HUB_ACTIONS_TOP + (index - EXTRAS_SCREENS + (HUB_ACTION[index - EXTRAS_SCREENS] == ROW_RESET)) * HUB_PITCH;
@@ -329,7 +285,7 @@ static int tall_of(const Page *p) { return p->level == 0 ? HUB_PITCH : ROW_TALL;
 /* port: the host, the edition or level, or the mode holds the row */
 static int row_fixed(const ExtrasMenuOps *o, int16_t unlock, int row)
 {
-    return fixed_by_host(o, row) || fixed_by_unlocks(o, unlock, row) || fixed_by_mode(o, row) || fixed_by_cars(row);
+    return extras_fixed_by_host(o, row) || fixed_by_unlocks(o, unlock, row) || fixed_by_mode(o, row) || fixed_by_cars(row);
 }
 
 /* port (2026-12-12): a sub-screen with every row held is held on the hub: it does not open */
@@ -341,11 +297,11 @@ static int screen_held(const ExtrasMenuOps *o, int16_t unlock, int screen)
 }
 
 /* the word a held screen's hub row says instead: the host's, the mode's or the edition's (no screen is held by the level alone: Unlock Level is not) */
-static const char *held_reason(const ExtrasMenuOps *o, int screen)
+const char *extras_held_reason(const ExtrasMenuOps *o, int screen)
 {
     int host = 0, mode = 0;
     for (int i = 0; i < EXTRAS_SCREEN[screen].count; i++) {
-        host += fixed_by_host(o, EXTRAS_SCREEN[screen].rows[i]);
+        host += extras_fixed_by_host(o, EXTRAS_SCREEN[screen].rows[i]);
         mode += fixed_by_mode(o, EXTRAS_SCREEN[screen].rows[i]);
     }
     if (host > 0) return "Host's";
@@ -355,10 +311,10 @@ static const char *held_reason(const ExtrasMenuOps *o, int screen)
 /* port: a row that does nothing on Return or Left / Right: the host, the edition or level, or the mode holds it (it is drawn dimmed, with
  * its reason), or New usage ID has no ID to renew, or it is a sub-screen with every row held. The keys and the pointer go past it, so no row
  * is lit that cannot change */
-static int held_row(const Page *p, const ExtrasMenuOps *o, int index)
+int extras_held_row(const Page *p, const ExtrasMenuOps *o, int index)
 {
     char id[33];
-    const int row = row_of(p, index);
+    const int row = extras_row_of(p, index);
     if (row < 0) return p->level == 0 && index < EXTRAS_SCREENS && screen_held(o, *p->unlock, index);
     const int no_id = row == ROW_USAGE_ID && !(o->usage_id != NULL && o->usage_id(o->ctx, id));
     return row_fixed(o, *p->unlock, row) || no_id;
@@ -368,7 +324,7 @@ static int held_row(const Page *p, const ExtrasMenuOps *o, int index)
 static int first_free(const Page *p, const ExtrasMenuOps *o)
 {
     int index = 0;
-    while (index < count_of(p) && held_row(p, o, index)) index++;
+    while (index < extras_count_of(p) && extras_held_row(p, o, index)) index++;
     return index;
 }
 
@@ -385,9 +341,9 @@ static void select_row(Page *p, int row, const ExtrasMenuOps *o)
 static void pointer_to(const Page *p, const ExtrasMenuOps *o)
 {
     enum { BUTTON_MID = (BUTTONS_Y0 + BUTTONS_Y1) / 2 };
-    if (p->selected == done_of(p)) o->pointer_move_to(o->ctx, DONE_X + 20, BUTTON_MID);
-    else if (p->selected == cancel_of(p)) o->pointer_move_to(o->ctx, CANCEL_RIGHT - 30, BUTTON_MID);
-    else o->pointer_move_to(o->ctx, LABEL_X + 40, y_of(p, p->selected) + tall_of(p) / 2);
+    if (p->selected == extras_done_of(p)) o->pointer_move_to(o->ctx, DONE_X + 20, BUTTON_MID);
+    else if (p->selected == extras_cancel_of(p)) o->pointer_move_to(o->ctx, CANCEL_RIGHT - 30, BUTTON_MID);
+    else o->pointer_move_to(o->ctx, LABEL_X + 40, extras_y_of(p, p->selected) + tall_of(p) / 2);
 }
 
 /* the level shown, in the headless walk's words (tools/menu_walk.sh waits for it) and the usage counts' */
@@ -430,12 +386,12 @@ static void leave_screen(Page *p, int keep, const ExtrasMenuOps *o)
 /* the row (or Done, or Cancel) under the pointer: the first band it is in; NONE on nothing */
 static int row_at(const Page *p, const ExtrasMenuOps *o)
 {
-    for (int index = 0; index < count_of(p); index++) {
-        const int top = y_of(p, index);
-        if (o->pointer_in_rect(o->ctx, 0, WIDE, top, top + tall_of(p))) return held_row(p, o, index) ? NONE : index;   /* port: a held row lights nothing */
+    for (int index = 0; index < extras_count_of(p); index++) {
+        const int top = extras_y_of(p, index);
+        if (o->pointer_in_rect(o->ctx, 0, WIDE, top, top + tall_of(p))) return extras_held_row(p, o, index) ? NONE : index;   /* port: a held row lights nothing */
     }
-    if (o->pointer_in_rect(o->ctx, 0, DONE_X1, BUTTONS_Y0, BUTTONS_Y1)) return done_of(p);
-    if (o->pointer_in_rect(o->ctx, CANCEL_X0, WIDE, BUTTONS_Y0, BUTTONS_Y1)) return cancel_of(p);
+    if (o->pointer_in_rect(o->ctx, 0, DONE_X1, BUTTONS_Y0, BUTTONS_Y1)) return extras_done_of(p);
+    if (o->pointer_in_rect(o->ctx, CANCEL_X0, WIDE, BUTTONS_Y0, BUTTONS_Y1)) return extras_cancel_of(p);
     return NONE;
 }
 
@@ -473,10 +429,10 @@ static MirrorsShown mirrors_after(MirrorsShown shown, int step)
 /* a switch row changed by `step` (+1 or -1): flags flip, Unlock and Start step through their three values */
 static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const ExtrasMenuOps *o)
 {
-    const int row = row_of(p, p->selected);
-    int *const flag = flag_of(e, row);
-    if (action_row(row)) return;   /* an action: only Return, Space or a click run it (choose) */
-    if (fixed_by_host(o, row) || fixed_by_unlocks(o, *unlock, row) || fixed_by_mode(o, row) || fixed_by_cars(row)) {
+    const int row = extras_row_of(p, p->selected);
+    int *const flag = extras_flag_of(e, row);
+    if (extras_action_row(row)) return;   /* an action: only Return, Space or a click run it (choose) */
+    if (extras_fixed_by_host(o, row) || fixed_by_unlocks(o, *unlock, row) || fixed_by_mode(o, row) || fixed_by_cars(row)) {
         o->sound(o->ctx, MOVED);   /* the host, the level or the mode holds it: nothing to change */
         return;
     }
@@ -494,9 +450,9 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
     else if (row == ROW_POLICE_CAR) police_car_stepped(e, step);
     else if (row == ROW_BODY_SHINE) e->paint_shine = (e->paint_shine + step + 3) % 3;
     else if (row == ROW_REPLAY_VHS) e->replay_vhs = (e->replay_vhs + step + 3) % 3;
-    else if (row == ROW_UNITS) e->units = shows_kmh(e) ? UNITS_MPH : UNITS_KMH;
+    else if (row == ROW_UNITS) e->units = extras_shows_kmh(e) ? UNITS_MPH : UNITS_KMH;
     else if (row == ROW_STATISTICS) {
-        const int to = (sharing_of(e) + step + 3) % 3;
+        const int to = (extras_sharing_of(e) + step + 3) % 3;
         e->update_check = to > 0, e->usage_data = to == 2;
     } else e->start = start_stepped(e->start, step);
     p->redraw = 1;
@@ -506,7 +462,7 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
 /* a hub row chosen: a sub-screen opens, the log folder and the project's page open outside, Restore asks for its second Return */
 static void choose_hub(Page *p, PortExtras *e, int index, const ExtrasMenuOps *o)
 {
-    const int row = row_of(p, index);
+    const int row = extras_row_of(p, index);
     if (row < 0) open_screen(p, index, o);
     else if (row == ROW_LOG_FOLDER) {   /* port: the log folder opens in the file browser */
         o->sound(o->ctx, CHOSEN);
@@ -514,7 +470,7 @@ static void choose_hub(Page *p, PortExtras *e, int index, const ExtrasMenuOps *o
     } else if (row == ROW_STAR) {   /* port: the project's page opens in the browser */
         o->sound(o->ctx, CHOSEN);
         if (o->open_repo != NULL) o->open_repo(o->ctx);
-    } else if (row == ROW_RESET && !fixed_by_host(o, row)) {   /* port (modes): on the second Return, since it forgets what was changed in this mode */
+    } else if (row == ROW_RESET && !extras_fixed_by_host(o, row)) {   /* port (modes): on the second Return, since it forgets what was changed in this mode */
         o->sound(o->ctx, CHOSEN);
         if (p->confirming && o->reset_profile != NULL) o->reset_profile(o->ctx, e);
         p->confirming = !p->confirming;
@@ -529,7 +485,7 @@ static void choose(Page *p, PortExtras *e, int16_t *unlock, int clicked, const E
     if (clicked) select_row(p, row_at(p, o), o);
     if (p->selected == NONE) {
         if (!clicked) wake(p, o);
-    } else if (p->selected == done_of(p)) {
+    } else if (p->selected == extras_done_of(p)) {
         if (p->level == 0) {
             o->sound(o->ctx, CHOSEN);
             o->extras_save(o->ctx, e, *unlock);
@@ -539,14 +495,14 @@ static void choose(Page *p, PortExtras *e, int16_t *unlock, int clicked, const E
             o->extras_save(o->ctx, e, *unlock);
             *p->kept = *e, *p->kept_unlock = *unlock;
         }
-    } else if (p->selected == cancel_of(p)) {
+    } else if (p->selected == extras_cancel_of(p)) {
         if (p->level == 0) {
             o->sound(o->ctx, CHOSEN);
             p->result = 0;
         } else leave_screen(p, 0, o);
     } else if (p->level == 0) {
         choose_hub(p, e, p->selected, o);
-    } else if (row_of(p, p->selected) == ROW_USAGE_ID) {   /* port: on the second Return, and only with an ID to leave behind */
+    } else if (extras_row_of(p, p->selected) == ROW_USAGE_ID) {   /* port: on the second Return, and only with an ID to leave behind */
         char id[33];
         o->sound(o->ctx, CHOSEN);
         if (o->usage_id != NULL && o->usage_new_id != NULL && o->usage_id(o->ctx, id)) {
@@ -561,7 +517,7 @@ static void choose(Page *p, PortExtras *e, int16_t *unlock, int clicked, const E
 
 static void step(Page *p, uint16_t k, PortExtras *e, int16_t *unlock, const ExtrasMenuOps *o)
 {
-    const int done = done_of(p), cancel = cancel_of(p);
+    const int done = extras_done_of(p), cancel = extras_cancel_of(p);
     if (k == ESCAPE) {   /* a sub-screen's Escape is its Cancel; the hub's leaves the visit */
         o->sound(o->ctx, CHOSEN);
         if (p->level == 1) leave_screen(p, 0, o);
@@ -577,7 +533,7 @@ static void step(Page *p, uint16_t k, PortExtras *e, int16_t *unlock, const Extr
         const int stops = cancel + 1;
         int to = p->selected;
         to = k == DOWN ? (to + 1) % stops : (to + stops - 1) % stops;
-        for (int tries = 0; tries < done && to < done && held_row(p, o, to); tries++)   /* port: past the held rows */
+        for (int tries = 0; tries < done && to < done && extras_held_row(p, o, to); tries++)   /* port: past the held rows */
             to = k == DOWN ? (to + 1) % stops : (to + stops - 1) % stops;
         select_row(p, to, o);
         pointer_to(p, o);
@@ -589,182 +545,6 @@ static void step(Page *p, uint16_t k, PortExtras *e, int16_t *unlock, const Extr
     } else if ((k == LEFT || k == RIGHT) && p->level == 1) {
         change(p, e, unlock, k == RIGHT ? 1 : -1, o);
     }
-}
-
-/* port: the configuration screens' clean background (config_bgnd.c), composed once as the screen opens and kept for
- * as long as it may be up -- 300 KB, so it is not on the frame. Without it the screen runs over the caller's picture,
- * as it did before. */
-typedef struct Bgnd {
-    int ready;
-    uint8_t pixels[EXTRAS_BGND_W * EXTRAS_BGND_H];
-    uint8_t palette[768];
-} Bgnd;
-
-static void background(Bgnd *b, const ExtrasMenuOps *o)
-{
-    if (o->plus_bgnd == NULL || o->plus_bgnd_shape == NULL) return;
-    if (!o->plus_bgnd(o->ctx, b->pixels, b->palette)) {
-        port_log("customize: no clean configuration background, the caller's picture stays\n");
-        return;
-    }
-    b->ready = 1;
-}
-
-/* port: every word on the page goes through the draw that puts the background back under it, the one Options' rows
- * and the Graphics screen already use. The screen repaints its whole page on each redraw -- it blits the clean
- * background whole and then writes over it -- so a word drawn straight onto the picture leaves its old edges behind
- * when the pointer moves a row past it. A screen wired without that op falls back to the plain draw. */
-static void text(const ExtrasMenuOps *o, int32_t style, const char *word, int32_t x, int32_t y)
-{
-    if (o->plus_text_smooth != NULL)
-        o->plus_text_smooth(o->ctx, style, word, x, y);
-    else
-        o->plus_text(o->ctx, style, word, x, y);
-}
-
-/* the rows are the UI kit's ui_list_row, written through the draw above */
-static void list_text(void *ctx, int32_t style, const char *word, int32_t x, int32_t y) { text(ctx, style, word, x, y); }
-
-static int32_t list_width(void *ctx, const char *word)
-{
-    const ExtrasMenuOps *const o = ctx;
-    return o->plus_text_width(o->ctx, word);
-}
-
-/* a small triangle to the right of a hub row that opens a sub-screen; ">" when the screen has no art for it */
-static void row_arrow(const ExtrasMenuOps *o, int lit, int y)
-{
-    int32_t w = 0, h = 0;
-    if (o->plus_arrow != NULL && o->plus_arrow_size != NULL && o->plus_arrow_size(o->ctx, 1, &w, &h))
-        o->plus_arrow(o->ctx, 1, lit, VALUE_RIGHT + HUB_ARROW_GAP, y + LETTERS_MIDDLE - h / 2);   /* level with the row's letters, not with its top */
-    else
-        text(o, lit ? STYLE_YELLOW : STYLE_CREAM, ">", VALUE_RIGHT + HUB_ARROW_GAP, y);
-}
-
-/* the hub row's one line on what is set on its screen (the values that are on); none for Miscellaneous (2026-12-12) */
-static void summary(PortExtras *e, int16_t unlock, int screen, char out[24])
-{
-    const ExtrasScreen *const sc = &EXTRAS_SCREEN[screen];
-    int on = 0, flags = 0;
-    for (int i = 0; i < sc->count; i++) {
-        const int row = sc->rows[i];
-        if (flag_of(e, row) != NULL && !action_row(row)) flags++, on += row == ROW_WARRIOR && warrior_by_level(unlock, row) ? 1 : row == ROW_RADAR_BEEP ? *flag_of(e, row) == 0 : *flag_of(e, row) != 0;   /* the beep reads On while muted is 0 */
-    }
-    if (screen == SCREEN_CHEATS) {
-        on += e->lunar_gravity != 0;
-        snprintf(out, 24, on == 0 ? "No cheats on" : on == 1 ? "1 cheat on" : "%d cheats on", on);
-    } else if (screen == SCREEN_UNLOCKS) snprintf(out, 24, "Level %d", unlock);
-    else if (screen == SCREEN_DRIVING) {
-        static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
-        snprintf(out, 24, "%s, %s", shows_kmh(e) ? "km/h" : "mph", DIFFICULTY[(unsigned)e->difficulty % 3]);
-    } else if (screen == SCREEN_RACE) snprintf(out, 24, "%d of %d on", on, flags);
-    else out[0] = '\0';
-}
-
-/* port: a block's heading in the page's group-header style, as Setup and Controls draw theirs */
-static void block_heading(const ExtrasMenuOps *o, const char *words, int y)
-{
-    if (o->plus_header != NULL) o->plus_header(o->ctx, words, LABEL_X, y, VALUE_RIGHT - LABEL_X);
-    else text(o, STYLE_RED, words, LABEL_X, y);
-}
-
-/* the level's rows: label at the left, value at the right (the hub's sub-screens a triangle), the selection lit */
-static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOps *o)
-{
-    const UiListOps list = { (void *)(uintptr_t)o, list_text, list_width };
-    for (int index = 0; index < count_of(p); index++) {
-        char v[24] = "";   /* a hub row's summary is longer than a value */
-        const int row = row_of(p, index);
-        const int lit = p->selected == index;
-        const int y = y_of(p, index);
-        if (heading_of(row) != NULL) block_heading(o, heading_of(row), y - HEADING_UP);   /* port: in the blank line */
-        if (row < 0 && held_row(p, o, index)) {   /* a sub-screen with nothing to change: its reason, no triangle */
-            ui_list_row(&list, EXTRAS_SCREEN[index].name, held_reason(o, index), LABEL_X, VALUE_RIGHT, y, UI_ROW_DIM);
-            continue;
-        }
-        if (row < 0) {   /* a sub-screen's row on the hub */
-            summary(e, unlock, index, v);
-            ui_list_row(&list, EXTRAS_SCREEN[index].name, v, LABEL_X, VALUE_RIGHT, y, lit ? UI_ROW_LIT : UI_ROW_PLAIN);
-            row_arrow(o, lit, y);
-            continue;
-        }
-        if (fixed_by_host(o, row)) host_value(o, row, v);
-        else if (!held_by_edition(o, row, v)) value(e, unlock, row, v);
-        if ((row == ROW_RESET || row == ROW_USAGE_ID) && lit && p->confirming) snprintf(v, sizeof v, o->pad_last != NULL && o->pad_last(o->ctx) ? "A again" : "Return again");
-        const int held = held_row(p, o, index);
-        ui_list_row(&list, LABEL[row], v, LABEL_X, VALUE_RIGHT, y, lit ? UI_ROW_LIT : held ? UI_ROW_DIM : UI_ROW_PLAIN);
-    }
-}
-
-static void small_text(const ExtrasMenuOps *o, int32_t style, const char *word, int32_t x, int32_t y)
-{
-    if (o->plus_text_small != NULL) o->plus_text_small(o->ctx, style, word, x, y);
-    else text(o, style, word, x, y);
-}
-
-/* port: the lines of "Updates and statistics": under the control, what its value sends; under New usage ID, the ID
- * (to ask for the data under it) */
-static void draw_usage(const Page *p, const PortExtras *e, const ExtrasMenuOps *o)
-{
-    static const char *const SAYS[3] = { "Nothing is sent", "Checks for new versions, anonymous counts", "Also sessions and races, with a random ID" };
-    if (p->level != 1 || p->screen != SCREEN_MISC) return;
-    char id[33] = "", line[48];
-    int control = 0, usage_id = 0;
-    for (int i = 0; i < count_of(p); i++) {
-        if (row_of(p, i) == ROW_STATISTICS) control = i;
-        if (row_of(p, i) == ROW_USAGE_ID) usage_id = i;
-    }
-    const int has = o->usage_id != NULL && o->usage_id(o->ctx, id);
-    small_text(o, STYLE_DIM, SAYS[sharing_of(e)], LABEL_X, y_of(p, control) + ROW_PITCH);
-    if (has || e->usage_data) {
-        snprintf(line, sizeof line, "Usage ID: %s", has ? id : "none yet");
-        text(o, STYLE_DIM, line, LABEL_X, y_of(p, usage_id) + ROW_PITCH);
-    }
-}
-
-static void draw_page(Page *p, PortExtras *e, int16_t unlock, int32_t bank, const Bgnd *b, const ExtrasMenuOps *o)
-{
-    o->select(o->ctx, 0);   /* the caller's picture behind */
-    if (b->ready) {
-        o->plus_bgnd_shape(o->ctx, b->pixels, b->palette);
-    } else {
-        o->plus_panel(o->ctx, NULL, PANEL_X0, PANEL_Y0, PANEL_X1, PANEL_Y1, 1);
-    }
-    draw_rows(p, e, unlock, o);
-    draw_usage(p, e, o);
-    /* the bottom row's Done and Cancel: the exe's Options look, both always drawn (lit when selected, dark
-     * otherwise) the way Options' rows paint their labels. The art replaces the flat panel and the words. Names are
-     * capitalised as OPTIONS.QFS ships them -- shape_bank_find uses memcmp, so the lowercase spellings miss. */
-    o->blit_own(o->ctx, o->shape(o->ctx, bank, p->selected == done_of(p) ? "Donl" : "Dond"));
-    o->blit_own(o->ctx, o->shape(o->ctx, bank, p->selected == cancel_of(p) ? "Canl" : "Cand"));
-    if (o->plus_title != NULL) o->plus_title(o->ctx, TITLE, TITLE_X, TITLE_Y);
-    else text(o, STYLE_CREAM, TITLE, TITLE_X, TITLE_Y);
-    if (p->level == 1) {   /* the sub-screen's name, on the title's line */
-        const char *const name = EXTRAS_SCREEN[p->screen].name;
-        const int x = SUBTITLE_RIGHT - o->plus_text_width(o->ctx, name);
-        if (o->plus_subtitle != NULL) o->plus_subtitle(o->ctx, name, x, SUBTITLE_Y);
-        else text(o, STYLE_RED, name, x, SUBTITLE_Y);
-    }
-    o->select_default(o->ctx);
-    /* port: the palette that goes with the page, and only once the whole page is drawn -- palette_set fills the
-     * screen's own palette and never the display, and Options does not fade the display out before it opens this one,
-     * so without this the page is drawn on black. Fading it in any earlier paints the menu that opened this screen in
-     * this screen's palette for the frames between the two, and the Game Mode art comes out pale for a moment. */
-    if (!p->palette_on && b->ready) {
-        /* the picture on the display (the caller's, or the page before this one) out in its own palette, the page put up on the black display, then faded in: fade_in
-         * ramps whatever is showing, so before the flip it would ramp the caller's picture up again first */
-        if (o->fade_out != NULL) o->fade_out(o->ctx, 0, 0x100);
-        o->flip(o->ctx);
-        o->fade_in(o->ctx, 0, 0x100, b->palette);
-        /* the styles are a ramp matched to the palette on the display, so they can only be built now that it is on */
-        o->text_styles(o->ctx);
-        o->ticks(o->ctx), p->rest = 0;   /* the fades' own time does not arm the keys again: a key still down is one press */
-        p->palette_on = 1;
-        p->redraw = 0;
-        return;
-    }
-    o->flip(o->ctx);
-    p->redraw = 0;
 }
 
 /* the screen's edits against what Cancel would put back: a window close would lose the difference (only config.dat is saved on a close) */
@@ -787,7 +567,7 @@ int extras_menu_run(PortExtras *e, int16_t *unlock, int32_t bank, const ExtrasMe
     arrive(&p);
     static Bgnd bgnd;   /* 300 KB: not on the stack, the web build's is 64 KB */
     bgnd.ready = 0;
-    background(&bgnd, o);
+    extras_background(&bgnd, o);
     /* port: the styles are a ramp matched to the palette on the display, so they are not asked for here: the screen's
      * own palette has not gone on yet (draw_page does both, once the page is drawn). What is asked for is the way out
      * -- the display is faded out, and the caller's palette with it, so whatever its menu draws next is drawn with a
@@ -796,7 +576,7 @@ int extras_menu_run(PortExtras *e, int16_t *unlock, int32_t bank, const ExtrasMe
      * just put there. */
     while (p.result < 0) {
         follow(&p, o);
-        if (p.redraw) draw_page(&p, e, *unlock, bank, &bgnd, o);
+        if (p.redraw) extras_draw_page(&p, e, *unlock, bank, &bgnd, o);
         if (!p.armed) {
             p.rest += o->ticks(o->ctx);
             if ((int16_t)p.rest > REST) p.armed = 1;
