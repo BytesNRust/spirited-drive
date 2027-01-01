@@ -24,4 +24,11 @@ int drive_field_replay(RaceField *field, int *arcade, const char *data_root);
 void drive_field_port(RaceField *field, const char *name, int arcade);
 const uint8_t *drive_wet_open_make(const Tri *tri, const char *name, int reversed);
 
+/* the replay being played (track_viewer_replay.c sets them) */
+extern int drive_menus_on;
+extern const ReplayRace *replay_of;
+extern size_t drive_replay_file_size;
+extern const uint8_t *drive_replay_file;
+extern int drive_replay_request;
+
 #endif
