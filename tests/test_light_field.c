@@ -199,6 +199,16 @@ static void test_engine_2_adds_the_headlights_to_the_sum(void)
     CHECK_EQ_INT(light_field_at(&light, 3, 1), unlit_behind);
     CHECK(light_field_hue(&light, 3, 0.0, 10.0, hue));
     CHECK(hue[2] > was[2] + 0.3f);   /* a white light whitens the amber */
+    const uint8_t lit = light_field_at(&light, 3, 0);
+    float by_day[3];
+    light_field_set_day(1);   /* by day the beam takes half of the tunnel's colour: whiter than the tunnel, but not as white, and as strong */
+    CHECK(light_field_hue(&light, 3, 0.0, 10.0, by_day));
+    CHECK(by_day[2] > was[2] + 0.1f);
+    CHECK(by_day[2] < hue[2] - 0.1f);
+    CHECK_EQ_INT(light_field_at(&light, 3, 0), lit);
+    light_field_set_day(0);
+    CHECK(light_field_hue(&light, 3, 0.0, 10.0, by_day));
+    CHECK(by_day[2] == hue[2]);
     pool.cone = 0;   /* no cone (no Perspective Correction): the beam stays the drawing's */
     CHECK_EQ_INT(light_field_at(&light, 3, 0), unlit);
     pool.cone = 1, pool.count = 0;

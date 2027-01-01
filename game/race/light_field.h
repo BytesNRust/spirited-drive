@@ -10,6 +10,8 @@
 /* The engine the next race draws with: 2 the new light, anything else the old one. Logged. */
 void light_field_select(int engine);
 int light_field_engine(void);
+/* Whether the race's hour is the day: by day engine 2's headlights take half of a tunnel's colour, at dawn, dusk and night they are white. */
+void light_field_set_day(int day);
 
 /* The light the tunnel's colour tables are made from. Engine 2 with a light file holds a tunnel's fill and the sky coming in at its mouths in the points' light, so its tables are the whole light's (100 percent, or the
  * file's when over), one look from mouth to mouth: `view`, the caller's, made a copy of `light` saying so (its arrays are `light`'s). Otherwise `light` itself, `view` untouched. */
