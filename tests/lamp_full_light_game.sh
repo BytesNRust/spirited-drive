@@ -12,7 +12,7 @@ original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_lamp_full.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 mkdir -p "$work/user" "$work/run/data/track_light"
-. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 root=$(pwd)
 for d in "$root"/data/*; do [ "$(basename "$d")" = track_light ] || link_or_copy "$d" "$work/run/data/$(basename "$d")"; done
 shot() {   # $1 the picture, the rest the lamps' nodes (none: no lamp)

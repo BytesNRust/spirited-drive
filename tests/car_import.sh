@@ -33,7 +33,7 @@ export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy 
 
 restomod() {
     rm -rf "$work/user"
-    mkdir -p "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && echo "extra_liveries=0" >> "$work/user/restomod.cfg"
+    mkdir -p "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user" && echo "extra_liveries=0" >> "$work/user/restomod.cfg"
 }
 restomod
 timeout -k 5 60 "$tnfs" --data "$orig" --user "$work/user" --drive TR1 --car no-such-car --node 1 --screenshot "$work/probe.ppm" \

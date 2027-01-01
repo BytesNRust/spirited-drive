@@ -20,7 +20,7 @@ for dir in $(cat "$work/dirs"); do
     "$editor" "$dir" --install --game "$tnfs" --frames 2 --user "$work/player" >"$work/log" 2>&1 || fail "Install $id: $(cat "$work/log")"
     grep -q "installed $id" "$work/log" || fail "Install does not say it installed $id: $(cat "$work/log")"
     "$studio_cli" validate "$dir/build/$id.zip" >"$work/log" 2>&1 || fail "validate $id: $(cat "$work/log")"
-    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/player"
+    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/player"
     "$tnfs" --data "$orig" --user "$work/player" --mods "$work/player/mods/$id" --drive "$id" --car 5 --racers 1 --node 200 --screenshot "$work/$id.ppm" >"$work/log" 2>&1 || fail "$id did not race: $(tail -5 "$work/log")"
     [ -s "$work/$id.ppm" ] || fail "no frame from $id"
     grep -q "track piece: $id is track" "$work/player/logs/spirited-drive.log" || fail "the game did not take $id as a track piece"

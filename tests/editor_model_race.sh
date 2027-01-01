@@ -7,7 +7,7 @@
 tnfs=$2 original=$3
 [ -f "$original/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no game files in $original"; exit 77; }
 player="$work/player"
-mkdir -p "$player" "$work/wall" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$player"
+mkdir -p "$player" "$work/wall" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$player"
 python3 -I - "$work/wall" <<'PY'
 import struct, sys, zlib
 def chunk(kind, data): return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))

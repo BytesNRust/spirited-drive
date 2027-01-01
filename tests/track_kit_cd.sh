@@ -39,7 +39,7 @@ for base in AL CL CY; do
 done
 
 # the built CL races, from its zip as the game installs it
-mkdir -p "$work/mods/my-road" "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user"
+mkdir -p "$work/mods/my-road" "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user"
 ( cd "$work/mods/my-road" && unzip -q "$work/CL/build/my-road.zip" ) || fail "the zip does not unpack"
 timeout -k 5 180 "$tnfs" --data "$orig" --mods "$work/mods/my-road" --user "$work/user" --drive my-road --car 5 --racers 1 --node 300 --screenshot "$work/a.ppm" >"$work/out" 2>"$work/err" ||
     fail "the built track did not race: $(tail -3 "$work/err")"

@@ -8,7 +8,7 @@ original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_carlit.XXXXXX")
 mkdir -p "$work/user"
-. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 TNFS_SUN_SHADOW=0 TNFS_WEATHER=clear TNFS_LIGHT_TIME=day TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
   timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive TR1 --car 3 --node 1500 --screenshot "$work/s.ppm" > /dev/null 2>&1
 lum=$(python3 -I - "$work/s.ppm" << 'PY'

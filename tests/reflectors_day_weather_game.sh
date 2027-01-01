@@ -13,7 +13,7 @@ status=0
 for r in 0 1; do
   for w in clear rain fog; do
     mkdir -p "$work/user$w$r"
-    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user$w$r" && printf 'psx_dir=\nlamp_flares=1\nrain_lamps=1\n' >> "$work/user$w$r/port.cfg"
+    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$work/user$w$r" && printf 'psx_dir=\nlamp_flares=1\nrain_lamps=1\n' >> "$work/user$w$r/port.cfg"
     TNFS_REFLECTORS=$r TNFS_LIGHT_TIME=day TNFS_WEATHER=$w TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref$w$r" \
       timeout -k 5 300 "$bin" --data "$original" --user "$work/user$w$r" --drive CL1 --car 3 --node 300 --screenshot "$work/$w$r.ppm" > /dev/null 2>&1 &
   done

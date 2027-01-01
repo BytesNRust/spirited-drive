@@ -39,7 +39,7 @@ member "$zip" track_light/CY1.txt | grep -q '^tunnel ' && fail "the zip's light 
 # the game installs the zip and the race reads its light
 if [ -n "$tnfs" ] && [ -x "$tnfs" ]; then
     U=$work/user
-    mkdir -p "$U/editions" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$U"
+    mkdir -p "$U/editions" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$U"
     id=$(sed -n 's/^id=//p' "$t/mod.ini")
     "$tnfs" --user "$U" --install "$zip" >"$work/out" 2>"$work/err" || fail "--install of the zip: $(cat "$work/err")"
     printf 'name=Test\ncars=viper\ntracks=city\ntweaks=%s\n' "$id" > "$U/editions/pack.ini"

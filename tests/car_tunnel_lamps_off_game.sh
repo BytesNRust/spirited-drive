@@ -15,7 +15,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_lampsoff.XXXXXX")
 run() {   # FILE OUT: a run in its own folder (its data/track_light, user and pref), so the two run side by side
   dir=$work/run_$(basename "$2")
   mkdir -p "$dir/user" "$dir/data/track_light"
-  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$dir/user" && printf 'psx_dir=\n' >> "$dir/user/port.cfg"
+  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$dir/user" && printf 'psx_dir=\n' >> "$dir/user/port.cfg"
   cp "$1" "$dir/data/track_light/AL1.txt"
   (cd "$dir" && TNFS_CAR_RATIO_DUMP="$2" TNFS_AUTOPILOT=1 TNFS_FRAMES=140 TNFS_LIGHT_TIME=night SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$dir/pref" \
     timeout -k 5 300 "$bin" --data "$original" --user "$dir/user" --drive AL1 --node 5040 --screenshot "$dir/s.ppm" > /dev/null 2>&1)

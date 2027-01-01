@@ -18,7 +18,7 @@ status=0
 shot() {
   d=$work/$4
   mkdir -p "$d/user" "$d/mods/track_light"
-  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$d/user" && printf 'psx_dir=\n' >> "$d/user/port.cfg"
+  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$d/user" && printf 'psx_dir=\n' >> "$d/user/port.cfg"
   cp "$d/user/port.cfg" "$d/mods/port.cfg"
   python3 -I - "$root/data/track_light/AL1.txt" "$2" "tunnel_look 1596 1607 40 $3 lamps 0" > "$d/mods/track_light/AL1.txt" <<'P'
 import sys

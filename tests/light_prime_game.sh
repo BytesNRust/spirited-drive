@@ -12,7 +12,7 @@ fx=tests/fixtures/track_light
 fail=0
 shot() {   # track time node out env user
   u="$work/$6"; rm -rf "${u:?}"; mkdir -p "$u"
-  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$u" && printf 'psx_dir=\nlight_effects=1\n' >> "$u/port.cfg"
+  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$u" && printf 'psx_dir=\nlight_effects=1\n' >> "$u/port.cfg"
   printf 'light_effects=1\n' >> "$u/restomod.cfg"
   env $5 TNFS_RUN=1 TNFS_FRAMES=30 TNFS_LIGHT_TIME=$2 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=3 TNFS_NO_HUD=1 TNFS_START_NODE=$3 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$u/pref" TNFS_NO_SEND=1 \
     timeout -k 5 300 "$bin" --data "$original" --user "$u" --mods "$work/mods_$1" --drive "$1" --car 3 --racers 1 --node 20 --screenshot "$4" > /dev/null 2>&1

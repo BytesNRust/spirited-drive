@@ -64,7 +64,7 @@ case "$names" in *studio/*|*.psd*) fail "the zip carries what it must not: $name
 if [ -n "$tnfs" ] && [ -x "$tnfs" ]; then
     export SDL_RENDER_DRIVER=software
     U=$work/user
-    mkdir -p "$U/editions" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$U"
+    mkdir -p "$U/editions" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset_files "$U"
     id=$(sed -n 's/^id=//p' "$t/mod.ini")
     race_err=$work/err
     gate_start; "$tnfs" --user "$U" --install "$zip" >"$work/out" 2>"$work/err"; rc=$?; [ "$rc" -eq 0 ] || fail "--install of the zip: $(cat "$work/err")"
