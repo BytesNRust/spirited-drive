@@ -157,9 +157,9 @@ static void drive_wide_setup(void)
 TrackViewerMenus drive_menus;
 int drive_menus_on;
 const ReplayRace *replay_of;   /* the replay played back, its file replay_file; NULL a race */
-static const uint8_t *replay_file;
-static size_t replay_file_size;   /* its size, the trailers included */
-static int replay_request;            /* 0044f534's: 4 or 5 */
+const uint8_t *drive_replay_file;
+size_t drive_replay_file_size;   /* its size, the trailers included */
+int drive_replay_request;            /* 0044f534's: 4 or 5 */
 TrackViewerResults drive_results;
 
 TrackViewerResults track_viewer_drive_results(void) { return drive_results; }
@@ -198,12 +198,12 @@ static void replay_begin(void)
 {
     enum { MODELS_AT = 0x2d8 };
     RaceState *race = &drive_sim.race;
-    drive_replay.file = replay_file, drive_replay.file_size = replay_file_size;
+    drive_replay.file = drive_replay_file, drive_replay.file_size = drive_replay_file_size;
     race->replay = 1;
     race_replay_end_clear(&drive_replay.dir);
-    race_replay_request(&drive_replay.dir, replay_request);
+    race_replay_request(&drive_replay.dir, drive_replay_request);
     for (int i = 0; i < RACE_FIELD; i++) {
-        const uint8_t *m = replay_file + MODELS_AT + 4 * i;
+        const uint8_t *m = drive_replay_file + MODELS_AT + 4 * i;
         const int32_t model = (int32_t)(m[0] | m[1] << 8 | m[2] << 16 | (uint32_t)m[3] << 24);
         if (race->models[i] != model)
             port_log("track_viewer: the replay's slot %d model %d, drawn %d\n", i, model, race->models[i]);
@@ -631,7 +631,7 @@ void drive_end(void)
 static void drive_early_link(int model)
 {
     if (!drive_link_on) session_rules_set(NULL);
-    else if (replay_file == NULL && model >= 0 && model < CAR_MODELS) {   /* port (online): the exchange first, then the track the host's rules describe */
+    else if (drive_replay_file == NULL && model >= 0 && model < CAR_MODELS) {   /* port (online): the exchange first, then the track the host's rules describe */
         early.seed = drive_menus_on ? (uint32_t)time(NULL) : DRIVE_SEED, early.flags = drive_menus_on ? drive_menus.track_flags : 0;
         early.entries = link_entries(model, &early.seed, &early.flags), early.done = 1;
         const SessionRules *rules = session_rules_active();
@@ -656,15 +656,15 @@ static int headless_midday(void)
 static void drive_look_fill(TrackFamInputs *look, const char *data_root, const char *name)
 {
     look->port_lunar = drive_moon();   /* port: the moon's textures for the rally on Rusty Springs (a replay's own) */
-    look->port_reverse = replay_file == NULL ? (drive_link_on ? session_rules_active() != NULL && session_rules_active()->reverse : reverse_track_wanted()) : replay_of != NULL && replay_of->conditions.reverse;   /* port: the circuit backwards (a replay's: the way it was recorded; a link game's is the host's) */
+    look->port_reverse = drive_replay_file == NULL ? (drive_link_on ? session_rules_active() != NULL && session_rules_active()->reverse : reverse_track_wanted()) : replay_of != NULL && replay_of->conditions.reverse;   /* port: the circuit backwards (a replay's: the way it was recorded; a link game's is the host's) */
     look->port_portal_faces = port_portal_both(look->port_reverse != 0 || (port_extras_load().follow_camera && port_host_allows_radar_and_camera()));   /* port (portal_both): the portal on both mouths where the track is seen from the other way */
-    if (replay_file != NULL) {
-        const int32_t track = le32_at(replay_file + 6);
-        look->variant_m = le32_at(replay_file + 0x31c), look->variant_r = le32_at(replay_file + 0x320), look->track = track;
+    if (drive_replay_file != NULL) {
+        const int32_t track = le32_at(drive_replay_file + 6);
+        look->variant_m = le32_at(drive_replay_file + 0x31c), look->variant_r = le32_at(drive_replay_file + 0x320), look->track = track;
         /* port: the replay's art as its race had it: both variants together, and the time of day with a variant
          * (the mode's file's variant_time), each where the exe takes the mirror's art and midday */
         look->port_both_variants = look->variant_m != 0 && look->variant_r != 0;
-        const int32_t time = track >= 0 && track < 9 ? le32_at(replay_file + 0x324 + 4 * track) : 1;  /* port guard */
+        const int32_t time = track >= 0 && track < 9 ? le32_at(drive_replay_file + 0x324 + 4 * track) : 1;  /* port guard */
         drive_time_of_day = time;
         look->time_of_day = track_fam_time_of(track, look->variant_m, look->variant_r, port_extras_load().variant_time,
                                              time);
@@ -684,7 +684,7 @@ static void drive_look_fill(TrackFamInputs *look, const char *data_root, const c
     }
     look->port_snow = snow_race_wanted(replay_of != NULL, replay_of != NULL && replay_of->snow, port_snow_weather());   /* port (snow_weather) */
     const int rally_art = getenv("TNFS_RALLY_ART") != NULL, mirror = getenv("TNFS_MIRROR") != NULL;   /* port (dev, env only): TNFS_MIRROR=1 mirrors the headless --drive, as the menus' mirror (track_viewer_field.c); Studio's Live view sends both */
-    if (replay_file == NULL && !drive_menus_on && (rally_art || mirror)) {   /* port (dev, env only): the headless --drive with the rally's art, as the menus' rally has it (with TNFS_RALLY for the rally's physics) */
+    if (drive_replay_file == NULL && !drive_menus_on && (rally_art || mirror)) {   /* port (dev, env only): the headless --drive with the rally's art, as the menus' rally has it (with TNFS_RALLY for the rally's physics) */
         look->variant_m = mirror, look->variant_r = rally_art;
         look->port_both_variants = mirror && rally_art;
         look->time_of_day = track_fam_time_of(look->track, mirror, rally_art, port_extras_load().variant_time, 1);
@@ -741,94 +741,5 @@ int track_viewer_drive(const char *data_root, const char *name, int model, int r
     drive_menus_on = 0, drive_link_on = 0;
     session_rules_set(NULL);
     drive_input.link = NULL, drive_input.stand_in_block = drive_input.own_stand_ins;
-    return ok;
-}
-
-/* port (dep59 1b): a Replay.rpx's race: its setup with today's number of each added car its last block names; 0 with the reason
- * logged (a mod it needs not loaded, or changed since) */
-static int added_race(const uint8_t *file, size_t size, ReplayRace *race)
-{
-    char id[REPLAY_CARS_ID];
-    car_pieces_follow();   /* the added cars of the mods in effect now */
-    track_pieces_follow();   /* port (dep59 step 5, T5): and their added tracks */
-    switch (race_replay_file_cars(file, size, race, id)) {
-    case REPLAY_CARS_OK:
-        if (size > (size_t)REPLAY_CARS_AT + REPLAY_CARS_BLOCK && !race->looks_known)
-            port_log("replay: its cars' looks do not read: each as picked now\n");
-        return 1;
-    case REPLAY_CARS_MISSING: port_fatal("replay: needs the mod %s\n", id); port_log_fatal_went_on(); return 0;
-    case REPLAY_CARS_CHANGED:
-        port_fatal("replay: the mod %s has changed since this replay was made, or the game's rules for added %s have\n", id,
-                   race_replay_file_track_changed(file, size) ? "tracks" : "cars");
-        port_log_fatal_went_on();
-        return 0;
-    case REPLAY_CARS_BAD: break;
-    }
-    port_log("track_viewer: not a replay\n");
-    return 0;
-}
-
-static int play_replay(const char *data_root, const uint8_t *file, size_t size, int request, int added)
-{
-    static ReplayRace race;
-    const int known = file != NULL && (added ? added_race(file, size, &race)
-                                             : size >= REPLAY_FILE_SIZE && race_replay_image_race(file, &race));
-    if (!known) {
-        if (!added) port_log("track_viewer: not a replay\n");
-        drive_menus_on = 0;
-        return 0;
-    }
-    race.snow_known = race_replay_snow_get(file, size, &race.snow);   /* port (snow_weather): whether it ran on snow; a CD's or older file: no */
-    race.paint_known = race_replay_paint_get(file, size, race.paint);   /* port (replay colours): the paints the race wore; a CD's or older file has none */
-    race_replay_police_get(file, size, race.police);   /* port (police_car): the police cars' looks; a CD's or older file: the originals */
-    race.conditions_known = race_replay_conditions_get(file, size, &race.conditions);   /* port (replay conditions): a CD's or older file plays as the original: day, clear, forward */
-    port_conditions_force(1, race.conditions.light_time, race.conditions.weather);
-    reverse_track_force(1, race.conditions.reverse);
-    replay_of = &race, replay_file = file, replay_file_size = size, replay_request = request;
-    const TrackPiece *const piece = race.added_track != 0 ? track_registry_piece(race.added_track) : NULL;
-    if (piece != NULL) {   /* port (dep59 step 5, T5): the stem races as the added track its block names, with its traits */
-        const TrackPieceFields fields = track_piece_fields(&piece->spec);
-        track_traits_race_set(race.stem, race.added_track, &fields);
-    }
-    replay_mode_begin(&race.conditions, race.snow, drive_menus_on);   /* port (replay mode): in the mode it was recorded in */
-    const int ok = track_viewer_drive(data_root, race.stem, race.field.entries[0].car, race.field.racers, -1, 0, NULL);
-    replay_mode_end();
-    if (piece != NULL) track_traits_race_set(NULL, 0, NULL);
-    replay_of = NULL, replay_file = NULL;
-    port_conditions_force(0, 0, 0);
-    reverse_track_force(0, 0);
-    return ok;
-}
-
-int track_viewer_drive_replay_data(const char *data_root, const uint8_t *file, size_t size, int request)
-{
-    return play_replay(data_root, file, size, request, 0);
-}
-
-int track_viewer_drive_replay_added_data(const char *data_root, const uint8_t *file, size_t size, int request)
-{
-    return play_replay(data_root, file, size, request, 1);
-}
-
-int track_viewer_last_replay_added(void) { return drive_replay_kept_added(); }
-
-/* port (dep59 1b): a path ending in .rpx (any case) is a race with an added car's */
-static int is_rpx(const char *path)
-{
-    const size_t n = strlen(path);
-    return n >= 4 && path[n - 4] == '.' && tolower((unsigned char)path[n - 3]) == 'r' && tolower((unsigned char)path[n - 2]) == 'p' &&
-           tolower((unsigned char)path[n - 1]) == 'x';
-}
-
-int track_viewer_drive_replay(const char *data_root, const char *path)
-{
-    enum { FROM_START = 4 };
-    /* port, for the checks: TNFS_REPLAY_REQUEST=5 / 8 plays it as the menus' director (8 the intro's) does */
-    const char *asked = getenv("TNFS_REPLAY_REQUEST");
-    const int request = asked != NULL && (atoi(asked) == 5 || atoi(asked) == 8) ? atoi(asked) : FROM_START;
-    size_t size = 0;
-    uint8_t *file = platform_read_file(path, &size);
-    const int ok = play_replay(data_root, file, size, request, is_rpx(path));
-    platform_free_file(file);
     return ok;
 }
