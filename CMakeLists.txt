@@ -306,6 +306,7 @@ add_library(tnfs_core STATIC
     core/formats/night_tone.c
     core/formats/track_frame.c
     core/formats/road_reshape.c
+    core/formats/road_reshape_splice.c
     core/formats/road_path.c
     core/formats/road_redraw.c
     core/formats/track_template.c
