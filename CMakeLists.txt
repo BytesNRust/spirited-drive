@@ -2726,6 +2726,7 @@ foreach(name track_shade track_light_engine_file replay_vhs car_horn hud_place w
     target_compile_definitions(test_car_kit_banks PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_car_paint_cfm PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_car_black_paint PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    target_sources(test_controls_plus PRIVATE tests/controls_plus_fake.c tests/controls_plus_tuning.c tests/controls_plus_drawing.c tests/controls_plus_keyboard.c tests/controls_plus_help.c)
     target_compile_options(test_controls_plus PRIVATE -fno-inline)   # its many tests' Runs, inlined into main, overflow the stack under a sanitizer
     target_compile_definitions(test_car_flat_paint PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_car_livery_unlamp PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
