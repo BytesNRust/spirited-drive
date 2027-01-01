@@ -129,8 +129,34 @@ static void test_the_open_road_gains_say_open(void)
     light_track_free(&f);
 }
 
+/* a road the light file keeps dark on purpose gets no gain, and the walls that showed blocks have a lower one */
+static void test_the_gains_kept_low(void)
+{
+    static const struct { const char *text; unsigned slot; double gain; int count; } C[] = {
+        { "track TR6\ntunnel 199 546\ntime B\n  tunnel_look 80\n", 9, 0, 0 },
+        { "track TR3\ntunnel 328 351\ntime B\n  tunnel_look 80\n", 22, 2, 6 },
+        { "track CY2\ntunnel 592 767\ntime B\n  tunnel_look 80\n", 36, 1.25, 10 },
+        { "track CY2\ntunnel 592 767\ntime B\n  tunnel_look 80\n", 37, 1.25, 10 },
+    };
+    for (size_t k = 0; k < sizeof C / sizeof C[0]; k++) {
+        LightTrack f;
+        char why[LT_WHY];
+        CHECK(light_track_parse(C[k].text, strlen(C[k].text), 2000, &f, why, sizeof why));
+        CHECK_EQ_INT(light_engine_file_convert(&f, why, sizeof why), 1);
+        LightTrackGain g;
+        int seen = 0;
+        double gain = 0;
+        for (int i = 0; light_track_get_gain(&f, i, &g); i++, seen++)
+            if (g.slot == C[k].slot) gain = g.gain;
+        CHECK_EQ_INT(seen, C[k].count);
+        CHECK(near(gain, C[k].gain));
+        light_track_free(&f);
+    }
+}
+
 int main(void)
 {
+    test_the_gains_kept_low();
     test_the_open_road_gains_say_open();
     test_the_art_lines_are_written();
     test_the_tunnel_of_the_table_is_lowered();
