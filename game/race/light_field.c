@@ -30,6 +30,10 @@ static int own_light(const TrackNodeLight *light) { return engine == 2 && light 
 /* the light the tunnel tables are made for, of full light */
 static double table_unit(const TrackNodeLight *light) { return light->look_light > 100.0 ? light->look_light / 100.0 : 1.0; }
 
+/* what a tunnel's bytes are divided by: the unit its tables give back, none when the road's tables draw them */
+static double byte_unit(const TrackNodeLight *light) { return light->road_bytes ? 1.0 : table_unit(light); }
+
+
 /* the tunnel's colour at `node`: its own look's when it has one, else the file's; the strongest channel 1 (how much light there is, the sum says) */
 static void node_cast(const TrackNodeLight *light, uint32_t node, float cast[3])
 {
@@ -112,7 +116,7 @@ static uint8_t point_byte(const TrackNodeLight *light, uint32_t node, int point,
     if (!own_light(light) || !track_node_light_tunnel(light, node)) return old;
     float rgb[3];
     point_light(light, node, point, xz, rgb);
-    const double byte = (double)fmaxf(rgb[0], fmaxf(rgb[1], rgb[2])) *   /* white in this phase: a lamp's warmth is its tables' */ TRACK_NODE_LIGHT_FULL / (table_unit(light) * (double)track_node_light_wall_gain(light));
+    const double byte = (double)fmaxf(rgb[0], fmaxf(rgb[1], rgb[2])) *   /* white in this phase: a lamp's warmth is its tables' */ TRACK_NODE_LIGHT_FULL / (byte_unit(light) * (double)track_node_light_wall_gain(light));
     return (uint8_t)(byte >= 255.0 ? 255 : byte + 0.5);
 }
 
@@ -172,9 +176,10 @@ static int beside_the_road(uint32_t node, double x, double z)
 
 const TrackNodeLight *light_field_open_view(const TrackNodeLight *light, TrackNodeLight *plain)
 {
-    if (!own_light(light) || track_node_light_wall_gain(light) == 1.0f) return light;
+    if (!own_light(light) || (track_node_light_wall_gain(light) == 1.0f && table_unit(light) == 1.0)) return light;
     *plain = *light;
     plain->wall_percent = plain->wall_peak = 100;
+    plain->road_bytes = 1;
     return plain;
 }
 
@@ -218,6 +223,7 @@ const TrackNodeLight *light_field_table_view(const TrackNodeLight *light)
     static TrackNodeLight view;
     if (!own_light(light)) return light;
     view = *light;
+    view.road_bytes = 0;   /* the tables' view: what is read from it is a tunnel's */
     view.look_light = 100.0 * table_unit(light);
     for (int i = 0; i < view.tone_count && i < TRACK_NODE_LIGHT_TONES; i++) {
         TrackNodeLightTone *const slot = &view.tone[i];
