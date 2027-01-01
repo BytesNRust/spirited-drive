@@ -36,6 +36,12 @@ sed '/^texture_gain .* open$/d' "$repo/data/track_light/CY2.engine2.txt" > "$wor
 cmp "$work/old.ppm" "$work/new.ppm" || { echo "engine 2 changes the picture"; exit 1; }
 if cmp -s "$work/old.ppm" "$work/levelled.ppm"; then echo "engine 2: the open road's dark textures are not levelled"; exit 1; fi
 frame stock 'profile=stock\nlight_engine=2\n' 1 2
+# TR2's straight past the grandstand (80-110) is open road, though the track's own marks call 88-102 a tunnel: no node there has a tunnel's rows (a lit foot, both wall points above it 0), which would draw it with the lamps' colour
+for t in dawn day dusk night; do
+    (track=TR2 time=$t; frame "tr2_$t" 'profile=restomod\nlight_engine=2\n' 2)   # a subshell: set before a function, the two would stay for the checks below
+    awk -v t="$t" '$2 >= 80 && $2 <= 110 { n++; if ($NF == 1 || ($5 > 0 && $7 + $8 == 0) || ($10 > 0 && $12 + $13 == 0)) { print "TR2 " t ": tunnel rows on open road: " $0; bad = 1 } } END { exit bad || n != 31 }' "$work/tr2_$t.rows" ||
+        { echo "engine 2: TR2's open road is lit as a tunnel"; exit 1; }
+done
 # phase 3: in a tunnel engine 2 draws with tables of the light's own colour; engine 1 makes none
 TNFS_START_NODE=665 entry='--entry 120' frame hue 'profile=restomod\nlight_engine=2\n' 2
 grep -qh "light hue: tables made" "$work"/user/logs/spirited-drive*.log || { echo "engine 2: no tables of the light's colour in a tunnel"; exit 1; }
