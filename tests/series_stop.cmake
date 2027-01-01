@@ -42,6 +42,8 @@ set(card "300:CLICK:615:156")
 file(MAKE_DIRECTORY "${WORK}/shots")
 walk(classes "${start},${right},${right},${right},0:WAIT:mark:series=1:60,${card},${card},${card},0:WAIT:mark:cup=class-c-series:60,1000:SHOT:classes,0:WAIT:mark:walk_end:1"
      TNFS_SERIES=1 TNFS_SHOT_DIR=${WORK}/shots)
+# BYTES-728: a class series that does not take the player's car (the 911) holds another; leaving the stop gives it back
+walk(own_car "${start},${right},${right},${right},0:WAIT:mark:series=1:60,${card},${card},${card},0:WAIT:mark:cup=class-c-series:60,500:CLICK:317:352,0:WAIT:mark:own_car_back=3:60,0:WAIT:mark:walk_end:1" TNFS_SERIES=1)
 walk(round "${start},${right},${right},${right},0:WAIT:mark:series=1:60,${right},0:WAIT:mark:series=0:60,0:WAIT:mark:walk_end:1" TNFS_SERIES=1)
 if(cfg MATCHES "series_mode=1")
     message(FATAL_ERROR "past '26 Series the next type, and no series kept: ${cfg}")

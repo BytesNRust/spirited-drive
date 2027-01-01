@@ -58,9 +58,10 @@ typedef struct {
     int (*tracks)(const TournamentCards *c, int lost_vegas, int out[TOURNAMENT_ENTRY_TRACKS]);
     int (*fit_track)(const int *tracks, int n, int track);
     int (*track_step)(const int *tracks, int n, int track, int direction);
-    int (*car)(const TournamentCards *c, const Edition *edition, int car, int direction);
+    int (*car)(TournamentCards *c, const Edition *edition, int car, int direction);
     int (*ran)(const TournamentCards *c, int track);
     const char *(*id)(const TournamentCards *c);
+    int (*own_car)(TournamentCards *c);   /* the player's car a series held aside, given back once; -1: none */
 } TournamentCardsOps;
 
 /* what the card offers (BYTES-728): every entry, the original's classes alone ('96 Tournament) or the port's tournaments alone ('26 Series) */
@@ -69,6 +70,7 @@ enum { TOURNAMENT_CARDS_ALL, TOURNAMENT_CARDS_CLASSES, TOURNAMENT_CARDS_CUPS };
 struct TournamentCards {
     const TournamentCardsOps *ops;   /* set by tournament_cards_open */
     int kind;                        /* TOURNAMENT_CARDS_*, set before tournament_cards_open */
+    int own;                         /* the player's car + 1 while a series holds another; 0: none */
     int refit;                       /* 1: the kind changed with Control Central up: the card's track and car are to be fitted again */
     TournamentEntry entry[TOURNAMENT_ENTRIES];
     int n, at;
@@ -100,7 +102,8 @@ int tournament_cards_tracks(const TournamentCards *c, int lost_vegas, int out[TO
 /* the id of the tournament shown (its picture is named after it); "" for a class of the original's */
 const char *tournament_cards_id(const TournamentCards *c);
 /* as tournament_pick_car, for the entry shown */
-int tournament_cards_car(const TournamentCards *c, const Edition *edition, int car, int direction);
+int tournament_cards_own_car(TournamentCards *c);
+int tournament_cards_car(TournamentCards *c, const Edition *edition, int car, int direction);
 /* 1 when a tournament of the port's has `track`'s race run and is not over */
 int tournament_cards_ran(const TournamentCards *c, int track);
 /* the race `track` is in it: the one it was run as, else the next (the last once it is over); 0: no race */
