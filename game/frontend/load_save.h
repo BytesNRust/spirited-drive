@@ -69,6 +69,7 @@ typedef struct LoadSaveOps {
 typedef struct LoadSaveSeries {
     int on;        /* 1: '26 Series, 0: '96 Tournament */
     int in_play;   /* a series has something to keep */
+    int saved[2];  /* a saved game there is to load or delete, by `on`: a '96 one (*.SAV), a series one (*.SER) */
     void (*draw)(void *ctx, int on, const uint8_t *palette);   /* the selector, on the page being painted */
 } LoadSaveSeries;
 

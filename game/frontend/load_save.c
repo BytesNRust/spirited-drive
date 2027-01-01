@@ -57,10 +57,13 @@ static int series_on(const LoadSaveState *st) { return st->series != NULL && st-
 
 /* an item the pointer may take: saving from 0 in a tournament, loading outside one, viewing unless the
  * connection was lost */
+static int saved_there(const LoadSaveState *st) { return st->series == NULL || st->series->saved[st->series->on != 0]; }
+
 static int offered(const Menu *m, const LoadSaveState *st, int16_t i)
 {
     if (i == SAVE) return m->mode == 0 && (series_on(st) ? st->series->in_play : st->tournament != 0);
-    if (i == LOAD) return series_on(st) || st->tournament == 0;
+    if (i == LOAD) return saved_there(st) && (series_on(st) || st->tournament == 0);
+    if (i == DELETE_GAME) return saved_there(st);
     if (i == VIEW_REPLAY || i == VIEW_HIGHLIGHT) return st->lost == 0;
     return 1;
 }
@@ -82,6 +85,24 @@ static void follow(Menu *m, const LoadSaveState *st, const LoadSaveOps *o)
     }
 }
 
+/* port (BYTES-728): the art has no greyed Delete row: dlgd's pixels in the colours Save's greyed row (savm) has for Save's (savd) */
+static void blit_delete_shaded(const Menu *m, const LoadSaveOps *o)
+{
+    enum { HEAD = 16, MOST = HEAD + 256 * 40 };
+    static uint8_t shaded[MOST];
+    const uint8_t *const dark = o->shape(o->ctx, m->bank, "savd"), *const mask = o->shape(o->ctx, m->bank, "savm");
+    const uint8_t *const row = o->shape(o->ctx, m->bank, "dlgd");
+    if (dark == NULL || mask == NULL || row == NULL) return;
+    const int w = row[4] | row[5] << 8, h = row[6] | row[7] << 8, sw = dark[4] | dark[5] << 8, sh = dark[6] | dark[7] << 8;
+    if (HEAD + (size_t)w * (size_t)h > MOST || sw != (mask[4] | mask[5] << 8) || sh != (mask[6] | mask[7] << 8)) return;
+    uint8_t map[256];
+    for (int i = 0; i < 256; i++) map[i] = (uint8_t)i;
+    for (int i = 0; i < sw * sh; i++) map[dark[HEAD + i]] = mask[HEAD + i];
+    memcpy(shaded, row, HEAD);
+    for (int i = 0; i < w * h; i++) shaded[HEAD + i] = map[row[HEAD + i]];
+    o->blit_own(o->ctx, shaded);
+}
+
 static void draw(Menu *m, const LoadSaveState *st, const LoadSaveOps *o)
 {
     o->select(o->ctx, *st->screen);
@@ -97,6 +118,10 @@ static void draw(Menu *m, const LoadSaveState *st, const LoadSaveOps *o)
         blit(m, "loam", o);
     }
     if (st->lost) blit(m, "vwrm", o), blit(m, "vwhm", o);
+    if (!saved_there(st)) {
+        blit(m, "loam", o);
+        blit_delete_shaded(m, o);
+    }
     if (st->series != NULL) st->series->draw(o->ctx, st->series->on, m->rgb);
     o->select_default(o->ctx);
     o->pointer_hide(o->ctx);
@@ -171,6 +196,8 @@ static void view(Menu *m, LoadSaveState *st, const LoadSaveOps *o)
     m->fade = 1;
 }
 
+static int16_t first_item(const Menu *m, const LoadSaveState *st);
+
 static void choose(Menu *m, LoadSaveState *st, const LoadSaveOps *o)
 {
     char path[LOAD_SAVE_PATH];
@@ -205,6 +232,7 @@ static void choose(Menu *m, LoadSaveState *st, const LoadSaveOps *o)
     default:
         return;
     }
+    if (st->series != NULL && !offered(m, st, m->selected)) m->selected = m->previous = first_item(m, st);
     move_to(m, st, o);
     o->deadline_set(o->ctx, WAIT);
     m->redraw = 1;
@@ -213,7 +241,7 @@ static void choose(Menu *m, LoadSaveState *st, const LoadSaveOps *o)
 /* Up: back one, over Load and the viewing ones when the connection is lost, and over Save or Load not offered */
 static void step_up(Menu *m, const LoadSaveState *st)
 {
-    if (series_on(st)) {
+    if (st->series != NULL) {
         do m->selected = (int16_t)((m->selected + ITEMS - 1) % ITEMS);
         while (!offered(m, st, m->selected));
         return;
@@ -235,7 +263,7 @@ static void step_up(Menu *m, const LoadSaveState *st)
 
 static void step_down(Menu *m, const LoadSaveState *st)
 {
-    if (series_on(st)) {
+    if (st->series != NULL) {
         do m->selected = (int16_t)((m->selected + 1) % ITEMS);
         while (!offered(m, st, m->selected));
         return;
@@ -259,8 +287,9 @@ static void step_down(Menu *m, const LoadSaveState *st)
 static int16_t first_item(const Menu *m, const LoadSaveState *st)
 {
     if (st->lost || m->mode == 1) return SAVE_REPLAY;
-    if (series_on(st)) return offered(m, st, SAVE) ? SAVE : LOAD;
-    return st->tournament && st->race_type == 3 ? SAVE : LOAD;
+    if (series_on(st) && offered(m, st, SAVE)) return SAVE;
+    if (!series_on(st) && st->tournament && st->race_type == 3) return SAVE;
+    return st->series == NULL || offered(m, st, LOAD) ? LOAD : SAVE_REPLAY;
 }
 
 /* the selector's other value: the page painted again for it */
