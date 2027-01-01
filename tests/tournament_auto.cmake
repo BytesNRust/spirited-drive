@@ -1,4 +1,4 @@
-# usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> [-DBUDGET=<seconds>] -P tournament_auto.cmake
+# usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> [-DBUDGET=<seconds>] [-DSTILL=<seconds>] -P tournament_auto.cmake
 # BYTES-728: with TNFS_SERIES, Restomod's '96 Tournament is kept by itself. A race of it, then the game ends; the next start has the tournament under
 # way (the race type arrows ask to quit it), and quitting it removes the copy.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
@@ -12,6 +12,10 @@ set(copy "${WORK}/user/tournament96.aut")
 # The seconds for all the walks, under ctest's limit (CMakeLists.txt, 400): ctest's own stop leaves no word of which walk it was.
 if(NOT BUDGET)
     set(BUDGET 380)
+endif()
+# the seconds without a line in the log after which tests/walk_watch.sh looks at what the game is doing: more than a race takes (some 25 s)
+if(NOT STILL)
+    set(STILL 70)
 endif()
 unset(ENV{SOURCE_DATE_EPOCH})   # a nix shell sets it, and string(TIMESTAMP) would stand still
 string(TIMESTAMP began "%s" UTC)
@@ -30,6 +34,9 @@ function(note name what status)
     execute_process(COMMAND sh -c ". tests/gate_note.sh; gate_t0=$1; gate_note tournament_auto \"$2\" \"$3\" \"$4\"" sh ${walk_began} "walk ${name} ${what}" "${status}" "${log}"
                     WORKING_DIRECTORY "${REPO}" OUTPUT_VARIABLE lines ERROR_QUIET)
     message("${lines}")
+    # when its last marks came (less the menus' sounds and pointer, which every screen has), a file's path cut to its name as gate_note does
+    execute_process(COMMAND sh -c "grep -v 'mark:menu_\\|mark:pointer\\|its watch armed' \"$1\" | tail -n 18 | LC_ALL=C sed 's#[^ \"(=]*[/\\\\]##g; s/^/GATE-LOG: tournament_auto: /'" sh "${WORK}/watch" OUTPUT_VARIABLE lines ERROR_QUIET)
+    message("${lines}")
 endfunction()
 function(walk name script)
     string(TIMESTAMP walk_began "%s" UTC)
@@ -40,7 +47,7 @@ function(walk name script)
     file(REMOVE "${WORK}/user/logs/spirited-drive.log")
     execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0
                             TNFS_SERIES=1 TNFS_INPUT_SETTLE=500 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=8 TNFS_VERBOSE=1 "TNFS_INPUT_SCRIPT=${script}"
-                            ${TNFS} --data ${REPO}/original --mods ${WORK}/mods --user ${WORK}/user
+                            sh ${REPO}/tests/walk_watch.sh ${WORK}/user/logs/spirited-drive.log ${WORK}/watch ${STILL} ${TNFS} --data ${REPO}/original --mods ${WORK}/mods --user ${WORK}/user
                     WORKING_DIRECTORY "${REPO}" RESULT_VARIABLE rc OUTPUT_QUIET ERROR_VARIABLE err TIMEOUT ${left})
     string(TIMESTAMP now "%s" UTC)
     math(EXPR took "${now} - ${walk_began}")
@@ -65,7 +72,10 @@ endfunction()
 set(visit "500:CLICK:215:450,0:WAIT:mark:screen=options:60,500:CLICK:215:324,0:WAIT:mark:load_save=tournament:60,500:LEFT,0:WAIT:mark:load_save=series:60,500:ESC,0:WAIT:mark:options=shown:60,500:ESC")
 # after the race: Options, Load and Save, Save as S, back, Continue
 set(save_after "800:CLICK:320:265,1500:DOWN,500:DOWN,500:DOWN,500:ENTER,2000:ENTER,1500:TEXT:S,500:ENTER,1500:ESC,1500:ESC,1500:CLICK:320:128")
-walk(race "${start},${visit},${right},${right},300:CLICK:56:453,0:WAIT:mark:race_over:300,0:ELSE:ESC:3,0:WAIT:mark:results=segment:300,300:ENTER,300:ENTER,0:WAIT:mark:results=standings:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=segment:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=standings:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=segment:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=standings:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=track:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=best_totals:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=standings:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:screen=after_race:60,${save_after},0:WAIT:mark:tournament96=saved:60,0:WAIT:mark:walk_end:1")
+# The standings of the last segment, then the tournament's, which has no mark and reads no key until it has faded in: on a slow machine the one key after it was
+# lost and the next race never began. So the key again until the race is there.
+set(next_race "300:ENTER,0:ELSE:ENTER:5,0:ELSE:ENTER:5,0:ELSE:ENTER:5,0:ELSE:ENTER:5,0:WAIT:race: gearbox:60,0:WAIT:mark:results=segment:300")
+walk(race "${start},${visit},${right},${right},300:CLICK:56:453,0:WAIT:mark:race_over:300,0:ELSE:ESC:3,0:WAIT:mark:results=segment:300,300:ENTER,300:ENTER,0:WAIT:mark:results=standings:60,${next_race},300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=standings:60,${next_race},300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=standings:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=track:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=best_totals:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=standings:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:screen=after_race:60,${save_after},0:WAIT:mark:tournament96=saved:60,0:WAIT:mark:walk_end:1")
 if(NOT EXISTS "${copy}")
     message(FATAL_ERROR "the tournament under way should be kept in ${copy}")
 endif()
