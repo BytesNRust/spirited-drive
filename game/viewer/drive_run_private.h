@@ -5,6 +5,8 @@
 #include "game/race/race_sound.h"
 #include "viewer/drive_session.h"
 #include "viewer/track_viewer.h"
+#include "viewer/light_edit.h"
+#include "game/viewer/wrong_way_draw.h"
 
 #include <stdint.h>
 
@@ -43,5 +45,16 @@ int write_drive_ppm(const char *path, const uint8_t *shown, int width, const uin
 void present_drive(const Track *t, uint8_t *pixels);
 void drive_vhs_sound(void);   /* port (replay_vhs): tells the mix whether a taped replay is on */
 uint32_t screenshot_input(uint32_t i, uint32_t ticks);
+
+/* the picture (drive_run_image.c) */
+extern int drive_pedals_on;        /* port (pedals_hud, Restomod): the pedals and wheel readout, as the race started; -1 not read (a headless screenshot) */
+extern int drive_light_editor_started;         /* a headless run's screenshot starts the editor itself (write_drive_ppm) */
+extern LightEdit drive_light_editor;          /* port (light_edit): the live light editor (light_edit.h) */
+extern WrongWay drive_wrong_way;            /* port (wrong_way): the player's wrong-way warning (wrong_way.h) */
+void drive_light_dash_node(void);
+int drive_lit_colour_palettes(const uint8_t *palette, uint8_t out[PLATFORM_LIT_SLOTS][768]);
+const uint8_t *drive_pedals_readout(const uint8_t *shown, int width, int height, const uint8_t *palette, int below);
+void drive_vhs_read(void);
+const PlatformOverlay *drive_frame_overlay(const uint8_t *shown, int width, int height);
 
 #endif

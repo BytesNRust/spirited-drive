@@ -48,14 +48,11 @@
 #include <time.h>
 
 static RaceRunWords *drive_link_run;  /* the running race's words (004c5598) the inputs' messages write */
-static int light_edit_started;         /* a headless run's screenshot starts the editor itself (write_drive_ppm) */
-static LightEdit light_edit;          /* port (light_edit): the live light editor (light_edit.h) */
+int drive_pedals_on = -1;        /* port (pedals_hud, Restomod): the pedals and wheel readout, as the race started; -1 not read (a headless screenshot) */
+int drive_light_editor_started;         /* a headless run's screenshot starts the editor itself (write_drive_ppm) */
+LightEdit drive_light_editor;          /* port (light_edit): the live light editor (light_edit.h) */
+WrongWay drive_wrong_way;            /* port (wrong_way): the player's wrong-way warning (wrong_way.h) */
 static RaceStats race_stats;          /* port: F12's overlay, its figures and its switch (race_stats.h) */
-static WrongWay wrong_way;            /* port (wrong_way): the player's wrong-way warning (wrong_way.h) */
-static int vhs_wanted = -1;          /* port (replay_vhs): read as the race starts; -1 not read (a headless screenshot) */
-static int vhs_fades;                /* port (replay_vhs_display): read with it */
-static int pedals_hud_on = -1;        /* port (pedals_hud, Restomod): the pedals and wheel readout, as the race started; -1 not read (a headless screenshot) */
-
 
 /* 004c5360 asked for by F3 (004381f8) or the menu's Esc (004557f4): the frame's detail step takes it */
 void take_detail(int32_t *pending)
@@ -109,7 +106,7 @@ enum { DRIVE_STEP_MS = 1000 / 30 };   /* a drive_tick: one of the timer's 30 ste
 static void wrong_way_tick(void)
 {
     if (!port_wrong_way()) {
-        wrong_way = (WrongWay){ 0 };
+        drive_wrong_way = (WrongWay){ 0 };
         return;
     }
     const RaceState *race = &drive_sim.race;
@@ -118,9 +115,9 @@ static void wrong_way_tick(void)
     const WrongWayInput in = { .running = race->phase == 1 && race->replay == 0 && race->players[race->player].finish == 0,
                                .road_yaw = race_chase_node_heading(race, car->node), .nose_yaw = car->yaw,
                                .forward_speed = car->local_velocity_z, .reverse_gear = car->gear == -2, .yaw_rate = car->yaw_rate };
-    const int was = wrong_way.on;
-    if (wrong_way_step(&wrong_way, &in, DRIVE_STEP_MS) != was)
-        port_log("wrong_way: %s at tick %d (node %d)\n", wrong_way.on ? "on" : "off", race->tick, car->node);
+    const int was = drive_wrong_way.on;
+    if (wrong_way_step(&drive_wrong_way, &in, DRIVE_STEP_MS) != was)
+        port_log("wrong_way: %s at tick %d (node %d)\n", drive_wrong_way.on ? "on" : "off", race->tick, car->node);
 }
 
 void drive_tick(uint32_t input)
@@ -342,7 +339,6 @@ static void run_stand_in_start(void *ctx)
 static void run_laps(void *ctx, int32_t nodes, int32_t laps) { (void)ctx, (void)nodes, (void)laps; start_at_node(&drive_sim.race); }  /* race_sim_start_field's laps; the dev start */
 static void run_tick(void *ctx) { (void)ctx, race_sim_tick_only(&drive_sim); }
 
-
 /* A frame number from the environment, -1 when unset */
 static int32_t env_frame(const char *name)
 {
@@ -424,10 +420,10 @@ static void run_frame(void *ctx, int32_t frame)
     {   /* port (light_edit): F10 holds the race where it is, F11 copies the node's line, the file is read again when it changes */
         const Car *followed = drive_sim.race.cars[race_slot(drive_sim.race.player)];
         const uint32_t now = platform_ticks_ms();
-        light_edit_keys(&light_edit, drive_input.keys, followed != NULL ? (uint32_t)followed->node : 0, now);
-        if (light_edit_poll(&light_edit, now)) drive_wet_reload();   /* the places file is watched too: the dry zones follow it */
+        light_edit_keys(&drive_light_editor, drive_input.keys, followed != NULL ? (uint32_t)followed->node : 0, now);
+        if (light_edit_poll(&drive_light_editor, now)) drive_wet_reload();   /* the places file is watched too: the dry zones follow it */
         static uint32_t held_at;   /* the real time the hold last counted */
-        if (light_edit.on && light_edit.frozen) {   /* the clock stands still while the race does */
+        if (drive_light_editor.on && drive_light_editor.frozen) {   /* the clock stands still while the race does */
             if (held_at == 0) held_at = now;
             r->base_ms += now - held_at;
             held_at = now;
@@ -447,113 +443,6 @@ static void run_frame(void *ctx, int32_t frame)
     drive_interp.cur_ms = drive_clock_anchor_ms(&r->clock, r->base_ms, clock_rate(), r->w->timer, drive_interp.cur_ms);
 }
 
-/* port: the baked light's ambient at the car the dash is of (drive_light.h) */
-static void light_dash_node(void)
-{
-    const Car *car = drive_sim.race.cars[race_slot(drive_sim.race.player)];
-    float ratio[3];
-    drive_light_dash_ratio(ported_view_car_ratio(car, ratio) ? ratio : NULL);
-}
-
-/* port (gauge_light = 5): a palette for each colour the dash paints (drive_wide_lit_colours), `palette` lit through it; how many */
-static int lit_colour_palettes(const uint8_t *palette, uint8_t out[PLATFORM_LIT_SLOTS][768])
-{
-    uint8_t rgb[PLATFORM_LIT_SLOTS][3];
-    const int n = drive_wide_lit_colours(rgb, PLATFORM_LIT_SLOTS);
-    int made = 0;
-    for (int i = 0; i < n; i++)
-        if (!drive_light_palette_lit_colour(palette, rgb[i], out[made])) break;
-        else made++;
-    return made == n ? n : 0;
-}
-
-/* port: the baked light's time of day tints the 3D's pixels only (drive_light.h), the picture as the window shows it */
-/* port (pedals_hud): what the input word gives the player's car, over the frame; a replay has no hands on it */
-static const uint8_t *pedals_readout(const uint8_t *shown, int width, int height, const uint8_t *palette, int below)
-{
-    const RaceState *race = &drive_sim.race;
-    if (pedals_hud_on < 0) pedals_hud_on = port_extras_load().pedals_hud;
-    if (!pedals_hud_on || race->replay != 0 || drive_hud.police.screen != NULL || drive_wide_no_hud()) return shown;
-    const CarInputShown given = car_input_shown(race, race->player);
-    return pedals_hud_compose(1, shown, width, height, palette, &given, below);
-}
-
-/* port (#417): the circle behind the clear map where this frame's map is (map_disc.h); NULL when the frame shows none */
-static const PlatformOverlay *map_backdrop(void)
-{
-    if (!drive_hud.map_clear || drive_hud.police.screen != NULL || drive_wide_no_hud()) return NULL;
-    const ScreenPoint at = drive_wide_map_at();
-    return map_disc_overlay(drive_hud.map + DRIVE_VIEW_HEADER, DRIVE_MAP_W, DRIVE_MAP_H, at.x, at.y, drive_wide_active() ? drive_wide.scale : 1);
-}
-
-/* port (replay_vhs): Customize's VHS replay over a replay, Restomod only (the other modes read Off) */
-static void vhs_read(void)
-{
-    const PortExtras e = port_extras_load();
-    vhs_wanted = e.replay_vhs, vhs_fades = e.replay_vhs_display;
-}
-
-static int vhs_level(void)
-{
-    if (vhs_wanted < 0) vhs_read();
-    return vhs_replay_shown(drive_sim.race.replay, drive_sim.race.phase) ? vhs_wanted : VHS_OFF;
-}
-
-static int vhs_deck_now(void) { return vhs_deck(drive_sim.race.phase, drive_replay.dir.button, drive_sim.race.unknown_4c5398 == 0); }
-
-/* 1 when the display is on screen; told of every step, so that a headless run knows it too */
-static int vhs_letters(void)
-{
-    static VhsDisplay display;
-    const int level = vhs_level();
-    return vhs_display(&display, vhs_fades, level, (uint32_t)drive_sim.race.tick, vhs_deck_now());
-}
-
-void drive_vhs_sound(void)
-{
-    (void)vhs_letters();
-    drive_audio_tape(drive_sim.race.sound_silent ? VHS_OFF : vhs_level());
-}
-
-static const PlatformOverlay *frame_overlay(const uint8_t *shown, int width, int height)
-{
-    static VhsPicture vhs;
-    drive_vhs_sound();
-    const int clear_from = vhs_clear_from(height, drive_sim.race.replay != 0 && drive_replay_bare());   /* as drive_hud hides them */
-    vhs.no_letters = !vhs_letters();
-    return vhs_picture(&vhs, vhs_level(), (uint32_t)drive_sim.race.tick, width, height, clear_from, vhs_deck_now(), gen_sky_race_overlay(shown, width, height, map_backdrop()));
-}
-
-void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette, ViewerImage *out)
-{
-    const int height = drive_output_height();
-    {   /* port (light_edit): a screenshot of a race with the editor on shows its lines, which checks them headless */
-        const Car *followed = drive_sim.race.cars[race_slot(drive_sim.race.player)];
-        if (!light_edit_started) light_edit_start(&light_edit, light_edit_wanted()), light_edit_started = 1;
-        shown = light_edit_compose(&light_edit, shown, width, height, palette, followed != NULL ? (uint32_t)followed->node : 0);
-    }
-    shown = pedals_readout(shown, width, height, palette, 0);
-    shown = wrong_way_compose(&wrong_way, shown, width, height, palette, resource_german());   /* port (wrong_way) */
-    light_dash_node();   /* the dash's ratio before the mask is asked for (drive_light_needs_split) */
-    *out = (ViewerImage){ .pixels = shown, .rgb = palette, .width = width, .height = height, .overlay = frame_overlay(shown, width, height) };
-    out->mask = drive_light_world_mask(shown, (size_t)width * (size_t)height);
-    if (out->mask == NULL) return;
-    static uint8_t world[768], half[768], lit[768], colours[PLATFORM_LIT_SLOTS][768];
-    light_dash_node();
-    drive_light_palette(palette, world);
-    drive_light_palette_half(palette, half);
-    out->colour_count = lit_colour_palettes(palette, colours);
-    out->world = world, out->half = half, out->lit = drive_light_palette_lit(palette, lit) ? lit : NULL;
-    out->colours = out->colour_count > 0 ? colours[0] : NULL;
-}
-
-int write_drive_ppm(const char *path, const uint8_t *shown, int width, const uint8_t *palette)
-{
-    ViewerImage im;
-    drive_compose_image(shown, width, palette, &im);
-    return track_viewer_write_ppm_image(path, &im);
-}
-
 /* port (dev, TNFS_FRAME_TIMES): present_drive without the platform (the headless run has none): the palettes, the output, the overlays and the light's mask,
  * not the upload; what the report's "present" line times */
 int present_dry;
@@ -565,7 +454,7 @@ void present_drive(const Track *t, uint8_t *pixels)
     static PlatformColor lit_colour[PLATFORM_LIT_SLOTS][256];   /* port (gauge_light = 5): one per painted colour, kept for platform_set_lit_colours */
     uint8_t colour_palettes[PLATFORM_LIT_SLOTS][768];
     uint8_t world_palette[768], half_palette[768], lit_palette[768];
-    light_dash_node();
+    drive_light_dash_node();
     drive_light_palette(t->art.palette, world_palette);   /* port: the baked light's time of day, for the 3D's pixels */
     drive_light_palette_half(t->art.palette, half_palette);   /* and half of it for the dash's art */
     for (int i = 0; i < 256; i++) {  /* the police screen writes the palette (00476460) */
@@ -577,7 +466,7 @@ void present_drive(const Track *t, uint8_t *pixels)
         for (int i = 0; i < 256; i++) lit[i] = (PlatformColor){ lit_palette[3 * i], lit_palette[3 * i + 1], lit_palette[3 * i + 2] };
         if (!present_dry) platform_set_lit_palette(lit);
     } else if (!present_dry) platform_set_lit_palette(NULL);
-    const int colours = lit_colour_palettes(t->art.palette, colour_palettes);
+    const int colours = drive_lit_colour_palettes(t->art.palette, colour_palettes);
     for (int k = 0; k < colours; k++)
         for (int i = 0; i < 256; i++)
             lit_colour[k][i] = (PlatformColor){ colour_palettes[k][3 * i], colour_palettes[k][3 * i + 1], colour_palettes[k][3 * i + 2] };
@@ -591,15 +480,15 @@ void present_drive(const Track *t, uint8_t *pixels)
                                  .segments = ported_view_draw_segments(), .modern = ported_view_modern(),
                                  .filter = ported_view_filter_on(), .fog = ported_view_fog_on() };
     shown = race_stats_compose(&race_stats, shown, width, drive_output_height(), t->art.palette, &view);
-    shown = pedals_readout(shown, width, drive_output_height(), t->art.palette,
+    shown = drive_pedals_readout(shown, width, drive_output_height(), t->art.palette,
                            race_stats_bottom(&race_stats, text_small_line_height()));   /* under the stats' corner */
-    shown = wrong_way_compose(&wrong_way, shown, width, drive_output_height(), t->art.palette, resource_german());   /* port (wrong_way) */
+    shown = wrong_way_compose(&drive_wrong_way, shown, width, drive_output_height(), t->art.palette, resource_german());   /* port (wrong_way) */
     {   /* port (light_edit) */
         const Car *followed = drive_sim.race.cars[race_slot(drive_sim.race.player)];
-        shown = light_edit_compose(&light_edit, shown, width, drive_output_height(), t->art.palette, followed != NULL ? (uint32_t)followed->node : 0);
+        shown = light_edit_compose(&drive_light_editor, shown, width, drive_output_height(), t->art.palette, followed != NULL ? (uint32_t)followed->node : 0);
     }
     const uint8_t *mask = drive_light_world_mask(shown, (size_t)width * (size_t)drive_output_height());   /* the overlay is 2D */
-    const PlatformOverlay *const backdrop = frame_overlay(shown, width, drive_output_height());
+    const PlatformOverlay *const backdrop = drive_frame_overlay(shown, width, drive_output_height());
     if (present_dry) {
         drive_panel_pointer_off();
         return;
@@ -754,11 +643,11 @@ int drive_window(const Track *t, uint8_t *pixels)
     if (drive_sim.race.track_flags & TRACK_FLAG_TURBO) r.clock = drive_clock_of_level(DRIVE_CLOCK_TURBO_LEVEL);
     drive_clock = r.clock;
     if (clock_rate() > 1u) port_log("clock: rate %u (TNFS_CLOCK_RATE)\n", clock_rate());
-    light_edit_start(&light_edit, light_edit_wanted()), light_edit_started = 1;   /* port (light_edit) */
+    light_edit_start(&drive_light_editor, light_edit_wanted()), drive_light_editor_started = 1;   /* port (light_edit) */
     race_stats_start(&race_stats, port_extras_race_on(RACE_SWITCH_STATS));  /* port: the overlay as the mode's file has it */
-    pedals_hud_on = port_extras_load().pedals_hud;
-    vhs_read();
-    wrong_way = (WrongWay){ 0 };   /* port (wrong_way): a new race starts with no warning */
+    drive_pedals_on = port_extras_load().pedals_hud;
+    drive_vhs_read();
+    drive_wrong_way = (WrongWay){ 0 };   /* port (wrong_way): a new race starts with no warning */
     memset(&drive_interp, 0, sizeof drive_interp);
     drive_interp.on = 1;
     const char *hz = getenv("TNFS_REFRESH_HZ");  /* port: port.cfg's rate; the variable overrides it for the checks */

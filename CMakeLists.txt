@@ -1113,7 +1113,7 @@ add_executable(tnfs
     game/viewer/drive_draw.c
     game/viewer/drive_bumper_draw.c
     game/viewer/door_mirror.c
-    game/viewer/drive_run.c
+    game/viewer/drive_run.c game/viewer/drive_run_image.c
     game/viewer/drive_run_shot.c game/viewer/drive_run_sound.c game/viewer/drive_run_start.c game/viewer/live_run.c
     game/viewer/track_viewer.c
     game/viewer/track_viewer_field.c
