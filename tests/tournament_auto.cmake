@@ -9,9 +9,9 @@ file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/user" "${WORK}/pref" "${WORK}/mods")
 file(WRITE "${WORK}/user/port.cfg" "profile=restomod\n")
 set(copy "${WORK}/user/tournament96.aut")
-# The seconds for all the walks, under ctest's limit (CMakeLists.txt, 400): ctest's own stop leaves no word of which walk it was.
+# The seconds for all the walks, under ctest's limit (CMakeLists.txt, 700): ctest's own stop leaves no word of which walk it was.
 if(NOT BUDGET)
-    set(BUDGET 380)
+    set(BUDGET 670)
 endif()
 # the seconds without a line in the log after which tests/walk_watch.sh looks at what the game is doing: more than a race takes (some 25 s)
 if(NOT STILL)
@@ -70,8 +70,16 @@ function(walk name script)
     set(log "${log}" PARENT_SCOPE)
 endfunction()
 set(visit "500:CLICK:215:450,0:WAIT:mark:screen=options:60,500:CLICK:215:324,0:WAIT:mark:load_save=tournament:60,500:LEFT,0:WAIT:mark:load_save=series:60,500:ESC,0:WAIT:mark:options=shown:60,500:ESC")
-# after the race: Options, Load and Save, Save as S, back, Continue
-set(save_after "800:CLICK:320:265,1500:DOWN,500:DOWN,500:DOWN,500:ENTER,2000:ENTER,1500:TEXT:S,500:ENTER,1500:ESC,1500:ESC,1500:CLICK:320:128")
+# after the race: Options, Load and Save, Save as S, back, Continue. A page reads no key until it has faded in, and a key lost there left the script's TEXT waiting for a
+# name box that never opened. The pages have no mark, but a key that is taken makes its sound (47 a step, 48 a choice): each key again until its sound comes.
+function(press out key line)
+    set(${out} "${key},0:ELSE:${key}:5,0:ELSE:${key}:5,0:ELSE:${key}:5,0:WAIT:${line}:60" PARENT_SCOPE)
+endfunction()
+press(down DOWN "mark:menu_sound=47")
+press(choose ENTER "mark:menu_sound=48")
+press(leave ESC "mark:menu_sound=48")
+press(leave_options ESC "mark:screen=after_race")
+set(save_after "800:CLICK:320:265,1500:${down},500:${down},500:${down},500:${choose},2000:${choose},1500:TEXT:S,500:ENTER,0:WAIT:mark:banner=Game saved:60,1500:${leave},1500:${leave_options},1500:CLICK:320:128")
 # The standings of the last segment, then the tournament's, which has no mark and reads no key until it has faded in: on a slow machine the one key after it was
 # lost and the next race never began. So the key again until the race is there.
 set(next_race "300:ENTER,0:ELSE:ENTER:5,0:ELSE:ENTER:5,0:ELSE:ENTER:5,0:ELSE:ENTER:5,0:WAIT:race: gearbox:60,0:WAIT:mark:results=segment:300")
