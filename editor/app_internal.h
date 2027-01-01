@@ -11,6 +11,8 @@ int app_track_open(App *a);
 void app_track_built(App *a, const char *zip);
 /* the package car build writes: build/<id>.zip */
 int app_car_zip_path(const App *a, char *out, size_t cap);
+/* a kit with no car file yet is built, in a thread, as it opens */
+void app_build_unbuilt_kit(App *a);
 /* Build on a kit: car build's work, in a thread */
 int app_build_car(App *a, int files_only);
 /* a track's check is recorded when the track is opened or saved */
