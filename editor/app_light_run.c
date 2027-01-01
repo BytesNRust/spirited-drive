@@ -1,6 +1,9 @@
 /* The light window's runs of the game (app_light.h): the test drive, the photo and the comparison pictures. */
 #include "light_engine_file.h"
 #include "app_light_private.h"
+#include "car_race.h"
+#include "app.h"
+#include "kit_reshape.h"
 
 #include <errno.h>
 #include <stdio.h>

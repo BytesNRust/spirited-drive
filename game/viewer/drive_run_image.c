@@ -6,6 +6,11 @@
 #include "game/viewer/map_disc.h"
 #include "viewer/drive_run_private.h"
 #include "game/viewer/replay_vhs.h"
+#include "viewer/drive_session.h"
+#include "viewer/light_edit.h"
+#include "game/viewer/wrong_way_draw.h"
+#include "game/sys/resource.h"
+#include "game/sys/port_extras.h"
 
 #include <stdio.h>
 #include <stdlib.h>
