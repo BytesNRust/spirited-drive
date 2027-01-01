@@ -1040,7 +1040,7 @@ add_executable(tnfs
     game/viewer/drive_chat.c
     game/viewer/drive_hud.c game/viewer/drive_hud_load.c game/viewer/drive_hud_police.c
     game/viewer/drive_hud_mask.c
-    game/viewer/drive_audio.c game/viewer/drive_audio_music.c
+    game/viewer/drive_audio.c game/viewer/drive_audio_dump.c game/viewer/drive_audio_music.c
     game/viewer/engine_audition.c
     game/viewer/drive_mirror.c
     game/viewer/modern_road.c
@@ -4255,7 +4255,7 @@ if(NOT EMSCRIPTEN)
     endif()
     target_compile_options(test_platform_user_subfolders PRIVATE ${TNFS_WARNINGS})
     add_test(NAME platform_user_subfolders COMMAND test_platform_user_subfolders)
-    add_executable(test_drive_audio_reopen tests/test_drive_audio_reopen.c game/viewer/drive_audio.c game/viewer/drive_audio_music.c)
+    add_executable(test_drive_audio_reopen tests/test_drive_audio_reopen.c game/viewer/drive_audio.c game/viewer/drive_audio_dump.c game/viewer/drive_audio_music.c)
     target_include_directories(test_drive_audio_reopen PRIVATE game)
     target_link_libraries(test_drive_audio_reopen PRIVATE tnfs_game)
     if(UNIX AND NOT APPLE)
@@ -4263,7 +4263,7 @@ if(NOT EMSCRIPTEN)
     endif()
     target_compile_options(test_drive_audio_reopen PRIVATE ${TNFS_WARNINGS})
     add_test(NAME drive_audio_reopen COMMAND test_drive_audio_reopen)
-    add_executable(test_drive_audio_weather_mute tests/test_drive_audio_weather_mute.c game/viewer/drive_audio.c game/viewer/drive_audio_music.c)
+    add_executable(test_drive_audio_weather_mute tests/test_drive_audio_weather_mute.c game/viewer/drive_audio.c game/viewer/drive_audio_dump.c game/viewer/drive_audio_music.c)
     target_include_directories(test_drive_audio_weather_mute PRIVATE game)
     target_link_libraries(test_drive_audio_weather_mute PRIVATE tnfs_game)
     if(UNIX AND NOT APPLE)
@@ -4271,7 +4271,7 @@ if(NOT EMSCRIPTEN)
     endif()
     target_compile_options(test_drive_audio_weather_mute PRIVATE ${TNFS_WARNINGS})
     add_test(NAME drive_audio_weather_mute COMMAND test_drive_audio_weather_mute)
-    add_executable(test_drive_audio_shift tests/test_drive_audio_shift.c game/viewer/drive_audio.c game/viewer/drive_audio_music.c)
+    add_executable(test_drive_audio_shift tests/test_drive_audio_shift.c game/viewer/drive_audio.c game/viewer/drive_audio_dump.c game/viewer/drive_audio_music.c)
     target_include_directories(test_drive_audio_shift PRIVATE game)
     target_link_libraries(test_drive_audio_shift PRIVATE tnfs_game)
     if(UNIX AND NOT APPLE)
@@ -4617,7 +4617,7 @@ if(NOT EMSCRIPTEN)
         target_link_libraries(test_race_tyre_sound PRIVATE tnfs_game)
         target_compile_options(test_race_tyre_sound PRIVATE ${TNFS_WARNINGS})
         add_test(NAME race_tyre_sound COMMAND test_race_tyre_sound "${CMAKE_SOURCE_DIR}/original/SIMDATA")
-        add_executable(test_gear_click tests/test_gear_click.c game/viewer/drive_audio.c game/viewer/drive_audio_music.c)
+        add_executable(test_gear_click tests/test_gear_click.c game/viewer/drive_audio.c game/viewer/drive_audio_dump.c game/viewer/drive_audio_music.c)
         target_include_directories(test_gear_click PRIVATE game)
         target_link_libraries(test_gear_click PRIVATE tnfs_game)
         if(UNIX AND NOT APPLE)

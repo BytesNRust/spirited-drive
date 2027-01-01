@@ -1,4 +1,5 @@
-/* What drive_audio.c (the device, the sounds, the weather) and drive_audio_music.c (the music) share; nothing outside the two includes it. */
+/* What drive_audio.c (the device, the sounds, the weather), drive_audio_music.c (the music) and drive_audio_dump.c (TNFS_AUDIO_DUMP) share;
+ * nothing else includes it. */
 #ifndef TNFS_DRIVE_AUDIO_INTERNAL_H
 #define TNFS_DRIVE_AUDIO_INTERNAL_H
 
@@ -33,5 +34,9 @@ extern char music_asked[32];
 void music_stop(void *ctx, int32_t handle);
 void music_close(void *ctx, uint32_t id);
 void music_late_start(void);
+
+/* drive_audio_dump.c: nothing without TNFS_AUDIO_DUMP */
+void drive_audio_dump_frames(const int16_t *frames, uint32_t count);
+void drive_audio_voice_stats(uint32_t count);
 
 #endif
