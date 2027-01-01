@@ -416,6 +416,30 @@ static void test_engine_2_walls_over_100_leave_an_open_piece_alone(void)
     track_node_light_free(&light);
 }
 
+/* over full light a tunnel's bytes are down by what its tables hold; a mouth's open piece has the road's tables, so its corners on the tunnel's node are read whole, or it ends darker than the tunnel's piece it meets */
+static void test_engine_2_over_full_light_an_open_piece_meets_the_tunnels(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    light.look_light = 150;
+    light.tone[0].light = 150;
+    light.wall_percent = light.wall_peak = 100;
+    track_node_light_set_time_mean(1.0f);
+    light_field_select(2);
+    TrackNodeLight plain;
+    const TrackNodeLight *const open = light_field_open_view(&light, &plain);
+    int below_full = 0;
+    for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) {
+        const int tunnel = light_field_at_xz(&light, 3, p, NULL), road = light_field_at_xz(open, 3, p, NULL);
+        const int want = tunnel * 3 / 2 > 255 ? 255 : tunnel * 3 / 2;
+        CHECK(road >= want - 1 && road <= want + 1);
+        below_full += tunnel > 0 && road < 255;
+    }
+    CHECK(below_full > 0);
+    CHECK(light.look_light == 150.0);
+    track_node_light_free(&light);
+}
+
 /* a mouth's half-open piece: its corners on the tunnel's node already hold the lamps in engine 2's sum, so the street lamps' pool must not add them there again */
 static void test_engine_2_takes_no_pool_where_the_sum_holds_the_lamps(void)
 {
@@ -457,5 +481,6 @@ int main(void)
     test_engine_2_walls_over_100_leave_what_stands_alone();
     test_engine_2_walls_over_100_leave_an_open_piece_alone();
     test_engine_2_takes_no_pool_where_the_sum_holds_the_lamps();
+    test_engine_2_over_full_light_an_open_piece_meets_the_tunnels();
     return TEST_REPORT();
 }

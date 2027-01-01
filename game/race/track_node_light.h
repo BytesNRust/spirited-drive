@@ -46,6 +46,7 @@ typedef struct {
     int city_tunnel;    /* port (made_tunnels): 1 CY1, 2 CY2 and CY3, 3 TR3: the road tunnels' tables take the CD's warm cast and the light it needs (ported_view.c) */
     int look_set;       /* port (track light file): 1 the file gives the tunnels' look: look_light (percent of full light: 100 is row 255, at any time of day) and look_cast (the colour, 0..1 a channel); 0 the made light's own (warm_*, neutral_cast) */
     double look_light;
+    int road_bytes;     /* port (light_field_open_view): this copy's bytes are read for the road's tables, so they keep nothing back for a tunnel's light over full */
     float look_cast[3];
     int wall_percent;   /* port (walls word): the walls' percent of the road's light in an open tunnel; 0 is TRACK_NODE_LIGHT_WALL_PERCENT (the light file's `tunnel_look walls P`) */
     uint16_t *wall_node; /* a tunnel's own walls percent per node (owned), 0 the time's; NULL none */
