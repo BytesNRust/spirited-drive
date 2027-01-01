@@ -5,6 +5,13 @@
 #include "game/sys/track_pieces.h"
 #include "game/sys/port_log.h"
 #include "game/viewer/replay_mode.h"
+#include "viewer/track_viewer.h"
+#include "game/race/track_traits.h"
+#include "game/sys/car_pieces.h"
+#include "game/sys/port_settings.h"
+#include "game/sys/track_registry.h"
+#include "viewer/drive_replay.h"
+#include "game/race/race_replay_image.h"
 
 #include <ctype.h>
 #include <stdio.h>
