@@ -139,6 +139,33 @@ static void gears(void)
     car_handling_free(h);
 }
 
+/* Weight is in kg: the masses, their inverses and 0x014 (1 / the total, 16.16: what the torque and the drag go by) move together */
+static void weight(void)
+{
+    static const char MASSES[] =
+        "0x000\tmass_front\ti32\t52428800\r\n"          /* 800 kg */
+        "0x004\tmass_rear\ti32\t45875200\r\n"           /* 700 kg */
+        "0x008\tmass_total\ti32\t98304000\r\n"
+        "0x00c\tinverse_mass_front\ti32\t82\r\n"
+        "0x010\tinverse_mass_rear\ti32\t94\r\n"
+        "0x014\tmass\ti32\t44\r\n";
+    char why[300];
+    put(MASSES);
+    CarHandling *h = car_handling_open(kit, why, sizeof why);
+    CHECK(h != NULL);
+    if (h == NULL) return;
+    double v = 0;
+    CHECK(car_handling_get(h, CH_MASS, &v) && v == 1500);
+    CHECK(car_handling_set(h, CH_MASS, 3000, why, sizeof why));
+    CHECK(car_handling_get(h, CH_MASS, &v) && v == 3000);
+    CHECK(has("\tmass_front\ti32\t104857600\r\n") && has("\tmass_rear\ti32\t91750400\r\n") && has("\tmass_total\ti32\t196608000\r\n"));
+    CHECK(has("\tinverse_mass_front\ti32\t41\r\n") && has("\tinverse_mass_rear\ti32\t47\r\n") && has("\tmass\ti32\t22\r\n"));   /* heavier: less of the torque */
+    CHECK(car_handling_set_base(h, "BASE", MASSES, strlen(MASSES)) && !car_handling_at_base(h, CH_MASS));
+    CHECK(car_handling_to_base(h, CH_MASS, why, sizeof why) && file_is(MASSES) && car_handling_at_base(h, CH_MASS));
+    CHECK(car_handling_set(h, CH_MASS, 3000, why, sizeof why) && car_handling_reset_group(h, CH_GROUP_BODY, MASSES, strlen(MASSES), why, sizeof why) && file_is(MASSES));
+    car_handling_free(h);
+}
+
 static void undo_and_reset(void)
 {
     char why[300];
@@ -337,6 +364,7 @@ int main(void)
     snprintf(kit, sizeof kit, "%s/kit", root);
     values();
     gears();
+    weight();
     undo_and_reset();
     changed_outside();
     curve();
