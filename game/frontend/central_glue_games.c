@@ -88,6 +88,17 @@ static void series_load(void *ctx, const char *name)
     else port_log("series: %s is not a saved game\n", name);
 }
 
+static const char *series_summary(void *ctx, const char *name)
+{
+    (void)ctx;
+    static char text[40];
+    int series = 0, finished = 0;
+    if (!series_game_summary(name, &series, &finished)) return NULL;
+    snprintf(text, sizeof text, "%d series, %d finished", series, finished);
+    port_log("mark:list_summary=%s\n", text);
+    return text;
+}
+
 /* 0042ae9c on config.dat's image and the menus' game state */
 /* port (dep59 step 4): a saved game is a tournament, which an edition may close (edition_rules.h): its reason, read at the pick */
 static const char *load_refused(void *ctx)
@@ -110,7 +121,7 @@ static int32_t game_list(void *ctx, int32_t mode)
         find_next, clip, move_to, ticks, in_rect, sound, deadline_set, shape, audio_blit_at, style, cg_fit, masked_at,
         select_default, nothing, blit_word, blit_at, nothing, flip, show, cg_deadline_passed, nothing, buttons,
         activate, music, cg_key, click, glue_yes_no, remove_save, glue_banner_wait, game_load, music_fade_to,
-        redraw_pointer, off, blit_masked, picture_free, free_bank, replay_cars, ctx, load_refused, replay_other_mode, series_load };
+        redraw_pointer, off, blit_masked, picture_free, free_bank, replay_cars, ctx, load_refused, replay_other_mode, series_load, series_summary };
     const int32_t result = game_list_screen(mode, &st, &ops);
     cg_tournament_variants_apply();   /* port (dep56): a game loaded runs its own variants */
     series_page.in_play = series_in_play();

@@ -72,6 +72,8 @@ typedef struct GameListOps {
     int32_t (*replay_mode)(void *ctx, const char *name);
     /* port (BYTES-728): the saved '26 Series game `name` loaded; NULL op: none */
     void (*series_load)(void *ctx, const char *name);
+    /* port (BYTES-728): what the saved series game `name` holds, for the line under the list; NULL: no line */
+    const char *(*summary)(void *ctx, const char *name);
 } GameListOps;
 
 typedef struct GameListState {
