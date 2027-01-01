@@ -70,6 +70,7 @@ int drive_light_palette_lit_colour(const uint8_t palette[768], const uint8_t rgb
 void drive_light_world_class(const uint8_t *layer, int width, int height, int scale);
 /* 1 when the race loaded is at night (the night's sky and dash). */
 int drive_light_night(void);
+int drive_light_day(void);   /* the race's hour is the day (no dawn, dusk or night, nor a track that is always night) */
 /* at night, a sky's own picture darkened and turned blue as the race's sky is (sky_art_draw.h); nothing at other hours */
 struct SkyArtDraw;
 void drive_light_night_art(struct SkyArtDraw *d);

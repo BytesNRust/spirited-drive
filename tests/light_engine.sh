@@ -73,6 +73,16 @@ for e in old new; do
     echo "$e light: road $unlit without headlights, $lit with (x100)"
     [ "$lit" -gt $((unlit + 30)) ] || { echo "$e light: the headlights do not light the tunnel's road"; exit 1; }
 done
+# by day the beam takes half of a tunnel's colour: the road under it is as amber as the tunnel, not grey up to a cut (a white beam made its red over its blue 5 % of its light, this one 19 %)
+warm=$(TNFS_START_NODE=665 TNFS_VIEW=2 entry='--entry 120'; export TNFS_START_NODE TNFS_VIEW
+    frame day_beam 'profile=restomod\nlight_engine=2\n' 2 >&2
+    python3 -I -c 'import sys
+d = open(sys.argv[1], "rb").read().split(b"\n", 3); w, h = map(int, d[1].split()); px = d[3]
+v = [px[(y * w + x) * 3:(y * w + x) * 3 + 3] for y in range(int(h * .55), int(h * .75)) for x in range(int(w * .3), int(w * .7))]
+v = [t for t in v if max(t) < 140 and t[0] < 2.5 * t[2] + 20]   # the road: not its white lines, nor the red car
+print(round(100 * sum(t[0] - t[2] for t in v) / sum(map(sum, v))))' "$work/day_beam.ppm")
+echo "CY2 665 by day, under the beam: red over blue by $warm % of the light"
+[ "$warm" -ge 12 ] || { echo "engine 2: by day the headlights take the colour out of a tunnel's road"; exit 1; }
 # and the tunnel's Light still shows under the beam: a brighter tunnel is a brighter road with the headlights on
 for l in 20 90; do
     mkdir -p "$work/l$l/data/track_light"

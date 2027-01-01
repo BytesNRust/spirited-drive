@@ -114,6 +114,7 @@ void light_tables_time(void)
     float shown[3];
     drive_light_tint(shown);
     track_node_light_set_time_tint(shown, drive_light_night());
+    light_field_set_day(drive_light_day());
 }
 
 void light_tables_prepare(const TrackArt *art)

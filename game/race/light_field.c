@@ -24,6 +24,9 @@ void light_field_select(int which)
 
 int light_field_engine(void) { return engine; }
 
+static int by_day;
+void light_field_set_day(int day) { by_day = day; }
+
 /* port: engine 2's own light is for a light file's tracks (a made light's tunnels are as they are, in this phase) */
 static int own_light(const TrackNodeLight *light) { return engine == 2 && light != NULL && light->open_tunnel && light->look_set; }
 
@@ -49,15 +52,21 @@ static const HeadlightPool *pools(const TrackNodeLight *light) { return light->p
 
 int light_field_beam_in_points(const TrackNodeLight *light) { return own_light(light) && pools(light) != NULL && pools(light)->cone; }
 
-/* port (the new light, phase 4): the cars' headlights as white lights of the same sum, in the cone's shape.
+/* port (the new light, phase 4): the cars' headlights as lights of the same sum, white but for a half of the tunnel's colour by day, in the cone's shape.
  * At night a beam brings the open road to the night's own light (its tint), and a tunnel's road takes the same: towards full light it was up to twice as strong inside as outside. Without the cone (no Perspective Correction) the beam stays the drawing's (tunnel_beam). */
+#define DAY_BEAM_OWN 0.5f
 static void headlights_add(const TrackNodeLight *light, double x, double z, float rgb[3])
 {
     const HeadlightPool *const pool = pools(light);
     if (pool == NULL || !pool->cone || pool->count <= 0) return;
     const float beam = (float)headlight_pool_lift_xz(pool, x, z) / 256.0f;
     const float strength = light->pool != NULL ? track_node_light_time_mean() : 1.0f;
-    for (int k = 0; k < 3; k++) rgb[k] += (1.0f - fminf(rgb[k], 1.0f)) * beam * strength;
+    /* by day half of the beam's colour is the place's own, the other half white: a white beam there cut the asphalt into grey and brown, a polygon each */
+    const float top = fmaxf(rgb[0], fmaxf(rgb[1], rgb[2])), own = by_day && top > 0.0f ? DAY_BEAM_OWN : 0.0f;
+    for (int k = 0; k < 3; k++) {
+        const float white = own > 0.0f ? 1.0f - own + own * rgb[k] / top : 1.0f;
+        rgb[k] += fmaxf(white - fminf(rgb[k], 1.0f), 0.0f) * beam * strength;
+    }
 }
 
 /* a lamp out in the open reaches into a tunnel as the sky does at its mouth, but never less than this many nodes (a tunnel with no gradient still takes some of it) */

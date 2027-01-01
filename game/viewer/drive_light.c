@@ -156,6 +156,7 @@ static void use_fallback_tint(int time, const char *track)
     port_log("light_effects: no light of this track, the flat ambient of the time: tint %.2f %.2f %.2f\n", tint[0], tint[1], tint[2]);
 }
 
+int drive_light_day(void) { return !time_tinted && !night_look; }
 int drive_light_time_tinted(void) { return time_tinted || split; }
 
 void drive_light_set_tint(const float rgb[3])
