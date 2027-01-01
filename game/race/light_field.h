@@ -27,6 +27,11 @@ int light_field_hue(const TrackNodeLight *light, uint32_t node, double x, double
 /* The same for a polygon from its four corners' nodes and places (metres): the mean of those that have one; 0 none has, or its tone slot `tone` (the slot plus one, 0 none) is a mouth's gradient step, part
  * open road, which keeps the step's own tables. */
 int light_field_polygon_hue(const TrackNodeLight *light, int tone, const uint32_t node[4], const double xz[4][2], float hue[3]);
+/* The same as two colours and each corner's weight between them (0 `from`, 1 `to`), for a polygon drawn in both by a dither: `from` the tunnel's own colour (its lamps' amber where that is about white), `to` white.
+ * Every polygon of a tunnel has the same two, so along a shared edge both draw the same; a polygon with a light of a colour off that line takes its own two furthest corners instead. A corner with no colour of its own has
+ * the others' mean. */
+typedef struct { float from[3], to[3], weight[4]; } LightFieldHues;
+int light_field_polygon_hues(const TrackNodeLight *light, int tone, const uint32_t node[4], const double xz[4][2], LightFieldHues *out);
 
 /* The light as what is drawn with the road's tables reads it: engine 2 with walls or a tunnel's light over 100 keeps headroom in a tunnel's bytes that only the tunnel's tables give back, so `plain`, a copy of `light`
  * without it (its arrays are `light`'s), for reading bytes only. Otherwise `light` itself. */

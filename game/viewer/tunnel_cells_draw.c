@@ -52,6 +52,7 @@ int tunnel_cells_draw(const QuadTarget *q, const View *view, const FshEntry *tex
             float heat[4];
             const uint8_t (*top)[256] = NULL;
             if (lamp_polygon_tunnel(heat, &top)) modern_road_cell_lit_warm(q, view, texture, piece.uv, pc, transparent, lit, piece.dark, top, heat, LAMP_STEPS);
+            else if (hue_polygon(&lit, &top, heat)) modern_road_cell_lit_warm(q, view, texture, piece.uv, pc, transparent, lit, piece.dark, top, heat, 0);
             else modern_road_cell_lit(q, view, texture, piece.uv, pc, transparent, lit, piece.dark);
         }
     for (int k = 0; k < 4; k++) track_light_node[k] = saved_node[k], track_light_xz[k][0] = saved_xz[k][0], track_light_xz[k][1] = saved_xz[k][1];

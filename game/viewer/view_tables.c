@@ -456,6 +456,24 @@ static int polygon_hue(float hue[3])
     return track_light_xz_ok && tables_made && light_field_polygon_hue(light_effects, track_light_tunnel >> 3, track_light_node, (const double(*)[2])track_light_xz, hue);
 }
 
+/* port (the new light): the two tables a tunnel's polygon is drawn through and each corner's weight between them, in place of `lit`, its mean colour's: a pixel takes one or the other by the dither, so where two
+ * colours of light meet no polygon's edge shows. 0 when `lit` is not a light colour's (a lamp texture's, a mouth step's, the old light's) */
+int hue_polygon(const uint8_t (**lit)[256], const uint8_t (**to)[256], float weight[4])
+{
+    LightFieldHues h;
+    if (hue_of(*lit) == NULL || (track_light_tunnel & 7) != 1 || !track_light_xz_ok || !tables_made
+        || !light_field_polygon_hues(light_effects, track_light_tunnel >> 3, track_light_node, (const double(*)[2])track_light_xz, &h)) return 0;
+    const HueSlot *const from = hue_slot(h.from);
+    uint8_t key[3];
+    memcpy(key, from->key, sizeof key);
+    const HueSlot *const end = hue_slot(h.to);
+    const int kept = memcmp(key, from->key, sizeof key) == 0;   /* a full cache may have made `to` in from's place */
+    *lit = (const uint8_t (*)[256])(kept ? from : end)->tables;
+    *to = (const uint8_t (*)[256])end->tables;
+    for (int k = 0; k < 4; k++) weight[k] = end == from ? 0.0f : h.weight[k];
+    return 1;
+}
+
 /* port (`lamp`): the heat of the lamps at the polygon being drawn's four corners (the sum of their falloffs at each corner's place in the world, 0 none; a bucket's share of 1), and the step tables of the lamps'
  * colour at the strength the polygon's strongest corner takes (as many as its hottest corner reaches). 0 when no lamp reaches it, or it is a tunnel's or a tone's: those keep their own tables. The light then
  * grades per pixel through the steps as the heat does between the corners. */
