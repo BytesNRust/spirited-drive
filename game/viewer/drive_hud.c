@@ -18,7 +18,6 @@
 #include "game/sys/palette.h"
 #include "game/sys/port_extras.h"
 #include "game/sys/port_log.h"
-#include "game/sys/shape_bank.h"
 #include "game/sys/resource.h"
 #include "game/race/car_registry.h"
 #include "game/race/dash_controls.h"
@@ -34,7 +33,6 @@
 #include "game/race/hud_frame.h"
 #include "game/race/hud_redraw.h"
 
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -232,14 +230,7 @@ static void draw_keys(DriveHud *h, RaceState *race, const QuadTarget *strip)
     *h->view_changed = h->keys.view_changed;  /* 00511fec: 999 after F9, 0044cc74 makes it 1 for the next frame */
 }
 
-/* 00421160's surfaces: the frame (004c2da0 and the default both) and 004c2d98. */
-typedef struct {
-    DriveHud *h;
-    RaceState *race;
-    QuadTarget screen, back, target;
-} CockpitSurfaces;
-
-static QuadTarget *cockpit_select(void *ctx, HudSurface s)
+QuadTarget *drive_hud_surface_select(void *ctx, HudSurface s)
 {
     CockpitSurfaces *c = ctx;
     c->target = s == HUD_SURFACE_BACK ? c->back : c->screen;
@@ -257,16 +248,16 @@ static void cockpit_grab(void *ctx, uint8_t *back_shape)
     ((CockpitSurfaces *)ctx)->h->port_grab(back_shape);
 }
 
-static void cockpit_redraw_now(DriveHud *h, CockpitSurfaces *s)
+void drive_hud_redraw_now(DriveHud *h, CockpitSurfaces *s)
 {
-    const CockpitRedrawOps ops = { s, cockpit_select, cockpit_labels, h->port_grab != NULL ? cockpit_grab : NULL };
+    const CockpitRedrawOps ops = { s, drive_hud_surface_select, cockpit_labels, h->port_grab != NULL ? cockpit_grab : NULL };
     const CockpitRedrawInputs in = { 0, drive_hud_view_clip_inputs(s->screen.pitch, s->screen.clip_bottom), h->back, h->shade };
     cockpit_redraw(&ops, &h->hud, &h->cockpit, &h->cockpit_world, &in);
     h->gate_state = dash_box_gate_state_after_redraw((DashBox)h->dash_box, h->gate_state);  /* port: the lever is on the clean dash again */
 }
 
 /* The frame's colours from the race palette's after 00476460 wrote it. */
-static void rgb_from_palette(DriveHud *h)
+void drive_hud_rgb_from_palette(DriveHud *h)
 {
     if (h->rgb == NULL || h->palette == NULL) return;
     for (int i = 0; i < RACE_PALETTE_COLOURS; i++)
@@ -278,120 +269,7 @@ void drive_hud_palette_write(void *hud, int32_t first, int32_t count, const uint
     DriveHud *h = hud;
     if (h->palette == NULL) return;
     race_palette_write(h->palette, first, count, colours);
-    rgb_from_palette(h);
-}
-
-/* 004214e4's calls: the file from SIMDATA/MISC (upper case on a case-sensitive file system; the original's dir
- * 005246e8 is passed empty, the port's path being longer than its 80 bytes), the race palette. */
-static void police_free_bank(void *ctx, uint8_t *bank)
-{
-    DriveHud *h = ((CockpitSurfaces *)ctx)->h;
-    (void)bank;
-    platform_free_file(h->dash_bank);
-    h->dash_bank = NULL;
-}
-
-static uint8_t *police_load(void *ctx, const char *name)
-{
-    const DriveHud *h = ((CockpitSurfaces *)ctx)->h;
-    char path[ROOTED_PATH];
-    const size_t dir = strlen(h->root) + 1 + strlen(h->misc_dir);
-    snprintf(path, sizeof path, "%s/%s%s", h->root, h->misc_dir, name);
-    size_t size = 0;
-    uint8_t *file = resource_load(path, &size);
-    if (file == NULL) {
-        for (size_t i = dir; path[i] != '\0'; i++) path[i] = (char)toupper((unsigned char)path[i]);
-        file = resource_load(path, &size);
-    }
-    if (file == NULL || shape_bank_valid(file, size)) return file;
-    port_log("drive_hud: %s is not a shape bank the game can read\n", path);   /* port: refused as a missing one */
-    resource_free(file);
-    return NULL;
-}
-
-static void police_palette_read(void *ctx)
-{
-    DriveHud *h = ((CockpitSurfaces *)ctx)->h;
-    race_palette_read(h->palette, 0, RACE_PALETTE_COLOURS, h->colours.saved);
-}
-
-static void police_palette_write(void *ctx, const uint8_t *colours)
-{
-    DriveHud *h = ((CockpitSurfaces *)ctx)->h;
-    race_palette_write(h->palette, 0, 0xfe, colours);
-    rgb_from_palette(h);
-}
-
-static void police_palette_bank(void *ctx, uint8_t *bank, const uint8_t *palette)
-{
-    race_palette_remap_track_bank(((CockpitSurfaces *)ctx)->h->palette, bank, palette);
-}
-
-static void police_movie(void *ctx) { (void)ctx; }  /* 00464240: the word 00524e63 is 0 in --drive */
-
-static void draw_police(DriveHud *h, RaceState *race, CockpitSurfaces *s)
-{
-    const CockpitPoliceOps ops = { s, police_free_bank, police_load, police_palette_read, police_palette_write,
-                                   police_palette_bank, cockpit_select, police_movie };
-    HudViewClipInputs view_clip = drive_hud_view_clip_inputs(s->screen.pitch, s->screen.clip_bottom);
-    view_clip.unknown_4c5390 = race->phase;  /* a replay takes the 'R' pictures, fitted to the palette; 'D' writes theirs over the controls' colours (#1236) */
-    const CockpitPoliceInputs in = { 0, race->stop_notice[0], (int16_t)resource_german(), 0, "", view_clip };
-    const int had = h->police.screen_bank != NULL;
-    if (cockpit_police(&ops, &h->cockpit, &h->police, &h->hud, &in) != 0 && !had)
-        port_log("drive_hud: no police screen\n");
-}
-
-/* 004217a8's calls. */
-static void reload_free_saved(void *ctx)
-{
-    DriveHud *h = ((CockpitSurfaces *)ctx)->h;
-    resource_free(h->police.screen_bank);
-    h->police.screen_bank = NULL, h->police.screen = NULL;
-}
-
-static void reload_none(void *ctx) { (void)ctx; }  /* 00464a30 (no back buffer here); port: 00473614 is platform only */
-
-static void reload_load(void *ctx)
-{
-    CockpitSurfaces *s = ctx;
-    DriveHud *h = s->h;
-    size_t size = 0;
-    h->dash_bank = read_bank(h->root, h->dash_path, h->dash_dir_length, &size);
-    h->dash_serial = next_dash_serial();
-    if (h->dash_bank != NULL && h->dash_paint != NULL) h->dash_paint(h, h->dash_bank, size);
-    if (h->dash_bank == NULL || cockpit_load(&h->cockpit, &h->cockpit_world, &h->hud, s->race, &h->keys.dash_camera,
-                                             h->dash_bank, size, h->dash_fmm, h->dash_stem, HIGH_RES, 0) != 0) {
-        port_log("drive_hud: the dashboard did not load again\n");
-        h->cockpit_ready = 0;
-    }
-}
-
-static void reload_palette_copy(void *ctx)
-{
-    DriveHud *h = ((CockpitSurfaces *)ctx)->h;
-    race_palette_write(h->palette, 0, 0xfe, h->colours.saved);
-    rgb_from_palette(h);
-}
-
-static void reload_palette_bank(void *ctx, uint8_t *bank, uint8_t *palette)
-{
-    if (bank != NULL && palette != NULL) race_palette_remap_track_bank(((CockpitSurfaces *)ctx)->h->palette, bank, palette);
-}
-
-static void reload_redraw(void *ctx)
-{
-    CockpitSurfaces *s = ctx;
-    if (s->h->cockpit_ready) cockpit_redraw_now(s->h, s);
-}
-
-static void reload_cockpit(DriveHud *h, RaceState *race, CockpitSurfaces *s)
-{
-    const CockpitReloadOps ops = { s, reload_free_saved, reload_none, cockpit_select, reload_none, reload_load,
-                                   reload_palette_copy, reload_palette_bank, reload_redraw };
-    CockpitReloadState st = { h->police.screen_bank != NULL, 0, 0 };
-    const CockpitReloadInputs in = { 0, 0, race->stop_notice[0], race->stop_notice[1], 0, h->keys.dash_camera,
-                                     race->chase.kind, LIVE_RACE };
-    cockpit_reload(&ops, &h->cockpit, &st, &in);
+    drive_hud_rgb_from_palette(h);
 }
 
 /* 0042270c's calls: the view surface (004c2d90) and the frame (004c2da0
@@ -409,7 +287,7 @@ typedef struct {
 static int frame_shapes(const FrameCalls *f) { return f->s->h->cockpit_ready; }
 
 static int32_t frame_rand(void *ctx, int32_t n) { return race_rand_below(((FrameCalls *)ctx)->s->race, n); }
-static void frame_police(void *ctx) { FrameCalls *f = ctx; draw_police(f->s->h, f->s->race, f->s); }
+static void frame_police(void *ctx) { FrameCalls *f = ctx; drive_hud_draw_police(f->s->h, f->s->race, f->s); }
 static void frame_none(void *ctx) { (void)ctx; }  /* 00420710, 00421e40 (drive_hud_in_car) */
 /* 00473614: the DirectDraw surface unlocked, 004c78b4's descriptor cleared, the display restored; the port's
  * surfaces need none of it (the next select sets the target). */
@@ -418,13 +296,13 @@ static void frame_restore(void *ctx) { (void)ctx; }
 static void frame_reload(void *ctx)
 {
     FrameCalls *f = ctx;
-    if (f->s->h->dash_fmm != NULL) reload_cockpit(f->s->h, f->s->race, f->s);
+    if (f->s->h->dash_fmm != NULL) drive_hud_reload_cockpit(f->s->h, f->s->race, f->s);
 }
 
 static void frame_redraw(void *ctx)
 {
     FrameCalls *f = ctx;
-    if (frame_shapes(f)) cockpit_redraw_now(f->s->h, f->s);
+    if (frame_shapes(f)) drive_hud_redraw_now(f->s->h, f->s);
 }
 
 static void frame_select(void *ctx, HudSurface s)
@@ -503,7 +381,7 @@ static void frame_gate(void *ctx)
     FrameCalls *f = ctx;
     DriveHud *h = f->s->h;
     if (!frame_shapes(f)) return;
-    const CockpitSelectOps ops = { f->s, cockpit_select };
+    const CockpitSelectOps ops = { f->s, drive_hud_surface_select };
     const CockpitGateInputs in = { 0, h->keys.use_parts, drive_hud_view_clip_inputs(f->screen.pitch, f->screen.clip_bottom),
                                     dash_box_gate_always((DashBox)h->dash_box) };
     cockpit_gate(&ops, &h->hud, &h->cockpit, f->car, &in, &h->gate_state);
@@ -656,7 +534,7 @@ typedef struct {
     int width, height;
 } HudCalls;
 
-static void hud_police(void *ctx) { HudCalls *c = ctx; draw_police(c->s->h, c->s->race, c->s); }
+static void hud_police(void *ctx) { HudCalls *c = ctx; drive_hud_draw_police(c->s->h, c->s->race, c->s); }
 static void hud_none(void *ctx) { (void)ctx; }
 static void hud_select(void *ctx, HudSurface s) { (void)ctx, (void)s; }
 static void hud_panel(void *ctx) { HudCalls *c = ctx; draw_panel(c->s->h, c->s->race, &c->s->screen); }
@@ -672,7 +550,7 @@ static void hud_reload(void *ctx)
 {
     HudCalls *c = ctx;
     DriveHud *h = c->s->h;
-    if (h->dash_fmm != NULL && h->cockpit.bank == NULL) reload_cockpit(h, c->s->race, c->s);
+    if (h->dash_fmm != NULL && h->cockpit.bank == NULL) drive_hud_reload_cockpit(h, c->s->race, c->s);
 }
 
 /* 004218d0 onto the frame (the default surface): the tiles, the labels, the frame round the view, the tach. */
