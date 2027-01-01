@@ -1104,7 +1104,7 @@ add_executable(tnfs
     game/viewer/ppm_write.c
     game/viewer/scenery_dump.c
     game/viewer/track_fly.c
-    game/viewer/drive_wide.c
+    game/viewer/drive_wide.c game/viewer/drive_wide_classes.c
     game/viewer/drive_wide_dump.c
     game/viewer/drive_wide_pointer.c
     game/viewer/drive_wide_wipers.c
