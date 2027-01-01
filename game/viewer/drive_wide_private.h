@@ -1,4 +1,4 @@
-/* The wide screen's dash, shared by drive_wide.c and what was split from it (drive_wide_dump.c, drive_wide_wipers.c). */
+/* The wide screen's dash, shared by drive_wide.c and what was split from it (drive_wide_classes.c, drive_wide_dump.c, drive_wide_wipers.c). */
 #ifndef TNFS_DRIVE_WIDE_PRIVATE_H
 #define TNFS_DRIVE_WIDE_PRIVATE_H
 
@@ -15,7 +15,7 @@ const uint8_t *blades_hidden(const uint8_t *frame, int nose);   /* `nose`: it to
 const uint8_t *nose_classed(const uint8_t *shown);
 const uint8_t *dash_art_layer(const Cockpit *k);
 const uint8_t *dash_mask_now(void);
-int drive_wide_lit_pixel(uint8_t v);   /* drive_wide.c: a colour bright enough to be a lit dial mark */
+int drive_wide_lit_pixel(uint8_t v);   /* drive_wide_classes.c: a colour bright enough to be a lit dial mark */
 /* drive_wide_dash.c: before the frame's compose `c`: the wide dash art for it when there is one (screen_dash_extend), and its hook */
 #include "game/viewer/dash_wide.h"
 /* a 1344 x 576 RGBA picture of the art's folder into `d`; 0 with none */
@@ -33,5 +33,15 @@ int drive_wide_dash_has_blade(void);   /* the art draws the wiper's blade: the C
 int drive_wide_dash_has_hide(void);    /* the art has boxes of the CD dash to hide (hide=) */
 /* the blade the art sweeps (it has keys) as the frame's wiper, at 1 x; 0 when the art has none */
 int drive_wide_dash_wiper(struct WiperBlade *out);
+
+/* port (render bands): the compose's rows on bands (a band's rows are what the whole gives there) */
+typedef struct {
+    const LayerCompose *c;
+    const uint8_t *frame;
+} ComposeJob;
+/* drive_wide.c: a box of the 640 dash where it lands on the wide screen, drawn from `art` (`as_class`: as the dash's light class) */
+void drive_wide_art_placed(const LayerRect *r, const uint8_t *art, uint8_t *into, int as_class);
+/* drive_wide_classes.c: the composed frame's classes, once the baked light is on; `placed`: the box the dash is drawn in where the map was */
+void drive_wide_compose_classes(const LayerCompose *c, const uint8_t *frame, int in_car, const LayerRect *placed, int map_on);
 
 #endif
