@@ -79,6 +79,7 @@ void cars_transform(TrackCamera *cam, DrawContext *ctx, View *view)
 {
     player_lamps_update();   /* port: before the pools, which the player's lit lamps make */
     headlights_update();   /* port (headlight_beams): the pools of the cars with their lights on, before the rows are built */
+    if (light_effects != NULL) light_tables_time();   /* before the relight, or a race's first frame sums its light with no hour set */
     if (headlights_relight_wanted()) track_render_relight(&render);   /* port (headlight_beams): the road's light with the pools of this frame */
     track_render_transform(&render, cam, ctx);
     memcpy(last_near_dir, ctx->near_dir, sizeof last_near_dir);

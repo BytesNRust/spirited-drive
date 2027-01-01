@@ -196,6 +196,37 @@ static void test_engine_2_adds_the_headlights_to_the_sum(void)
     track_node_light_free(&light);
 }
 
+/* at night the beam is as strong in a tunnel as on the open road, which it brings to the night's own light, not the day's */
+static void test_engine_2_the_headlights_at_night_are_the_open_roads(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
+    for (int i = 0; i < NODES * TRACK_NODE_LIGHT_POINTS; i++) ground[i][0] = 0.0f, ground[i][1] = 10.0f;   /* 10 m ahead of the car */
+    LightFieldList none = { .count = 0, .nodes = NODES, .window = 4 };
+    HeadlightPool pool = { .count = 1, .ring = NODES, .cone = 1 };
+    pool.cone_hz[0] = 1.0;
+    light_field_select(2);
+    light_field_set_lamps(&none, (const float(*)[2])ground);
+    track_node_light_set_time_mean(1.0f);
+    const int day_unlit = light_field_at(&light, 3, 0);
+    light.tunnel_pool = &pool;
+    const int day = light_field_at(&light, 3, 0);
+    light.tunnel_pool = NULL;
+    track_node_light_set_time_mean(0.5f);   /* night */
+    const int unlit = light_field_at(&light, 3, 0);
+    light.pool = &pool;
+    const int night = light_field_at(&light, 3, 0);
+    CHECK_EQ_INT(unlit, day_unlit);   /* the tunnel's own light is the same at any hour */
+    CHECK(day > day_unlit + 20);
+    CHECK(abs(2 * (night - unlit) - (day - day_unlit)) <= 2);
+    light.pool = NULL;
+    track_node_light_set_time_mean(1.0f);
+    light_field_select(1);
+    light_field_set_lamps(NULL, NULL);
+    track_node_light_free(&light);
+}
+
 /* the pool is in any dark place, as strong as the place is dark: by day, dawn and dusk a shaded point of the open road takes the beam's share of
  * the room left, a fully lit one has no room, and the night's pools stay the old light's */
 static void test_engine_2_lights_the_shade_of_the_open_road(void)
@@ -475,6 +506,7 @@ int main(void)
     test_engine_2_an_open_air_lamp_reaches_two_nodes_in();
     test_engine_2_says_the_hue_of_a_tunnels_light();
     test_engine_2_adds_the_headlights_to_the_sum();
+    test_engine_2_the_headlights_at_night_are_the_open_roads();
     test_engine_2_lights_the_shade_of_the_open_road();
     test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light();
     test_engine_2_says_road_or_wall_by_the_world();

@@ -54,6 +54,13 @@ road() { python3 -I -c 'import sys
 d = open(sys.argv[1], "rb").read().split(b"\n", 3); w, h = map(int, d[1].split()); px = d[3]
 v = [px[(y * w + x) * 3 + k] for y in range(int(h * .55), int(h * .75)) for x in range(int(w * .3), int(w * .7)) for k in range(3)]
 print(round(100 * sum(v) / len(v)))' "$1"; }
+# at night the beam adds to a tunnel's road what it adds to the open road (it added half as much again: towards full daylight, not the night's own light), from the race's first frame
+beam_adds() { track=AL1 time=night TNFS_START_NODE=$1 TNFS_VIEW=2 entry='--entry 120'; export TNFS_START_NODE TNFS_VIEW   # the near chase view
+    off=1 frame beam_off 'profile=restomod\nlight_engine=2\n' 2 >&2; frame beam_on 'profile=restomod\nlight_engine=2\n' 2 >&2
+    echo $(($(road "$work/beam_on.ppm") - $(road "$work/beam_off.ppm"))); }
+inside=$(beam_adds 1602) outside=$(beam_adds 1700)
+echo "AL1 at night, added by the headlights: $inside in the tunnel, $outside on the open road (x100)"
+[ "$inside" -gt 300 ] && [ "$inside" -le $((outside * 13 / 10)) ] || { echo "engine 2: the headlights are not as strong in a tunnel as outside"; exit 1; }
 for e in old new; do
     line='profile=restomod\n'
     [ $e = old ] || line='profile=restomod\nlight_engine=2\n'

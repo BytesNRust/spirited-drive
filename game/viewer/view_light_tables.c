@@ -109,6 +109,13 @@ static void palette_change_log(const uint8_t before[768], const uint8_t after[76
              last, before[3 * last], before[3 * last + 1], before[3 * last + 2], after[3 * last], after[3 * last + 1], after[3 * last + 2]);
 }
 
+void light_tables_time(void)
+{
+    float shown[3];
+    drive_light_tint(shown);
+    track_node_light_set_time_tint(shown, drive_light_night());
+}
+
 void light_tables_prepare(const TrackArt *art)
 {
     float shown[3];
@@ -117,7 +124,7 @@ void light_tables_prepare(const TrackArt *art)
         memcpy(tone_shown, shown, sizeof shown);
         hue_tables_forget();   /* the new light's tables are matched as this tint shows them */
     }
-    track_node_light_set_time_tint(shown, drive_light_night());   /* port (tunnel hue): before the tables and the car ask */
+    light_tables_time();   /* port (tunnel hue): before the tables and the car ask */
     TrackNodeTunnelLook look;
     table_light = light_field_table_view(light_effects);
     track_node_light_tunnel_look(table_light, shown, lit_tint, view_lamps_count(), &look);   /* the tunnel's tables: the file's look, else the made light's (track_node_light.h) */
