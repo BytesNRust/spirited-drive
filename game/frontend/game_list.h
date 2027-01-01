@@ -95,6 +95,7 @@ typedef struct GameListState {
     int16_t *tournament;        /* the short 0052b310 */
     int added_replays;          /* port (dep59 step 3): Restomod: the races with an added car, *.RPX, listed after the *.RPL */
     int series_in_play;         /* port (BYTES-728): a series has something that loading would replace */
+    int page_96;                /* port (BYTES-728): the '26 Series selector's '96 side: its questions name the tournament */
 } GameListState;
 
 /* 0042ae9c: the names matching *.SAV in the saves' directory (modes 2, 3) or

@@ -254,11 +254,17 @@ void glue_series_save_box(char *name, uint8_t *config, uint8_t *game, int16_t lo
 /* 0042a680 (save_box.c) */
 void glue_save_box(char *name, uint8_t *config, uint8_t *game, int16_t lost_vegas)
 {
+    glue_save_box_titled(name, config, game, lost_vegas, NULL);
+}
+
+/* port (BYTES-728): as glue_save_box, with a title of its own (NULL: "Save game as") */
+void glue_save_box_titled(char *name, uint8_t *config, uint8_t *game, int16_t lost_vegas, const char *title)
+{
     video_get_palette(banner_palette);
     const MessageBannerInputs in = { ea_screen(), banner_palette };
     const SaveBoxOps ops = { &BANNER, text_field, sound, exists, ask, remove_file, save_game, menu_glue_banner_wait, redraw,
                              game };
-    SaveBoxState st = { config, game, lost_vegas, "", NULL, NULL };
+    SaveBoxState st = { config, game, lost_vegas, "", title, NULL };
     save_box_show(name, resource_german(), &in, &st, &ops);
 }
 

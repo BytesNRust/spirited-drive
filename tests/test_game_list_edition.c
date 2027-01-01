@@ -80,13 +80,15 @@ static const char *refused(void *c) { return ((Fake *)c)->why; }
 
 static void series_load(void *c, const char *n) { (void)n; ((Fake *)c)->loads++; }
 
+static int page_96;
+
 static void run_list(int32_t mode, Fake *f, uint8_t *game, uint8_t *config, int16_t *tournament)
 {
     static uint8_t names[(GAME_LIST_NAMES + 1) * FILE_LIST_NAME], kept[GAME_LIST_STATE], controls[0x1a];
     static char replay[16];
     int16_t pointer = 0, buttons = 0;
     int32_t vegas = 0;
-    GameListState st = { 0, 0, 0, 1, "", "", names, &pointer, &buttons, config, replay, game, kept, controls, &vegas, tournament, 0, 0 };
+    GameListState st = { 0, 0, 0, 1, "", "", names, &pointer, &buttons, config, replay, game, kept, controls, &vegas, tournament, 0, 0, page_96 };
     st.series_in_play = mode == GAME_LIST_LOAD_SERIES;
     const GameListOps ops = {
         .text_styles = v, .picture_new = pic_new, .picture_shape = pic_shape, .select = sel, .grab = grab, .load_art = art, .music_feed = v,
@@ -126,6 +128,26 @@ static void test_the_series_question_fits_the_box(void)
     CHECK_EQ_INT(f.loads, 1);
 }
 
+/* BYTES-728: on the selector's '96 side the questions name the tournament, and loading over one in play says so */
+static void test_the_96_questions_name_the_tournament(void)
+{
+    static uint8_t game[GAME_LIST_STATE], config[0xac];
+    static const struct { int32_t mode; int16_t in_play; const char *ask; } c[] = {
+        { GAME_LIST_LOAD_GAME, 0, "Load '96 Tournament ?" },
+        { GAME_LIST_LOAD_GAME, 1, "Replace tournament ?" },
+        { GAME_LIST_DELETE_GAME, 0, "Delete '96 Tournament ?" } };
+    page_96 = 1;
+    for (int i = 0; i < 3; i++) {
+        int16_t tournament = c[i].in_play;
+        Fake f;
+        memset(&f, 0, sizeof f);
+        run_list(c[i].mode, &f, game, config, &tournament);
+        CHECK(strcmp(f.question, c[i].ask) == 0);
+        CHECK(strlen(f.question) <= 26);
+    }
+    page_96 = 0;
+}
+
 static void test_refused_in_an_edition(void)
 {
     static uint8_t game[GAME_LIST_STATE], config[0xac], before_game[GAME_LIST_STATE], before_config[0xac];
@@ -160,6 +182,7 @@ static void test_loaded_otherwise(void)
 int main(void)
 {
     test_the_series_question_fits_the_box();
+    test_the_96_questions_name_the_tournament();
     test_refused_in_an_edition();
     test_loaded_otherwise();
     test_the_question_names_the_other_mode();

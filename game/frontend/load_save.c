@@ -56,13 +56,13 @@ static void blit(const Menu *m, const char *tag, const LoadSaveOps *o)
 static int series_on(const LoadSaveState *st) { return st->series != NULL && st->series->on; }
 
 /* an item the pointer may take: saving from 0 in a tournament, loading outside one, viewing unless the
- * connection was lost */
+ * connection was lost; on the '96/'26 page a '96 game loads over one in play (the list asks) */
 static int saved_there(const LoadSaveState *st) { return st->series == NULL || st->series->saved[st->series->on != 0]; }
 
 static int offered(const Menu *m, const LoadSaveState *st, int16_t i)
 {
     if (i == SAVE) return m->mode == 0 && (series_on(st) ? st->series->in_play : st->tournament != 0);
-    if (i == LOAD) return saved_there(st) && (series_on(st) || st->tournament == 0);
+    if (i == LOAD) return saved_there(st) && (st->series != NULL || st->tournament == 0);
     if (i == DELETE_GAME) return saved_there(st);
     if (i == VIEW_REPLAY || i == VIEW_HIGHLIGHT) return st->lost == 0;
     return 1;
@@ -115,7 +115,7 @@ static void draw(Menu *m, const LoadSaveState *st, const LoadSaveOps *o)
         if (st->lost) blit(m, "loam", o);
     } else {
         if (m->mode == 1) blit(m, "savm", o);
-        blit(m, "loam", o);
+        if (st->series == NULL) blit(m, "loam", o);
     }
     if (st->lost) blit(m, "vwrm", o), blit(m, "vwhm", o);
     if (!saved_there(st)) {
@@ -148,7 +148,7 @@ static void redraw_items(Menu *m, const LoadSaveState *st, const LoadSaveOps *o)
     o->select(o->ctx, *st->screen);
     o->pointer_hide(o->ctx);
     o->lock(o->ctx);
-    if ((uint16_t)m->previous < ITEMS && (m->previous != LOAD || st->tournament == 0 || series_on(st))) blit(m, DARK[m->previous], o);
+    if ((uint16_t)m->previous < ITEMS && (m->previous != LOAD || st->tournament == 0 || st->series != NULL)) blit(m, DARK[m->previous], o);
     if ((uint16_t)m->selected < ITEMS) blit(m, LIT[m->selected], o);
     m->changed = 0;
 }

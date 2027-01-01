@@ -297,6 +297,14 @@ static const char *replay_question(const GameListState *st, const char *name, co
     return q;
 }
 
+/* port (BYTES-728): the '96/'26 page's question names the tournament, and says when one in play goes */
+static const char *load_question(const GameListState *st)
+{
+    if (st->german) return "Spiel laden ?";
+    if (!st->page_96) return "Load game ?";
+    return *st->tournament ? "Replace tournament ?" : "Load '96 Tournament ?";
+}
+
 /* a row acted on: by mode, load or delete its file */
 static void pick(List *l, GameListState *st, const GameListOps *ops)
 {
@@ -316,7 +324,7 @@ static void pick(List *l, GameListState *st, const GameListOps *ops)
                 l->done = 1;
             }
         } else if (l->mode == GAME_LIST_DELETE_GAME) {
-            if (ask("Spiel l%cschen ?", "Delete game ?", st, ops)) delete_file(l, st, name, "*.SAV", ops);
+            if (ask("Spiel l%cschen ?", st->page_96 ? "Delete '96 Tournament ?" : "Delete game ?", st, ops)) delete_file(l, st, name, "*.SAV", ops);
         } else if (l->mode == GAME_LIST_DELETE_REPLAY) {
             int system = 0;
             for (int k = 0; k < 4 && !system; k++) system = file_list_same_name(name, SYSTEM_REPLAY[k]);
@@ -336,7 +344,7 @@ static void pick(List *l, GameListState *st, const GameListOps *ops)
                 tell(l, st, why, ops);
                 l->redraw = 1;
                 untell(l, st, ops);
-            } else if ((int16_t)ops->yes_no(ops->ctx, st->german ? "Spiel laden ?" : "Load game ?")) {
+            } else if ((int16_t)ops->yes_no(ops->ctx, load_question(st))) {
                 load_game(l, st, name, ops);
             }
         } else if (l->mode == GAME_LIST_LOAD_REPLAY) {

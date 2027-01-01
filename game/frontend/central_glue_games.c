@@ -29,6 +29,7 @@ static void game_load(void *ctx, const char *name)
     game_file_load(name, cg_game_state, &save_files_ops);
     tournament_variants_load(name);
     cg_races_from_state();
+    port_log("mark:game=loaded\n");
 }
 
 /* port (dep59 step 3): a Replay.rpx's cars against the mods in effect (game_list's replay_cars) */
@@ -57,6 +58,7 @@ static int32_t replay_other_mode(void *ctx, const char *name)
 
 /* port (BYTES-728): the Load and Save page's selector (load_save.h) and its series rows */
 static LoadSaveSeries series_page;
+static int series_shown;   /* the page in hand has the selector */
 
 static int series_in_play(void)
 {
@@ -115,7 +117,7 @@ static int32_t game_list(void *ctx, int32_t mode)
                          pointer_active_word(), &cg_g.buttons, image + 9, (char *)image + 0x3b, cg_game_state, game_kept,
                          image + CONTROLS_AT, &cg_g.lost_vegas, &cg_g.tournament,
                          port_settings_profile() == PROFILE_RESTOMOD && menu_words.link_game == 0,   /* port (dep59 step 3): *.RPX */
-                         series_in_play() };
+                         series_in_play(), series_shown };
     const GameListOps ops = {
         styles, picture_new, picture_shape, select_picture, grab, load_art, music_feed, no_cwd, no_chdir, find_first,
         find_next, clip, move_to, ticks, in_rect, sound, deadline_set, shape, audio_blit_at, style, cg_fit, masked_at,
@@ -147,7 +149,7 @@ static void save_box(void *ctx, char *name)
         series_saved();
         return;
     }
-    glue_save_box(name, config_current()->image, cg_game_state, (int16_t)cg_g.lost_vegas);
+    glue_save_box_titled(name, config_current()->image, cg_game_state, (int16_t)cg_g.lost_vegas, series_shown ? "Save '96 Tournament as" : NULL);
     series_saved();
 }
 /* 004275f8 on a replay's bytes, in the menus' window with their volumes and no game state to write; `added`: a Replay.rpx's
@@ -225,6 +227,7 @@ void cg_load_save(void *ctx, int32_t mode)
         (const char *)config->image + 9, (const char *)config->image + 0x3b, NULL };
     /* port (BYTES-728): from Options alone; it opens on Control Central's stop, on any other race type on the last used here */
     series_page.draw = draw_selector;
+    series_shown = mode == 0 && cg_series_offered();
     if (mode == 0 && cg_series_offered()) {
         if (cg_image_short(0x6d) == 3) series_page.on = port_settings_load().series_mode != 0;
         series_page.in_play = series_in_play();
