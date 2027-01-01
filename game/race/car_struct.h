@@ -34,8 +34,8 @@ typedef struct {
     int32_t half_length;  /* 0x078 front axle offset? turned by 00428804 */
     int32_t half_width;  /* 0x07c turned by 00428804 */
     int32_t road_lateral;  /* 0x080 computer cars: signed distance from the road's centre along road_axes' side row, 16.16; zeroed by 0040fa3c */
-    int32_t unknown_084;  /* 0x084 the collision body's +0x74 (0040fa3c) */
-    uint32_t unknown_088;  /* 0x088 */
+    int32_t side_width;  /* 0x084 the collision body's +0x74 (0040fa3c) */
+    uint32_t self_handle;  /* 0x088 */
     int32_t road_axes[9];  /* 0x08c zeroed by the reset; the computer cars' road frame at their node (00470028): three rows, 16.16 */
     int32_t road_centre[3];  /* 0x0b0 zeroed by the reset; the road's point under the computer car (00470028) */
     int32_t unknown_0bc;  /* 0x0bc the collision body's +0x78 (004407b8) */
@@ -63,21 +63,21 @@ typedef struct {
     int32_t ai_speed;  /* 0x15c zeroed by the reset; the computer car's speed along the road, 16.16 (0046f3e8) */
     int32_t ai_target_speed;  /* 0x160 zeroed by the reset; the speed the driver wants */
     int32_t ai_target_lateral;  /* 0x164 zeroed by the reset; the distance from the road's centre the driver steers for */
-    int32_t pdn_mass;  /* 0x168 the PDN's +0x14 (0040fa3c) */
-    int32_t pdn_inverse_mass;  /* 0x16c 0x10000 / pdn_mass */
-    int32_t pdn_18;  /* 0x170 the PDN's +0x18 */
+    int32_t ai_bend_slowdown;  /* 0x168 the PDN's +0x14 (0040fa3c): how much a bend slows a computer's car, not a mass */
+    int32_t ai_bend_slowdown_inverse;  /* 0x16c 0x10000 / ai_bend_slowdown */
+    int32_t ai_top_speed;  /* 0x170 the PDN's +0x18 */
     uint8_t flags_174;  /* 0x174 */
     uint8_t flags_175;  /* 0x175 bit 1: the crash smoke runs (004591d4 draws the trail, 00456f34) */
     uint8_t flags_176[2];  /* 0x176 zeroed by the reset with flags_174 and flags_175 */
     int32_t ai_speed_table[100];  /* 0x178 the PDN's +0x1c: the computer driver's speeds (0046f3e8) */
-    int32_t pdn_1ac[6];  /* 0x308 the PDN's +0x1ac */
-    int32_t pdn_1ac_inverse[6];  /* 0x320 0x10000 / pdn_1ac, 0 for 0 */
-    int32_t pdn_1c4;  /* 0x338 the PDN's +0x1c4 */
+    int32_t gear_top_speed[6];  /* 0x308 the PDN's +0x1ac */
+    int32_t gear_top_speed_inverse[6];  /* 0x320 0x10000 / gear_top_speed, 0 for 0 */
+    int32_t ai_rev_limit;  /* 0x338 the PDN's +0x1c4 */
     int32_t lane_bias;  /* 0x33c sideways bias added to the lane offset, picked at random per car (00470a34); zeroed by the reset */
     uint8_t unknown_340;  /* 0x340 zeroed by the reset */
     int32_t draw_node;  /* 0x341 node used to draw the car with its row (0045a848) */
     int32_t draw_node2;  /* 0x345 */
-    int32_t draw_unknown_349;  /* 0x349 copied from +0x39d each tick */
+    int32_t draw_lateral;  /* 0x349 copied from +0x39d each tick */
     int32_t draw_pitch;  /* 0x34d copied from +0xc each tick */
     int32_t heading;  /* 0x351 copied from +0x10 each tick (004591d4 Y turn) */
     int32_t draw_roll;  /* 0x355 copied from +0x14 each tick */
@@ -89,9 +89,9 @@ typedef struct {
     int32_t road_point[3];  /* 0x385 00428918: the car on the road plane (y = road height) */
     int32_t camera_position[3];  /* 0x391 camera space, world >> 9 (0045a3e8) */
     int32_t lateral;  /* 0x39d signed distance from the road centre line (00440a68) */
-    int32_t unknown_3a1;  /* 0x3a1 zeroed for computer cars (004406d0) */
+    int32_t doppler_distance;  /* 0x3a1 zeroed for computer cars (004406d0) */
     uint8_t pad_3a5[0x8];
-    int32_t unknown_3ad;  /* 0x3ad zeroed for computer cars (004406d0) */
+    int32_t doppler_chase;  /* 0x3ad zeroed for computer cars (004406d0) */
     int32_t throttle;  /* 0x3b1 0..0xff */
     int32_t saved_throttle;  /* 0x3b5 the throttle before a gear change (0042ed94) */
     int32_t brake;  /* 0x3b9 0..0xff; above 0xf5 without ABS the wheels lock (0042fb88) */
@@ -102,9 +102,9 @@ typedef struct {
     int32_t axle_load_a;  /* 0x3cd 00430aec, 00430cb0 */
     int32_t axle_load_b;  /* 0x3d1 */
     int32_t gear_key;  /* 0x3d5 the last tick's gear key: 1 down, 2 up (00438c84) */
-    int32_t unknown_3d9;  /* 0x3d9 */
+    int32_t slope_force_side;  /* 0x3d9 */
     int32_t unknown_3dd;  /* 0x3dd */
-    int32_t unknown_3e1;  /* 0x3e1 sine of the pitch * 0x9cf (00428bd8) */
+    int32_t slope_force_forward;  /* 0x3e1 sine of the pitch * 0x9cf (00428bd8) */
     int32_t drive_force;  /* 0x3e5 this tick's force from the engine (0042f138, kept by 00430cb0) */
     int32_t transmission;  /* 0x3e9 non-zero: automatic (2 from the setup, 004400f4) */
     int32_t gear;  /* 0x3ed -2 reverse, -1 neutral, 0.. forward */
@@ -115,7 +115,7 @@ typedef struct {
     int32_t airborne_ticks;  /* 0x401 00428bd8 */
     int32_t skid_front;  /* 0x405 how far the front tyres are past their grip (0042fb88); skid marks (0045a848) */
     int32_t skid_rear;  /* 0x409 */
-    int32_t unknown_40d;  /* 0x40d grip held back from wheelspin (0042f138), zeroed by 00430cb0 */
+    int32_t wheelspin_grip_loss;  /* 0x40d grip held back from wheelspin (0042f138), zeroed by 00430cb0 */
     int32_t lateral_force;  /* 0x411 the tyres' sideways force this tick; tilts the body (00430cb0) */
     int32_t along_force;  /* 0x415 the tyres' forward force times spec +0x32c; pitches the body */
     int32_t last_gear;  /* 0x419 the gear before the last change (00430cb0, 0043cda0) */
@@ -130,19 +130,19 @@ typedef struct {
     int32_t unknown_431;  /* 0x431 0x111eb from the reset */
     int32_t unknown_435;  /* 0x435 0x111eb from the reset */
     int32_t unknown_439;  /* 0x439 zeroed by the reset */
-    int32_t unknown_43d;  /* 0x43d 00430cb0: the front axle's share of the speed the tyres resist (16.16) */
-    int32_t unknown_441;  /* 0x441 0042ff60: spec +0x04 times spec +0x14, the rear's share of the mass */
+    int32_t front_weight_share;  /* 0x43d 00430cb0: the front axle's share of the speed the tyres resist (16.16) */
+    int32_t rear_weight_share;  /* 0x441 0042ff60: spec +0x04 times spec +0x14, the rear's share of the mass */
     int32_t unknown_445;  /* 0x445 0042ff60: spec +0x08 times spec +0x0c */
     int32_t unknown_449;  /* 0x449 0042ff60: spec +0x08 times spec +0x10 */
-    int32_t unknown_44d;  /* 0x44d 00430cb0: weight moved to the rear per forward force */
-    int32_t unknown_451;  /* 0x451 00430cb0: axle_load_a at rest, before the surface grip */
-    int32_t unknown_455;  /* 0x455 00430cb0: axle_load_b at rest */
-    int32_t unknown_459;  /* 0x459 00430cb0: the yaw rate's sideways pull on each axle (16.16) */
+    int32_t weight_transfer;  /* 0x44d 00430cb0: weight moved to the rear per forward force */
+    int32_t rear_grip_at_rest;  /* 0x451 00430cb0: axle_load_a at rest, before the surface grip */
+    int32_t front_grip_at_rest;  /* 0x455 00430cb0: axle_load_b at rest */
+    int32_t yaw_to_axle_speed;  /* 0x459 00430cb0: the yaw rate's sideways pull on each axle (16.16) */
     int32_t unknown_45d;  /* 0x45d 0042ff60: spec +0x2d0 times the inertia over spec +0x40 */
-    int32_t unknown_461;  /* 0x461 00430cb0: the front tyres' lever on the yaw (16.16) */
-    int32_t unknown_465;  /* 0x465 00430cb0: the rear tyres' lever on the yaw (16.16) */
-    int32_t pdn_1c8;  /* 0x469 the PDN's +0x1c8 */
-    uint8_t pad_46d[4];
+    int32_t front_yaw_lever;  /* 0x461 00430cb0: the front tyres' lever on the yaw (16.16) */
+    int32_t rear_yaw_lever;  /* 0x465 00430cb0: the rear tyres' lever on the yaw (16.16) */
+    int32_t horn_sound;  /* 0x469 the PDN's +0x1c8 */
+    uint8_t pad_46d[0x4];
     uint32_t unknown_471;  /* 0x471 freed for a human by 00440968 when the specs were loaded already (004bc698) */
     uint32_t unknown_475;  /* 0x475 the same */
     uint32_t specs;  /* 0x479 the car's performance data */
@@ -255,8 +255,8 @@ CAR_CHECK(yaw_rate, offsetof(Car, yaw_rate) == 0x74);
 CAR_CHECK(half_length, offsetof(Car, half_length) == 0x78);
 CAR_CHECK(half_width, offsetof(Car, half_width) == 0x7c);
 CAR_CHECK(road_lateral, offsetof(Car, road_lateral) == 0x80);
-CAR_CHECK(unknown_084, offsetof(Car, unknown_084) == 0x84);
-CAR_CHECK(unknown_088, offsetof(Car, unknown_088) == 0x88);
+CAR_CHECK(side_width, offsetof(Car, side_width) == 0x84);
+CAR_CHECK(self_handle, offsetof(Car, self_handle) == 0x88);
 CAR_CHECK(road_axes, offsetof(Car, road_axes) == 0x8c);
 CAR_CHECK(road_centre, offsetof(Car, road_centre) == 0xb0);
 CAR_CHECK(unknown_0bc, offsetof(Car, unknown_0bc) == 0xbc);
@@ -284,21 +284,21 @@ CAR_CHECK(zone, offsetof(Car, zone) == 0x158);
 CAR_CHECK(ai_speed, offsetof(Car, ai_speed) == 0x15c);
 CAR_CHECK(ai_target_speed, offsetof(Car, ai_target_speed) == 0x160);
 CAR_CHECK(ai_target_lateral, offsetof(Car, ai_target_lateral) == 0x164);
-CAR_CHECK(pdn_mass, offsetof(Car, pdn_mass) == 0x168);
-CAR_CHECK(pdn_inverse_mass, offsetof(Car, pdn_inverse_mass) == 0x16c);
-CAR_CHECK(pdn_18, offsetof(Car, pdn_18) == 0x170);
+CAR_CHECK(ai_bend_slowdown, offsetof(Car, ai_bend_slowdown) == 0x168);
+CAR_CHECK(ai_bend_slowdown_inverse, offsetof(Car, ai_bend_slowdown_inverse) == 0x16c);
+CAR_CHECK(ai_top_speed, offsetof(Car, ai_top_speed) == 0x170);
 CAR_CHECK(flags_174, offsetof(Car, flags_174) == 0x174);
 CAR_CHECK(flags_175, offsetof(Car, flags_175) == 0x175);
 CAR_CHECK(flags_176, offsetof(Car, flags_176) == 0x176);
 CAR_CHECK(ai_speed_table, offsetof(Car, ai_speed_table) == 0x178);
-CAR_CHECK(pdn_1ac, offsetof(Car, pdn_1ac) == 0x308);
-CAR_CHECK(pdn_1ac_inverse, offsetof(Car, pdn_1ac_inverse) == 0x320);
-CAR_CHECK(pdn_1c4, offsetof(Car, pdn_1c4) == 0x338);
+CAR_CHECK(gear_top_speed, offsetof(Car, gear_top_speed) == 0x308);
+CAR_CHECK(gear_top_speed_inverse, offsetof(Car, gear_top_speed_inverse) == 0x320);
+CAR_CHECK(ai_rev_limit, offsetof(Car, ai_rev_limit) == 0x338);
 CAR_CHECK(lane_bias, offsetof(Car, lane_bias) == 0x33c);
 CAR_CHECK(unknown_340, offsetof(Car, unknown_340) == 0x340);
 CAR_CHECK(draw_node, offsetof(Car, draw_node) == 0x341);
 CAR_CHECK(draw_node2, offsetof(Car, draw_node2) == 0x345);
-CAR_CHECK(draw_unknown_349, offsetof(Car, draw_unknown_349) == 0x349);
+CAR_CHECK(draw_lateral, offsetof(Car, draw_lateral) == 0x349);
 CAR_CHECK(draw_pitch, offsetof(Car, draw_pitch) == 0x34d);
 CAR_CHECK(heading, offsetof(Car, heading) == 0x351);
 CAR_CHECK(draw_roll, offsetof(Car, draw_roll) == 0x355);
@@ -310,8 +310,8 @@ CAR_CHECK(road_side, offsetof(Car, road_side) == 0x379);
 CAR_CHECK(road_point, offsetof(Car, road_point) == 0x385);
 CAR_CHECK(camera_position, offsetof(Car, camera_position) == 0x391);
 CAR_CHECK(lateral, offsetof(Car, lateral) == 0x39d);
-CAR_CHECK(unknown_3a1, offsetof(Car, unknown_3a1) == 0x3a1);
-CAR_CHECK(unknown_3ad, offsetof(Car, unknown_3ad) == 0x3ad);
+CAR_CHECK(doppler_distance, offsetof(Car, doppler_distance) == 0x3a1);
+CAR_CHECK(doppler_chase, offsetof(Car, doppler_chase) == 0x3ad);
 CAR_CHECK(throttle, offsetof(Car, throttle) == 0x3b1);
 CAR_CHECK(saved_throttle, offsetof(Car, saved_throttle) == 0x3b5);
 CAR_CHECK(brake, offsetof(Car, brake) == 0x3b9);
@@ -322,9 +322,9 @@ CAR_CHECK(load_shift, offsetof(Car, load_shift) == 0x3c9);
 CAR_CHECK(axle_load_a, offsetof(Car, axle_load_a) == 0x3cd);
 CAR_CHECK(axle_load_b, offsetof(Car, axle_load_b) == 0x3d1);
 CAR_CHECK(gear_key, offsetof(Car, gear_key) == 0x3d5);
-CAR_CHECK(unknown_3d9, offsetof(Car, unknown_3d9) == 0x3d9);
+CAR_CHECK(slope_force_side, offsetof(Car, slope_force_side) == 0x3d9);
 CAR_CHECK(unknown_3dd, offsetof(Car, unknown_3dd) == 0x3dd);
-CAR_CHECK(unknown_3e1, offsetof(Car, unknown_3e1) == 0x3e1);
+CAR_CHECK(slope_force_forward, offsetof(Car, slope_force_forward) == 0x3e1);
 CAR_CHECK(drive_force, offsetof(Car, drive_force) == 0x3e5);
 CAR_CHECK(transmission, offsetof(Car, transmission) == 0x3e9);
 CAR_CHECK(gear, offsetof(Car, gear) == 0x3ed);
@@ -335,7 +335,7 @@ CAR_CHECK(on_ground, offsetof(Car, on_ground) == 0x3fd);
 CAR_CHECK(airborne_ticks, offsetof(Car, airborne_ticks) == 0x401);
 CAR_CHECK(skid_front, offsetof(Car, skid_front) == 0x405);
 CAR_CHECK(skid_rear, offsetof(Car, skid_rear) == 0x409);
-CAR_CHECK(unknown_40d, offsetof(Car, unknown_40d) == 0x40d);
+CAR_CHECK(wheelspin_grip_loss, offsetof(Car, wheelspin_grip_loss) == 0x40d);
 CAR_CHECK(lateral_force, offsetof(Car, lateral_force) == 0x411);
 CAR_CHECK(along_force, offsetof(Car, along_force) == 0x415);
 CAR_CHECK(last_gear, offsetof(Car, last_gear) == 0x419);
@@ -350,18 +350,20 @@ CAR_CHECK(suspension_x, offsetof(Car, suspension_x) == 0x42d);
 CAR_CHECK(unknown_431, offsetof(Car, unknown_431) == 0x431);
 CAR_CHECK(unknown_435, offsetof(Car, unknown_435) == 0x435);
 CAR_CHECK(unknown_439, offsetof(Car, unknown_439) == 0x439);
-CAR_CHECK(unknown_43d, offsetof(Car, unknown_43d) == 0x43d);
-CAR_CHECK(unknown_441, offsetof(Car, unknown_441) == 0x441);
+CAR_CHECK(front_weight_share, offsetof(Car, front_weight_share) == 0x43d);
+CAR_CHECK(rear_weight_share, offsetof(Car, rear_weight_share) == 0x441);
 CAR_CHECK(unknown_445, offsetof(Car, unknown_445) == 0x445);
 CAR_CHECK(unknown_449, offsetof(Car, unknown_449) == 0x449);
-CAR_CHECK(unknown_44d, offsetof(Car, unknown_44d) == 0x44d);
-CAR_CHECK(unknown_451, offsetof(Car, unknown_451) == 0x451);
-CAR_CHECK(unknown_455, offsetof(Car, unknown_455) == 0x455);
-CAR_CHECK(unknown_459, offsetof(Car, unknown_459) == 0x459);
+CAR_CHECK(weight_transfer, offsetof(Car, weight_transfer) == 0x44d);
+CAR_CHECK(rear_grip_at_rest, offsetof(Car, rear_grip_at_rest) == 0x451);
+CAR_CHECK(front_grip_at_rest, offsetof(Car, front_grip_at_rest) == 0x455);
+CAR_CHECK(yaw_to_axle_speed, offsetof(Car, yaw_to_axle_speed) == 0x459);
 CAR_CHECK(unknown_45d, offsetof(Car, unknown_45d) == 0x45d);
-CAR_CHECK(unknown_461, offsetof(Car, unknown_461) == 0x461);
-CAR_CHECK(unknown_465, offsetof(Car, unknown_465) == 0x465);
-CAR_CHECK(pdn_1c8, offsetof(Car, pdn_1c8) == 0x469);
+CAR_CHECK(front_yaw_lever, offsetof(Car, front_yaw_lever) == 0x461);
+CAR_CHECK(rear_yaw_lever, offsetof(Car, rear_yaw_lever) == 0x465);
+CAR_CHECK(horn_sound, offsetof(Car, horn_sound) == 0x469);
+CAR_CHECK(unknown_471, offsetof(Car, unknown_471) == 0x471);
+CAR_CHECK(unknown_475, offsetof(Car, unknown_475) == 0x475);
 CAR_CHECK(specs, offsetof(Car, specs) == 0x479);
 CAR_CHECK(player, offsetof(Car, player) == 0x47d);
 CAR_CHECK(driver_name, offsetof(Car, driver_name) == 0x481);

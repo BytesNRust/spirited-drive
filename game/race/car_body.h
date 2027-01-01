@@ -16,12 +16,12 @@ typedef struct {
     int32_t extents[3];            /* the body's half sizes */
     int32_t unknown_0c;
     int32_t unknown_10;
-    int32_t mass;
-    int32_t unknown_18;
+    int32_t bend_slowdown;
+    int32_t ai_top_speed;
     int32_t speeds[CAR_PDN_SPEEDS];   /* +0x1c */
     int32_t factors[CAR_PDN_FACTORS]; /* +0x1ac */
-    int32_t unknown_1c4;
-    int32_t unknown_1c8;
+    int32_t rev_limit;
+    int32_t horn_sound;
 } CarPdn;
 #pragma pack(pop)
 typedef char car_pdn_size_check[sizeof(CarPdn) == CAR_PDN_SIZE ? 1 : -1];

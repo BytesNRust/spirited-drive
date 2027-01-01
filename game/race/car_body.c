@@ -59,18 +59,18 @@ static void body_from_pdn(Car *car, const CarPdn *pdn)
     body_reset(car, pdn->unknown_10, pdn->unknown_0c, pdn->extents);
     car->body_radius = body_radius(car);
     car->speed_factor = 0;
-    car->pdn_mass = pdn->mass;
-    car->pdn_inverse_mass = fx_div(ONE, pdn->mass);
-    car->pdn_18 = pdn->unknown_18;
+    car->ai_bend_slowdown = pdn->bend_slowdown;
+    car->ai_bend_slowdown_inverse = fx_div(ONE, pdn->bend_slowdown);
+    car->ai_top_speed = pdn->ai_top_speed;
     for (int i = 0; i < CAR_PDN_FACTORS; i++) {
-        car->pdn_1ac[i] = pdn->factors[i];
-        car->pdn_1ac_inverse[i] = pdn->factors[i] != 0 ? fx_div(ONE, pdn->factors[i]) : 0;
+        car->gear_top_speed[i] = pdn->factors[i];
+        car->gear_top_speed_inverse[i] = pdn->factors[i] != 0 ? fx_div(ONE, pdn->factors[i]) : 0;
     }
-    car->pdn_1c4 = pdn->unknown_1c4;
-    car->pdn_1c8 = pdn->unknown_1c8;
+    car->ai_rev_limit = pdn->rev_limit;
+    car->horn_sound = pdn->horn_sound;
     memcpy(car->ai_speed_table, pdn->speeds, sizeof car->ai_speed_table);
     car->unknown_0bc = car->body_extent_b;
-    car->unknown_084 = car->body_extent_a;
+    car->side_width = car->body_extent_a;
     car->road_lateral = 0;
     car->ai_countdown = 0;
     car->unknown_148 = 0;
@@ -96,5 +96,5 @@ void car_body_init(Car *car, const CarPdn *pdn)
     car->body_extent_c = car->model_length >> 1;
     car->unknown_0bc = car->body_extent_b;
     car->body_radius = body_radius(car);
-    car->unknown_084 = car->body_extent_a;
+    car->side_width = car->body_extent_a;
 }

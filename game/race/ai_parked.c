@@ -31,7 +31,7 @@ void ai_parked_tick(Car *car, RaceState *race)
     car->progress = 1;
     car->x = PARK_X;
     car->z = PARK_Z;
-    Car *self = race_car_by_handle(race, car->unknown_088);
+    Car *self = race_car_by_handle(race, car->self_handle);
     if (self == NULL) return;  /* port guard: the original's +0x88 always points at a car */
     car->y = (self->index * PARK_Y_STEP + PARK_Y_BASE) << 16;
     if (--car->unknown_148 != 0) return;

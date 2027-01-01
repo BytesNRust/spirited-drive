@@ -142,7 +142,7 @@ static void axle_forces(Car *car, const CarSpecs *specs, RaceState *race, Forces
     car->drive_force = force;
     f->drive = force;
     if (car->traction_active != 0 && car->gear == 0) f->drive -= force / 4;
-    car->unknown_40d = 0;
+    car->wheelspin_grip_loss = 0;
     f->front_drive = (f->drive >> 8) * (specs->front_drive_share >> 8);
     f->rear_drive = f->drive - f->front_drive;
     if (car->brake > 0xf0) {
@@ -169,11 +169,11 @@ static void stop_rolling_back(const Car *car, const CarSpecs *specs, Forces *f)
         return;
     if (f->front_drive != 0 && f->front_drive < car->axle_load_b) {
         f->front_drive = 0;
-        f->front_brake = specs->unknown_028;
+        f->front_brake = specs->max_brake_force_1;
     }
     if (f->rear_drive != 0 && f->rear_drive < car->axle_load_a) {
         f->rear_drive = 0;
-        f->rear_brake = specs->unknown_028;
+        f->rear_brake = specs->max_brake_force_1;
     }
 }
 
@@ -209,7 +209,7 @@ static void drag(Car *car, const CarSpecs *specs, const RaceState *race, Forces 
 {
     f->drag_x = car_drag(car, specs, race, car->local_velocity_x, 0);
     f->drag_z = car_drag(car, specs, race, car->local_velocity_z, 1);
-    if (car->local_velocity_z <= specs->unknown_038 || track_traits_of(race->track, race->track_variant).vertigo_drag) return;
+    if (car->local_velocity_z <= specs->top_speed || track_traits_of(race->track, race->track_variant).vertigo_drag) return;
     if (f->drag_z > 0 && f->drag_z < f->drive) {
         f->drag_z = f->drive;
     } else if (f->drag_z < 0 && abs32(f->drag_z) < abs32(f->drive)) {
@@ -235,9 +235,9 @@ static void tyres(Car *car, const CarSpecs *specs, RaceState *race, Forces *f)
     car->local_velocity_x = lx;
     car->local_velocity_z = lz;
     const int32_t sx = lx * car->ticks_per_second, sz = lz * car->ticks_per_second;
-    const int32_t front_x = fx_mul_round(sx, car->unknown_43d);
-    const int32_t turn = fx_mul_round(car->yaw_rate * car->ticks_per_second, car->unknown_459);
-    const int32_t front_z = fx_mul_round(sz, car->unknown_43d);
+    const int32_t front_x = fx_mul_round(sx, car->front_weight_share);
+    const int32_t turn = fx_mul_round(car->yaw_rate * car->ticks_per_second, car->yaw_to_axle_speed);
+    const int32_t front_z = fx_mul_round(sz, car->front_weight_share);
     const int32_t front_lateral = -front_x - f->drag_x / 2 + turn;
     const int32_t rear_lateral = front_x - sx - f->drag_x / 2 - turn;
     const int32_t front_along = -front_z - f->drag_z / 2;
@@ -261,17 +261,17 @@ static void limit_forces(const Car *car, const CarSpecs *specs, const RaceState 
     if (car->brake > 100 || car->handbrake != 0) {
         int32_t limit;
         if (car->speed < 0x1ac7ae) {
-            limit = specs->unknown_028;
+            limit = specs->max_brake_force_1;
         } else if (car->speed < 0x280000) {
-            limit = specs->unknown_02c;
+            limit = specs->max_brake_force_2;
         } else {
-            limit = specs->unknown_02c > specs->unknown_028 ? specs->unknown_02c : specs->unknown_028;
+            limit = specs->max_brake_force_2 > specs->max_brake_force_1 ? specs->max_brake_force_2 : specs->max_brake_force_1;
         }
         *along = clamp_size(*along, limit);
         if (track_traits_of(race->track, race->track_variant).drag_strip && (car->node <= STRIP_END || car->node >= STRIP_START))
             *lateral = clamp_size(*lateral, limit);
     }
-    int32_t most = specs->unknown_31c + car->load_shift;
+    int32_t most = specs->lateral_accel_cutoff + car->load_shift;
     if (most < 0) most = 0;
     *lateral = clamp_size(*lateral, most);
 }
@@ -280,9 +280,9 @@ static void limit_forces(const Car *car, const CarSpecs *specs, const RaceState 
 static void axle_loads(Car *car, const RaceState *race, int32_t along)
 {
     const int32_t grip = race_car_grip(race, car);   /* port (tunnel_dry): dry inside a closed zone */
-    const int32_t moved = (along >> 8) * (car->unknown_44d >> 8);
-    car->axle_load_b = (car->unknown_455 - moved) * grip / 256;
-    car->axle_load_a = (car->unknown_451 + moved) * grip / 256;
+    const int32_t moved = (along >> 8) * (car->weight_transfer >> 8);
+    car->axle_load_b = (car->front_grip_at_rest - moved) * grip / 256;
+    car->axle_load_a = (car->rear_grip_at_rest + moved) * grip / 256;
     car_axle_loads(car, race);
     car->axle_load_b = spikes_grip(race, car, car->axle_load_b);   /* port (pursuit): flat tyres */
     car->axle_load_a = spikes_grip(race, car, car->axle_load_a);
@@ -300,8 +300,8 @@ static void accelerate(Car *car, const Forces *f, int32_t lateral, int32_t along
         }
         return;
     }
-    car->local_velocity_x += fx_mul_round(f->drag_x + lateral + car->unknown_3d9, car->tick_scale);
-    car->local_velocity_z += fx_mul_round(f->drag_z + along + car->unknown_3e1, car->tick_scale);
+    car->local_velocity_x += fx_mul_round(f->drag_x + lateral + car->slope_force_side, car->tick_scale);
+    car->local_velocity_z += fx_mul_round(f->drag_z + along + car->slope_force_forward, car->tick_scale);
     if (abs32(car->local_velocity_z) < COASTING && idle) {
         car->local_velocity_z -= car->local_velocity_z / 64;
         car->local_velocity_x -= car->local_velocity_x / 64;
@@ -356,8 +356,8 @@ static void move(Car *car, const RaceState *race)
 static void body_tilt(Car *car, const CarSpecs *specs)
 {
     if (car->local_velocity_z + car->local_velocity_x > CREEP) {
-        car->tilt_z += (-((car->lateral_force >> 8) * (specs->unknown_2d4 >> 8)) - car->tilt_z) / 2;
-        car->tilt_x += (-((car->along_force >> 8) * (specs->unknown_2d8 >> 8)) - car->tilt_x) / 2;
+        car->tilt_z += (-((car->lateral_force >> 8) * (specs->body_roll_factor >> 8)) - car->tilt_z) / 2;
+        car->tilt_x += (-((car->along_force >> 8) * (specs->body_pitch_factor >> 8)) - car->tilt_x) / 2;
     } else {
         car->tilt_z += -car->tilt_z / 2;
         car->tilt_x += -car->tilt_x / 2;
@@ -407,7 +407,7 @@ static int32_t banking(const Car *car, const RaceState *race)
 
 static void turn(Car *car, RaceState *race, const Forces *f)
 {
-    int32_t accel = fx_mul_round(f->rear_lateral, car->unknown_465) - fx_mul_round(f->front_lateral, car->unknown_461);
+    int32_t accel = fx_mul_round(f->rear_lateral, car->rear_yaw_lever) - fx_mul_round(f->front_lateral, car->front_yaw_lever);
     if (race->arcade != 0) accel = car->on_ground != 0 ? arcade_turning(car, race) : 0;
     car->yaw_rate += fx_mul_round(accel, car->tick_scale);
     if (abs32(car->yaw_rate) > MAX_YAW_RATE) car->yaw_rate = car->yaw_rate < 0 ? -MAX_YAW_RATE : MAX_YAW_RATE;
@@ -540,7 +540,7 @@ void car_driving_physics(Car *car, const CarSpecs *specs, RaceState *race)
     int32_t lateral = f.front_lateral + f.rear_lateral, along = f.front_along + f.rear_along;
     limit_forces(car, specs, race, &lateral, &along);
     axle_loads(car, race, along);
-    along = specs->unknown_32c * along / 256;
+    along = specs->thrust_to_acc_factor * along / 256;
     car->lateral_force = lateral;
     car->along_force = along;
     if (hb >= 0) race->port_wheelspin[hb] = race->wheelspin != 0 ? race->tick + 1 : 0;   /* port (wheel_forces): the tick (+1) this car last spun its wheels; a car that is not driven stops being stamped */

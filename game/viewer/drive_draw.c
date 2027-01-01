@@ -327,7 +327,7 @@ static void df_near(void *ctx, int32_t segments, int32_t node)
 /* The redline: the player's specs' +0xac, for the cockpit's car and the HUD's alike. */
 static int32_t drive_redline(const RaceState *race)
 {
-    return drive_sim.specs[race_slot(race->player)].unknown_0ac;
+    return drive_sim.specs[race_slot(race->player)].redline_rpm;
 }
 
 static void df_cockpit(void *ctx, Car *car)

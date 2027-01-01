@@ -41,24 +41,24 @@ static void make_specs(void)
 {
     CarSpecs s;
     memset(&s, 0, sizeof s);
-    s.unknown_000 = 0x8000, s.unknown_004 = 0x8000, s.unknown_008 = 0x10000, s.unknown_00c = 0x20000, s.unknown_010 = 0x20000;
+    s.mass_front = 0x8000, s.mass_rear = 0x8000, s.mass_total = 0x10000, s.inverse_mass_front = 0x20000, s.inverse_mass_rear = 0x20000;
     s.mass = 0x10000;
     s.front_brake_share = 0x9000;
-    s.unknown_024 = 0x10000, s.unknown_028 = 0x90000, s.unknown_02c = 0xa0000;
+    s.centre_of_gravity_height = 0x10000, s.max_brake_force_1 = 0x90000, s.max_brake_force_2 = 0xa0000;
     s.drag = 0x20;
-    s.unknown_038 = 0x7fffffff;
-    s.power = 0x10000, s.unknown_040 = 0x28000, s.unknown_044 = 0x2000;
-    s.wheel_rpm = 60 << 16, s.gear_limit = 8, s.unknown_05c = 0x10000, s.unknown_064 = 0x10000;
+    s.top_speed = 0x7fffffff;
+    s.power = 0x10000, s.wheelbase = 0x28000, s.inverse_wheelbase = 0x2000;
+    s.wheel_rpm = 60 << 16, s.gear_limit = 8, s.final_drive = 0x10000, s.inverse_wheel_radius = 0x10000;
     static const int32_t RATIOS[8] = { -0x30000, 0, 0x32000, 0x20000, 0x18000, 0x13000, 0x10000, 0 };
     memcpy(s.gear_ratio, RATIOS, sizeof RATIOS);
-    s.torque_points = 30, s.max_slip = 0x200000, s.unknown_0ac = 7000, s.idle_rpm = 900, s.torque_start_rpm = 1000;
+    s.torque_points = 30, s.max_slip = 0x200000, s.redline_rpm = 7000, s.idle_rpm = 900, s.torque_start_rpm = 1000;
     for (int i = 0; i < 30; ++i) s.torque_curve[2 * i] = 2;
     for (int i = 0; i < 11; ++i) s.shift_rpm[i] = 6200;
     for (int i = 0; i < 6; ++i) s.drive_ratio[i] = 0x100;
-    s.unknown_2d0 = 0x10000, s.unknown_2d4 = 0x1000, s.unknown_2d8 = 0x1000, s.unknown_2dc = 0x10000, s.unknown_2e0 = 0x10000;
+    s.inertia_factor = 0x10000, s.body_roll_factor = 0x1000, s.body_pitch_factor = 0x1000, s.front_friction_factor = 0x10000, s.rear_friction_factor = 0x10000;
     s.half_length = 0x22000, s.half_width = 0xe000;
     s.steer_assist = 0x1000, s.steer_rate = 8, s.steer_rate_base = 0x18000, s.steer_rate_speed = 0x300, s.steer_fast_shift = 1, s.steer_slow_shift = 1;
-    s.unknown_31c = 0xa0000, s.unknown_320 = 0x10000, s.unknown_324 = 0x10000, s.force_scale = 256, s.unknown_32c = 256;
+    s.lateral_accel_cutoff = 0xa0000, s.force_scale_copy = 0x10000, s.force_scale_copy_inverse = 0x10000, s.force_scale = 256, s.thrust_to_acc_factor = 256;
     s.throttle_up = 0x30, s.throttle_down = 0x40, s.brake_up = 0x20, s.brake_up_hard = 0x20, s.brake_down = 0x40, s.brake_down_hard = 0x40;
     s.shift_ticks = 8, s.rpm_fall = 80, s.rpm_rise = 0x2000, s.rpm_drop = 150, s.rpm_catch_up = 150, s.engine_brake = 0x80;
     for (int i = 0; i < 512; ++i) s.grip_front[i] = s.grip_rear[i] = (uint8_t)(i < 24 ? 20 + i * 5 : 140);
@@ -76,11 +76,11 @@ static void make_pdns(void)
         CarPdn *p = &pdns[c];
         memset(p, 0, sizeof *p);
         p->extents[0] = 0xe000, p->extents[1] = 0xa000, p->extents[2] = 0x22000;
-        p->mass = 0x400000;
-        p->unknown_18 = 0x10000 + c * 0x400;
+        p->bend_slowdown = 0x400000;
+        p->ai_top_speed = 0x10000 + c * 0x400;
         for (int i = 0; i < CAR_PDN_SPEEDS; ++i) p->speeds[i] = 0x8000 - i * 0x100 + c * 0x80;
         memcpy(p->factors, GEARS_TOP, sizeof GEARS_TOP);
-        p->unknown_1c4 = 7000 << 16;
+        p->rev_limit = 7000 << 16;
     }
 }
 

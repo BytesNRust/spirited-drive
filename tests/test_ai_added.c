@@ -50,7 +50,7 @@ static void test_added(void)
     static const int32_t TOPS[3] = { 0, 0x7fffffff, (int32_t)0x80000000 };
     for (int i = 0; i < 3; i++) {
         uint8_t pdn[PDN_SIZE] = { 0 };
-        for (int b = 0; b < 4; b++) pdn[PDN_FACTORS + 20 + b] = (uint8_t)((uint32_t)TOPS[i] >> (8 * b));
+        for (int b = 0; b < 4; b++) pdn[PDN_GEAR_TOP_SPEEDS + 20 + b] = (uint8_t)((uint32_t)TOPS[i] >> (8 * b));
         CarAiTuning t;
         char why[96];
         CHECK(car_ai_tuning(pdn, NULL, &t, why, sizeof why));

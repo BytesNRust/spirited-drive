@@ -168,7 +168,7 @@ void ai_race_setup(RaceState *race, int32_t fallback_row)
     race->ai.unknown_360 = (int32_t)(race->track_flags >> 16 & 1);
     opponents(race, row);
     lane_widths(race);
-    race->ai.first_car = race->cars[0] != NULL ? race->cars[0]->unknown_088 : 0;
+    race->ai.first_car = race->cars[0] != NULL ? race->cars[0]->self_handle : 0;
     race->ai.unknown_344 = 0;
     ai_zones_init(race);
     race->ai.lane_cars[0] = 0;

@@ -270,22 +270,22 @@ def specs():
     grip = bytes(min(2 + i // 2, 118) if i < 300 else max(96, 118 - (i - 300) // 12) for i in range(512))
     i32 = lambda o, n, v: (o, n, "i32", v)
     raw = lambda o, n, h: (o, n, "bytes", h)
-    rows = [i32(0x000, "unknown_000", 0x03000000), i32(0x004, "unknown_004", 0x03000000), i32(0x008, "unknown_008", 0x06000000), i32(0x00C, "unknown_00c", 80),
-            i32(0x010, "unknown_010", 80), i32(0x014, "mass", 40), i32(0x018, "front_drive_share", 0), i32(0x01C, "front_brake_share", 45000), raw(0x020, "pad_020", words(0x5000)),
-            i32(0x024, "unknown_024", 30000), i32(0x028, "unknown_028", 1700000), i32(0x02C, "unknown_02c", 1400000), raw(0x030, "pad_030", words(0xE000)), i32(0x034, "drag", 24000),
-            i32(0x038, "unknown_038", 4500000), i32(0x03C, "power", 52000), i32(0x040, "unknown_040", 160000), i32(0x044, "unknown_044", 25000),
-            raw(0x048, "pad_048", words(0x19000, 0xA000, 0x8000)), i32(0x054, "wheel_rpm", 6500000), i32(0x058, "gear_limit", 8), i32(0x05C, "unknown_05c", 210000),
-            raw(0x060, "pad_060", words(0x4800)), i32(0x064, "unknown_064", 230000), i32(0x068, "gear_ratio", [-230000, 230000, 230000, 150000, 110000, 85000, 66000, 53000]),
+    rows = [i32(0x000, "mass_front", 0x03000000), i32(0x004, "mass_rear", 0x03000000), i32(0x008, "mass_total", 0x06000000), i32(0x00C, "inverse_mass_front", 80),
+            i32(0x010, "inverse_mass_rear", 80), i32(0x014, "mass", 40), i32(0x018, "front_drive_share", 0), i32(0x01C, "front_brake_share", 45000), raw(0x020, "pad_020", words(0x5000)),
+            i32(0x024, "centre_of_gravity_height", 30000), i32(0x028, "max_brake_force_1", 1700000), i32(0x02C, "max_brake_force_2", 1400000), raw(0x030, "pad_030", words(0xE000)), i32(0x034, "drag", 24000),
+            i32(0x038, "top_speed", 4500000), i32(0x03C, "power", 52000), i32(0x040, "wheelbase", 160000), i32(0x044, "inverse_wheelbase", 25000),
+            raw(0x048, "pad_048", words(0x19000, 0xA000, 0x8000)), i32(0x054, "wheel_rpm", 6500000), i32(0x058, "gear_limit", 8), i32(0x05C, "final_drive", 210000),
+            raw(0x060, "pad_060", words(0x4800)), i32(0x064, "inverse_wheel_radius", 230000), i32(0x068, "gear_ratio", [-230000, 230000, 230000, 150000, 110000, 85000, 66000, 53000]),
             i32(0x088, "torque_points", 51), raw(0x08C, "pad_08c", words(0x27100000, 0x27100000, 0x4700, 0x8000, 0x8000, 0x2E00)), i32(0x0A4, "max_slip", 2000000),
-            raw(0x0A8, "pad_0a8", words(45)), i32(0x0AC, "unknown_0ac", 6500), i32(0x0B0, "idle_rpm", 800), i32(0x0B4, "torque_start_rpm", 1000),
+            raw(0x0A8, "pad_0a8", words(45)), i32(0x0AC, "redline_rpm", 6500), i32(0x0B0, "idle_rpm", 800), i32(0x0B4, "torque_start_rpm", 1000),
             i32(0x0B8, "torque_curve", torque[:60]), raw(0x1A8, "pad_1a8", words(*(torque[60:] + [0] * (56 - len(torque[60:]))))),
             i32(0x288, "shift_rpm", [0, 0, 0, 6400, 6400, 6400, 6400, 6400, 0, 0, 256]), raw(0x2B4, "pad_2b4", words(0xF0)),
-            i32(0x2B8, "drive_ratio", [256] * 6), i32(0x2D0, "unknown_2d0", 0x8000), i32(0x2D4, "unknown_2d4", 9830), i32(0x2D8, "unknown_2d8", 9830),
-            i32(0x2DC, "unknown_2dc", 0x28000), i32(0x2E0, "unknown_2e0", 0x32000), i32(0x2E4, "half_length", 282000), i32(0x2E8, "half_width", 121000),
+            i32(0x2B8, "drive_ratio", [256] * 6), i32(0x2D0, "inertia_factor", 0x8000), i32(0x2D4, "body_roll_factor", 9830), i32(0x2D8, "body_pitch_factor", 9830),
+            i32(0x2DC, "front_friction_factor", 0x28000), i32(0x2E0, "rear_friction_factor", 0x32000), i32(0x2E4, "half_length", 282000), i32(0x2E8, "half_width", 121000),
             i32(0x2EC, "steer_assist", 1000), raw(0x2F0, "pad_2f0", words(1, 1, 2, 2)), i32(0x300, "steer_rate", 4), raw(0x304, "pad_304", words(8, 16)),
             i32(0x30C, "steer_rate_base", 144000), i32(0x310, "steer_rate_speed", 2600), i32(0x314, "steer_fast_shift", 1), i32(0x318, "steer_slow_shift", 1),
-            i32(0x31C, "unknown_31c", 0x180000), i32(0x320, "unknown_320", 700), i32(0x324, "unknown_324", 0x10000 // 700), i32(0x328, "force_scale", 700),
-            i32(0x32C, "unknown_32c", 0x10000 // 700), raw(0x330, "pad_330", words(100)), i32(0x334, "unknown_334", 0x10000), i32(0x338, "unknown_338", 0x10000),
+            i32(0x31C, "lateral_accel_cutoff", 0x180000), i32(0x320, "force_scale_copy", 700), i32(0x324, "force_scale_copy_inverse", 0x10000 // 700), i32(0x328, "force_scale", 700),
+            i32(0x32C, "thrust_to_acc_factor", 0x10000 // 700), raw(0x330, "pad_330", words(100)), i32(0x334, "abs_equipped", 0x10000), i32(0x338, "tcs_equipped", 0x10000),
             i32(0x33C, "throttle_up", 24), i32(0x340, "throttle_down", 16), i32(0x344, "brake_up", 16), i32(0x348, "brake_up_hard", 2), i32(0x34C, "brake_down", 24),
             i32(0x350, "brake_down_hard", 8), i32(0x354, "shift_ticks", 1), i32(0x358, "rpm_fall", 300), i32(0x35C, "rpm_rise", 700), i32(0x360, "rpm_drop", 180),
             i32(0x364, "rpm_catch_up", 300), i32(0x368, "engine_brake", 20), raw(0x36C, "pad_36c", words(0x10000, 80)), raw(0x374, "grip_front", grip.hex()),
@@ -295,9 +295,9 @@ def specs():
 
 def pdn(half):
     speed = [12000 if i < 8 else max(1000, 14000 - 190 * i) for i in range(70)] + [0] * 30
-    rows = [(0x000, "unknown_000", "i32", list(half)), (0x00C, "body_0c", "i32", 90000), (0x010, "body_10", "i32", 65536), (0x014, "mass", "i32", 255 << 16),
-            (0x018, "unknown_018", "i32", 65536), (0x01C, "ai_speed", "i32", speed), (0x1AC, "factor", "i32", [1100000, 1800000, 2500000, 3300000, 4300000, 4400000]),
-            (0x1C4, "unknown_1c4", "i32", 0x1A900000), (0x1C8, "unknown_1c8", "i32", 5)]
+    rows = [(0x000, "car_size", "i32", list(half)), (0x00C, "body_0c", "i32", 90000), (0x010, "body_10", "i32", 65536), (0x014, "bend_slowdown", "i32", 255 << 16),
+            (0x018, "ai_top_speed", "i32", 65536), (0x01C, "ai_speed", "i32", speed), (0x1AC, "gear_top_speed", "i32", [1100000, 1800000, 2500000, 3300000, 4300000, 4400000]),
+            (0x1C4, "rev_limit", "i32", 0x1A900000), (0x1C8, "horn", "i32", 5)]
     return "# our own numbers (tools/gen_empty_car.py)\n" + record(rows)
 
 

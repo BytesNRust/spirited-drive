@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { TOP_GEAR_LIMIT = PDN_FACTORS + 4 * 5, CD_TOLERANCE = 2300 };
+enum { TOP_GEAR_LIMIT = PDN_GEAR_TOP_SPEEDS + 4 * 5, CD_TOLERANCE = 2300 };
 
 /* the eight cars in model order, with the game's pace for each (004c5ce0, MODEL_PACE in ai_manager.c) */
 static const struct { const char *name; int32_t pace; } CARS[] = {
@@ -118,7 +118,7 @@ static void test_cd(int argc, char **argv)
             CHECK(car_ai_tuning(pdn, NULL, &t, why, sizeof why));
             const int diff = (int)(t.pace - CARS[c].pace);
             printf("%-8s %11d  %5d  %5d  %5d\n", CARS[c].name, (int)pdn_i32(pdn, TOP_GEAR_LIMIT), (int)t.pace, (int)CARS[c].pace, diff);
-            if (c == 0) printf("         (mass, PDN +0x14, 16.16: %d; printed to check, not used)\n", (int)pdn_i32(pdn, PDN_MASS));
+            if (c == 0) printf("         (mass, PDN +0x14, 16.16: %d; printed to check, not used)\n", (int)pdn_i32(pdn, PDN_BEND_SLOWDOWN));
             CHECK(abs(diff) < CD_TOLERANCE);
             CHECK(t.pace >= CAR_AI_PACE_MIN && t.pace <= CAR_AI_PACE_MAX);
             seen++;

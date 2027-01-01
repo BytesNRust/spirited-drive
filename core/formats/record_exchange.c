@@ -128,3 +128,29 @@ int record_import(uint8_t *record, size_t size, const RecordField *fields, size_
     free(work);
     return ok;
 }
+
+char *record_current_names(const uint8_t *text, size_t size, const RecordName *names, size_t count, size_t *out_size)
+{
+    /* the shortest row name grows less than fourfold */
+    char *out = malloc(size * 4 + 64);
+    if (out == NULL) return NULL;
+    size_t used = 0;
+    for (size_t i = 0; i < size;) {
+        size_t k = 0;
+        for (; k < count; ++k) {
+            const size_t n = strlen(names[k].old);
+            /* a name is a whole cell: between two tabs */
+            if (i > 0 && text[i - 1] == '\t' && i + n < size && text[i + n] == '\t' && memcmp(text + i, names[k].old, n) == 0) break;
+        }
+        if (k == count) {
+            out[used++] = (char)text[i++];
+            continue;
+        }
+        const size_t to = strlen(names[k].now);
+        memcpy(out + used, names[k].now, to), used += to;
+        i += strlen(names[k].old);
+    }
+    out[used] = '\0';
+    *out_size = used;
+    return out;
+}

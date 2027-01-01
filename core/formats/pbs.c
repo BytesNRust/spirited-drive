@@ -45,8 +45,41 @@ int pbs_export(const uint8_t record[PBS_SIZE], FileSet *out, ExchangeError *err)
                          "PBS performance record (CARSPECS/*.PBS); the checksum is recomputed on pack", out, specs_file, err);
 }
 
-/* the names exports used before the fields were known (2026-11-16), read as today's: { old, new } */
-static const char *const OLD_NAMES[][2] = { { "\tunknown_018\t", "\tfront_drive_share\t" }, { "\tunknown_01c\t", "\tfront_brake_share\t" } };
+/* the names exports used before the fields were known, read as today's */
+static const RecordName OLD_NAMES[] = {
+    { "unknown_000", "mass_front" },
+    { "unknown_004", "mass_rear" },
+    { "unknown_008", "mass_total" },
+    { "unknown_00c", "inverse_mass_front" },
+    { "unknown_010", "inverse_mass_rear" },
+    { "unknown_018", "front_drive_share" },
+    { "unknown_01c", "front_brake_share" },
+    { "unknown_024", "centre_of_gravity_height" },
+    { "unknown_028", "max_brake_force_1" },
+    { "unknown_02c", "max_brake_force_2" },
+    { "unknown_038", "top_speed" },
+    { "unknown_040", "wheelbase" },
+    { "unknown_044", "inverse_wheelbase" },
+    { "unknown_05c", "final_drive" },
+    { "unknown_064", "inverse_wheel_radius" },
+    { "unknown_0ac", "redline_rpm" },
+    { "unknown_2d0", "inertia_factor" },
+    { "unknown_2d4", "body_roll_factor" },
+    { "unknown_2d8", "body_pitch_factor" },
+    { "unknown_2dc", "front_friction_factor" },
+    { "unknown_2e0", "rear_friction_factor" },
+    { "unknown_31c", "lateral_accel_cutoff" },
+    { "unknown_320", "force_scale_copy" },
+    { "unknown_324", "force_scale_copy_inverse" },
+    { "unknown_32c", "thrust_to_acc_factor" },
+    { "unknown_334", "abs_equipped" },
+    { "unknown_338", "tcs_equipped" },
+};
+
+char *pbs_current_names(const uint8_t *text, size_t size, size_t *out_size)
+{
+    return record_current_names(text, size, OLD_NAMES, sizeof OLD_NAMES / sizeof OLD_NAMES[0], out_size);
+}
 
 /* `in` with specs.tsv's old names made today's, into `out` (its own copy); 0 out of memory */
 static int with_new_names(const FileSet *in, FileSet *out, ExchangeError *err)
@@ -58,18 +91,10 @@ static int with_new_names(const FileSet *in, FileSet *out, ExchangeError *err)
             if (!fileset_add(out, f->name, f->data, f->size)) return exchange_fail(err, "out of memory"), 0;
             continue;
         }
-        /* each old name is at most as long as its new one plus 4: room for every row renamed */
-        const size_t cap = f->size * 2 + 64;
-        char *text = malloc(cap), *at;
+        size_t size = 0;
+        char *text = pbs_current_names(f->data, f->size, &size);
         if (text == NULL) return exchange_fail(err, "out of memory"), 0;
-        memcpy(text, f->data, f->size), text[f->size] = '\0';
-        for (size_t k = 0; k < sizeof OLD_NAMES / sizeof OLD_NAMES[0]; ++k)
-            while ((at = strstr(text, OLD_NAMES[k][0])) != NULL) {
-                const size_t from = strlen(OLD_NAMES[k][0]), to = strlen(OLD_NAMES[k][1]);
-                memmove(at + to, at + from, strlen(at + from) + 1);
-                memcpy(at, OLD_NAMES[k][1], to);
-            }
-        if (!fileset_add_owned(out, f->name, (uint8_t *)text, strlen(text))) return free(text), exchange_fail(err, "out of memory"), 0;
+        if (!fileset_add_owned(out, f->name, (uint8_t *)text, size)) return free(text), exchange_fail(err, "out of memory"), 0;
     }
     return 1;
 }

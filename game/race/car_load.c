@@ -41,15 +41,15 @@ int car_specs_read(CarSpecs *specs, const uint8_t *file, size_t size)
 static void arcade_tuning(CarSpecs *specs, int drag_strip)
 {
     memcpy(specs->grip_rear, specs->grip_front, sizeof specs->grip_rear);
-    specs->unknown_320 /= 2;
-    specs->unknown_324 = specs->unknown_320 == 0 ? 0 : 0x10000 / specs->unknown_320;
+    specs->force_scale_copy /= 2;
+    specs->force_scale_copy_inverse = specs->force_scale_copy == 0 ? 0 : 0x10000 / specs->force_scale_copy;
     specs->force_scale /= 2;
-    specs->unknown_32c = specs->force_scale == 0 ? 0 : 0x10000 / specs->force_scale;
-    specs->unknown_2dc /= 2;
-    specs->unknown_2e0 /= 2;
-    specs->unknown_028 /= 2;
-    specs->unknown_02c /= 2;
-    specs->unknown_024 = specs->unknown_024 * 3 / 2;
+    specs->thrust_to_acc_factor = specs->force_scale == 0 ? 0 : 0x10000 / specs->force_scale;
+    specs->front_friction_factor /= 2;
+    specs->rear_friction_factor /= 2;
+    specs->max_brake_force_1 /= 2;
+    specs->max_brake_force_2 /= 2;
+    specs->centre_of_gravity_height = specs->centre_of_gravity_height * 3 / 2;
     specs->power = specs->power * (drag_strip ? ARCADE_POWER_STRIP : ARCADE_POWER) / 256;
 }
 
@@ -60,8 +60,8 @@ void car_specs_scale_torque(CarSpecs *specs, int automatic)
     for (int32_t i = 0; i < specs->torque_points; ++i) {
         const int32_t at = first + i * TORQUE_STRIDE;
         const int32_t torque = car_specs_word(specs, at) << 16;
-        const int32_t scaled = fx_mul_round(fx_mul_round(fx_mul_round(torque, specs->unknown_05c),
-                                                         fx_mul_round(specs->power, specs->unknown_064)),
+        const int32_t scaled = fx_mul_round(fx_mul_round(fx_mul_round(torque, specs->final_drive),
+                                                         fx_mul_round(specs->power, specs->inverse_wheel_radius)),
                                             specs->mass);
         car_specs_set_word(specs, at, scaled);
     }
@@ -105,11 +105,11 @@ void car_load(Car *car, CarSpecs *specs, RaceState *race)
     car->half_width = specs->half_width;
     const CarPiece *piece = car_registry_piece(entry->car);
     if (piece != NULL) {   /* port (dep78): an added car's capability is its mod.ini's abs= / traction=, else its PBS's: the two words the gate reads are set to it */
-        specs->unknown_334 = piece->abs_on != 0 ? CAR_SPECS_ASSIST_ON : 0;
-        specs->unknown_338 = piece->traction_on != 0 ? CAR_SPECS_ASSIST_ON : 0;
+        specs->abs_equipped = piece->abs_on != 0 ? CAR_SPECS_ASSIST_ON : 0;
+        specs->tcs_equipped = piece->traction_on != 0 ? CAR_SPECS_ASSIST_ON : 0;
     }
-    car->anti_lock = entry->anti_lock > 0 && specs->unknown_334 > 0;
-    car->traction_control = entry->traction > 0 && specs->unknown_338 > 0;
+    car->anti_lock = entry->anti_lock > 0 && specs->abs_equipped > 0;
+    car->traction_control = entry->traction > 0 && specs->tcs_equipped > 0;
     car->downforce_a = 0;
     car->downforce_b = 0;
     car->model = entry->car;
@@ -133,7 +133,7 @@ void car_keep_draw_state(Car *car)
 {
     car->draw_node = car->node;
     car->draw_node2 = car->node;
-    car->draw_unknown_349 = car->lateral;
+    car->draw_lateral = car->lateral;
     car->draw_pitch = car->pitch;
     car->heading = car->yaw;
     car->draw_roll = car->roll;
@@ -151,7 +151,7 @@ static void car_reset_motion(Car *car)
     car->wheel_speed = 0;
     car->yaw_rate = 0;
     car->skid_front = car->skid_rear = 0;
-    car->unknown_40d = 0;
+    car->wheelspin_grip_loss = 0;
     car->target_rpm = 1;
     car->rpm = 1;
     car->drive_force = 0;
@@ -190,12 +190,12 @@ static void car_reset_body(Car *car, uint32_t handle)
     car->gear_key = 0;
     car->pitch = car->roll = car->yaw = 0;
     car->tilt_z = car->tilt_x = 0;
-    car->unknown_3d9 = car->unknown_3dd = car->unknown_3e1 = 0;
+    car->slope_force_side = car->unknown_3dd = car->slope_force_forward = 0;
     car->scenery_node = car->scenery_index = 0;
     car->crashed_hard = 0;
     car->flags_174 = car->flags_175 = 0;
     memset(car->flags_176, 0, sizeof car->flags_176);
-    car->unknown_088 = handle;
+    car->self_handle = handle;
     car->unknown_0c0 = handle + BODY;
     car->body_extent_a = 0x457;
     car->body_extent_b = 0x8ae;
@@ -234,8 +234,8 @@ void car_enter(Car *car, CarSpecs *specs, uint32_t handle, RaceState *race)
         car->z = COMPUTER_Z;
         car->node = 0;
         car->progress = 0;
-        car->unknown_3a1 = 0;
-        car->unknown_3ad = 0;
+        car->doppler_distance = 0;
+        car->doppler_chase = 0;
         if (race->player == 0) car->model = entry_car(race, car->index);
     } else {
         car_load(car, specs, race);

@@ -72,7 +72,7 @@ static float rev_of(int32_t gear, int32_t rpm, const CarSpecs *specs)
 static void revs(void)
 {
     static CarSpecs specs;
-    specs.idle_rpm = 1000, specs.unknown_0ac = 7000;
+    specs.idle_rpm = 1000, specs.redline_rpm = 7000;
     CHECK(rev_of(GEAR_NEUTRAL, 1000, &specs) == 0.0f);
     CHECK(fabsf(rev_of(GEAR_NEUTRAL, 4000, &specs) - 0.5f) < 1e-4f);
     CHECK(rev_of(GEAR_NEUTRAL, 9000, &specs) == 1.0f);

@@ -13,10 +13,10 @@
 
 enum {
     PDN_SIZE = 0x1cc,
-    PDN_MASS = 0x14,           /* i32, car +0x168 (0040fa3c) */
+    PDN_BEND_SLOWDOWN = 0x14,  /* i32, car +0x168 (0040fa3c): how much a bend slows a computer's car */
     PDN_AI_SPEEDS = 0x1c,      /* PDN_AI_SPEED_COUNT x i32, car +0x178 (0046f3e8) */
     PDN_AI_SPEED_COUNT = 100,
-    PDN_FACTORS = 0x1ac        /* 6 x i32, car +0x308 */
+    PDN_GEAR_TOP_SPEEDS = 0x1ac  /* 6 x i32, car +0x308 */
 };
 
 /* `out` receives PDN_SIZE bytes. 0 when the file is neither a PDN-sized raw
@@ -31,6 +31,8 @@ QfsResult pdn_pack(const uint8_t record[PDN_SIZE], uint8_t *dst, size_t cap, siz
 
 /* pdn.tsv: the named words and opaque words of the record (record_exchange.h). */
 int pdn_export(const uint8_t record[PDN_SIZE], FileSet *out, ExchangeError *err);
+/* pdn.tsv's text with the names of older exports made today's */
+char *pdn_current_names(const uint8_t *text, size_t size, size_t *out_size);
 int pdn_import(uint8_t record[PDN_SIZE], const FileSet *in, ExchangeError *err);
 
 #endif

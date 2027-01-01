@@ -44,11 +44,20 @@ static int refuse(char *why, size_t cap, const char *text, const char *detail)
 /* 1 when the row called `name` of the PBS (pdn 0) or the PDN (pdn 1) is the game car's to give: the kit keeps what is its own */
 static int copies(const char *name, int pdn)
 {
-    if (pdn) return strcmp(name, "mass") == 0 || strcmp(name, "ai_speed") == 0 || strcmp(name, "factor") == 0;
-    static const char *const OWN[] = { "half_length", "half_width", "unknown_334", "unknown_338", "checksum" };
+    if (pdn) return strcmp(name, "bend_slowdown") == 0 || strcmp(name, "ai_speed") == 0 || strcmp(name, "gear_top_speed") == 0;
+    static const char *const OWN[] = { "half_length", "half_width", "abs_equipped", "tcs_equipped", "checksum" };
     for (size_t i = 0; i < sizeof OWN / sizeof OWN[0]; ++i)
         if (strcmp(name, OWN[i]) == 0) return 0;
     return 1;
+}
+
+/* `*text`, a kit's table, with the names of older exports made today's so that its rows meet the game car's; NULL left as NULL */
+static char *current_names(char *text, size_t *size, int pdn)
+{
+    if (text == NULL) return NULL;
+    char *named = pdn ? pdn_current_names((const uint8_t *)text, *size, size) : pbs_current_names((const uint8_t *)text, *size, size);
+    free(text);
+    return named;
 }
 
 /* the line at `p` (up to its newline), its offset and name fields in `key` (a copy: "0x2e4\thalf_length"); 0 for a comment or a blank line */
@@ -172,7 +181,8 @@ int car_physics_from(const char *cd, const char *kit, const char *word, int *spe
     snprintf(kit_specs, sizeof kit_specs, "%s/specs/specs.tsv", kit), snprintf(kit_pdn, sizeof kit_pdn, "%s/specs/pdn.tsv", kit);
     size_t ks = 0, kp = 0, gs = 0, gp = 0, ms = 0, mp = 0;
     char *kit_s = read_text(kit_specs, &ks, why, why_cap), *kit_p = kit_s != NULL ? read_text(kit_pdn, &kp, why, why_cap) : NULL;
-    char *game_s = kit_p != NULL ? car_physics_table(cd, stem, 0, &gs, why, why_cap) : NULL, *game_p = game_s != NULL ? car_physics_table(cd, stem, 1, &gp, why, why_cap) : NULL;
+    kit_s = current_names(kit_s, &ks, 0), kit_p = current_names(kit_p, &kp, 1);
+    char *game_s = kit_p != NULL && kit_s != NULL ? car_physics_table(cd, stem, 0, &gs, why, why_cap) : NULL, *game_p = game_s != NULL ? car_physics_table(cd, stem, 1, &gp, why, why_cap) : NULL;
     char *new_s = game_p != NULL ? merge(kit_s, ks, game_s, gs, 0, &ms, specs_rows) : NULL, *new_p = new_s != NULL ? merge(kit_p, kp, game_p, gp, 1, &mp, pdn_rows) : NULL;
     int ok = new_p != NULL;
     if (game_p != NULL && !ok) refuse(why, why_cap, "out of memory", "");

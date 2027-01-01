@@ -77,7 +77,7 @@ static void position(void)
 /* the followed car: its engine and road noise by the camera's distance and side */
 static void followed(void)
 {
-    static const CarSpecs specs = { .unknown_0ac = 4000 };
+    static const CarSpecs specs = { .redline_rpm = 4000 };
     int32_t near_engine, near_road;
     scene();
     race.engine_sound.throttle = 0x80;

@@ -391,7 +391,7 @@ static void test_the_check(void)
     CHECK_EQ_INT(check("id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=512tr\ndash_from=nsx\n", CFM, PDN, PBS, NULL, &r), 1);
     report_free(&r);
     static const struct { void (*edit)(uint8_t *); const char *text; } SPECS[] = {
-        { no_force, "force_scale" }, { no_320, "unknown_320" }, { no_power, "power" }, { many_points, "torque_points" },
+        { no_force, "force_scale" }, { no_320, "force_scale_copy" }, { no_power, "power" }, { many_points, "torque_points" },
         { no_points, "torque_points" }, { minus_points, "torque_points" }, { unsealed, "checksum" },
     };
     for (size_t i = 0; i < sizeof SPECS / sizeof SPECS[0]; i++) {

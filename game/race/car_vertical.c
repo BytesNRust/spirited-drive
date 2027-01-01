@@ -106,8 +106,8 @@ void car_vertical(Car *car, RaceState *race, int on_road)
     if (!on_road) {
         car->y = road_y;
         car->velocity_y = 0;
-        car->unknown_3e1 = 0;
-        car->unknown_3d9 = 0;
+        car->slope_force_forward = 0;
+        car->slope_force_side = 0;
         return;
     }
     int32_t y;
@@ -131,12 +131,12 @@ void car_vertical(Car *car, RaceState *race, int on_road)
         car->on_ground = 1;
     }
     car->unknown_3dd = 0;
-    car->unknown_3e1 = (fx_sin((uint32_t)(car->pitch >> 14)) >> 8) * 0x9cf;
-    car->unknown_3d9 = car->unknown_3dd;
+    car->slope_force_forward = (fx_sin((uint32_t)(car->pitch >> 14)) >> 8) * 0x9cf;
+    car->slope_force_side = car->unknown_3dd;
     if (car->velocity_y > 0) {
-        car->unknown_3e1 = fx_mul_round(car->unknown_3e1, 0x2666);
+        car->slope_force_forward = fx_mul_round(car->slope_force_forward, 0x2666);
     } else if (car->velocity_y < 0) {
-        car->unknown_3e1 = fx_mul_round(car->unknown_3e1, 0x10000);
+        car->slope_force_forward = fx_mul_round(car->slope_force_forward, 0x10000);
     }
     if (race->landing_shake != 0) race->landing_shake--;
     car->y = y;
