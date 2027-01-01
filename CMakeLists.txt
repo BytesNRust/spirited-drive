@@ -1122,7 +1122,7 @@ add_executable(tnfs
     ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c
     game/platform/sdl3/first_run_sdl3.c
     game/platform/sdl3/manager_open_sdl3.c
-    game/platform/sdl3/platform_joy_sdl3.c
+    game/platform/sdl3/platform_joy_sdl3.c game/platform/sdl3/platform_joy_forces_sdl3.c
     game/platform/sdl3/update_sdl3.c game/platform/sdl3/stats_sender.c
     game/platform/sdl3/process_pipe.c
     game/platform/joy_slots.c
@@ -1276,7 +1276,7 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/main_data.c game/platform/sdl3/data_move.c launcher/play.c launcher/installed.c launcher/setup.c launcher/data_choice.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_gauge.cpp launcher/manager_setup_page.cpp launcher/manager_draw.cpp launcher/highlight_sound.c launcher/manager_ui.cpp launcher/manager_play_page.cpp launcher/editions_model.c launcher/tournaments_model.c launcher/export_popup.cpp
         launcher/editions_page.cpp launcher/tournaments_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp launcher/cd_install.c launcher/setup_copy.c
         editor/game_find.c editor/capture.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c
-        game/platform/sdl3/update_sdl3.c game/platform/sdl3/stats_sender.c game/platform/sdl3/process_pipe.c game/platform/sdl3/platform_joy_sdl3.c game/platform/joy_slots.c game/sys/port_old_files.c)
+        game/platform/sdl3/update_sdl3.c game/platform/sdl3/stats_sender.c game/platform/sdl3/process_pipe.c game/platform/sdl3/platform_joy_sdl3.c game/platform/sdl3/platform_joy_forces_sdl3.c game/platform/joy_slots.c game/sys/port_old_files.c)
     # the Manager, and the same with the Catalogue page against the test's own server (tests/manager_catalogue.py; never packaged)
     set(TNFS_LAUNCHERS tnfs-launcher)
     # and the same with every page, for the tests of the pages the shipped one hides (never packaged)
@@ -2663,7 +2663,7 @@ foreach(name track_shade track_light_engine_file replay_vhs car_horn hud_place w
     target_compile_options(test_input_script_pad PRIVATE ${TNFS_WARNINGS})
     add_test(NAME input_script_pad COMMAND test_input_script_pad)
     # which pad the game plays with, over SDL's virtual joysticks: a gamepad ahead of a joystick listed first, chosen again when a device comes or goes
-    add_executable(test_joy_pick tests/test_joy_pick.c game/viewer/drive_joy.c game/platform/sdl3/platform_joy_sdl3.c game/platform/joy_slots.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c
+    add_executable(test_joy_pick tests/test_joy_pick.c game/viewer/drive_joy.c game/platform/sdl3/platform_joy_sdl3.c game/platform/sdl3/platform_joy_forces_sdl3.c game/platform/joy_slots.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c
                    game/platform/sdl3/input_script.c)
     target_link_libraries(test_joy_pick PRIVATE tnfs_game SDL3::SDL3)
     if(UNIX AND NOT APPLE)
