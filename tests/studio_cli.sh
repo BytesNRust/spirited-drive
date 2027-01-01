@@ -285,7 +285,7 @@ if [ -n "$(find_one DVIPER.CFM)" ]; then
     "$studio" validate "$work/ci/p" >"$work/v.out" 2>&1 || fail "validate refused the imported piece: $(cat "$work/v.out")"
     grep -q "no findings" "$work/v.out" || fail "validate found something in the imported piece: $(cat "$work/v.out")"
     "$studio" unpack "$work/ci/p/SIMDATA/CARFAMS/IMPTEST.PDN" "$work/ci/pdn" >/dev/null 2>&1 || fail "the imported piece's PDN does not unpack"
-    grep -q "^0x000	unknown_000	i32	61440	33280	133120$" "$work/ci/pdn/pdn.tsv" ||
+    grep -q "^0x000	car_size	i32	61440	33280	133120$" "$work/ci/pdn/pdn.tsv" ||
         fail "the PDN does not hold the body's half sizes: $(grep '^0x000' "$work/ci/pdn/pdn.tsv")"
     ls "$work/ci/p/car_masks/IMPTEST" 2>/dev/null | grep -q . && fail "the template's car masks are still in the piece"
     # a second import over an imported CFM needs --force, and gives the same file

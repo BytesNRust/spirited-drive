@@ -76,7 +76,7 @@ static void make_pdns(void)
         CarPdn *p = &pdns[c];
         memset(p, 0, sizeof *p);
         p->extents[0] = 0xe000, p->extents[1] = 0xa000, p->extents[2] = 0x22000;
-        p->bend_slowdown = 0x400000;
+        p->bend_tolerance = 0x400000;
         p->ai_top_speed = 0x10000 + c * 0x400;
         for (int i = 0; i < CAR_PDN_SPEEDS; ++i) p->speeds[i] = 0x8000 - i * 0x100 + c * 0x80;
         memcpy(p->factors, GEARS_TOP, sizeof GEARS_TOP);

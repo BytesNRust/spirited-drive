@@ -168,8 +168,8 @@
 0x144	i32	ai_countdown	the collision body's +0x80: ticks until the driver 0046f3e8 runs again (0046d79c)
 0x148	i32	unknown_148	the body +0x84; zeroed by 0040fa3c and when a computer car is placed (0046f110)
 0x154	i32	speed_factor	the body +0x90: one of ai params[14..17] at random, 16.16 (00470998); zeroed by 0040fa3c
-0x168	i32	ai_bend_slowdown	the PDN's +0x14 (0040fa3c): how much a bend slows a computer's car, not a mass
-0x16c	i32	ai_bend_slowdown_inverse	0x10000 / ai_bend_slowdown
+0x168	i32	ai_bend_tolerance	the PDN's +0x14 (0040fa3c): the bend a computer's car takes: the higher, the less it slows; not a mass
+0x16c	i32	ai_bend_tolerance_inverse	0x10000 / ai_bend_tolerance
 0x170	i32	ai_top_speed	the PDN's +0x18
 0x178	i32[100]	ai_speed_table	the PDN's +0x1c: the computer driver's speeds (0046f3e8)
 0x308	i32[6]	gear_top_speed	the PDN's +0x1ac

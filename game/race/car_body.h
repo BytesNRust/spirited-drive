@@ -16,7 +16,7 @@ typedef struct {
     int32_t extents[3];            /* the body's half sizes */
     int32_t unknown_0c;
     int32_t unknown_10;
-    int32_t bend_slowdown;
+    int32_t bend_tolerance;
     int32_t ai_top_speed;
     int32_t speeds[CAR_PDN_SPEEDS];   /* +0x1c */
     int32_t factors[CAR_PDN_FACTORS]; /* +0x1ac */

@@ -44,7 +44,7 @@ static int refuse(char *why, size_t cap, const char *text, const char *detail)
 /* 1 when the row called `name` of the PBS (pdn 0) or the PDN (pdn 1) is the game car's to give: the kit keeps what is its own */
 static int copies(const char *name, int pdn)
 {
-    if (pdn) return strcmp(name, "bend_slowdown") == 0 || strcmp(name, "ai_speed") == 0 || strcmp(name, "gear_top_speed") == 0;
+    if (pdn) return strcmp(name, "bend_tolerance") == 0 || strcmp(name, "ai_speed") == 0 || strcmp(name, "gear_top_speed") == 0;
     static const char *const OWN[] = { "half_length", "half_width", "abs_equipped", "tcs_equipped", "checksum" };
     for (size_t i = 0; i < sizeof OWN / sizeof OWN[0]; ++i)
         if (strcmp(name, OWN[i]) == 0) return 0;

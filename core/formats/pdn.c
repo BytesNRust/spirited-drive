@@ -26,7 +26,7 @@ static const RecordField pdn_fields[] = {
     { 0x000, REC_I32, 3, "car_size" },
     { 0x00c, REC_I32, 1, "body_0c" },
     { 0x010, REC_I32, 1, "body_10" },
-    { PDN_BEND_SLOWDOWN, REC_I32, 1, "bend_slowdown" },
+    { PDN_BEND_TOLERANCE, REC_I32, 1, "bend_tolerance" },
     { 0x018, REC_I32, 1, "ai_top_speed" },
     { PDN_AI_SPEEDS, REC_I32, PDN_AI_SPEED_COUNT, "ai_speed" },
     { PDN_GEAR_TOP_SPEEDS, REC_I32, 6, "gear_top_speed" },
@@ -44,7 +44,7 @@ int pdn_export(const uint8_t record[PDN_SIZE], FileSet *out, ExchangeError *err)
 
 /* the names exports used before the fields were known, read as today's */
 static const RecordName OLD_NAMES[] = {
-    { "unknown_000", "car_size" }, { "mass", "bend_slowdown" }, { "unknown_018", "ai_top_speed" },
+    { "unknown_000", "car_size" }, { "mass", "bend_tolerance" }, { "unknown_018", "ai_top_speed" },
     { "factor", "gear_top_speed" }, { "unknown_1c4", "rev_limit" }, { "unknown_1c8", "horn" },
 };
 

@@ -17,10 +17,10 @@ static void put_i32(uint8_t *p, int32_t v)
 static void test_words(void)
 {
     uint8_t rec[PDN_SIZE] = {0};
-    put_i32(rec + PDN_BEND_SLOWDOWN, 1500);
+    put_i32(rec + PDN_BEND_TOLERANCE, 1500);
     put_i32(rec + PDN_AI_SPEEDS + 4 * 99, -7);
     put_i32(rec + PDN_GEAR_TOP_SPEEDS + 4 * 5, 0x10000);
-    CHECK_EQ_INT(pdn_i32(rec, PDN_BEND_SLOWDOWN), 1500);
+    CHECK_EQ_INT(pdn_i32(rec, PDN_BEND_TOLERANCE), 1500);
     CHECK_EQ_INT(pdn_i32(rec, PDN_AI_SPEEDS + 4 * 99), -7);
     CHECK_EQ_INT(pdn_i32(rec, PDN_GEAR_TOP_SPEEDS + 4 * 5), 0x10000);
     CHECK_EQ_INT(PDN_AI_SPEEDS + 4 * PDN_AI_SPEED_COUNT, PDN_GEAR_TOP_SPEEDS); /* the table ends where the factors start */
@@ -62,7 +62,7 @@ static void test_exchange(void)
     CHECK(tsv != NULL && strstr((const char *)tsv->data, "ai_speed") != NULL);
     fileset_free(&files);
 
-    const char *bad = "0x014\tbend_slowdown\ti32\t1\t2\n";
+    const char *bad = "0x014\tbend_tolerance\ti32\t1\t2\n";
     fileset_init(&files);
     CHECK(fileset_add(&files, "pdn.tsv", (const uint8_t *)bad, strlen(bad)));
     CHECK(!pdn_import(again, &files, &err));
@@ -82,7 +82,7 @@ static void test_old_names(void)
     char *text = tsv != NULL ? calloc(1, tsv->size + 1) : NULL;
     CHECK(text != NULL);
     if (text != NULL) memcpy(text, tsv->data, tsv->size);
-    static const char *const now[] = { "0x000\tcar_size\t", "0x014\tbend_slowdown\t", "0x018\tai_top_speed\t",
+    static const char *const now[] = { "0x000\tcar_size\t", "0x014\tbend_tolerance\t", "0x018\tai_top_speed\t",
                                        "0x1ac\tgear_top_speed\t", "0x1c4\trev_limit\t", "0x1c8\thorn\t" };
     for (size_t i = 0; i < sizeof now / sizeof now[0]; ++i) CHECK(text != NULL && strstr(text, now[i]) != NULL);
     free(text);
@@ -112,7 +112,7 @@ static void test_cd(int argc, char **argv)
         fclose(f);
         uint8_t rec[PDN_SIZE];
         CHECK(got && pdn_read(rec, buf, (size_t)size));
-        CHECK(got && pdn_i32(rec, PDN_BEND_SLOWDOWN) > 0);
+        CHECK(got && pdn_i32(rec, PDN_BEND_TOLERANCE) > 0);
         uint8_t packed[PDN_SIZE * 2], again[PDN_SIZE];
         size_t packed_len = 0;
         CHECK(got && pdn_pack(rec, packed, sizeof packed, &packed_len) == QFS_OK);

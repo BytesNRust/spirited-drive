@@ -532,7 +532,7 @@ static int32_t bend_pace(const Car *car, RaceState *race, const DriverProfile *p
     int32_t bend = magnitude(here.orientation * 0x400 - before.orientation * 0x400);
     race->ai.bend = bend;
     if (bend > 0x800000) bend = 0x1000000 - bend;
-    const int32_t t = fx_mul_round(car->ai_bend_slowdown - bend, car->ai_bend_slowdown_inverse);
+    const int32_t t = fx_mul_round(car->ai_bend_tolerance - bend, car->ai_bend_tolerance_inverse);
     race->ai.curve_pace = (t >> 4) + (t >> 3) + (t >> 6);
     if (profile != NULL) race->ai.curve_pace = fx_mul_round(race->ai.curve_pace, profile->bend_scale);
     return race->ai.curve_pace;

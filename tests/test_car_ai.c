@@ -118,7 +118,7 @@ static void test_cd(int argc, char **argv)
             CHECK(car_ai_tuning(pdn, NULL, &t, why, sizeof why));
             const int diff = (int)(t.pace - CARS[c].pace);
             printf("%-8s %11d  %5d  %5d  %5d\n", CARS[c].name, (int)pdn_i32(pdn, TOP_GEAR_LIMIT), (int)t.pace, (int)CARS[c].pace, diff);
-            if (c == 0) printf("         (mass, PDN +0x14, 16.16: %d; printed to check, not used)\n", (int)pdn_i32(pdn, PDN_BEND_SLOWDOWN));
+            if (c == 0) printf("         (mass, PDN +0x14, 16.16: %d; printed to check, not used)\n", (int)pdn_i32(pdn, PDN_BEND_TOLERANCE));
             CHECK(abs(diff) < CD_TOLERANCE);
             CHECK(t.pace >= CAR_AI_PACE_MIN && t.pace <= CAR_AI_PACE_MAX);
             seen++;

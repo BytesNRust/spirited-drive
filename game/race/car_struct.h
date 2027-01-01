@@ -63,8 +63,8 @@ typedef struct {
     int32_t ai_speed;  /* 0x15c zeroed by the reset; the computer car's speed along the road, 16.16 (0046f3e8) */
     int32_t ai_target_speed;  /* 0x160 zeroed by the reset; the speed the driver wants */
     int32_t ai_target_lateral;  /* 0x164 zeroed by the reset; the distance from the road's centre the driver steers for */
-    int32_t ai_bend_slowdown;  /* 0x168 the PDN's +0x14 (0040fa3c): how much a bend slows a computer's car, not a mass */
-    int32_t ai_bend_slowdown_inverse;  /* 0x16c 0x10000 / ai_bend_slowdown */
+    int32_t ai_bend_tolerance;  /* 0x168 the PDN's +0x14 (0040fa3c): the bend a computer's car takes: the higher, the less it slows; not a mass */
+    int32_t ai_bend_tolerance_inverse;  /* 0x16c 0x10000 / ai_bend_tolerance */
     int32_t ai_top_speed;  /* 0x170 the PDN's +0x18 */
     uint8_t flags_174;  /* 0x174 */
     uint8_t flags_175;  /* 0x175 bit 1: the crash smoke runs (004591d4 draws the trail, 00456f34) */
@@ -284,8 +284,8 @@ CAR_CHECK(zone, offsetof(Car, zone) == 0x158);
 CAR_CHECK(ai_speed, offsetof(Car, ai_speed) == 0x15c);
 CAR_CHECK(ai_target_speed, offsetof(Car, ai_target_speed) == 0x160);
 CAR_CHECK(ai_target_lateral, offsetof(Car, ai_target_lateral) == 0x164);
-CAR_CHECK(ai_bend_slowdown, offsetof(Car, ai_bend_slowdown) == 0x168);
-CAR_CHECK(ai_bend_slowdown_inverse, offsetof(Car, ai_bend_slowdown_inverse) == 0x16c);
+CAR_CHECK(ai_bend_tolerance, offsetof(Car, ai_bend_tolerance) == 0x168);
+CAR_CHECK(ai_bend_tolerance_inverse, offsetof(Car, ai_bend_tolerance_inverse) == 0x16c);
 CAR_CHECK(ai_top_speed, offsetof(Car, ai_top_speed) == 0x170);
 CAR_CHECK(flags_174, offsetof(Car, flags_174) == 0x174);
 CAR_CHECK(flags_175, offsetof(Car, flags_175) == 0x175);

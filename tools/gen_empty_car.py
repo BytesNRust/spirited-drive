@@ -295,7 +295,7 @@ def specs():
 
 def pdn(half):
     speed = [12000 if i < 8 else max(1000, 14000 - 190 * i) for i in range(70)] + [0] * 30
-    rows = [(0x000, "car_size", "i32", list(half)), (0x00C, "body_0c", "i32", 90000), (0x010, "body_10", "i32", 65536), (0x014, "bend_slowdown", "i32", 255 << 16),
+    rows = [(0x000, "car_size", "i32", list(half)), (0x00C, "body_0c", "i32", 90000), (0x010, "body_10", "i32", 65536), (0x014, "bend_tolerance", "i32", 255 << 16),
             (0x018, "ai_top_speed", "i32", 65536), (0x01C, "ai_speed", "i32", speed), (0x1AC, "gear_top_speed", "i32", [1100000, 1800000, 2500000, 3300000, 4300000, 4400000]),
             (0x1C4, "rev_limit", "i32", 0x1A900000), (0x1C8, "horn", "i32", 5)]
     return "# our own numbers (tools/gen_empty_car.py)\n" + record(rows)
