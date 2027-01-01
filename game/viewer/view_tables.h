@@ -57,6 +57,7 @@ extern int lit_level;
 void reflect_frame(const TrackArt *art);
 extern int tables_made;
 extern const TrackNodeLight *table_light;
+extern float tone_shown[3];
 extern float tone_mean;
 
 void hue_tables_forget(void);   /* port (the new light): the tunnel colours' tables are made again */

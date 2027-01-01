@@ -1,5 +1,5 @@
 /* port: the light and fog tables' search for the nearest usable colour is a plain search of every one of them (what the tables were made with before it left a colour as soon as its
- * distance so far reached the best): the tables are the same, for random palettes, usable sets, tints, lamp colours and hue. */
+ * distance so far reached the best): the tables are the same, for random palettes, usable sets, tints, lamp colours, hue and the tint they are shown through. */
 #include "tests/test.h"
 
 #include "game/sys/palette.h"
@@ -13,24 +13,27 @@ typedef uint8_t Table[MODERN_FOG_LEVELS][256];
 static uint32_t seed = 12345;
 static uint32_t rnd(void) { return seed = seed * 1664525u + 1013904223u; }
 
-static int plain_nearest(const uint8_t palette[768], const uint8_t *usable, const float want[3], int keep_hue)
+static float shown[3] = { 1, 1, 1 };   /* the tint the colours are compared through (modern_tunnel_tables_hue only) */
+
+static int plain_nearest(const uint8_t palette[768], const uint8_t *usable, const float want[3], int weight)
 {
     int best = 0;
     float best_d = 1e30f;
     for (int i = 0; i < 0xfe; i++) {
         if (!usable[i]) continue;
-        const float dr = palette[3 * i] - want[0], dg = palette[3 * i + 1] - want[1], db = palette[3 * i + 2] - want[2];
+        const float r = palette[3 * i] * shown[0], g = palette[3 * i + 1] * shown[1], b = palette[3 * i + 2] * shown[2];
+        const float dr = r - want[0], dg = g - want[1], db = b - want[2];
         float d = dr * dr + dg * dg + db * db;
-        if (keep_hue) {
-            const float rg = ((float)palette[3 * i] - (float)palette[3 * i + 1]) - (want[0] - want[1]), gb = ((float)palette[3 * i + 1] - (float)palette[3 * i + 2]) - (want[1] - want[2]);
-            d += 4 * (rg * rg + gb * gb);
+        if (weight) {
+            const float rg = (r - g) - (want[0] - want[1]), gb = (g - b) - (want[1] - want[2]);
+            d += (float)weight * (rg * rg + gb * gb);
         }
         if (d < best_d) best = i, best_d = d;
     }
     return best;
 }
 
-static void plain_light(const uint8_t palette[768], const float tint[3], const float cast[3], int cast_full, const float *add, int keep_hue, Table out)
+static void plain_light(const uint8_t palette[768], const float tint[3], const float cast[3], int cast_full, const float *add, int weight, Table out)
 {
     const uint8_t *const usable = palette_world_usable(), *const emissive = palette_emissive();
     for (int l = 0; l < MODERN_FOG_LEVELS; l++) {
@@ -44,9 +47,9 @@ static void plain_light(const uint8_t palette[768], const float tint[3], const f
             for (int k = 0; k < 3; k++) {
                 float v = palette[3 * c + k] * tint[k] * f * (l > 0 || cast_full ? cast[k] : 1.0f);
                 if (add != NULL) v += add[k];
-                want[k] = fminf(v, 255.0f);
+                want[k] = fminf(v, 255.0f) * shown[k];
             }
-            out[l][c] = (uint8_t)plain_nearest(palette, usable, want, keep_hue);
+            out[l][c] = (uint8_t)plain_nearest(palette, usable, want, weight);
         }
     }
 }
@@ -86,13 +89,17 @@ static void one_round(int kind)
     CHECK(memcmp(got, want, sizeof got) == 0);
     modern_light_tables_add(palette, tint, add, got), plain_light(palette, tint, neutral, 0, add, 0, want);
     CHECK(memcmp(got, want, sizeof got) == 0);
-    modern_light_tables_add_hue(palette, tint, add, got), plain_light(palette, tint, neutral, 0, add, 1, want);
+    modern_light_tables_add_hue(palette, tint, add, got), plain_light(palette, tint, neutral, 0, add, 4, want);
     CHECK(memcmp(got, want, sizeof got) == 0);
     modern_tunnel_tables(palette, tint, cast, 0.0f, got), plain_light(palette, grey, cast, 1, NULL, 0, want);
     CHECK(memcmp(got, want, sizeof got) == 0);
     modern_tunnel_tables_add(palette, tint, cast, 0.0f, add, got), plain_light(palette, grey, cast, 1, add, 0, want);
     CHECK(memcmp(got, want, sizeof got) == 0);
-    modern_tunnel_tables_add_hue(palette, tint, cast, 0.0f, add, got), plain_light(palette, grey, cast, 1, add, 1, want);
+    modern_tunnel_tables_add_hue(palette, tint, cast, 0.0f, add, got), plain_light(palette, grey, cast, 1, add, 4, want);
+    CHECK(memcmp(got, want, sizeof got) == 0);
+    for (int k = 0; k < 3; k++) shown[k] = (rnd() >> 24) / 200.0f;   /* as the picture is shown, a channel all but out among them */
+    modern_tunnel_tables_hue(palette, tint, cast, shown, got), plain_light(palette, tint, cast, 1, NULL, 2, want);
+    for (int k = 0; k < 3; k++) shown[k] = 1.0f;
     CHECK(memcmp(got, want, sizeof got) == 0);
     modern_fog_tables(palette, fogc, got), plain_fog(palette, fogc, want);
     CHECK(memcmp(got, want, sizeof got) == 0);

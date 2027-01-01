@@ -113,6 +113,10 @@ void light_tables_prepare(const TrackArt *art)
 {
     float shown[3];
     drive_light_tint(shown);
+    if (memcmp(tone_shown, shown, sizeof shown) != 0) {
+        memcpy(tone_shown, shown, sizeof shown);
+        hue_tables_forget();   /* the new light's tables are matched as this tint shows them */
+    }
     track_node_light_set_time_tint(shown, drive_light_night());   /* port (tunnel hue): before the tables and the car ask */
     TrackNodeTunnelLook look;
     table_light = light_field_table_view(light_effects);

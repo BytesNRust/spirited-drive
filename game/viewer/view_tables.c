@@ -92,6 +92,7 @@ float tone_lit_tint[3], tone_tunnel_tint[3], tone_cast[3];
 int tone_have_cast;
 float tone_min_light;
 const TrackNodeLight *table_light;   /* light_effects as the tunnel tables read it (light_field_table_view), set by light_tables_prepare */
+float tone_shown[3] = { 1, 1, 1 };   /* the time's tint itself (drive_light_tint) */
 float tone_mean;   /* the time's mean tint (drive_light_tint), which a zone's own light is taken over (track_node_light_tunnel_look) */
 
 /* the tint a tone gives: each channel 1 at no strength, the tone's own (0..1) at full */
@@ -325,7 +326,7 @@ static void hue_make(HueSlot *slot)
     float grey[3], cast[3];
     zone_look(&look, grey, cast);
     const uint64_t t0 = frame_stats_tables_now_ns();
-    modern_tunnel_tables_hue(tone_palette, grey, cast, slot->tables);
+    modern_tunnel_tables_hue(tone_palette, grey, cast, tone_shown, slot->tables);
     slot->gain = grey[0];
     frame_stats_tables_note(TABLES_TONE, t0);
 }

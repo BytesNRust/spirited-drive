@@ -102,3 +102,12 @@ grep -q '^tunnel 1460 1463 gradient 0' "$work/cut/data/track_light/CY1.txt" || {
 cut=$(mouth_road "$work/mouth_cut.ppm") none=$(mouth_road "$work/mouth_none.ppm")
 echo "road before the mouth at night: $cut with a Gradient 0 tunnel, $none without it (x100)"
 [ "$cut" -le $((none + 150)) ] || { echo "a band of light before the tunnel's mouth"; exit 1; }
+# at dusk a tunnel's road under the headlights is of one tone: the colours are matched as the hour's tint shows them (matched before it, half of TR7's road at 604 was teal patches)
+green=$(track=TR7 time=dusk TNFS_START_NODE=604 entry='--entry 120'; export TNFS_START_NODE
+    frame dusk_tone 'profile=restomod\nlight_engine=2\n' 2 >&2
+    python3 -I -c 'import sys
+d = open(sys.argv[1], "rb").read().split(b"\n", 3); w, h = map(int, d[1].split()); px = d[3]
+v = [px[(y * w + x) * 3:(y * w + x) * 3 + 3] for y in range(int(h * .55), int(h * .95)) for x in range(int(w * .2), int(w * .38))]
+print(round(100 * sum(g > r + 2 for r, g, b in v) / len(v)))' "$work/dusk_tone.ppm")
+echo "TR7 604 at dusk: $green % of the road greener than red"
+[ "$green" -le 5 ] || { echo "engine 2: green patches on a dusk tunnel's road"; exit 1; }
