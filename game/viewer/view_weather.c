@@ -137,6 +137,10 @@ static void draw_camera_base(void *user, const View *view, const FshEntry *textu
             modern_road_cell_lit_warm(user, view, texture, uv, cam, transparent(texture), tables, dark, lamp_top, lamp_heat, LAMP_STEPS);
             return;
         }
+        if (hue_polygon(&tables, &lamp_top, lamp_heat)) {
+            modern_road_cell_lit_warm(user, view, texture, uv, cam, transparent(texture), tables, dark, lamp_top, lamp_heat, 0);
+            return;
+        }
         if (pool_ready && track_light_xz_ok && (track_light_tunnel & 7) != 1 && light_effects != NULL
             && (tables == lit_tables || ((track_light_tunnel & 7) >= 2 && tables == pool_tables[((track_light_tunnel & 7) - 2) & 3]))) {
             /* port (lamp_pool_tint): the road in a lamp's pool is the plain lit tables and the pool's warm ones by the warmth at each corner (its node's class), dithered per pixel as the

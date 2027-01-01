@@ -8,7 +8,7 @@
 
 #define TUNNEL_REACH 1.8f         /* nodes, across the road */
 #define TUNNEL_REACH_ALONG 1.3f   /* nodes, along it */
-static const float TUNNEL_AMBER[3] = { 1.0f, 0.82f, 0.5f };
+const float TUNNEL_AMBER[3] = { 1.0f, 0.82f, 0.5f };
 enum { WINDOW_SPARE = 2 };        /* a point of a node's row may stand this many nodes' length from the node's place */
 
 static int by_node(const void *a, const void *b)

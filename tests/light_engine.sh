@@ -73,16 +73,27 @@ for e in old new; do
     echo "$e light: road $unlit without headlights, $lit with (x100)"
     [ "$lit" -gt $((unlit + 30)) ] || { echo "$e light: the headlights do not light the tunnel's road"; exit 1; }
 done
-# by day the beam takes half of a tunnel's colour: the road under it is as amber as the tunnel, not grey up to a cut (a white beam made its red over its blue 5 % of its light, this one 19 %)
+# by day the beam takes half of a tunnel's colour: the road under it is as amber as the tunnel, not grey up to a cut (a white beam made its red over its blue 7 % of its light, this one 25 %)
 warm=$(TNFS_START_NODE=665 TNFS_VIEW=2 entry='--entry 120'; export TNFS_START_NODE TNFS_VIEW
     frame day_beam 'profile=restomod\nlight_engine=2\n' 2 >&2
     python3 -I -c 'import sys
 d = open(sys.argv[1], "rb").read().split(b"\n", 3); w, h = map(int, d[1].split()); px = d[3]
-v = [px[(y * w + x) * 3:(y * w + x) * 3 + 3] for y in range(int(h * .55), int(h * .75)) for x in range(int(w * .3), int(w * .7))]
-v = [t for t in v if max(t) < 140 and t[0] < 2.5 * t[2] + 20]   # the road: not its white lines, nor the red car
+v = [px[(y * w + x) * 3:(y * w + x) * 3 + 3] for y in range(int(h * .6), int(h * .8)) for x in range(int(w * .62), int(w * .75))]   # the lane beside the car
 print(round(100 * sum(t[0] - t[2] for t in v) / sum(map(sum, v))))' "$work/day_beam.ppm")
 echo "CY2 665 by day, under the beam: red over blue by $warm % of the light"
 [ "$warm" -ge 12 ] || { echo "engine 2: by day the headlights take the colour out of a tunnel's road"; exit 1; }
+# the colour of a tunnel's light is chosen pixel by pixel: no step of colour across the lane where two polygons meet (one colour a polygon made a step of 9.4 at City 2's node 665 at night, this one's worst is 2.1)
+cut=$(TNFS_START_NODE=665 TNFS_VIEW=2 time=night entry='--entry 120'; export TNFS_START_NODE TNFS_VIEW
+    frame night_cut 'profile=restomod\nlight_engine=2\n' 2 >&2
+    python3 -I -c 'import sys
+d = open(sys.argv[1], "rb").read().split(b"\n", 3); w, h = map(int, d[1].split()); px = d[3]
+def band(y):
+    t = [px[(j * w + x) * 3:(j * w + x) * 3 + 3] for j in range(y, y + 6) for x in range(int(w * .64), int(w * .74))]
+    r, g, b = [sum(c[k] for c in t) for k in range(3)]
+    return 1000 * (r - g) / (r + g + b), 1000 * (r - b) / (r + g + b)
+print(round(max(abs(p - q) for y in range(int(h * .6), int(h * .86)) for p, q in zip(band(y), band(y + 6)))))' "$work/night_cut.ppm")
+echo "CY2 665 at night: the road's sharpest step of colour from one row to the next is $cut (x10)"
+[ "$cut" -le 40 ] || { echo "engine 2: a straight cut of colour across a tunnel's road"; exit 1; }
 # and the tunnel's Light still shows under the beam: a brighter tunnel is a brighter road with the headlights on
 for l in 20 90; do
     mkdir -p "$work/l$l/data/track_light"
@@ -134,8 +145,9 @@ green=$(track=TR7 time=dusk TNFS_START_NODE=604 TNFS_VIEW=2 entry='--entry 120';
 d = open(sys.argv[1], "rb").read().split(b"\n", 3); w, h = map(int, d[1].split()); px = d[3]
 worst = 0
 for x0, x1, y0, y1 in (.2, .38, .55, .95), (.62, .84, .45, .68), (.38, .6, .355, .405):   # left of the car, right of it, ahead
-    v = [px[(y * w + x) * 3:(y * w + x) * 3 + 3] for y in range(int(h * y0), int(h * y1)) for x in range(int(w * x0), int(w * x1))]
-    worst = max(worst, round(100 * sum(g > r + 2 for r, g, b in v) / len(v)))
+    # by cells of 4 x 4, the dither pattern size, as the eye sees them: a green dot among red ones is no patch
+    v = [[sum(px[((y + j) * w + x + i) * 3 + k] for j in range(4) for i in range(4)) for k in (0, 1)] for y in range(int(h * y0), int(h * y1) - 3, 4) for x in range(int(w * x0), int(w * x1) - 3, 4)]
+    worst = max(worst, round(100 * sum(g > r + 32 for r, g in v) / len(v)))
 print(worst)' "$work/dusk_tone.ppm")
 echo "TR7 604 at dusk: $green % of the road greener than red, in the worst of three places"
 [ "$green" -le 5 ] || { echo "engine 2: green patches on a dusk tunnel's road"; exit 1; }

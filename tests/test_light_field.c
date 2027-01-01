@@ -340,6 +340,60 @@ static void test_engine_2_an_open_air_lamp_reaches_two_nodes_in(void)
     track_node_light_free(&light);
 }
 
+static float mix(const LightFieldHues *h, int corner, int k) { return h->from[k] + (h->to[k] - h->from[k]) * h->weight[corner]; }
+
+/* a polygon's two colours and each corner's weight between them: two polygons that share an edge have the same colour along it */
+static void test_engine_2_says_a_polygons_two_colours(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    track_node_light_set_time_mean(1.0f);
+    light.look_cast[0] = 1.0f, light.look_cast[1] = 0.5f, light.look_cast[2] = 0.25f;
+    light.tone_id[2] = light.tone_id[1] = 0;
+    LightFieldPoint white = { .node = 3, .x = 0.0f, .z = 0.0f, .colour = { 1.0f, 1.0f, 1.0f }, .strength = 1.0f, .reach = 30.0f, .tunnel = 1 };
+    const LightFieldList list = { .point = &white, .count = 1, .nodes = NODES, .window = 4 };
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
+    light_field_select(2);
+    light_field_set_lamps(&list, (const float(*)[2])ground);
+    const uint32_t nodes[4] = { 3, 3, 3, 3 };
+    /* a row of polygons going away from the lamp: each one's corners 1 and 2 are the next one's 0 and 3 */
+    LightFieldHues one, next;
+    float at[3];
+    for (int i = 0; i < 4; i++) {
+        const double x = 10.0 * i;
+        CHECK(light_field_polygon_hues(&light, 0, nodes, (const double[4][2]){ { x, 0 }, { x + 10, 0 }, { x + 10, 4 }, { x, 4 } }, &one));
+        CHECK(light_field_polygon_hues(&light, 0, nodes, (const double[4][2]){ { x + 10, 0 }, { x + 20, 0 }, { x + 20, 4 }, { x + 10, 4 } }, &next));
+        CHECK(light_field_hue(&light, 3, x + 10, 0, at));
+        for (int k = 0; k < 3; k++) {
+            CHECK(fabsf(mix(&one, 1, k) - at[k]) < 0.02f);   /* the corner's own colour, not the polygon's mean */
+            CHECK(fabsf(mix(&one, 1, k) - mix(&next, 0, k)) < 0.02f && fabsf(mix(&one, 2, k) - mix(&next, 3, k)) < 0.02f);
+        }
+        /* both drawn in the same two colours, the tunnel's own and white: two tables of in-between colours round to other palette hues, and the edge showed */
+        CHECK(memcmp(one.from, next.from, sizeof one.from) == 0 && memcmp(one.to, next.to, sizeof one.to) == 0);
+        CHECK(one.from[1] == 0.5f && one.from[2] == 0.25f && one.to[1] == 1.0f && one.to[2] == 1.0f);
+    }
+    /* far from the lamp: the tunnel's own colour, no weight */
+    CHECK(light_field_polygon_hues(&light, 0, nodes, (const double[4][2]){ { 500, 0 }, { 510, 0 }, { 510, 4 }, { 500, 4 } }, &one));
+    for (int k = 0; k < 3; k++) CHECK(fabsf(one.from[k] - light.look_cast[k]) < 0.01f);
+    for (int i = 0; i < 4; i++) CHECK(one.weight[i] < 0.001f);
+    /* a lamp of a colour off that line: the polygon's own two ends, so it keeps its colour */
+    white.colour[0] = white.colour[1] = 0.0f;
+    CHECK(light_field_polygon_hues(&light, 0, nodes, (const double[4][2]){ { 0, 0 }, { 20, 0 }, { 20, 4 }, { 0, 4 } }, &one));
+    CHECK(light_field_hue(&light, 3, 0, 0, at));
+    CHECK(at[2] == 1.0f && at[0] < 0.7f);
+    for (int k = 0; k < 3; k++) CHECK(fabsf(mix(&one, 0, k) - at[k]) < 0.05f);
+    white.colour[0] = white.colour[1] = 1.0f;
+    /* a corner on the open road has no colour of its own: the others' mean */
+    const uint32_t part[4] = { 3, 3, 0, 0 }, open[4] = { 0, 0, 0, 0 };
+    CHECK(light_field_polygon_hues(&light, 0, part, (const double[4][2]){ { 500, 0 }, { 510, 0 }, { 510, 4 }, { 500, 4 } }, &one));
+    CHECK(fabsf(mix(&one, 2, 2) - light.look_cast[2]) < 0.01f);
+    CHECK(!light_field_polygon_hues(&light, 0, open, (const double[4][2]){ { 0, 0 }, { 10, 0 }, { 10, 4 }, { 0, 4 } }, &one));
+    light_field_select(1);
+    CHECK(!light_field_polygon_hues(&light, 0, nodes, (const double[4][2]){ { 0, 0 }, { 10, 0 }, { 10, 4 }, { 0, 4 } }, &one));
+    light_field_set_lamps(NULL, NULL);
+    track_node_light_free(&light);
+}
+
 /* the hue of the light at a place of a tunnel: the fill's colour, a lamp's where the lamp gives more, the sky's white where the sky reaches */
 static void test_engine_2_says_the_hue_of_a_tunnels_light(void)
 {
@@ -532,6 +586,7 @@ int main(void)
     test_engine_2_an_open_air_lamp_reaches_two_nodes_in();
     test_engine_2_says_the_hue_of_a_tunnels_light();
     test_engine_2_adds_the_headlights_to_the_sum();
+    test_engine_2_says_a_polygons_two_colours();
     test_engine_2_the_headlights_at_night_are_the_open_roads();
     test_engine_2_lights_the_shade_of_the_open_road();
     test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light();

@@ -125,6 +125,8 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
         if (pooled && !in_tunnel) light_field_pool_heat(light, track_light_node, heat);   /* an open piece's corners on the tunnel's node: the sum already holds the lamps */
         if (pooled)   /* port (`lamp`): the street lamps' light reaches the mouth over the step's own tables */
             modern_road_cell_lit_warm(q, view, texture, piece.uv, pc, transparent, tables, piece.dark, top, heat, LAMP_STEPS);
+        else if (hue_polygon(&tables, &top, heat))
+            modern_road_cell_lit_warm(q, view, texture, piece.uv, pc, transparent, tables, piece.dark, top, heat, 0);
         else
             modern_road_cell_lit(q, view, texture, piece.uv, pc, transparent, tables, piece.dark);
         for (int k = 0; k < 4; k++) track_light_node[k] = saved_node[k], track_light_xz[k][0] = xz[k][0], track_light_xz[k][1] = xz[k][1];

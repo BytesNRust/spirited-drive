@@ -20,6 +20,7 @@ extern const uint8_t *beam_open_light;   /* set by the caller of tunnel_beam for
 int lamp_takes(const uint8_t (*tables)[256]);   /* 1 when the street lamps' light goes over these tables */
 int lamp_polygon(float heat[4], const uint8_t (**top)[256]);
 int lamp_polygon_tunnel(float heat[4], const uint8_t (**top)[256]);   /* port (tunnel_lamps) */
+int hue_polygon(const uint8_t (**lit)[256], const uint8_t (**to)[256], float weight[4]);   /* port (the new light): a tunnel polygon's two colours of light, for modern_road_cell_lit_warm's dither (steps 0) */
 void tunnel_polygon(const int32_t *const cam[4]);   /* the polygon tunnel_beam is called for next, or its pieces: its corners in camera space */
 void tunnel_beam(const uint8_t (**tables)[256], float dark[4]);   /* port (tunnel beam): the headlights' beam on a tunnel's polygon */
 extern int lit_active;

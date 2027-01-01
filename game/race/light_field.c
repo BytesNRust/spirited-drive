@@ -1,8 +1,10 @@
 #include "game/race/light_field.h"
 #include "game/race/headlight_pool.h"
+#include "game/race/light_field_list.h"
 #include "game/race/light_field_sky.h"
 #include "game/sys/port_log.h"
 #include <math.h>
+#include <string.h>
 
 static int engine = 1;
 static const LightFieldList *lamps;
@@ -135,6 +137,61 @@ int light_field_polygon_hue(const TrackNodeLight *light, int tone, const uint32_
     const float top = fmaxf(sum[0], fmaxf(sum[1], sum[2]));
     if (said == 0 || top <= 0.0f) return 0;
     for (int k = 0; k < 3; k++) hue[k] = sum[k] / top;
+    return 1;
+}
+
+/* each corner's place along the line between two colours, 0 `from` .. 1 `to`; the furthest any corner is from the line */
+static float weigh_hues(const float hue[4][3], LightFieldHues *out)
+{
+    float line[3], length2 = 0.0f, off2 = 0.0f;
+    for (int k = 0; k < 3; k++) line[k] = out->to[k] - out->from[k], length2 += line[k] * line[k];
+    for (int i = 0; i < 4; i++) {
+        float along = 0.0f, d2 = 0.0f;
+        for (int k = 0; k < 3; k++) along += (hue[i][k] - out->from[k]) * line[k];
+        out->weight[i] = length2 > 0.0f ? fminf(fmaxf(along / length2, 0.0f), 1.0f) : 0.0f;
+        for (int k = 0; k < 3; k++) {
+            const float d = hue[i][k] - (out->from[k] + line[k] * out->weight[i]);
+            d2 += d * d;
+        }
+        off2 = fmaxf(off2, d2);
+    }
+    return sqrtf(off2);
+}
+
+/* the coloured end of a tunnel's line to white: its own colour, or its lamps' amber where its own is about white */
+static void coloured_end(const TrackNodeLight *light, const uint32_t node[4], float end[3])
+{
+    int i = 0;
+    while (i < 3 && !track_node_light_tunnel(light, node[i])) i++;
+    node_cast(light, node[i], end);
+    if (fminf(end[0], fminf(end[1], end[2])) > 0.85f) memcpy(end, TUNNEL_AMBER, sizeof TUNNEL_AMBER);
+}
+
+#define HUE_LINE_OFF 0.2f   /* further than this from the line is another colour; the default lamps' amber is within 0.17 of the line of every shipped tunnel that has lamps */
+
+int light_field_polygon_hues(const TrackNodeLight *light, int tone, const uint32_t node[4], const double xz[4][2], LightFieldHues *out)
+{
+    float mean[3], hue[4][3], far2 = 0.0f;
+    if (!light_field_polygon_hue(light, tone, node, xz, mean)) return 0;
+    int a = 0, b = 0;   /* the two corners whose colours are furthest apart */
+    for (int i = 0; i < 4; i++) {
+        if (!light_field_hue(light, node[i], xz[i][0], xz[i][1], hue[i])) memcpy(hue[i], mean, sizeof mean);
+        for (int j = 0; j < i; j++) {
+            float d2 = 0.0f;
+            for (int k = 0; k < 3; k++) d2 += (hue[i][k] - hue[j][k]) * (hue[i][k] - hue[j][k]);
+            if (d2 > far2) far2 = d2, a = i, b = j;
+        }
+    }
+    coloured_end(light, node, out->from);
+    for (int k = 0; k < 3; k++) out->to[k] = 1.0f;
+    if (weigh_hues((const float(*)[3])hue, out) <= HUE_LINE_OFF) return 1;
+    if (hue[a][0] + hue[a][1] + hue[a][2] > hue[b][0] + hue[b][1] + hue[b][2]) {
+        const int whiter = a;
+        a = b, b = whiter;
+    }
+    memcpy(out->from, far2 > 0.0f ? hue[a] : mean, sizeof mean);
+    memcpy(out->to, far2 > 0.0f ? hue[b] : mean, sizeof mean);
+    (void)weigh_hues((const float(*)[3])hue, out);
     return 1;
 }
 

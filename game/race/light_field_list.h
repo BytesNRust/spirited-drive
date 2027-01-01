@@ -47,4 +47,6 @@ void light_field_list_free(LightFieldList *list);
  * comes by the mouth, not through the roof; a tunnel's own lamp and an `inside` one are taken whole. */
 void light_field_list_add(const LightFieldList *list, uint32_t node, float x, float z, float open, float light[3]);
 
+extern const float TUNNEL_AMBER[3];   /* the colour of a tunnel's lamps that the file gives none */
+
 #endif
