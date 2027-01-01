@@ -500,6 +500,7 @@ add_library(tnfs_game_logic STATIC
     game/frontend/tgv_wide.c
     game/frontend/title.c
     game/frontend/track_select.c
+    game/frontend/track_select_draw.c
     game/frontend/track_page.c
     game/frontend/track_page_row.c
     game/frontend/track_page_layout.c

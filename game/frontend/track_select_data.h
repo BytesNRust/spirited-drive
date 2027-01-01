@@ -7,25 +7,8 @@ static const char *const TRACK_FILE[TRACKS] = { "citysel", "coastsel", "alpsel",
                                                "brunsel", "vertsel", "tropsel", "lostsel" };
 static const char *const MUSIC[TRACKS] = { "city.eas", "coastal.eas", "alpine.eas", "loop1.eas", "loop2.eas",
                                           "goldrash.eas", "loop3.eas", "industri.eas", "loopx.eas" };
-/* the first three tracks' lengths, whole then by segment (00467564, 004675d0), the others' (004675b8, 00467600) */
-static const char *const MILES_SEGMENTED[12] = { "16.0 miles", "5.2 miles", "4.7 miles", "6.1 miles",
-                                                 "15.2 miles", "5.2 miles", "5.0 miles", "5.0 miles",
-                                                 "18.1 miles", "5.7 miles", "6.4 miles", "6.0 miles" };
-static const char *const KM_SEGMENTED[12] = { "25.5 km", "8.3 km", "7.5 km", "9.7 km", "24.1 km", "8.3 km",
-                                              "7.9 km", "7.9 km", "28.8 km", "9.1 km", "10.2 km", "9.5 km" };
-static const char *const MILES[6] = { "1.5 miles", "3.0 miles", "3.0 miles", "3.0 miles", "3.0 miles",
-                                      "3.0 miles" };
-static const char *const KM[6] = { "2.4 km", "4.9 km", "4.9 km", "4.9 km", "4.9 km", "4.9 km" };
-/* the time of day lit (0046743c) and not (00467448); the one past midday per track (00467594) */
-static const char *const TIME_LIT[3] = { "morl", "midl", "evel" };
-static const char *const TIME_DIM[3] = { "mord", "midd", "eved" };
-/* the night's label, in the text font: where the weather's value stands (0xc3), on the time row (0x184 is its top) */
-#define NIGHT_LABEL "Night"
-enum { NIGHT_LABEL_X = 0xc3, NIGHT_LABEL_Y = 0x185, NIGHT_WORD_LIGHT = 420, NIGHT_MARGIN = 3, NIGHT_SHADOW = 7, NIGHT_GRAIN = 24 };   /* a word texel: r+g+b above this */
+/* the time of day past midday per track (00467594) */
 static const int32_t TIME_OTHER[TRACKS] = { 0, 2, 2, 2, 0, 2, 2, 2, 2 };
-/* the items lit and not */
-static const char *const LIT[8] = { "donl", "prel", "nexl", "besl", "ssg1", "ssg2", "ssg3", "lapl" };
-static const char *const DIM[4] = { "dond", "pred", "nexd", "besd" };
 /* where the pointer goes per item (004674f4, 00467508) */
 static const int16_t POINTER_X[ITEMS] = { 38, 231, 390, 568, 256, 256, 256, 80, 0, 80, 80, 340, 60, 60, 60 };
 static const int16_t POINTER_Y[ITEMS] = { 455, 455, 455, 455, 275, 205, 119, 380, 0, 404, 428, 428, 0, 0, 0 };   /* the switch rows': switch_y */
