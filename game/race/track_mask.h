@@ -48,6 +48,15 @@ const uint8_t *track_lit_colour_for(const TrackTexture *t);
 /* 1 when any texture of the track has a lit area. */
 int track_has_lit(void);
 
+/* 1 when a scenery board of the track has a lit area: its windows and signs are then lit from the marks, not from the code's tables (window_lights.h). */
+int track_has_lit_scenery(void);
+
+/* Drops the lit areas of scenery board `s` until the masks are set again: a board a setting keeps dark (the matrix sign with sign_glow=0). */
+void track_masks_unlit_scenery(const TrackArt *art, int s);
+
+/* The track the masks are set for ("CY1"); "" with none. */
+const char *track_masks_track(void);
+
 /* port (lamp marks): a lamp is YELLOW in a road texture's mask (slot_<NN>.png): red and green 128 or more, blue below 128, opaque. The lamp's texture is the slot, its place in the texture the bounding
  * box of the yellow texels, its colours the palette entries those texels show (the most used first, at most TUNNEL_LAMP_TEXTURE_COLOURS). A yellow texel is not reflective (red stays so, and white). Yellow in a scenery
  * board's mask (scenery_<NN>.png) is read as not reflective and used for nothing yet. The marks are read by track_masks_set_race, rally or not. */

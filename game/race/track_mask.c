@@ -22,6 +22,7 @@ typedef struct {
 } Entry;
 
 static Entry masks[MAX_MASKS];
+static int scenery_lit;   /* a board of the set track has a lit area */
 static int mask_count;
 
 /* a texel's marks: `reflective` (out) red 128 or more; `lamp` and `lit` (out, NULL when not asked) the yellow of a lamp, which is not reflective, and the green of a lit area */
@@ -211,7 +212,7 @@ static void keep(const char *track, const char *name, const TrackTexture *t, int
 int track_masks_set_race(const char *track, const TrackArt *art, int rally)
 {
     for (int i = 0; i < mask_count; i++) free(masks[i].mask), free(masks[i].lit), free(masks[i].colour);
-    mask_count = 0;
+    mask_count = 0, scenery_lit = 0;
     drop_marks();
     if (track == NULL || art == NULL) return 0;
     snprintf(marked_track, sizeof marked_track, "%s", track);
@@ -223,6 +224,7 @@ int track_masks_set_race(const char *track, const TrackArt *art, int rally)
     for (int s = 0; s < TRACK_SCENERY_TEXTURES; s++) {
         snprintf(name, sizeof name, "scenery_%02d", s);
         keep(track, name, &art->scenery[s], -1, 1);
+        scenery_lit |= track_lit_for(&art->scenery[s]) != NULL;
     }
     int reflective = 0;
     for (int i = 0; i < mask_count; i++) reflective += masks[i].mask != NULL;
@@ -251,6 +253,16 @@ const uint8_t *track_lit_colour_for(const TrackTexture *t)
         if (masks[i].texture == t) return masks[i].colour;
     return NULL;
 }
+
+void track_masks_unlit_scenery(const TrackArt *art, int s)
+{
+    for (int i = 0; art != NULL && s >= 0 && s < TRACK_SCENERY_TEXTURES && i < mask_count; i++)
+        if (masks[i].texture == &art->scenery[s]) free(masks[i].lit), masks[i].lit = NULL;
+}
+
+int track_has_lit_scenery(void) { return scenery_lit; }
+
+const char *track_masks_track(void) { return marked_track; }
 
 int track_has_lit(void)
 {
