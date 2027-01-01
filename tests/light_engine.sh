@@ -9,7 +9,7 @@ mkdir -p "$work/user" "$work/pref"
 
 frame() {   # frame <name> <port.cfg's lines> <engine the log must name> [TNFS_LIGHT_ENGINE]
     rm -rf "${work:?}"/user/*.cfg "${work:?}/user/logs"
-    printf '%b' "$2" > "$work/user/port.cfg"
+    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf '%b' "$2" >> "$work/user/port.cfg"
     env TNFS_LIGHT_ENGINE="${4:-}" TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
         TNFS_FRAMES="${frames:-1}" TNFS_LIGHT_TIME="${time:-day}" TNFS_SUN_SHADOW="${sun:-}" TNFS_HEADLIGHTS_OFF="${off:-0}" TNFS_LIGHT_ROWS_DUMP="$work/$1.rows" "$tnfs" --data "$repo/original" --user "$work/user" --drive ${track:-CY2} ${entry:---node 70} --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }

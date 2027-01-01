@@ -10,7 +10,7 @@ original=$2
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_gradient.XXXXXX")
 fix=tests/fixtures/track_light/AL1_main_cd627f90.txt   # main as of cd627f90: the test checks the code, not our tuning of AL1
 mkdir -p "$work/user" "$work/cut/track_light" "$work/own/track_light"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 grep -q '^tunnel 1596 1607$' "$fix" || { echo "FAIL: AL1's first tunnel is not 1596 1607 in $fix"; exit 1; }
 sed 's/^tunnel 1596 1607$/tunnel 1596 1607 gradient 0/' "$fix" > "$work/cut/track_light/AL1.txt"
 cp "$fix" "$work/own/track_light/AL1.txt"

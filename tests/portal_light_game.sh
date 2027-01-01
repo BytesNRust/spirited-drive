@@ -10,7 +10,7 @@ original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_portal.XXXXXX")
 mkdir -p "$work/user"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 shot() {   # time, portal light 0|1, out
   TNFS_PORTAL_LIGHT=$2 TNFS_LIGHT_TIME=$1 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=4 TNFS_NO_HUD=1 TNFS_START_NODE=1592 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
     timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --mods tests/fixtures --drive AL1 --car 3 --racers 1 --node 3 --screenshot "$3" > /dev/null 2>&1

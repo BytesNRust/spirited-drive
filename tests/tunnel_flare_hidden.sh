@@ -10,8 +10,8 @@ command -v python3 > /dev/null 2>&1 || { echo "skipped: no python3"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_hidden.XXXXXX")
 for flares in 1 0; do   # a user folder each: the two runs go side by side, and each keeps its own log
   mkdir -p "$work/user$flares"
-  printf 'profile=restomod\npsx_dir=\n' > "$work/user$flares/port.cfg"
-  echo "extra_liveries=0" > "$work/user$flares/restomod.cfg"
+  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user$flares" && printf 'psx_dir=\n' >> "$work/user$flares/port.cfg"
+  echo "extra_liveries=0" >> "$work/user$flares/restomod.cfg"
 done
 # the two runs side by side; each stops at tick 244, past the last tick checked (243): the drive is the same tick by tick however long it runs;
 # every frame drawn (a halo fades in and out frame to frame), the pictures saved at the four ticks checked only (CASES below)

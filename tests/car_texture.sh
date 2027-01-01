@@ -99,7 +99,7 @@ valid "$p"
 # 4. pack, race
 "$studio" pack "$work/g" "$work/packed.cfm" --from "$cfm" >"$work/log" 2>&1 || fail "pack: $(cat "$work/log")"
 cmp -s "$work/packed.cfm" "$cfm" || fail "pack of the unpacked piece did not give its CFM back"
-mkdir -p "$work/user" && echo "profile=restomod" > "$work/user/port.cfg" && echo "extra_liveries=0" > "$work/user/restomod.cfg"
+mkdir -p "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && echo "extra_liveries=0" >> "$work/user/restomod.cfg"
 timeout -k 5 120 "$tnfs" --data "$orig" --user "$work/user" --mods "$p" --drive TR1 --car tx-car --racers 1 --node 200 \
     --screenshot "$work/race.ppm" >/dev/null 2>"$work/err" || fail "the piece did not race: $(tail -3 "$work/err")"
 clean "$work/err" || fail "the race: a sanitizer report: $(grep -m1 -E "ERROR|runtime error" "$work/err")"

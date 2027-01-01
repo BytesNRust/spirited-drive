@@ -9,8 +9,8 @@ original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_gradient_pool.XXXXXX")
 mkdir -p "$work/user" "$work/unlit/track_light"
-printf 'profile=restomod\npsx_dir=\nlight_effects=1\n' > "$work/user/port.cfg"
-printf 'light_effects=1\n' > "$work/user/restomod.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\nlight_effects=1\n' >> "$work/user/port.cfg"
+printf 'light_effects=1\n' >> "$work/user/restomod.cfg"
 awk '{ print } /^time N$/ { print "  tunnel_look 1596 1607 60 lamps 0" }' data/track_light/AL1.txt > "$work/unlit/track_light/AL1.txt"
 grep -q 'lamps 0' "$work/unlit/track_light/AL1.txt" || { echo "FAIL: AL1's night block not found in data/track_light"; exit 1; }
 shot() {   # outer steps 0|1, out

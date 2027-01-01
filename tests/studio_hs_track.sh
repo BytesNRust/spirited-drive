@@ -36,7 +36,7 @@ grep -q '^scenery: [1-9][0-9]* objects stand, 0 left out$' "$work/log" || fail "
 grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log")"
 # the disc's baked light on the ground (grey 127) goes into the track's light file
 grep -q '^paint 0 -128 -128 ' "$piece"/track_light/*.txt 2>/dev/null || fail "the ground's baked light is not painted: $(ls "$piece" "$piece/track_light" 2>&1)"
-mkdir -p "$work/user" && echo "profile=restomod" > "$work/user/port.cfg"
+mkdir -p "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user"
 for node in 0 400; do
     "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --drive hs-park --car 5 --racers 1 --node "$node" --screenshot "$work/$node.ppm" </dev/null >"$work/log" 2>&1 ||
         fail "the game does not drive it at node $node: $(tail -3 "$work/log")"

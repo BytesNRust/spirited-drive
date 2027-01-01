@@ -25,7 +25,7 @@ printf 'section 24\nsection 40 turn=90 grade=3 bank=6 width=50\nsection 30 turn=
 "$studio" track new "$work/loop.trk" --template AL1 --piece --id dune-run --stem DUNERUN --out "$work/piece" --data "$orig" >"$work/studio.log" 2>&1 ||
     { echo "FAIL: track new --piece: $(cat "$work/studio.log")" >&2; exit 1; }
 piece=$work/piece
-mkdir -p "$work/user" && echo "profile=restomod" > "$work/user/port.cfg"
+mkdir -p "$work/user" && . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user"
 
 # Enter on each results screen once it has faded in (its mark:results=NAME); headless the first screen needs a second Enter (the pointer is not over Done yet)
 through() {
@@ -113,7 +113,7 @@ part_stock() {
         cmp -s "$work/kept.rpx" "$work/user/replays/Replay.rpx" || fail "stock: $profile changed Replay.rpx"
         [ -n "$(find "$work/user" -name 'race_records_tracks2.dat' -newer "$work/stock.marker")" ] && fail "stock: $profile wrote race_records_tracks2.dat"
     done
-    echo "profile=restomod" > "$work/user/port.cfg"
+    . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user"
 }
 
 part_traffic() {

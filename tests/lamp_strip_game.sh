@@ -9,7 +9,7 @@ original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_lamp.XXXXXX")
 mkdir -p "$work/user" "$work/run/data/track_light"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 root=$(pwd)
 for d in "$root"/data/*; do [ "$(basename "$d")" = track_light ] || link_or_copy "$d" "$work/run/data/$(basename "$d")"; done
 rows_with() {   # the lamp line's strip word(s) (none: ""): node 700's 11 points

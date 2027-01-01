@@ -10,7 +10,7 @@ original=$2
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_lamp.XXXXXX")
 fix=tests/fixtures/track_light/CY2_main_c491e33b.txt   # a copy of the shipped file: the test checks the code, not our tuning of CY2
 mkdir -p "$work/user" "$work/own/track_light" "$work/cut/track_light" "$work/tone/track_light"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 grep -q '^tunnel 988 995 gradient 1$' "$fix" || { echo "FAIL: CY2's tunnel is not 988 995 gradient 1 in $fix"; exit 1; }
 cp "$fix" "$work/own/track_light/CY2.txt"
 sed 's/^\(tunnel 988 995\) gradient 1$/\1 gradient 0/' "$fix" > "$work/cut/track_light/CY2.txt"

@@ -9,7 +9,7 @@ original=$2
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_step_unlit.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 mkdir -p "$work/user"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
+. "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$work/user" && printf 'psx_dir=\n' >> "$work/user/port.cfg"
 shot() {   # gradient, out
   mkdir -p "$work/g$1/track_light"
   printf '# tnfs track light 2\ntrack CY1\ntunnel 500 503 gradient %s\ntunnel 1064 1172\n\ntime B\n  tunnel_look 70 lamps 0\n' "$1" > "$work/g$1/track_light/CY1.txt"

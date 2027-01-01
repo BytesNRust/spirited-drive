@@ -55,8 +55,8 @@ shot() {   # track time lamps node out   (one frame drawn: the picture is the sa
   d="$work/mods_$1_$2_$3"
   u="$work/user_$1_$2_$3_$4"
   mkdir -p "$u"
-  printf 'profile=restomod\npsx_dir=\nlight_effects=1\n' > "$u/port.cfg"
-  printf 'light_effects=1\n' > "$u/restomod.cfg"
+  . "$(dirname "$0")/../tools/capture_preset.sh" && capture_preset "$u" && printf 'psx_dir=\nlight_effects=1\n' >> "$u/port.cfg"
+  printf 'light_effects=1\n' >> "$u/restomod.cfg"
   TNFS_FRAMES=1 TNFS_LIGHT_TIME=$2 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=3 TNFS_NO_HUD=1 TNFS_START_NODE=$4 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$u/pref" TNFS_MIDDAY=1 \
     timeout -k 5 300 "$bin" --data "$original" --user "$u" --mods "$d" --drive "$1" --car 3 --racers 1 --node 20 --screenshot "$5" > /dev/null 2>&1
   rm -rf "$u"
