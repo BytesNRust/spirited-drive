@@ -5,10 +5,16 @@
 #include <stdio.h>
 #include <string.h>
 
-static int test_failures;
-static int test_checks;
+/* a test split into several files includes this in each: one may not use all three */
+#ifdef __GNUC__
+#define TEST_MAY_BE_UNUSED __attribute__((unused))
+#else
+#define TEST_MAY_BE_UNUSED
+#endif
+static int test_failures TEST_MAY_BE_UNUSED;
+static int test_checks TEST_MAY_BE_UNUSED;
 /* the first failing check, file:line and its text, for TEST_REPORT_GATE (a test that is sure its checks carry no CD data) */
-static char test_first_failure[200];
+static char test_first_failure[200] TEST_MAY_BE_UNUSED;
 
 #define TEST_NOTE_FAILURE(...) do { \
     if (test_first_failure[0] == '\0') snprintf(test_first_failure, sizeof test_first_failure, __VA_ARGS__); \
