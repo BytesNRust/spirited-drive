@@ -149,7 +149,7 @@ static float layer(const uint8_t *deck, float u, float v, float du, float dv)
     return 0.78f - 0.62f * body - 1.3f * (higher > d ? higher - d : 0) + 0.45f * (d > higher ? d - higher : 0);
 }
 
-#if defined(__GNUC__)
+#if defined(__clang__) || __GNUC__ >= 9   /* __builtin_convertvector: GCC 9 on; older ones (the handheld package's GCC 8) go one by one */
 /* four points of the layer at once (SSE2, NEON): the same operations in the same order as `layer`, so the same words. The reads of the deck stay one by one. */
 typedef float Four __attribute__((vector_size(16)));
 typedef int32_t FourI __attribute__((vector_size(16)));
