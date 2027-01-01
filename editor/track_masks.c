@@ -226,6 +226,31 @@ static void paths(const char *dir, const char *name, char *psd, char *png, size_
     snprintf(png, cap, "%s/%s.png", gen, name);
 }
 
+enum { COLOURS_COUNTED = 64 };   /* the game tells that many apart (lit_areas.h: LIT_EXTRA) */
+
+/* adds the colours of `r`'s lit texels, from the PSD's colour layer or the PNG's colour file, to `seen` (RGB 5-5-5 each) */
+static void count_colours(const char *dir, const TrackMaskRow *r, uint16_t seen[COLOURS_COUNTED], int *n)
+{
+    if (r->lit == 0) return;
+    char psd[1100], png[1100], colour[1140];
+    paths(dir, r->name, psd, png, sizeof psd);
+    colour_path(png, colour, sizeof colour);
+    uint32_t w = 0, h = 0;
+    uint8_t *const rgba = r->has_psd ? psd_track_color(psd, &w, &h) : png_colour(colour, &w, &h);
+    Marks m = { NULL, 0, 0 };
+    char why[TM_NOTE];
+    int lamp = 0;
+    const int marked = rgba != NULL && (r->has_psd ? psd_track_mask(psd, &m.marks, &lamp, &m.w, &m.h, why, sizeof why) : png_marks(png, &m));
+    for (size_t i = 0; marked && m.w == w && m.h == h && i < (size_t)w * h; ++i) {
+        if (m.marks[i] != TRACK_MASK_LIT || rgba[i * 4 + 3] == 0) continue;
+        const uint16_t c = (uint16_t)((rgba[i * 4] >> 3) << 10 | (rgba[i * 4 + 1] >> 3) << 5 | (rgba[i * 4 + 2] >> 3));
+        int have = 0;
+        for (int k = 0; k < *n && !have; ++k) have = seen[k] == c;
+        if (!have && *n < COLOURS_COUNTED) seen[(*n)++] = c;
+    }
+    free(rgba), free(m.marks);
+}
+
 static void judge(const char *dir, TrackMaskRow *r)
 {
     char psd[1100], png[1100], why[TM_NOTE] = "";
@@ -274,11 +299,13 @@ int track_masks_scan(const char *dir, const TrackTexInfo *tex, int tex_count, Tr
     collect(src, 1, out);
     collect(gen, 0, out);
     qsort(out->row, (size_t)out->count, sizeof out->row[0], by_name);
+    uint16_t colours[COLOURS_COUNTED];
     for (int i = 0; i < out->count; ++i) {
         TrackMaskRow *r = &out->row[i];
         for (int t = 0; tex != NULL && t < tex_count; ++t)
             if (strcmp(tex[t].name, r->name) == 0) r->width = tex[t].width, r->height = tex[t].height;
         judge(dir, r);
+        count_colours(dir, r, colours, &out->lit_colours);
         out->to_make += r->state == TM_NEW || r->state == TM_STALE || r->state == TM_CARRY;
     }
     for (int t = 0; tex != NULL && t < tex_count; ++t) {   /* the textures that have no mask: a row each, so the table lists the whole track */
