@@ -17,7 +17,7 @@ static void load(int model, int abs, int traction, int32_t w334, int32_t w338)
     memset(&race, 0, sizeof race);
     memset(&car, 0, sizeof car);
     memset(&specs, 0, sizeof specs);
-    specs.unknown_334 = w334, specs.unknown_338 = w338;
+    specs.abs_equipped = w334, specs.tcs_equipped = w338;
     race.specs_loaded = 1;
     race.cars[0] = &car;
     race.entries[0].car = model, race.entries[0].anti_lock = abs, race.entries[0].traction = traction;
@@ -37,8 +37,8 @@ int main(void)
     load(yes_no, 1, 1, 0, 0);
     CHECK_EQ_INT(car.anti_lock, 1);
     CHECK_EQ_INT(car.traction_control, 0);
-    CHECK_EQ_INT(specs.unknown_334, CAR_SPECS_ASSIST_ON);
-    CHECK_EQ_INT(specs.unknown_338, 0);
+    CHECK_EQ_INT(specs.abs_equipped, CAR_SPECS_ASSIST_ON);
+    CHECK_EQ_INT(specs.tcs_equipped, 0);
     load(no_yes, 1, 1, 0, 0);
     CHECK_EQ_INT(car.anti_lock, 0);
     CHECK_EQ_INT(car.traction_control, 1);
@@ -61,9 +61,9 @@ int main(void)
     CHECK_EQ_INT(car.traction_control, 1);
     load(0, 0, 1, 1, 1);
     CHECK_EQ_INT(car.anti_lock, 0);
-    CHECK_EQ_INT(specs.unknown_334, 1);   /* an original's words are not touched */
+    CHECK_EQ_INT(specs.abs_equipped, 1);   /* an original's words are not touched */
     load(7, 1, 1, 0, 0);
-    CHECK_EQ_INT(specs.unknown_334, 0);
+    CHECK_EQ_INT(specs.abs_equipped, 0);
     car_registry_clear();
     return TEST_REPORT();
 }

@@ -31,7 +31,7 @@ void ai_spun_tick(Car *car, RaceState *race)
         ai_model_tick(car, race);
         return;
     }
-    Car *self = race_car_by_handle(race, car->unknown_088);
+    Car *self = race_car_by_handle(race, car->self_handle);
     if (self != NULL && self->physics == PHYSICS_PARKED) race->ai.traffic_placed--;
     car->yaw_rate = 0;
     car->steer = 0;

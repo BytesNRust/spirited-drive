@@ -93,7 +93,7 @@ static void glance(Car *car, RaceState *race, int32_t heading, int32_t hit, int3
             race->crash_spin = -spin;
         }
         if (hit != 0 && race->sounds.crash != NULL)
-            race->sounds.crash(race->sounds.user, car->unknown_088, hit / 4, off, race->crash_spin * 3 / 4);
+            race->sounds.crash(race->sounds.user, car->self_handle, hit / 4, off, race->crash_spin * 3 / 4);
         return;
     }
     if (abs32(size) < 0x130000 && car->local_velocity_z > 0) {

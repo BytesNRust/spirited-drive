@@ -173,6 +173,50 @@ static void test_share_names(void)
     }
 }
 
+/* every field named on 2027-01-01 exports by its name, and a table that still says unknown_NNN is read into the same bytes */
+static void test_old_names(void)
+{
+    static const struct { int at; const char *name; } F[] = {
+        { 0x000, "mass_front" }, { 0x004, "mass_rear" }, { 0x008, "mass_total" }, { 0x00c, "inverse_mass_front" },
+        { 0x010, "inverse_mass_rear" }, { 0x024, "centre_of_gravity_height" }, { 0x028, "max_brake_force_1" },
+        { 0x02c, "max_brake_force_2" }, { 0x038, "top_speed" }, { 0x040, "wheelbase" }, { 0x044, "inverse_wheelbase" },
+        { 0x05c, "final_drive" }, { 0x064, "inverse_wheel_radius" }, { 0x0ac, "redline_rpm" }, { 0x2d0, "inertia_factor" },
+        { 0x2d4, "body_roll_factor" }, { 0x2d8, "body_pitch_factor" }, { 0x2dc, "front_friction_factor" },
+        { 0x2e0, "rear_friction_factor" }, { 0x31c, "lateral_accel_cutoff" }, { 0x320, "force_scale_copy" },
+        { 0x324, "force_scale_copy_inverse" }, { 0x32c, "thrust_to_acc_factor" }, { 0x334, "abs_equipped" },
+        { 0x338, "tcs_equipped" },
+    };
+    uint8_t rec[PBS_SIZE], edited[PBS_SIZE];
+    memset(rec, 0, sizeof rec);
+    pbs_seal(rec);
+    FileSet files;
+    fileset_init(&files);
+    ExchangeError err = { { 0 } };
+    CHECK(pbs_export(rec, &files, &err));
+    const SetFile *tsv = fileset_find(&files, "specs.tsv");
+    char *text = tsv != NULL ? calloc(1, tsv->size + 1) : NULL;
+    CHECK(text != NULL);
+    if (text != NULL) memcpy(text, tsv->data, tsv->size);
+    CHECK(text != NULL && strstr(text, "\tunknown_") == NULL);
+    char rows[4096];
+    size_t used = 0;
+    for (size_t i = 0; i < sizeof F / sizeof F[0]; ++i) {
+        char key[96];
+        snprintf(key, sizeof key, "0x%03x\t%s\ti32\t", F[i].at, F[i].name);
+        CHECK(text != NULL && strstr(text, key) != NULL);
+        used += (size_t)snprintf(rows + used, sizeof rows - used, "0x%03x\tunknown_%03x\ti32\t%d\n", F[i].at, F[i].at, (int)i + 1);
+    }
+    free(text);
+    fileset_free(&files);
+    fileset_init(&files);
+    CHECK(fileset_add(&files, "specs.tsv", (const uint8_t *)rows, used));
+    memcpy(edited, rec, PBS_SIZE);
+    CHECK(pbs_import(edited, &files, &err));
+    if (err.message[0]) fprintf(stderr, "pbs: %s\n", err.message);
+    for (size_t i = 0; i < sizeof F / sizeof F[0]; ++i) CHECK_EQ_INT(edited[F[i].at], (int)i + 1);
+    fileset_free(&files);
+}
+
 static void test_cd(int argc, char **argv)
 {
     for (int a = 1; a < argc; ++a) {
@@ -214,6 +258,7 @@ int main(int argc, char **argv)
     test_pack();
     test_exchange();
     test_share_names();
+    test_old_names();
     test_cd(argc, argv);
     return TEST_REPORT();
 }

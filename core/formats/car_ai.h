@@ -18,7 +18,7 @@ enum { CAR_AI_PACE_MIN = 0xe000, CAR_AI_PACE_MAX = 0x10000, CAR_AI_COAST_DEFAULT
 /* 1 for NULL or "" (no ai_level) and for slow, medium, fast, top; 0 otherwise */
 int car_ai_level_ok(const char *level);
 
-/* The tuning of the PDN `pdn` (PDN_SIZE bytes): pace = 39478 + ((top * 289) >> 16), top the sixth gear limit (PDN_FACTORS + 20),
+/* The tuning of the PDN `pdn` (PDN_SIZE bytes): pace = 39478 + ((top * 289) >> 16), top the sixth gear limit (PDN_GEAR_TOP_SPEEDS + 20),
  * clamped to [CAR_AI_PACE_MIN, CAR_AI_PACE_MAX]; coast CAR_AI_COAST_DEFAULT. A level (car_ai_level_ok) sets both to its car's pair.
  * 0, with the reason in `why` (cut to `why_cap`), when the level is none of the four. */
 int car_ai_tuning(const uint8_t pdn[PDN_SIZE], const char *level, CarAiTuning *out, char *why, size_t why_cap);

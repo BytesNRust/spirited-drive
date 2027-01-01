@@ -2,38 +2,39 @@
 # summed into the checksum at +0x774, loaded by 004400f4; pointer at car +0x479).
 # offset	type	name	notes
 # Generated into src/game/race/car_specs.h by tools/gen_car_struct.py.
+# The words at 0x030, 0x050, 0x060, 0x098, 0x09c, 0x0a0, 0x0a8 and 0x330 are not used by the game.
 0x018	i32	front_drive_share	00430cb0: the front wheels' share of the drive force, 16.16: 0 rear-wheel drive, 65536 front-wheel drive (the Diablo's 22937: 35 %); exports before 2026-11-16 call it unknown_018
 0x01c	i32	front_brake_share	00430cb0: the front wheels' share of the brake force, 16.16 as front_drive_share; exports before 2026-11-16 call it unknown_01c
-0x024	i32	unknown_024	x 3/2 in arcade mode
-0x028	i32	unknown_028	halved in arcade mode
-0x02c	i32	unknown_02c	halved in arcade mode
+0x024	i32	centre_of_gravity_height	height of the centre of gravity, metres 16.16; x 3/2 in arcade mode
+0x028	i32	max_brake_force_1	00430cb0: the brake force limit below 26.8 m/s; halved in arcade mode
+0x02c	i32	max_brake_force_2	00430cb0: the limit from 26.8 to 40 m/s (above, the larger of the two); halved in arcade mode
 0x034	i32	drag	0042f630: times the surface's rolling factor
-0x038	i32	unknown_038	00430cb0: a speed threshold
+0x038	i32	top_speed	00430cb0: metres per second 16.16; above it the drag holds at least the engine's push
 0x03c	i32	power	scales the torque curve once (00409990): x 0x133/256 in arcade mode (0x14c on track 3), x 0xf8/256 automatic; zeroed when the checksum fails
 0x054	i32	wheel_rpm	0042ee68: wheel speed to engine revs
 0x058	i32	gear_limit	top forward gear + 3 (004098a0)
 0x068	i32[8]	gear_ratio	0042ee68: indexed by gear + 2 (reverse -2, neutral -1)
 0x088	i32	torque_points	entries in the torque curve (00409a04)
 0x0a4	i32	max_slip	the slip angle the grip tables stop at (0042fb88)
-0x0ac	i32	unknown_0ac	0042ee68: revs per throttle step (8.8)
+0x0ac	i32	redline_rpm	0042ee68: the red line, rpm: the rev limit at full throttle
 0x0b0	i32	idle_rpm	0042ee68
 0x0b4	i32	torque_start_rpm	the curve's first point (00409a04)
 0x0b8	i32[60]	torque_curve	pairs per 200 rpm, the first word is the torque (00409a04)
 0x288	i32[11]	shift_rpm	004098a0: up above [gear + 3], down below 15/16 of [gear + 2]
 0x2b8	i32[6]	drive_ratio	per forward gear, 8.8 (0042f138); a sixth gear reads +0x2d0
-0x2d4	i32	unknown_2d4	00430cb0
-0x2d8	i32	unknown_2d8	00430cb0
-0x2dc	i32	unknown_2dc	halved in arcade mode
-0x2e0	i32	unknown_2e0	halved in arcade mode
+0x2d4	i32	body_roll_factor	00430cb0: how far the body rolls under the sideways force
+0x2d8	i32	body_pitch_factor	00430cb0: how far the body pitches under the forward force
+0x2dc	i32	front_friction_factor	00430cb0: the front tyres' weight factor (16.16); halved in arcade mode
+0x2e0	i32	rear_friction_factor	00430cb0: the rear tyres' weight factor; halved in arcade mode
 0x2e4	i32	half_length	copied to car +0x78
 0x2e8	i32	half_width	copied to car +0x7c
-0x31c	i32	unknown_31c	00430cb0
-0x320	i32	unknown_320	halved in arcade mode; +0x324 is 0x10000 / it
-0x324	i32	unknown_324
+0x31c	i32	lateral_accel_cutoff	00430cb0: the limit of the sideways force, before the load change
+0x320	i32	force_scale_copy	the value of force_scale in the game's cars; halved in arcade mode, and nothing else reads it
+0x324	i32	force_scale_copy_inverse	0x10000 / force_scale_copy
 0x328	i32	force_scale	the drive force times it / 256 (0042f138); halved in arcade mode, +0x32c is 0x10000 / it
-0x32c	i32	unknown_32c	00430cb0
-0x334	i32	unknown_334	car +0x492 needs it positive
-0x338	i32	unknown_338	car +0x48e needs it positive
+0x32c	i32	thrust_to_acc_factor	0x10000 / force_scale: the forward force's part in the car's acceleration (00430cb0)
+0x334	i32	abs_equipped	anti-lock brakes: car +0x492 needs it positive
+0x338	i32	tcs_equipped	traction control: car +0x48e needs it positive
 0x354	i32	shift_ticks	the throttle is cut this long for a gear change (0042ed94)
 0x358	i32	rpm_fall	0042ee68: revs lost per tick off the throttle
 0x35c	i32	rpm_rise	0042ee68: revs gained per throttle step in neutral (8.8)
@@ -43,17 +44,17 @@
 0x374	u8[512]	grip_front	grip by slip angle (>> 12), x 0x200 (0042fb88)
 0x574	u8[512]	grip_rear	copied from the front in arcade mode
 0x774	i32	checksum	sum of the first 0x758 bytes
-0x000	i32	unknown_000	0042ff60: the front's share of the mass (16.16), times +0x14
-0x004	i32	unknown_004	0042ff60: the rear's share
-0x008	i32	unknown_008
-0x00c	i32	unknown_00c
-0x010	i32	unknown_010
-0x014	i32	mass	0042ff60: times the shares, and the drag (+0x34) by it once
-0x040	i32	unknown_040	0042ff60: a length; squared times 0x324 is the turning inertia
-0x044	i32	unknown_044	0042ff60: times +0x24 the weight moved per forward force
-0x2d0	i32	unknown_2d0	0042ff60
-0x05c	i32	unknown_05c	00409990: a torque curve factor
-0x064	i32	unknown_064	00409990: a torque curve factor
+0x000	i32	mass_front	0042ff60: the front's mass, kg 16.16; times +0x14 its share of the weight
+0x004	i32	mass_rear	0042ff60: the rear's mass, kg 16.16
+0x008	i32	mass_total	kg 16.16: the two masses together
+0x00c	i32	inverse_mass_front	1 / mass_front (16.16)
+0x010	i32	inverse_mass_rear	1 / mass_rear (16.16)
+0x014	i32	mass	0042ff60: 1 / mass_total (16.16), so a higher value is a lighter car; times +0x00 and +0x04, and the drag (+0x34) by it once
+0x040	i32	wheelbase	0042ff60: metres 16.16; squared is the turning inertia
+0x044	i32	inverse_wheelbase	0042ff60: 1 / wheelbase; times +0x24 the weight moved per forward force
+0x2d0	i32	inertia_factor	0042ff60
+0x05c	i32	final_drive	00409990: a torque curve factor
+0x064	i32	inverse_wheel_radius	00409990: a torque curve factor (1 / the wheel radius)
 0x2ec	i32	steer_assist	keyboard steering: the road's aim is followed below this times the speed (00438954)
 0x300	i32	steer_rate	keyboard steering rate (00438954)
 0x30c	i32	steer_rate_base	keyboard steering, less spec +0x310 times the speed (00438954)

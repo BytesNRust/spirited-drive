@@ -479,18 +479,18 @@ void ai_finish_and_revs(Car *car, RaceState *race, int32_t lane, int32_t wish[3]
     }
     int32_t gear = 0;
     for (; gear < GEARS; gear++) {
-        const int32_t over = car->ai_speed - car->pdn_1ac[gear];
+        const int32_t over = car->ai_speed - car->gear_top_speed[gear];
         if (over > 0 && over < SHIFT_WINDOW && car->ai_speed >> 16 != 0 && car->coast_timer == 0)
             car->coast_timer = ai_coast_ticks(car->model) >= 0 ? ai_coast_ticks(car->model) : 0;  /* port guard; port (dep59 3b): an added car's own */
-        if (car->ai_speed < car->pdn_1ac[gear]) break;
+        if (car->ai_speed < car->gear_top_speed[gear]) break;
     }
     int32_t revs = COAST_REVS;
     if (car->coast_timer < 1) {
-        revs = fx_mul_round(fx_mul_round(car->ai_speed, car->pdn_1ac_inverse[gear]), car->pdn_1c4);
+        revs = fx_mul_round(fx_mul_round(car->ai_speed, car->gear_top_speed_inverse[gear]), car->ai_rev_limit);
         revs = (revs >> 17) + (revs >> 18);
     }
     car->rpm += (revs - car->rpm) / 8;
-    const int32_t redline = car->pdn_1c4 >> 16;
+    const int32_t redline = car->ai_rev_limit >> 16;
     if (redline - REDLINE_MARGIN < car->rpm) car->rpm = redline;
     ai_watch_humans(car, race, lane, wish, node, progress);
 }
@@ -532,7 +532,7 @@ static int32_t bend_pace(const Car *car, RaceState *race, const DriverProfile *p
     int32_t bend = magnitude(here.orientation * 0x400 - before.orientation * 0x400);
     race->ai.bend = bend;
     if (bend > 0x800000) bend = 0x1000000 - bend;
-    const int32_t t = fx_mul_round(car->pdn_mass - bend, car->pdn_inverse_mass);
+    const int32_t t = fx_mul_round(car->ai_bend_slowdown - bend, car->ai_bend_slowdown_inverse);
     race->ai.curve_pace = (t >> 4) + (t >> 3) + (t >> 6);
     if (profile != NULL) race->ai.curve_pace = fx_mul_round(race->ai.curve_pace, profile->bend_scale);
     return race->ai.curve_pace;
@@ -553,7 +553,7 @@ int32_t ai_target_pace(Car *car, RaceState *race)
         hard.bend_scale = difficulty_bend_scale(&race->port_difficulty, hard.bend_scale);
         profile = &hard;
     }
-    const int32_t mass = profile != NULL ? fx_mul_round(profile->mass_scale, car->pdn_18) : car->pdn_18;
+    const int32_t mass = profile != NULL ? fx_mul_round(profile->mass_scale, car->ai_top_speed) : car->ai_top_speed;
     const int32_t curve = bend_pace(car, race, profile);
     const int32_t step = (progress - first_progress) / 10 + 10;
     race->ai.gap_step = step < 0 ? 0 : step > GAP_STEPS ? GAP_STEPS : step;
@@ -608,7 +608,7 @@ static void place_on_road(Car *car, RaceState *race)
                         (d[2] >> 8) * (car->road_axes[2] >> 8);
     const int32_t a = magnitude(across(car, &car->matrix[0])), b = magnitude(across(car, &car->matrix[3])),
                   c = magnitude(across(car, &car->matrix[6]));
-    car->unknown_084 = (car->body_extent_a >> 8) * (a >> 8) + (car->body_extent_b >> 8) * (b >> 8) +
+    car->side_width = (car->body_extent_a >> 8) * (a >> 8) + (car->body_extent_b >> 8) * (b >> 8) +
                        (c >> 8) * (car->body_extent_c >> 8);
 }
 

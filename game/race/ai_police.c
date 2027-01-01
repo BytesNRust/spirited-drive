@@ -55,7 +55,7 @@ static void stop(Car *cop, RaceState *race, Car *player, int32_t slot)
     }
     player->physics = PHYSICS_HELD;
     const Car *viewed = race->cars[race_slot(race->player)];
-    if (viewed != NULL && viewed->unknown_088 == player->unknown_088 && viewed->physics == PHYSICS_CRASHED)
+    if (viewed != NULL && viewed->self_handle == player->self_handle && viewed->physics == PHYSICS_CRASHED)
         race->sounds.start_engine(race->sounds.user);
     cop->flags_175 &= (uint8_t)~CHASE;
     cop->flags_176[0] &= (uint8_t)~LOST;

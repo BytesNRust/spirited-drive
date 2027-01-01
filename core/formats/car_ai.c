@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { TOP_GEAR_LIMIT = PDN_FACTORS + 4 * 5, PACE_BASE = 39478, PACE_PER_TOP = 289 };
+enum { TOP_GEAR_LIMIT = PDN_GEAR_TOP_SPEEDS + 4 * 5, PACE_BASE = 39478, PACE_PER_TOP = 289 };
 
 static const struct { const char *name; CarAiTuning tuning; } LEVELS[] = {
     { "slow", { 58982, 4 } }, { "medium", { 60948, 4 } }, { "fast", { 62259, 5 } }, { "top", { 65536, 4 } },

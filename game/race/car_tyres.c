@@ -50,7 +50,7 @@ static void friction_circle(int32_t *lateral, int32_t *along, int32_t limit, int
 /* 0042f9dc: the tyre's grip limit on the two forces. Traction control first
  * takes back drive force; past the limit both are scaled, or (without ABS
  * under hard braking, engine intact) clamped. rear: the rear axle, whose
- * spin feeds unknown_40d. */
+ * spin feeds wheelspin_grip_loss. */
 static void grip_limit(Car *car, int32_t *lateral, int32_t *along, int32_t limit, int32_t *skid, int rear)
 {
     int32_t spin = 0;
@@ -99,7 +99,7 @@ static void grip_limit(Car *car, int32_t *lateral, int32_t *along, int32_t limit
         }
     }
     if (rear && ((*along > 0 && car->local_velocity_z > 0) || (*along < 0 && car->local_velocity_z < 0)))
-        car->unknown_40d = spin;
+        car->wheelspin_grip_loss = spin;
 }
 
 /* The full model: the grip table by slip angle, drift and spin, traction. */

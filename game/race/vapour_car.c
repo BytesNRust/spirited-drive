@@ -20,8 +20,8 @@ void vapour_car(const RaceState *race, int slot, int followed, int amount, const
     const float dx = (float)(car->x - from->x) / 65536.0f, dz = (float)(car->z - from->z) / 65536.0f;
     if (dx * dx + dz * dz > SIGHT * SIGHT) return;
     e->vapour = amount;
-    if (specs != NULL && car->gear == GEAR_NEUTRAL && specs->unknown_0ac > specs->idle_rpm) {   /* unknown_0ac: the rev limit at full throttle (car_engine.c) */
-        const float rev = (float)(car->rpm - specs->idle_rpm) / (float)(specs->unknown_0ac - specs->idle_rpm);
+    if (specs != NULL && car->gear == GEAR_NEUTRAL && specs->redline_rpm > specs->idle_rpm) {   /* redline_rpm: the rev limit at full throttle (car_engine.c) */
+        const float rev = (float)(car->rpm - specs->idle_rpm) / (float)(specs->redline_rpm - specs->idle_rpm);
         e->rev = rev < 0.0f ? 0.0f : rev > 1.0f ? 1.0f : rev;
     }
     const CarPipes own = pipes != NULL ? *pipes : car_pipes_default();

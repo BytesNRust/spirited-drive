@@ -41,6 +41,8 @@ extern const size_t pbs_field_count;
 /* specs.tsv: one row per field (record_exchange.h). Import keeps the original's unlisted rows and reseals
  * the checksum, so a "checksum" row is informational. */
 int pbs_export(const uint8_t record[PBS_SIZE], FileSet *out, ExchangeError *err);
+/* specs.tsv's text with the names of older exports made today's (record_current_names) */
+char *pbs_current_names(const uint8_t *text, size_t size, size_t *out_size);
 int pbs_import(uint8_t record[PBS_SIZE], const FileSet *in, ExchangeError *err);
 
 #endif

@@ -57,7 +57,7 @@ void car_engine_revs(Car *car, const CarSpecs *specs, const RaceState *race)
     const int32_t wheel = ((car->wheel_speed >> 8) * (specs->wheel_rpm >> 8)) >> 8;
     car->target_rpm = ((ratio >> 8) * wheel) >> 16;
     if (car->target_rpm < MIN_TARGET_RPM) car->target_rpm = MIN_TARGET_RPM;
-    const int32_t limit = (specs->unknown_0ac * car->throttle) >> 8;
+    const int32_t limit = (specs->redline_rpm * car->throttle) >> 8;
     if (car->engaged == 0) {
         free_revs(car, specs, limit);
     } else {

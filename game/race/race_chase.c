@@ -618,7 +618,7 @@ static int follow_road(RaceState *race, RaceChase *chase, ChaseKind *row)
     }
     chase->eye[1] = add(chase->base->y, chase->offset[1]);
     chase->eye[2] = add(chase->base->z, chase->offset[2]);
-    const Car *held = race_car_by_handle(race, car->unknown_088);
+    const Car *held = race_car_by_handle(race, car->self_handle);
     if (held != NULL && held->physics == PHYSICS_ROAD) {  /* port guard: no such car is not on the road model */
         const int32_t floor = add(race_chase_road_height(race, chase->node, chase->eye), ROAD_CLEARANCE);
         if (floor < chase->eye[1]) chase->eye[1] = floor;

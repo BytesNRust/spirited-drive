@@ -175,7 +175,7 @@ void race_sound_engine(RaceState *race, const Car *car, int32_t angle, int32_t d
     voice_volume(race, race->voices[ROAD_VOICE].voice, scaled(race, level, volume));
     voice_pitch(race, race->voices[ROAD_VOICE].voice, e->pitch);
     const Car *viewed = (uint32_t)race->viewed < RACE_CARS ? race->cars[race->viewed] : NULL;
-    const int32_t divisor = (int32_t)((uint32_t)specs->unknown_0ac + 2000u);
+    const int32_t divisor = (int32_t)((uint32_t)specs->redline_rpm + 2000u);
     const int32_t revs = viewed != NULL ? (int32_t)((uint32_t)viewed->rpm * LEVEL_MAX) : 0;
     if (viewed == NULL || divisor == 0 || (divisor == -1 && revs == INT32_MIN))
         return;

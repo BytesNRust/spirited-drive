@@ -23,7 +23,7 @@ static void the_list_holds_sixteen(void)
     static Car car[LIST];
     race.car_count = LIST;
     for (int i = 0; i < LIST; i++) {
-        car[i].node = LIST - i, car[i].progress = LIST - i, car[i].unknown_088 = 100 + (uint32_t)i;
+        car[i].node = LIST - i, car[i].progress = LIST - i, car[i].self_handle = 100 + (uint32_t)i;
         race.cars[i] = &car[i], race.by_node[i] = race.by_progress[i] = i;
     }
     CHECK(race_car_by_handle(&race, 100 + LIST - 1) == &car[LIST - 1]);

@@ -111,7 +111,7 @@ void hud_draw_speed(const QuadTarget *t, HudState *hud, const DashArt *dash, con
 static int32_t computer_gear(const Car *car)
 {
     int32_t gear = 0;
-    while (gear < AI_GEARS && car->ai_speed > car->pdn_1ac[gear]) gear++;
+    while (gear < AI_GEARS && car->ai_speed > car->gear_top_speed[gear]) gear++;
     return gear;
 }
 

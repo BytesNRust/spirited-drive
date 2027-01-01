@@ -118,7 +118,7 @@ const DriverProfile *ai_driver_profile(const RaceState *race, int32_t slot)
 /* The car a handle at +0x88 names: itself. */
 static Car *handle_car(const RaceState *race, Car *car)
 {
-    Car *named = race_car_by_handle(race, car->unknown_088);
+    Car *named = race_car_by_handle(race, car->self_handle);
     return named != NULL ? named : car;
 }
 

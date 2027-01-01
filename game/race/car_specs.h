@@ -11,36 +11,36 @@ enum { CAR_SPECS_ASSIST_ON = 1 };
 
 #pragma pack(push, 1)
 typedef struct {
-    int32_t unknown_000;  /* 0x000 0042ff60: the front's share of the mass (16.16), times +0x14 */
-    int32_t unknown_004;  /* 0x004 0042ff60: the rear's share */
-    int32_t unknown_008;  /* 0x008 */
-    int32_t unknown_00c;  /* 0x00c */
-    int32_t unknown_010;  /* 0x010 */
-    int32_t mass;  /* 0x014 0042ff60: times the shares, and the drag (+0x34) by it once */
+    int32_t mass_front;  /* 0x000 0042ff60: the front's mass, kg 16.16; times +0x14 its share of the weight */
+    int32_t mass_rear;  /* 0x004 0042ff60: the rear's mass, kg 16.16 */
+    int32_t mass_total;  /* 0x008 kg 16.16: the two masses together */
+    int32_t inverse_mass_front;  /* 0x00c 1 / mass_front (16.16) */
+    int32_t inverse_mass_rear;  /* 0x010 1 / mass_rear (16.16) */
+    int32_t mass;  /* 0x014 0042ff60: 1 / mass_total (16.16), so a higher value is a lighter car; times +0x00 and +0x04, and the drag (+0x34) by it once */
     int32_t front_drive_share;  /* 0x018 00430cb0: the front wheels' share of the drive force, 16.16: 0 rear-wheel drive, 65536 front-wheel drive (the Diablo's 22937: 35 %); exports before 2026-11-16 call it unknown_018 */
     int32_t front_brake_share;  /* 0x01c 00430cb0: the front wheels' share of the brake force, 16.16 as front_drive_share; exports before 2026-11-16 call it unknown_01c */
     uint8_t pad_020[0x4];
-    int32_t unknown_024;  /* 0x024 x 3/2 in arcade mode */
-    int32_t unknown_028;  /* 0x028 halved in arcade mode */
-    int32_t unknown_02c;  /* 0x02c halved in arcade mode */
+    int32_t centre_of_gravity_height;  /* 0x024 height of the centre of gravity, metres 16.16; x 3/2 in arcade mode */
+    int32_t max_brake_force_1;  /* 0x028 00430cb0: the brake force limit below 26.8 m/s; halved in arcade mode */
+    int32_t max_brake_force_2;  /* 0x02c 00430cb0: the limit from 26.8 to 40 m/s (above, the larger of the two); halved in arcade mode */
     uint8_t pad_030[0x4];
     int32_t drag;  /* 0x034 0042f630: times the surface's rolling factor */
-    int32_t unknown_038;  /* 0x038 00430cb0: a speed threshold */
+    int32_t top_speed;  /* 0x038 00430cb0: metres per second 16.16; above it the drag holds at least the engine's push */
     int32_t power;  /* 0x03c scales the torque curve once (00409990): x 0x133/256 in arcade mode (0x14c on track 3), x 0xf8/256 automatic; zeroed when the checksum fails */
-    int32_t unknown_040;  /* 0x040 0042ff60: a length; squared times 0x324 is the turning inertia */
-    int32_t unknown_044;  /* 0x044 0042ff60: times +0x24 the weight moved per forward force */
+    int32_t wheelbase;  /* 0x040 0042ff60: metres 16.16; squared is the turning inertia */
+    int32_t inverse_wheelbase;  /* 0x044 0042ff60: 1 / wheelbase; times +0x24 the weight moved per forward force */
     uint8_t pad_048[0xc];
     int32_t wheel_rpm;  /* 0x054 0042ee68: wheel speed to engine revs */
     int32_t gear_limit;  /* 0x058 top forward gear + 3 (004098a0) */
-    int32_t unknown_05c;  /* 0x05c 00409990: a torque curve factor */
+    int32_t final_drive;  /* 0x05c 00409990: a torque curve factor */
     uint8_t pad_060[0x4];
-    int32_t unknown_064;  /* 0x064 00409990: a torque curve factor */
+    int32_t inverse_wheel_radius;  /* 0x064 00409990: a torque curve factor (1 / the wheel radius) */
     int32_t gear_ratio[8];  /* 0x068 0042ee68: indexed by gear + 2 (reverse -2, neutral -1) */
     int32_t torque_points;  /* 0x088 entries in the torque curve (00409a04) */
     uint8_t pad_08c[0x18];
     int32_t max_slip;  /* 0x0a4 the slip angle the grip tables stop at (0042fb88) */
     uint8_t pad_0a8[0x4];
-    int32_t unknown_0ac;  /* 0x0ac 0042ee68: revs per throttle step (8.8) */
+    int32_t redline_rpm;  /* 0x0ac 0042ee68: the red line, rpm: the rev limit at full throttle */
     int32_t idle_rpm;  /* 0x0b0 0042ee68 */
     int32_t torque_start_rpm;  /* 0x0b4 the curve's first point (00409a04) */
     int32_t torque_curve[60];  /* 0x0b8 pairs per 200 rpm, the first word is the torque (00409a04) */
@@ -48,11 +48,11 @@ typedef struct {
     int32_t shift_rpm[11];  /* 0x288 004098a0: up above [gear + 3], down below 15/16 of [gear + 2] */
     uint8_t pad_2b4[0x4];
     int32_t drive_ratio[6];  /* 0x2b8 per forward gear, 8.8 (0042f138); a sixth gear reads +0x2d0 */
-    int32_t unknown_2d0;  /* 0x2d0 0042ff60 */
-    int32_t unknown_2d4;  /* 0x2d4 00430cb0 */
-    int32_t unknown_2d8;  /* 0x2d8 00430cb0 */
-    int32_t unknown_2dc;  /* 0x2dc halved in arcade mode */
-    int32_t unknown_2e0;  /* 0x2e0 halved in arcade mode */
+    int32_t inertia_factor;  /* 0x2d0 0042ff60 */
+    int32_t body_roll_factor;  /* 0x2d4 00430cb0: how far the body rolls under the sideways force */
+    int32_t body_pitch_factor;  /* 0x2d8 00430cb0: how far the body pitches under the forward force */
+    int32_t front_friction_factor;  /* 0x2dc 00430cb0: the front tyres' weight factor (16.16); halved in arcade mode */
+    int32_t rear_friction_factor;  /* 0x2e0 00430cb0: the rear tyres' weight factor; halved in arcade mode */
     int32_t half_length;  /* 0x2e4 copied to car +0x78 */
     int32_t half_width;  /* 0x2e8 copied to car +0x7c */
     int32_t steer_assist;  /* 0x2ec keyboard steering: the road's aim is followed below this times the speed (00438954) */
@@ -63,14 +63,14 @@ typedef struct {
     int32_t steer_rate_speed;  /* 0x310 */
     int32_t steer_fast_shift;  /* 0x314 keyboard steering towards the road's aim: the rate shifted up (00438954) */
     int32_t steer_slow_shift;  /* 0x318 and away from it: shifted down */
-    int32_t unknown_31c;  /* 0x31c 00430cb0 */
-    int32_t unknown_320;  /* 0x320 halved in arcade mode; +0x324 is 0x10000 / it */
-    int32_t unknown_324;  /* 0x324 */
+    int32_t lateral_accel_cutoff;  /* 0x31c 00430cb0: the limit of the sideways force, before the load change */
+    int32_t force_scale_copy;  /* 0x320 the value of force_scale in the game's cars; halved in arcade mode, and nothing else reads it */
+    int32_t force_scale_copy_inverse;  /* 0x324 0x10000 / force_scale_copy */
     int32_t force_scale;  /* 0x328 the drive force times it / 256 (0042f138); halved in arcade mode, +0x32c is 0x10000 / it */
-    int32_t unknown_32c;  /* 0x32c 00430cb0 */
+    int32_t thrust_to_acc_factor;  /* 0x32c 0x10000 / force_scale: the forward force's part in the car's acceleration (00430cb0) */
     uint8_t pad_330[0x4];
-    int32_t unknown_334;  /* 0x334 car +0x492 needs it positive */
-    int32_t unknown_338;  /* 0x338 car +0x48e needs it positive */
+    int32_t abs_equipped;  /* 0x334 anti-lock brakes: car +0x492 needs it positive */
+    int32_t tcs_equipped;  /* 0x338 traction control: car +0x48e needs it positive */
     int32_t throttle_up;  /* 0x33c per tick (00438b70) */
     int32_t throttle_down;  /* 0x340 */
     int32_t brake_up;  /* 0x344 per tick, and a quarter more (00438bc8); below a brake of 0x90 */
@@ -94,40 +94,40 @@ typedef struct {
 /* C99 compile-time checks: a negative array size fails the build. */
 #define CAR_SPECS_CHECK(field, cond) typedef char car_specs_check_##field[(cond) ? 1 : -1]
 CAR_SPECS_CHECK(size, sizeof(CarSpecs) == CAR_SPECS_SIZE);
-CAR_SPECS_CHECK(unknown_000, offsetof(CarSpecs, unknown_000) == 0x0);
-CAR_SPECS_CHECK(unknown_004, offsetof(CarSpecs, unknown_004) == 0x4);
-CAR_SPECS_CHECK(unknown_008, offsetof(CarSpecs, unknown_008) == 0x8);
-CAR_SPECS_CHECK(unknown_00c, offsetof(CarSpecs, unknown_00c) == 0xc);
-CAR_SPECS_CHECK(unknown_010, offsetof(CarSpecs, unknown_010) == 0x10);
+CAR_SPECS_CHECK(mass_front, offsetof(CarSpecs, mass_front) == 0x0);
+CAR_SPECS_CHECK(mass_rear, offsetof(CarSpecs, mass_rear) == 0x4);
+CAR_SPECS_CHECK(mass_total, offsetof(CarSpecs, mass_total) == 0x8);
+CAR_SPECS_CHECK(inverse_mass_front, offsetof(CarSpecs, inverse_mass_front) == 0xc);
+CAR_SPECS_CHECK(inverse_mass_rear, offsetof(CarSpecs, inverse_mass_rear) == 0x10);
 CAR_SPECS_CHECK(mass, offsetof(CarSpecs, mass) == 0x14);
 CAR_SPECS_CHECK(front_drive_share, offsetof(CarSpecs, front_drive_share) == 0x18);
 CAR_SPECS_CHECK(front_brake_share, offsetof(CarSpecs, front_brake_share) == 0x1c);
-CAR_SPECS_CHECK(unknown_024, offsetof(CarSpecs, unknown_024) == 0x24);
-CAR_SPECS_CHECK(unknown_028, offsetof(CarSpecs, unknown_028) == 0x28);
-CAR_SPECS_CHECK(unknown_02c, offsetof(CarSpecs, unknown_02c) == 0x2c);
+CAR_SPECS_CHECK(centre_of_gravity_height, offsetof(CarSpecs, centre_of_gravity_height) == 0x24);
+CAR_SPECS_CHECK(max_brake_force_1, offsetof(CarSpecs, max_brake_force_1) == 0x28);
+CAR_SPECS_CHECK(max_brake_force_2, offsetof(CarSpecs, max_brake_force_2) == 0x2c);
 CAR_SPECS_CHECK(drag, offsetof(CarSpecs, drag) == 0x34);
-CAR_SPECS_CHECK(unknown_038, offsetof(CarSpecs, unknown_038) == 0x38);
+CAR_SPECS_CHECK(top_speed, offsetof(CarSpecs, top_speed) == 0x38);
 CAR_SPECS_CHECK(power, offsetof(CarSpecs, power) == 0x3c);
-CAR_SPECS_CHECK(unknown_040, offsetof(CarSpecs, unknown_040) == 0x40);
-CAR_SPECS_CHECK(unknown_044, offsetof(CarSpecs, unknown_044) == 0x44);
+CAR_SPECS_CHECK(wheelbase, offsetof(CarSpecs, wheelbase) == 0x40);
+CAR_SPECS_CHECK(inverse_wheelbase, offsetof(CarSpecs, inverse_wheelbase) == 0x44);
 CAR_SPECS_CHECK(wheel_rpm, offsetof(CarSpecs, wheel_rpm) == 0x54);
 CAR_SPECS_CHECK(gear_limit, offsetof(CarSpecs, gear_limit) == 0x58);
-CAR_SPECS_CHECK(unknown_05c, offsetof(CarSpecs, unknown_05c) == 0x5c);
-CAR_SPECS_CHECK(unknown_064, offsetof(CarSpecs, unknown_064) == 0x64);
+CAR_SPECS_CHECK(final_drive, offsetof(CarSpecs, final_drive) == 0x5c);
+CAR_SPECS_CHECK(inverse_wheel_radius, offsetof(CarSpecs, inverse_wheel_radius) == 0x64);
 CAR_SPECS_CHECK(gear_ratio, offsetof(CarSpecs, gear_ratio) == 0x68);
 CAR_SPECS_CHECK(torque_points, offsetof(CarSpecs, torque_points) == 0x88);
 CAR_SPECS_CHECK(max_slip, offsetof(CarSpecs, max_slip) == 0xa4);
-CAR_SPECS_CHECK(unknown_0ac, offsetof(CarSpecs, unknown_0ac) == 0xac);
+CAR_SPECS_CHECK(redline_rpm, offsetof(CarSpecs, redline_rpm) == 0xac);
 CAR_SPECS_CHECK(idle_rpm, offsetof(CarSpecs, idle_rpm) == 0xb0);
 CAR_SPECS_CHECK(torque_start_rpm, offsetof(CarSpecs, torque_start_rpm) == 0xb4);
 CAR_SPECS_CHECK(torque_curve, offsetof(CarSpecs, torque_curve) == 0xb8);
 CAR_SPECS_CHECK(shift_rpm, offsetof(CarSpecs, shift_rpm) == 0x288);
 CAR_SPECS_CHECK(drive_ratio, offsetof(CarSpecs, drive_ratio) == 0x2b8);
-CAR_SPECS_CHECK(unknown_2d0, offsetof(CarSpecs, unknown_2d0) == 0x2d0);
-CAR_SPECS_CHECK(unknown_2d4, offsetof(CarSpecs, unknown_2d4) == 0x2d4);
-CAR_SPECS_CHECK(unknown_2d8, offsetof(CarSpecs, unknown_2d8) == 0x2d8);
-CAR_SPECS_CHECK(unknown_2dc, offsetof(CarSpecs, unknown_2dc) == 0x2dc);
-CAR_SPECS_CHECK(unknown_2e0, offsetof(CarSpecs, unknown_2e0) == 0x2e0);
+CAR_SPECS_CHECK(inertia_factor, offsetof(CarSpecs, inertia_factor) == 0x2d0);
+CAR_SPECS_CHECK(body_roll_factor, offsetof(CarSpecs, body_roll_factor) == 0x2d4);
+CAR_SPECS_CHECK(body_pitch_factor, offsetof(CarSpecs, body_pitch_factor) == 0x2d8);
+CAR_SPECS_CHECK(front_friction_factor, offsetof(CarSpecs, front_friction_factor) == 0x2dc);
+CAR_SPECS_CHECK(rear_friction_factor, offsetof(CarSpecs, rear_friction_factor) == 0x2e0);
 CAR_SPECS_CHECK(half_length, offsetof(CarSpecs, half_length) == 0x2e4);
 CAR_SPECS_CHECK(half_width, offsetof(CarSpecs, half_width) == 0x2e8);
 CAR_SPECS_CHECK(steer_assist, offsetof(CarSpecs, steer_assist) == 0x2ec);
@@ -136,13 +136,13 @@ CAR_SPECS_CHECK(steer_rate_base, offsetof(CarSpecs, steer_rate_base) == 0x30c);
 CAR_SPECS_CHECK(steer_rate_speed, offsetof(CarSpecs, steer_rate_speed) == 0x310);
 CAR_SPECS_CHECK(steer_fast_shift, offsetof(CarSpecs, steer_fast_shift) == 0x314);
 CAR_SPECS_CHECK(steer_slow_shift, offsetof(CarSpecs, steer_slow_shift) == 0x318);
-CAR_SPECS_CHECK(unknown_31c, offsetof(CarSpecs, unknown_31c) == 0x31c);
-CAR_SPECS_CHECK(unknown_320, offsetof(CarSpecs, unknown_320) == 0x320);
-CAR_SPECS_CHECK(unknown_324, offsetof(CarSpecs, unknown_324) == 0x324);
+CAR_SPECS_CHECK(lateral_accel_cutoff, offsetof(CarSpecs, lateral_accel_cutoff) == 0x31c);
+CAR_SPECS_CHECK(force_scale_copy, offsetof(CarSpecs, force_scale_copy) == 0x320);
+CAR_SPECS_CHECK(force_scale_copy_inverse, offsetof(CarSpecs, force_scale_copy_inverse) == 0x324);
 CAR_SPECS_CHECK(force_scale, offsetof(CarSpecs, force_scale) == 0x328);
-CAR_SPECS_CHECK(unknown_32c, offsetof(CarSpecs, unknown_32c) == 0x32c);
-CAR_SPECS_CHECK(unknown_334, offsetof(CarSpecs, unknown_334) == 0x334);
-CAR_SPECS_CHECK(unknown_338, offsetof(CarSpecs, unknown_338) == 0x338);
+CAR_SPECS_CHECK(thrust_to_acc_factor, offsetof(CarSpecs, thrust_to_acc_factor) == 0x32c);
+CAR_SPECS_CHECK(abs_equipped, offsetof(CarSpecs, abs_equipped) == 0x334);
+CAR_SPECS_CHECK(tcs_equipped, offsetof(CarSpecs, tcs_equipped) == 0x338);
 CAR_SPECS_CHECK(throttle_up, offsetof(CarSpecs, throttle_up) == 0x33c);
 CAR_SPECS_CHECK(throttle_down, offsetof(CarSpecs, throttle_down) == 0x340);
 CAR_SPECS_CHECK(brake_up, offsetof(CarSpecs, brake_up) == 0x344);

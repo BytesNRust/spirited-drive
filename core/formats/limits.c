@@ -87,7 +87,7 @@ const Limit limit_table[] = {
     { "PIECE.MODEL_GROUPS", "every polygon of a car piece's high-detail model is in a group (inside, outside, surface, convex); one in none is not drawn close up", 0, "00457d40 (the parts)", 0, 0 },
     { "PIECE.BODY_SIZE", "a car piece's PDN body half sizes, those not 0, are within a tenth of the model's (the race collides with the PDN's)", 0, "0040fa3c (car_body.c)", 0, 0 },
     { "PIECE.POLICE_LAMPS", "a police=yes car piece marks a police lamp in its masks, else none flashes", 0, "port: car_piece_check", 0, 0 },
-    { "PIECE.SPECS", "a car piece's PBS has its checksum, power > 0, unknown_320 and force_scale not 0 (divisors), torque_points 1..58 (the curve's room before shift_rpm)", 58, "004400f4 (checksum), 00409a04 (torque curve), 0042f138 (force_scale)", 1, 0 },
+    { "PIECE.SPECS", "a car piece's PBS has its checksum, power > 0, force_scale_copy and force_scale not 0 (divisors), torque_points 1..58 (the curve's room before shift_rpm)", 58, "004400f4 (checksum), 00409a04 (torque curve), 0042f138 (force_scale)", 1, 0 },
 
     /* installation */
     { "MOD.CARSPECS_WRITABLE", "when the CARSPECS directory is writable the EXE overwrites By_R&T and zeroes every car's power", 0, "004400f4", 1, 0 },

@@ -160,7 +160,7 @@ static void move_speed(Car *car, const RaceState *race, int32_t brake_step, int3
         if (car->ai_target_speed < car->ai_speed) {
             const int32_t speed = car->ai_speed - brake_step;
             car->ai_speed = speed > car->ai_target_speed ? speed : car->ai_target_speed;
-            const Car *self = race_car_by_handle(race, car->unknown_088);
+            const Car *self = race_car_by_handle(race, car->self_handle);
             if (racer && self != NULL && self->physics == PHYSICS_DRIVING &&
                 car->ai_target_speed < car->ai_speed - BRAKE_SPEED_GAP)
                 car->brake = BRAKE_LIGHT;

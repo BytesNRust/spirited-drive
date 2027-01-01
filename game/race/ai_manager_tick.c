@@ -92,9 +92,9 @@ static void cover_slots(RaceState *race, uint32_t covered[RACE_CARS], int32_t co
         ai_car_update(car, race);
         const TriNode node = race_node(race, car->node);
         const int32_t unit = slot_width(race, &node);
-        const uint32_t left = slot_of(car->road_lateral - car->unknown_084 + HALF_STEP, unit);
+        const uint32_t left = slot_of(car->road_lateral - car->side_width + HALF_STEP, unit);
         race->ai.last_lane_width = unit;
-        const uint32_t right = slot_of(car->road_lateral + car->unknown_084 - HALF_STEP, unit);
+        const uint32_t right = slot_of(car->road_lateral + car->side_width - HALF_STEP, unit);
         if (right == left) {
             covered[i] = 1u << left;
             counts[right]++;
@@ -269,7 +269,7 @@ static void drive_car(Car *car, RaceState *race, const uint32_t covered[RACE_CAR
     if (((car->flags_174 | car->flags_175 << 8) & KEEPS_GAP) == 0 && !(car->flags_174 & POLICE_CAR) &&
         (car->flags_175 & ONCOMING) && seen && SOUND_FLOOR < first[1]) {
         if ((race_random(race) & 0xff) < SOUND_ODDS && car->ai_speed != 0 && race->unknown_4b92d4 == 0)
-            race_hold_car_sound(race, car->index, car->pdn_1c8);
+            race_hold_car_sound(race, car->index, car->horn_sound);
     }
     const uint32_t to = steer_for(car, race, &node, slot, wish);
     if (race->ai.unknown_358 != 0 && to != slot)
@@ -290,7 +290,7 @@ void ai_manager_tick(RaceState *race)
         if (best < progress) {
             best = progress;
             race->ai.unknown_344 = i;
-            race->ai.first_car = race->cars[i]->unknown_088;
+            race->ai.first_car = race->cars[i]->self_handle;
         }
     }
     if (!(race->track_flags & MANAGER_OFF)) ai_place_police(race);

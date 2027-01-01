@@ -143,7 +143,7 @@ static void specs_ok(const SetFile *f, const char *path, Report *r)
     if (!pbs_checksum_ok(rec)) report_add(r, "PIECE.SPECS", 0, "%s: the checksum does not match (the game would zero its power)", path);
     const int32_t power = le32(rec + CAR_PIECE_PBS_POWER), points = le32(rec + CAR_PIECE_PBS_TORQUE_POINTS);
     if (power <= 0) report_add(r, "PIECE.SPECS", power, "%s: power is not above 0", path);
-    if (le32(rec + CAR_PIECE_PBS_UNKNOWN_320) == 0) report_add(r, "PIECE.SPECS", 0, "%s: unknown_320 is 0", path);
+    if (le32(rec + CAR_PIECE_PBS_UNKNOWN_320) == 0) report_add(r, "PIECE.SPECS", 0, "%s: force_scale_copy is 0", path);
     if (le32(rec + CAR_PIECE_PBS_FORCE_SCALE) == 0) report_add(r, "PIECE.SPECS", 0, "%s: force_scale is 0", path);
     if (points < CAR_PIECE_TORQUE_POINTS_MIN || points > CAR_PIECE_TORQUE_POINTS_MAX)
         report_add(r, "PIECE.SPECS", points, "%s: torque_points is not %d..%d", path, CAR_PIECE_TORQUE_POINTS_MIN, CAR_PIECE_TORQUE_POINTS_MAX);

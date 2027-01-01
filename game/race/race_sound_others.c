@@ -29,12 +29,12 @@ int32_t race_sound_doppler(Car *car, const RaceChase *chase)
     const int32_t dz = magnitude(x_sub(car->z, chase->position[2]));
     const int32_t dx = magnitude(x_sub(car->x, chase->position[0]));
     const int32_t distance = dx > dz ? x_add(dz >> 2, dx) : x_add(dz, dx >> 2);
-    const int32_t moved = x_sub(distance, car->unknown_3a1);
-    car->unknown_3a1 = distance;
+    const int32_t moved = x_sub(distance, car->doppler_distance);
+    car->doppler_distance = distance;
     int32_t factor = 0;
-    if (car->unknown_3ad == chase->kind && magnitude(moved) < DOPPLER_NEAR)
+    if (car->doppler_chase == chase->kind && magnitude(moved) < DOPPLER_NEAR)
         factor = DOPPLER_SCALE / x_add(moved, DOPPLER_SPEED);
-    car->unknown_3ad = chase->kind;
+    car->doppler_chase = chase->kind;
     return factor;
 }
 

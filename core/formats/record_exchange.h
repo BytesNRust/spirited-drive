@@ -26,4 +26,12 @@ int record_export(const uint8_t *record, size_t size, const RecordField *fields,
 int record_import(uint8_t *record, size_t size, const RecordField *fields, size_t field_count,
                   const FileSet *in, const char *file, ExchangeError *err);
 
+/* A row name an earlier export used, and today's. */
+typedef struct {
+    const char *old, *now;
+} RecordName;
+
+/* `text` with the rows' old names written as today's, NUL-terminated and malloc'd; NULL on no memory. */
+char *record_current_names(const uint8_t *text, size_t size, const RecordName *names, size_t count, size_t *out_size);
+
 #endif

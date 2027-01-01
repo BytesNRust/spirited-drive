@@ -58,7 +58,7 @@ static int launch(Car *car, const CarSpecs *specs, RaceState *race)
         if (k[0] != 0 && slot_first && (combo || race->port_nitro_start != 0) && race->launch == 0) {
             race->launch = 1;
             race->launch_full_until = now + LAUNCH_FULL_TICKS;
-            car->rpm = specs->unknown_0ac + LAUNCH_RPM;
+            car->rpm = specs->redline_rpm + LAUNCH_RPM;
             race->launch_end = now + LAUNCH_TICKS;
         }
         if (race->launch == 0) return 0;
@@ -73,7 +73,7 @@ static int launch(Car *car, const CarSpecs *specs, RaceState *race)
     if (car->player < race->humans && car->player >= 0 && car->player < RACE_PLAYERS &&
         race->launch_ready[car->player] != 0) {
         car->throttle = FULL_THROTTLE;
-        car->rpm = specs->unknown_0ac + LAUNCH_RPM;
+        car->rpm = specs->redline_rpm + LAUNCH_RPM;
         return 1;
     }
     return 0;
@@ -111,7 +111,7 @@ static int32_t pulling(Car *car, const CarSpecs *specs, RaceState *race)
 static void spin_wheels(Car *car, const CarSpecs *specs, int boosted)
 {
     car->wheel_speed = wheel_speed_at(car, specs, car->rpm);
-    if (boosted && car->rpm + 200 < specs->unknown_0ac) {
+    if (boosted && car->rpm + 200 < specs->redline_rpm) {
         car->rpm += 150;
         car->wheel_speed = wheel_speed_at(car, specs, car->rpm - 200);
     }
@@ -146,7 +146,7 @@ int32_t car_drive_force(Car *car, const CarSpecs *specs, RaceState *race)
             const int32_t brake = specs->engine_brake * -((car->target_rpm - car->rpm) * 8);
             force = (brake >> 8) * (car_gear_ratio(specs, car->gear) >> 8);
         } else {
-            const int32_t limit = (specs->unknown_0ac * car->throttle) >> 8;
+            const int32_t limit = (specs->redline_rpm * car->throttle) >> 8;
             if (car->rpm > limit && !boost) {
                 force = over_revving(car, specs, limit);
             } else {
@@ -159,11 +159,11 @@ int32_t car_drive_force(Car *car, const CarSpecs *specs, RaceState *race)
     int boosted = 0;
     const Surface *surface = car->surface >= 0 && car->surface < RACE_SURFACES ? &race->surfaces[car->surface] : NULL;
     if (race->arcade && surface != NULL && surface->off_road != 0 && abs32(force) > car->axle_load_a &&
-        car->rpm < specs->unknown_0ac && car->throttle > BOOST_THROTTLE) {
+        car->rpm < specs->redline_rpm && car->throttle > BOOST_THROTTLE) {
         boosted = 1;
         force *= 4;
     }
-    const int spinning = car->throttle > BOOST_THROTTLE && abs32(force) > car->axle_load_a - car->unknown_40d &&
+    const int spinning = car->throttle > BOOST_THROTTLE && abs32(force) > car->axle_load_a - car->wheelspin_grip_loss &&
                          specs->shift_rpm[4] - SPIN_BAND > car->rpm && specs->front_drive_share == 0;
     if (spinning || boosted) {
         spin_wheels(car, specs, boosted);

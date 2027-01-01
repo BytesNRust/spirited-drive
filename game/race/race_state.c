@@ -159,7 +159,7 @@ int32_t race_loading_pick(RaceState *race, int clear)
 Car *race_car_by_handle(const RaceState *race, uint32_t handle)
 {
     for (int i = 0; i < RACE_CARS; i++)
-        if (race->cars[i] != NULL && race->cars[i]->unknown_088 == handle) return race->cars[i];
+        if (race->cars[i] != NULL && race->cars[i]->self_handle == handle) return race->cars[i];
     return NULL;
 }
 

@@ -17,13 +17,13 @@ static void put_i32(uint8_t *p, int32_t v)
 static void test_words(void)
 {
     uint8_t rec[PDN_SIZE] = {0};
-    put_i32(rec + PDN_MASS, 1500);
+    put_i32(rec + PDN_BEND_SLOWDOWN, 1500);
     put_i32(rec + PDN_AI_SPEEDS + 4 * 99, -7);
-    put_i32(rec + PDN_FACTORS + 4 * 5, 0x10000);
-    CHECK_EQ_INT(pdn_i32(rec, PDN_MASS), 1500);
+    put_i32(rec + PDN_GEAR_TOP_SPEEDS + 4 * 5, 0x10000);
+    CHECK_EQ_INT(pdn_i32(rec, PDN_BEND_SLOWDOWN), 1500);
     CHECK_EQ_INT(pdn_i32(rec, PDN_AI_SPEEDS + 4 * 99), -7);
-    CHECK_EQ_INT(pdn_i32(rec, PDN_FACTORS + 4 * 5), 0x10000);
-    CHECK_EQ_INT(PDN_AI_SPEEDS + 4 * PDN_AI_SPEED_COUNT, PDN_FACTORS); /* the table ends where the factors start */
+    CHECK_EQ_INT(pdn_i32(rec, PDN_GEAR_TOP_SPEEDS + 4 * 5), 0x10000);
+    CHECK_EQ_INT(PDN_AI_SPEEDS + 4 * PDN_AI_SPEED_COUNT, PDN_GEAR_TOP_SPEEDS); /* the table ends where the factors start */
 }
 
 static void test_raw(void)
@@ -62,11 +62,40 @@ static void test_exchange(void)
     CHECK(tsv != NULL && strstr((const char *)tsv->data, "ai_speed") != NULL);
     fileset_free(&files);
 
-    const char *bad = "0x014\tmass\ti32\t1\t2\n";
+    const char *bad = "0x014\tbend_slowdown\ti32\t1\t2\n";
     fileset_init(&files);
     CHECK(fileset_add(&files, "pdn.tsv", (const uint8_t *)bad, strlen(bad)));
     CHECK(!pdn_import(again, &files, &err));
     CHECK(strstr(err.message, "pdn.tsv:1") != NULL);
+    fileset_free(&files);
+}
+
+/* the names of 2027-01-01, and the ones exports used before them, read into the same bytes */
+static void test_old_names(void)
+{
+    uint8_t rec[PDN_SIZE] = { 0 }, edited[PDN_SIZE];
+    FileSet files;
+    fileset_init(&files);
+    ExchangeError err = { { 0 } };
+    CHECK(pdn_export(rec, &files, &err));
+    const SetFile *tsv = fileset_find(&files, "pdn.tsv");
+    char *text = tsv != NULL ? calloc(1, tsv->size + 1) : NULL;
+    CHECK(text != NULL);
+    if (text != NULL) memcpy(text, tsv->data, tsv->size);
+    static const char *const now[] = { "0x000\tcar_size\t", "0x014\tbend_slowdown\t", "0x018\tai_top_speed\t",
+                                       "0x1ac\tgear_top_speed\t", "0x1c4\trev_limit\t", "0x1c8\thorn\t" };
+    for (size_t i = 0; i < sizeof now / sizeof now[0]; ++i) CHECK(text != NULL && strstr(text, now[i]) != NULL);
+    free(text);
+    fileset_free(&files);
+    const char *old = "0x000\tunknown_000\ti32\t1\t2\t3\n0x014\tmass\ti32\t4\n0x018\tunknown_018\ti32\t5\n"
+                      "0x1ac\tfactor\ti32\t6\t0\t0\t0\t0\t0\n0x1c4\tunknown_1c4\ti32\t7\n0x1c8\tunknown_1c8\ti32\t8\n";
+    fileset_init(&files);
+    CHECK(fileset_add(&files, "pdn.tsv", (const uint8_t *)old, strlen(old)));
+    memcpy(edited, rec, PDN_SIZE);
+    CHECK(pdn_import(edited, &files, &err));
+    if (err.message[0]) fprintf(stderr, "pdn: %s\n", err.message);
+    static const int at[] = { 0x000, 0x014, 0x018, 0x1ac, 0x1c4, 0x1c8 }, value[] = { 1, 4, 5, 6, 7, 8 };
+    for (size_t i = 0; i < 6; ++i) CHECK_EQ_INT(pdn_i32(edited, at[i]), value[i]);
     fileset_free(&files);
 }
 
@@ -83,7 +112,7 @@ static void test_cd(int argc, char **argv)
         fclose(f);
         uint8_t rec[PDN_SIZE];
         CHECK(got && pdn_read(rec, buf, (size_t)size));
-        CHECK(got && pdn_i32(rec, PDN_MASS) > 0);
+        CHECK(got && pdn_i32(rec, PDN_BEND_SLOWDOWN) > 0);
         uint8_t packed[PDN_SIZE * 2], again[PDN_SIZE];
         size_t packed_len = 0;
         CHECK(got && pdn_pack(rec, packed, sizeof packed, &packed_len) == QFS_OK);
@@ -109,6 +138,7 @@ int main(int argc, char **argv)
     test_raw();
     test_pack();
     test_exchange();
+    test_old_names();
     test_cd(argc, argv);
     return TEST_REPORT();
 }
