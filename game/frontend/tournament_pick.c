@@ -170,7 +170,7 @@ static void show(TournamentCards *c, int at)
 
 static const TournamentCardsOps OPS = {
     tournament_cards_step, tournament_cards_cup, tournament_cards_name, tournament_cards_tracks, tournament_pick_fit_track,
-    tournament_pick_track_step, tournament_cards_car, tournament_cards_ran, tournament_cards_id };
+    tournament_pick_track_step, tournament_cards_car, tournament_cards_ran, tournament_cards_id, tournament_cards_own_car };
 
 void tournament_cards_open(TournamentCards *c, const Edition *edition, int track)
 {
@@ -249,9 +249,28 @@ int tournament_cards_tracks(const TournamentCards *c, int lost_vegas, int out[TO
     return c->n > 0 ? tournament_pick_tracks(&c->entry[c->at], &c->ini, &c->progress, lost_vegas, out) : 0;
 }
 
-int tournament_cards_car(const TournamentCards *c, const Edition *edition, int car, int direction)
+int tournament_cards_own_car(TournamentCards *c)
 {
-    return c->n > 0 ? tournament_pick_car(&c->entry[c->at], &c->ini, &c->progress, edition, car, direction) : car;
+    const int car = c->own - 1;
+    c->own = 0;
+    if (car >= 0) port_log("mark:own_car_back=%d\n", car);
+    return car;
+}
+
+static int card_car(const TournamentCards *c, const Edition *edition, int car, int direction)
+{
+    return tournament_pick_car(&c->entry[c->at], &c->ini, &c->progress, edition, car, direction);
+}
+
+/* port (BYTES-728): on '26 Series, a card that does not take the player's car shows its first and remembers theirs */
+int tournament_cards_car(TournamentCards *c, const Edition *edition, int car, int direction)
+{
+    if (c->n == 0) return car;
+    if (direction != 0) return card_car(c, edition, car, direction);
+    if (c->own != 0 && card_car(c, edition, c->own - 1, 0) == c->own - 1) car = tournament_cards_own_car(c);
+    const int fit = card_car(c, edition, car, 0);
+    if (fit != car && c->kind == TOURNAMENT_CARDS_CUPS && c->own == 0) c->own = car + 1;
+    return fit;
 }
 
 const TournamentRace *tournament_cards_race(const TournamentCards *c, int track)

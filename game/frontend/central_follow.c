@@ -124,6 +124,14 @@ void central_after_follow(CentralRun *r)
         central_cups_fit(r), st->cups->refit = 0;
     else if (central_cups_on(st) && r->track_was != *st->track)
         central_cups_car(r, 0);   /* the track screen writes the original's car for the track */
+    if (st->cups != NULL && !central_cups_on(st)) {   /* port (BYTES-728): off the tournaments, the car a series held aside */
+        const int own = st->cups->ops->own_car(st->cups);
+        if (own >= 0) {
+            *st->player_car = (int16_t)own;
+            o->car_flags(o->ctx);
+            r->redraw = 1;
+        }
+    }
     if (r->track_was != *st->track) {
         r->track_was = *st->track;
         r->changed = 1;

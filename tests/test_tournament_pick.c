@@ -391,6 +391,35 @@ static void test_the_two_stops(void)
     CHECK(strcmp(tournament_cards_name(&c), "Circuit Masters") == 0);
 }
 
+static void to_card(TournamentCards *c, const char *id)
+{
+    for (int i = 0; i < c->n && strcmp(c->entry[c->at].id, id) != 0; i++) tournament_cards_step(c, 1);
+    CHECK(strcmp(c->entry[c->at].id, id) == 0);
+}
+
+/* BYTES-728: a series that does not take the player's car shows its first; the player's comes back on a card that takes it */
+static void test_the_players_own_car(void)
+{
+    static TournamentCards c;
+    setenv("TNFS_SERIES", "1", 1);
+    c = (TournamentCards){ .kind = TOURNAMENT_CARDS_CUPS };
+    tournament_cards_open(&c, NULL, 1);
+    to_card(&c, "class-b-series");                          /* 911, zr1, viper */
+    int car = tournament_cards_car(&c, NULL, 0, 0);          /* in an RX-7 */
+    CHECK(car != 0);
+    car = tournament_cards_car(&c, NULL, car, 1);            /* another of the series' cars picked */
+    CHECK_EQ_INT(tournament_cards_car(&c, NULL, car, 0), car);   /* kept, as after a race */
+    to_card(&c, "circuit-masters");                          /* any car */
+    CHECK_EQ_INT(tournament_cards_car(&c, NULL, car, 0), 0);
+    CHECK_EQ_INT(tournament_cards_own_car(&c), -1);
+
+    to_card(&c, "class-b-series");
+    car = tournament_cards_car(&c, NULL, 0, 0);
+    CHECK_EQ_INT(tournament_cards_own_car(&c), 0);           /* what leaving the series gives back */
+    CHECK_EQ_INT(tournament_cards_own_car(&c), -1);          /* once */
+    unsetenv("TNFS_SERIES");
+}
+
 /* right from 0: 1, 2, '96, '26, 0; left from 0 the same backwards */
 static void test_the_series_stop(void)
 {
@@ -423,6 +452,7 @@ int main(void)
     test_which_need_the_light();
     test_the_two_stops();
     test_the_series_stop();
+    test_the_players_own_car();
     test_the_marks();
     test_entering();
     test_the_cars();
