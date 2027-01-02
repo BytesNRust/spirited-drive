@@ -560,7 +560,7 @@ int track_node_light_lamps_near(const TrackNodeLight *light, const uint32_t node
     return n;
 }
 
-static float lamps_at(const TrackNodeLight *light, const int idx[], int n, double x, double z, float rgb[3], int car)
+static float lamps_at(const TrackNodeLight *light, const int idx[], int n, double x, double z, float rgb[3], int car, double tunnel_across_max)
 {
     float heat = 0.0f, sum[3] = { 0, 0, 0 };
     rgb[0] = rgb[1] = rgb[2] = 0.0f;   /* none where no lamp reaches */
@@ -569,7 +569,8 @@ static float lamps_at(const TrackNodeLight *light, const int idx[], int n, doubl
         const double dx = x - l->x, dz = z - l->z;
         double distance = sqrt(dx * dx + dz * dz);
         if (l->reach_along > 0.0f) {   /* an ellipse: the distance along the road counts as reach / reach_along times as far */
-            const double on = dx * l->along[0] + dz * l->along[1], across = dx * l->along[1] - dz * l->along[0];
+            const double on = dx * l->along[0] + dz * l->along[1], side = fabs(dx * l->along[1] - dz * l->along[0]);
+            const double across = l->tunnel && tunnel_across_max > 0.0 && side > tunnel_across_max ? tunnel_across_max : side;
             const double stretched = on * l->reach / l->reach_along;
             distance = sqrt(stretched * stretched + across * across);
         }
@@ -588,7 +589,7 @@ static float lamps_at(const TrackNodeLight *light, const int idx[], int n, doubl
 
 float track_node_light_lamp_at(const TrackNodeLight *light, const int idx[], int n, double x, double z, float rgb[3])
 {
-    return lamps_at(light, idx, n, x, z, rgb, 0);
+    return lamps_at(light, idx, n, x, z, rgb, 0, 0.0);
 }
 
 uint8_t track_node_light_object_lamp(const TrackNodeLight *light, uint32_t node, double x, double z, uint8_t level)
@@ -614,12 +615,17 @@ uint8_t track_node_light_object_lamp(const TrackNodeLight *light, uint32_t node,
 
 int track_node_light_lamp_car(const TrackNodeLight *light, uint32_t node, double x, double z, float out[3])
 {
+    return track_node_light_lamp_car_within(light, node, x, z, 0.0, out);
+}
+
+int track_node_light_lamp_car_within(const TrackNodeLight *light, uint32_t node, double x, double z, double tunnel_across_max, float out[3])
+{
     enum { RATIO_MAX = 2, NEAR_MAX = 16 };
     int idx[NEAR_MAX];
     const uint32_t nodes[4] = { node, node, node, node };
     const int n = track_node_light_lamps_near(light, nodes, idx, NEAR_MAX);
     float rgb[3];
-    const float top = n > 0 ? lamps_at(light, idx, n, x, z, rgb, 1) : 0.0f;
+    const float top = n > 0 ? lamps_at(light, idx, n, x, z, rgb, 1, tunnel_across_max) : 0.0f;
     if (top <= 0.0f) return 0;
     int changed = 0, tunnel_only = 1;   /* port (tunnel_lamps): a tunnel's lamps lift the car to full light, not to the street lamp's ceiling */
     for (int i = 0; i < n; i++) tunnel_only = tunnel_only && light->lamps[idx[i]].tunnel;
