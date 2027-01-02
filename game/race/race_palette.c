@@ -152,7 +152,8 @@ void race_palette_remap_track_bank(RacePalette *p, uint8_t *bank, const uint8_t 
 }
 
 enum { GREY_TURN = 4, COLOURED_TURN = 8, GREY_REACH = 8 };   /* the most a grey's channels differ (a step of 6 bits), the least a coloured entry's do, and how far the grey entry may be (at 12 a
-                                                                       * dark patch of Autumn Valley's asphalt took the grey of the road around it and was lost) */
+                                                                       * dark patch of Autumn Valley's asphalt took the grey of the road around it and was lost), */
+enum { REACH_OF_TURN = 70 };   /* or this percent of the coloured entry's turn when that is more: a strong colour is worse than a grey farther off (Alpine 3 with the Diablo: 65 took (56, 56, 77), the greys 13 and 16 away) */
 
 static int turn(const uint8_t *rgb)
 {
@@ -160,10 +161,10 @@ static int turn(const uint8_t *rgb)
     return (high > rgb[2] ? high : rgb[2]) - (low < rgb[2] ? low : rgb[2]);
 }
 
-/* the grey entry nearest `rgb` that a search may pick, -1 when none is within GREY_REACH */
-static int nearest_grey(const RacePalette *p, const uint8_t *rgb)
+/* the grey entry nearest `rgb` that a search may pick, -1 when none is within `reach` */
+static int nearest_grey(const RacePalette *p, const uint8_t *rgb, int reach)
 {
-    int best = GREY_REACH + 1, found = -1;
+    int best = reach + 1, found = -1;
     for (int e = 0; e < TRACK_COLOURS; e++) {
         const uint8_t *c = p->screen_rgbx + 4 * e;
         const int d = abs((int)c[1] - (int)rgb[1]);
@@ -183,8 +184,9 @@ void race_palette_remap_world_bank(RacePalette *p, uint8_t *bank, const uint8_t 
     race_palette_table(p, 0, TRACK_COLOURS, rgb);
     p->table[TRACK_COLOURS] = TRACK_COLOURS;
     for (int i = 0; i < OWN_COLOUR; i++) {   /* not the marks of the shadow and see-through texels */
-        if (turn(rgb + 3 * i) > GREY_TURN || turn(p->screen_rgbx + 4 * p->table[i]) < COLOURED_TURN) continue;
-        const int grey = nearest_grey(p, rgb + 3 * i);
+        const int coloured = turn(p->screen_rgbx + 4 * p->table[i]), far = coloured * REACH_OF_TURN / 100;
+        if (turn(rgb + 3 * i) > GREY_TURN || coloured < COLOURED_TURN) continue;
+        const int grey = nearest_grey(p, rgb + 3 * i, far > GREY_REACH ? far : GREY_REACH);
         if (grey >= 0) p->table[i] = (uint8_t)grey;
     }
     remap_shapes(p, bank);
