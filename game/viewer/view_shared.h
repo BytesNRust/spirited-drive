@@ -58,6 +58,7 @@ int ratio_of_car(const Car *car, float out[3]);
 void shadow_contact(void *ctx, Car *car);
 void shadow_followed(void *ctx, Car *car, const int32_t f[3], const int32_t s[3], const int32_t p[3]);
 extern const uint8_t *shadow_remap;
+const uint8_t *world_shade(const uint8_t palette[768]);   /* the shade of what lies on the world, drawn in `palette`: shadow_remap (NULL with no race), or engine 2's own (shade_shown.h) */
 void smoke_draw(void *ctx, int in_car);
 extern int weather;
 extern int32_t last_near;

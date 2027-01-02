@@ -20,6 +20,7 @@
 #include "core/raster/checker.h"
 #include "core/raster/raster_record.h"
 #include "viewer/drive_light.h"
+#include "viewer/shade_shown.h"
 #include "viewer/soft_shadow.h"
 #include "viewer/view_spray.h"
 #include "viewer/view_tags.h"
@@ -33,7 +34,13 @@ static int soft_shadow_on;
 
 void ported_view_set_soft_shadow(int on) { soft_shadow_on = on != 0; }
 
-static const uint8_t *soft_half(void) { return soft_shadow_half_kept(object_pixels.palette, shadow_remap); }
+static const uint8_t *half_of(const uint8_t palette[768], int seen)
+{
+    const uint8_t *const full = world_shade(object_pixels.palette), *const half = full != shadow_remap ? shade_shown_half(palette, full, seen) : NULL;   /* engine 2's (shade_shown.h) */
+    return half != NULL ? half : soft_shadow_half_kept(palette, shadow_remap);
+}
+
+static const uint8_t *soft_half(void) { return half_of(object_pixels.palette, 0); }
 
 /* port (lamp_shadow): the half-way remap made in the palette as it is shown (drive_light_palette), not the art's. The night palette leaves some entries (the lit board's cream) as they are while it darkens the rest,
  * so the entry nearest the half-way colour in the art's palette can be a bright one on screen: under a lamp, where the road's indexes are the bright ones, that made the shadow a flat cream box. */
@@ -41,7 +48,7 @@ static const uint8_t *soft_half_shown(void)
 {
     uint8_t shown[768];
     drive_light_palette(object_pixels.palette, shown);
-    return soft_shadow_half_kept(shown, shadow_remap);
+    return half_of(shown, 1);
 }
 
 /* port (lamp_shadow): the car stands in a street lamp's light (the same test as the car's own lamp light, track_node_light_lamp_car) */
@@ -70,10 +77,10 @@ void row_prepare(void *ctx, Car *car, int pass)
     if (soft_shadow_on && shadow_remap != NULL && object_pixels.palette != NULL) {   /* port: the quad's corners, the shade not drawn (remap NULL) */
         const CarShadowOps cut = { NULL, shadow_contact, shadow_followed, follow_arm_clip_quad, 1 };   /* and the quad cut at the near plane, not lost */
         if (car_prepare(&cut, car, &model_view, pass, car == followed_car(), object_pixels.target, NULL, screen))
-            soft_shadow_draw(object_pixels.target, shadow_remap, lamp_on_car(car) || look_tunnel_on_car(car) ? soft_half_shown() : soft_half(), soft_shadow_level(light_field_node(light_effects, (uint32_t)car->node)), screen);
+            soft_shadow_draw(object_pixels.target, world_shade(object_pixels.palette), lamp_on_car(car) || look_tunnel_on_car(car) ? soft_half_shown() : soft_half(), soft_shadow_level(light_field_node(light_effects, (uint32_t)car->node)), screen);
         return;
     }
-    car_prepare(&ops, car, &model_view, pass, car == followed_car(), object_pixels.target, shadow_remap, screen);
+    car_prepare(&ops, car, &model_view, pass, car == followed_car(), object_pixels.target, world_shade(object_pixels.palette), screen);
 }
 
 /* 004591d4 / 00458d4c on the slot's CarModel: car +0x52e / +0x666 hold no handles in the port, so the model is the
@@ -364,7 +371,7 @@ int ported_view_render_car(Car *car, const ModelView *mv, int mirror, const Quad
     static uint8_t shade[256];
     static const uint8_t *shaded;
     if (shadow_remap == NULL && shaded != palette) object_sink_shade(palette, shade), shaded = palette;
-    ObjectSink pixels = { target, palette, shadow_remap != NULL ? shadow_remap : shade, modern_view(mv->view) };
+    ObjectSink pixels = { target, palette, shadow_remap != NULL ? world_shade(palette) : shade, modern_view(mv->view) };
     const Object3DSink sink = object_sink(&pixels);
     const int32_t slot = car->index;  /* the slots are the race's (ported_view_set_car_slot) */
     if (slot < 0 || slot >= PORTED_VIEW_CARS || !cars[slot].ok) return 0;
