@@ -202,6 +202,8 @@ double track_node_light_side(double ax, double az, double bx, double bz, double 
  * one before it and `node` (the node past the end holds no position: a heading to it pointed at the origin). `*at` is the node itself, kept inside the track (a node past the end of an open track is
  * its last). 0 when the track has fewer than two nodes. */
 int track_node_light_heading_nodes(int32_t node, uint32_t count, int circuit, uint32_t *at, uint32_t *from, uint32_t *to);
+/* The file's light at a row point of `node` as the car reads it, the headlights' pool and the lamps not in it; in a file's tunnel the row itself. */
+uint8_t track_node_light_car_point(const TrackNodeLight *light, uint32_t node, int point);
 float track_node_light_lane(const TrackNodeLight *light, uint32_t node, double side, double left_half, double right_half);
 
 /* The intensity of terrain-row point `point` (0..10, TriRow order) of node `node` (taken modulo the nodes); the file's last

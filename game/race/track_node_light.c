@@ -374,6 +374,12 @@ double track_node_light_side(double ax, double az, double bx, double bz, double 
     return len > 0.0 ? ((px - ax) * fz - (pz - az) * fx) / len : 0.0;
 }
 
+uint8_t track_node_light_car_point(const TrackNodeLight *light, uint32_t node, int point)
+{
+    if (light != NULL && light->open_tunnel && track_node_light_tunnel(light, node)) return light_at_rows_ex(light, light->data, node, point, 0);
+    return light_at(light, node, point);
+}
+
 float track_node_light_lane(const TrackNodeLight *light, uint32_t node, double side, double left_half, double right_half)
 {
     if (light == NULL || light->data == NULL) return 1.0f;

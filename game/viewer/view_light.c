@@ -305,6 +305,8 @@ static int car_row_on(void) { return light_effects != NULL && light_effects->car
  * 1/8 m); 1 with no place or no race. The side is positive to the right: the heading's right is (fz, -fx). */
 static float car_lane_light(int32_t node, const double *xz)
 {
+    float placed;
+    if (light_field_car_lane(light_effects, light_tint_ring_node(node, light_effects->nodes), xz, &placed)) return placed;   /* engine 2: the row at the car's own place */
     double side = 0.0, left = 0.0, right = 0.0;
     if (xz != NULL && shadow_race != NULL) {
         uint32_t here_i, from_i, to_i;
