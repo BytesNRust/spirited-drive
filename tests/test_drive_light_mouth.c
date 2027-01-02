@@ -75,7 +75,11 @@ int main(void)
         CHECK(fabsf(mix.light - 2.0f) < 0.01f);
         CHECK(mouth_mix(mine, 0, 4, 8, 7, &mix));   /* drawn from the far node: each weight is its own node's */
         CHECK(fabsf(mix.weight[0] - 0.5f) < 0.001f && fabsf(mix.weight[1] - 0.25f) < 0.001f);
-        CHECK(!mouth_mix(mine, 1, 4, 4, 5, &mix));   /* only the road's own strips */
+        CHECK(mouth_mix(mine, 1, 4, 4, 5, &mix));   /* the strip beside the road's first, each side: a wide road's outer lanes */
+        CHECK(mix.texture == &art.slots[0x10][0].bitmap);
+        CHECK(mouth_mix(mine, 6, 4, 4, 5, &mix));
+        CHECK(!mouth_mix(mine, 2, 4, 4, 5, &mix));   /* not the walls */
+        CHECK(!mouth_mix(mine, 7, 4, 4, 5, &mix));
         CHECK(!mouth_mix(&art.slots[0x12][0].bitmap, 0, 4, 4, 5, &mix));   /* a texture that is not that segment's */
         CHECK(!mouth_mix(mine, 0, 4, 8, 9, &mix));   /* a piece past the segment */
         /* the same texture on both sides: nothing to mix; the lap's first segment follows its last */

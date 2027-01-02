@@ -79,7 +79,7 @@ static float mix_weight(uint32_t node, uint32_t edge)
 
 int mouth_mix(const FshEntry *drawn, int strip, uint32_t segment_node, uint32_t from, uint32_t to, MouthMix *out)
 {
-    if (drawn == NULL || (strip != 0 && strip != 5) || mouth_tri == NULL || mouth_art == NULL || !mouth_art->has_palette || mouth_tri->node_count < 2 * TRI_NODES_PER_SEGMENT) return 0;
+    if (drawn == NULL || strip < 0 || strip % 5 > 1 || mouth_tri == NULL || mouth_art == NULL || !mouth_art->has_palette || mouth_tri->node_count < 2 * TRI_NODES_PER_SEGMENT) return 0;
     const uint32_t segments = mouth_tri->node_count / TRI_NODES_PER_SEGMENT, segment = segment_node / TRI_NODES_PER_SEGMENT, start = segment * TRI_NODES_PER_SEGMENT, end = start + TRI_NODES_PER_SEGMENT;
     if (segment >= segments || from < start || to < start || from > end || to > end) return 0;
     const int before = from + to < start + end;   /* the boundary it is nearest to */

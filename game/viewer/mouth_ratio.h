@@ -27,7 +27,7 @@ typedef struct {
 } MouthMix;
 enum { MOUTH_MIX_NODES = 2 };
 /* The mix of the piece from node `from` to node `to` (next to each other) of a road polygon drawn with `drawn`, strip `strip` (0..9 as TriSegment's textures) of the segment of `segment_node`. 0 when there is
- * none: not the road's own strips, no boundary near, the same texture on both sides or a piece of another segment. */
+ * none: not the road's lanes (strips 0 and 5, and 1 and 6 beside them: a wide road's outer ones), no boundary near, the same texture on both sides or a piece of another segment. */
 int mouth_mix(const FshEntry *drawn, int strip, uint32_t segment_node, uint32_t from, uint32_t to, MouthMix *out);
 
 #endif
