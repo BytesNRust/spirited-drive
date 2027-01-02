@@ -62,6 +62,8 @@ typedef struct {
     int (*ran)(const TournamentCards *c, int track);
     const char *(*id)(const TournamentCards *c);
     int (*own_car)(TournamentCards *c);   /* the player's car a series held aside, given back once; -1: none */
+    /* the original's tournament on the card takes the class of `track` (BYTES-1290): 0 when the card offers none for it */
+    int (*follow)(TournamentCards *c, int track);
 } TournamentCardsOps;
 
 /* what the card offers (BYTES-728): every entry, the original's classes alone ('96 Tournament) or the port's tournaments alone ('26 Series) */

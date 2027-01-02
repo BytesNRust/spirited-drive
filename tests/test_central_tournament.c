@@ -21,6 +21,9 @@ static int32_t art[8];
 
 static void no_flags(void *ctx) { (void)ctx, flags_read++; }
 static void forward(void *ctx) { (void)ctx, forwards++; }
+/* the original's carousel, its eight stock tracks */
+static void carousel_on(void *ctx) { forward(ctx), track = (int16_t)((track + 1) % 8); }
+static void carousel_back(void *ctx) { forward(ctx), track = (int16_t)((track + 7) % 8); }
 static int32_t none(void *ctx) { (void)ctx; return 0; }
 
 static char drawn[64];
@@ -87,8 +90,8 @@ static void move_to(void *ctx, int32_t x, int32_t y) { (void)ctx, (void)x, (void
 static void play(void *ctx, int32_t s) { (void)ctx, (void)s; }
 
 static const ControlCentralOps OPS = { .select = play, .in_rect = in_rect, .pointer_off = quiet, .pointer_move_to = move_to, .sound = play, .deadline_set = play, .load_bank = load_bank, .load_cup_card = load_cup_card, .shape = shape, .blit = blit, .blit_masked = blit, .free = free_bank,
-                                       .text_width = width, .text_select = select_style, .text_shadowed = shadowed, .car_flags = no_flags, .type_changed = no_flags, .track_forward = forward,
-                                       .track_backward = forward, .ticks = none, .chat_waiting = none, .cup_marks = cup_marks, .card_overlay = card_overlay, .card_badges = card_badges,
+                                       .text_width = width, .text_select = select_style, .text_shadowed = shadowed, .car_flags = no_flags, .type_changed = no_flags, .track_forward = carousel_on,
+                                       .track_backward = carousel_back, .ticks = none, .chat_waiting = none, .cup_marks = cup_marks, .card_overlay = card_overlay, .card_badges = card_badges,
                                        .cup_enter = cup_enter, .pre_race = pre_race, .pointer_click = quiet,
                                        .showcase = showcase, .showcase_after = quiet, .music_start = showcase_music, .music_end = quiet,
                                        .music_fade_out = quiet, .fade_out = fade, .palette_put = palette_put };
@@ -123,20 +126,46 @@ static void test_classes(void)
     CHECK_EQ_INT(player_car, (car + 1) % 3);
     central_car_down(&r);
     CHECK_EQ_INT(player_car, car);
-    central_track_step(&r, 1);
-    CHECK_EQ_INT(track, 3);
-    central_track_step(&r, 1);
-    CHECK_EQ_INT(track, 0);
-    CHECK_EQ_INT(forwards, 0);
-    central_opponent_down(&r, 1);
+    central_opponent_down(&r, 1);   /* the arrows of the card still step the class, and the track goes with it */
     CHECK_EQ_INT(cards.at, 1);
     CHECK_EQ_INT(track, 1);
+}
 
-    /* the track screen left another class's track: back into the entry's */
+/* '96 Tournament (BYTES-1290): the arrows go round the whole carousel, and the card takes each track's class, with a car of it */
+static void test_the_original_carousel(void)
+{
+    static const int CLASS[8] = { 2, 1, 0, 2, 1, 1, 0, 0 };
+    start(1, 0);
     r.track_was = track, r.race_was = race_type;
-    track = 7;
+    forwards = 0;
+    for (int i = 1; i <= 8; i++) {
+        opponent = 3;
+        central_track_step(&r, 1);
+        central_after_follow(&r);
+        CHECK_EQ_INT(track, (1 + i) % 8);
+        CHECK_EQ_INT(cards.at, CLASS[track]);
+        CHECK(player_car >= CLASS[track] * -3 + 6 && player_car <= CLASS[track] * -3 + 8);
+        CHECK_EQ_INT(opponent, 10);
+    }
+    CHECK_EQ_INT(forwards, 8);
+    central_track_step(&r, -1);
+    central_after_follow(&r);
+    CHECK_EQ_INT(track, 0);
+    CHECK_EQ_INT(cards.at, 2);
+
+    /* the track screen left another class's track: the card follows it */
+    r.track_was = track, r.race_was = race_type;
+    track = 6;
+    central_after_follow(&r);
+    CHECK_EQ_INT(track, 6);
+    CHECK_EQ_INT(cards.at, 0);
+    CHECK(player_car >= 6);
+
+    /* back on Tournament with another track picked meanwhile: the track stays */
+    r.race_was = 0, track = 1;
     central_after_follow(&r);
     CHECK_EQ_INT(track, 1);
+    CHECK_EQ_INT(cards.at, 1);
 }
 
 static void test_a_cup(void)
@@ -358,6 +387,7 @@ int main(void)
     mkdir(base, 0777);
     setenv("TNFS_PREF_DIR", base, 1);
     test_classes();
+    test_the_original_carousel();
     test_a_cup();
     test_entering();
     test_the_card();
