@@ -577,6 +577,32 @@ static void test_hue_tables_keep_a_dark_mark_in_the_amber(void)
     CHECK_EQ_INT(got[0][MARK], BROWN);
 }
 
+/* the new light on the open road: a dark asphalt grey had a violet of the car's own colours nearest (Alpine 3, Coastal 3: patches of it on the road); matched as shown the grey farther off is taken. Every
+ * plain table does it while it is asked for, and none once it is not: the old light's are as they were */
+static void test_plain_tables_as_shown(void)
+{
+    enum { ROAD = 10, VIOLET = 11, GREY = 12 };
+    uint8_t palette[768];
+    memset(palette, 0, sizeof palette);
+    const uint8_t road[3] = { 134, 134, 134 }, violet[3] = { 56, 55, 76 }, grey[3] = { 81, 81, 81 };
+    memcpy(palette + 3 * ROAD, road, 3), memcpy(palette + 3 * VIOLET, violet, 3), memcpy(palette + 3 * GREY, grey, 3);
+    static uint8_t got[MODERN_FOG_LEVELS][256], tunnel[MODERN_FOG_LEVELS][256];
+    const float half[3] = { 0.5f, 0.5f, 0.5f }, white[3] = { 1, 1, 1 }, dawn[3] = { 1.0f, 0.85f, 0.8f };   /* wanted: (67, 67, 67) */
+    modern_light_tables(palette, half, got);
+    CHECK_EQ_INT(got[0][ROAD], VIOLET);
+    CHECK(modern_tables_as_shown(white));
+    CHECK(!modern_tables_as_shown(white));   /* the same: the tables made with it stand */
+    modern_light_tables(palette, half, got), modern_tunnel_tables(palette, half, white, 0.0f, tunnel);
+    CHECK_EQ_INT(got[0][ROAD], GREY);
+    CHECK_EQ_INT(tunnel[0][ROAD], GREY);
+    CHECK(modern_tables_as_shown(dawn));
+    CHECK(modern_tables_as_shown(NULL));
+    CHECK(!modern_tables_as_shown(NULL));
+    modern_light_tables(palette, half, got), modern_tunnel_tables(palette, half, white, 0.0f, tunnel);
+    CHECK_EQ_INT(got[0][ROAD], VIOLET);
+    CHECK_EQ_INT(tunnel[0][ROAD], VIOLET);
+}
+
 /* port (engine 2, a tunnel mouth's asphalt): a cell drawn over another by a weight at each corner keeps that share of its pixels, scattered with no pattern (the generated sky's blue noise); weight 0 leaves what was there, weight 1 is the whole
  * cell, and a replayed (recorded) cell is the same picture */
 static int mixed_px(const View *view, const QuadTarget *q, const FshEntry *t, const float mix[4], int y0, int y1)
@@ -668,6 +694,7 @@ int main(void)
     test_hue_tables_match_as_shown();
     test_hue_tables_avoid_a_turn_to_green();
     test_hue_tables_keep_a_dark_mark_in_the_amber();
+    test_plain_tables_as_shown();
     test_lit_warm();
     test_lit_steps();
     test_lit_darkness_out_of_range();

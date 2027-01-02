@@ -102,9 +102,15 @@ static void one_round(int kind)
     for (int k = 0; k < 3; k++) shown[k] = (rnd() >> 24) / 200.0f;   /* as the picture is shown, a channel all but out among them */
     greener = 6;
     modern_tunnel_tables_hue(palette, tint, cast, shown, got), plain_light(palette, tint, cast, 1, NULL, 2, want);
+    CHECK(memcmp(got, want, sizeof got) == 0);
+    modern_tables_as_shown(shown);   /* the plain ones the same way */
+    modern_light_tables_cast(palette, tint, cast, got), plain_light(palette, tint, cast, 0, NULL, 2, want);
+    CHECK(memcmp(got, want, sizeof got) == 0);
+    modern_tunnel_tables_add(palette, tint, cast, 0.0f, add, got), plain_light(palette, grey, cast, 1, add, 2, want);
+    CHECK(memcmp(got, want, sizeof got) == 0);
+    modern_tables_as_shown(NULL);
     for (int k = 0; k < 3; k++) shown[k] = 1.0f;
     greener = 0;
-    CHECK(memcmp(got, want, sizeof got) == 0);
     modern_fog_tables(palette, fogc, got), plain_fog(palette, fogc, want);
     CHECK(memcmp(got, want, sizeof got) == 0);
 }

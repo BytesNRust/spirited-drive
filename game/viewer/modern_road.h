@@ -65,6 +65,10 @@ void modern_tables_rows_only(const uint8_t rows[256]);
  * one the searches cannot pick. Then rows[e] is set for each entry that moved and the result is 1 (0 when nothing moved or the tables must be made whole). */
 int modern_tables_patchable(const uint8_t before[768], const uint8_t after[768], const uint8_t usable_before[256], const uint8_t usable_now[256], uint8_t rows[256]);
 
+/* port (engine 2): from now on the plain light and tunnel tables (and their `add` ones) are matched as the picture is shown, through the tint `shown`, and keep their hue, as modern_tunnel_tables_hue's are:
+ * a grey road is not matched to a violet or a teal one of the car's. NULL: by the plain nearest colour. 1 when that is a change: the tables made before it are then to be made again */
+int modern_tables_as_shown(const float shown[3]);
+
 /* The fog's tables for a palette (768 bytes, as the art's): level l the colour nearest each colour moved l /
  * (MODERN_FOG_LEVELS - 1) of the way to rgb (the palette's scale); 0xfe and 0xff, the mappers' markers, never chosen. */
 void modern_fog_tables(const uint8_t palette[768], const uint8_t rgb[3], uint8_t out[MODERN_FOG_LEVELS][256]);
