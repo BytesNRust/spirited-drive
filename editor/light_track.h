@@ -89,7 +89,7 @@ typedef struct { unsigned from, to, percent, mask; } LightTrackBrightness;   /* 
 typedef struct { unsigned from, to, mask, percent; char colour[8]; } LightTrackTone;   /* colour: six lower-case hex digits, percent 0..100 */
 typedef struct { unsigned from, to; unsigned char value[LT_POINTS]; } LightTrackRows;
 typedef struct { unsigned from, to; } LightTrackSnowMap;   /* texture slots below LT_SNOW_SLOTS: in the snow, slot `from` is drawn as slot `to` */
-typedef struct { unsigned slot; double gain; int open; } LightTrackGain;        /* slot below LT_SNOW_SLOTS, gain 1..8; open: the open road too; a slot has one line */
+typedef struct { unsigned slot; double gain; int open, night; } LightTrackGain;        /* slot below LT_SNOW_SLOTS, gain 1..8; open: the open road too; night: at time N only; a slot has one line */
 
 /* Reads a file's text for a track of `nodes` nodes. 1, or 0 with `why` (no `track STEM` first, no nodes). A line the game would refuse does not fail the read: it is listed. */
 int light_track_parse(const char *text, size_t size, unsigned nodes, LightTrack *out, char *why, size_t cap);

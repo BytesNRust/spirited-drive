@@ -7,45 +7,46 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The original tracks' tunnels whose textures are darker than the open road's: the road inside over the road outside, day art (measured by tools/tunnel_gain_table.c). A tunnel not here is at 1. */
-static const struct { const char *track; unsigned from, to; double ratio; } RATIOS[] = {
-    { "AL1", 1596, 1607, 0.33 },
-    { "AL1", 1836, 1847, 0.33 },
-    { "AL2", 724, 812, 0.74 },
-    { "AL3", 616, 639, 0.25 },
-    { "AL3", 1080, 1119, 0.25 },
-    { "AL3", 1240, 1303, 0.25 },
-    { "AL3", 1488, 1560, 0.25 },
-    { "AL3", 1680, 1692, 0.25 },
-    { "AL3", 1811, 1852, 0.25 },
-    { "CL2", 1144, 1175, 0.90 },
-    { "CL2", 1464, 1575, 0.90 },
-    { "CY1", 500, 503, 0.57 },
-    { "CY1", 508, 511, 0.57 },
-    { "CY1", 1064, 1172, 0.70 },
-    { "CY1", 1460, 1463, 0.57 },
-    { "CY1", 1468, 1471, 0.57 },
-    { "CY2", 336, 347, 0.61 },
-    { "CY2", 364, 371, 0.63 },
-    { "CY2", 592, 767, 0.71 },
-    { "CY2", 988, 995, 0.63 },
-    { "CY2", 1012, 1023, 0.61 },
-    { "CY2", 1244, 1247, 0.58 },
-    { "CY2", 1340, 1343, 0.60 },
-    { "CY2", 1364, 1367, 0.60 },
-    { "CY2", 1476, 1479, 0.58 },
-    { "CY2", 1540, 1543, 0.61 },
-    { "CY2", 1548, 1551, 0.61 },
-    { "CY2", 1572, 1575, 0.61 },
-    { "TR3", 76, 107, 0.31 },
-    { "TR3", 328, 351, 0.31 },
-    { "TR6", 199, 546, 0.22 },
-    { "TR7", 1, 62, 0.48 },
-    { "TR7", 571, 609, 0.86 },
-    { "TR7", 1011, 1023, 0.61 },
+/* The original tracks' tunnels whose textures are darker than the open road's: the road inside over the road outside, day art (measured by tools/tunnel_gain_table.c). A tunnel not here is at 1.
+ * `night`: what the Light falls by at time N instead, where that is not the same (0: the same). */
+static const struct { const char *track; unsigned from, to; double ratio, night; } RATIOS[] = {
+    { "AL1", 1596, 1607, 0.33, 0 },
+    { "AL1", 1836, 1847, 0.33, 0 },
+    { "AL2", 724, 812, 0.74, 0 },
+    { "AL3", 616, 639, 0.25, 0 },
+    { "AL3", 1080, 1119, 0.25, 0 },
+    { "AL3", 1240, 1303, 0.25, 0 },
+    { "AL3", 1488, 1560, 0.25, 0 },
+    { "AL3", 1680, 1692, 0.25, 0 },
+    { "AL3", 1811, 1852, 0.25, 0 },
+    { "CL2", 1144, 1175, 0.90, 0.2995 },
+    { "CL2", 1464, 1575, 0.90, 0.2995 },
+    { "CY1", 500, 503, 0.57, 0 },
+    { "CY1", 508, 511, 0.57, 0 },
+    { "CY1", 1064, 1172, 0.70, 0 },
+    { "CY1", 1460, 1463, 0.57, 0 },
+    { "CY1", 1468, 1471, 0.57, 0 },
+    { "CY2", 336, 347, 0.61, 0 },
+    { "CY2", 364, 371, 0.63, 0 },
+    { "CY2", 592, 767, 0.71, 0 },
+    { "CY2", 988, 995, 0.63, 0 },
+    { "CY2", 1012, 1023, 0.61, 0 },
+    { "CY2", 1244, 1247, 0.58, 0 },
+    { "CY2", 1340, 1343, 0.60, 0 },
+    { "CY2", 1364, 1367, 0.60, 0 },
+    { "CY2", 1476, 1479, 0.58, 0 },
+    { "CY2", 1540, 1543, 0.61, 0 },
+    { "CY2", 1548, 1551, 0.61, 0 },
+    { "CY2", 1572, 1575, 0.61, 0 },
+    { "TR3", 76, 107, 0.31, 0 },
+    { "TR3", 328, 351, 0.31, 0 },
+    { "TR6", 199, 546, 0.22, 1 },
+    { "TR7", 1, 62, 0.48, 0 },
+    { "TR7", 571, 609, 0.86, 0 },
+    { "TR7", 1011, 1023, 0.61, 0 },
 };
 
-/* Textures too dark even with the tunnel's Light lowered: the gain the second engine paints each with (dev2's table, notes: twin gain, else the dark road gain of its tunnel), kept lower where the copy showed blocks. None for TR6: its tunnel is dark on purpose. */
+/* Textures too dark even with the tunnel's Light lowered: the gain the second engine paints each with (dev2's table, notes: twin gain, else the dark road gain of its tunnel), kept lower where the copy showed blocks. TR6's are for the night only: by day its tunnel is dark on purpose. */
 static const struct { const char *track; unsigned slot; double gain; } GAINS[] = {
     { "AL1", 21, 3 },    { "AL1", 22, 2.5 },  { "AL1", 23, 3 },    { "AL1", 25, 3 },    { "AL1", 27, 3.03 },
     { "AL2", 12, 1.35 }, { "AL2", 13, 1.35 },
@@ -61,6 +62,12 @@ static const struct { const char *track; unsigned slot; double gain; } GAINS[] =
     { "TR7", 13, 1.65 }, { "TR7", 14, 1.65 }, { "TR7", 15, 1.65 },
 };
 
+/* The same, at time N only (`night`). */
+static const struct { const char *track; unsigned slot; double gain; } NIGHT_GAINS[] = {
+    { "TR6", 9, 2.4 },   { "TR6", 10, 2.4 },  { "TR6", 21, 2.4 },  { "TR6", 27, 2.4 },  { "TR6", 28, 2.4 },  { "TR6", 29, 2.4 },
+    { "TR6", 30, 2.4 },  { "TR6", 31, 2.4 },
+};
+
 /* The textures of the table above that the open road levels too (`open`), as the shipped files say. */
 static const struct { const char *track; unsigned slot; } OPEN[] = {
     { "AL1", 22 }, { "AL1", 27 }, { "AL3", 6 }, { "AL3", 39 }, { "CL2", 12 }, { "CY1", 6 }, { "CY1", 7 }, { "CY1", 18 }, { "CY1", 45 },
@@ -74,35 +81,44 @@ static int levels_open_road(const char *track, unsigned slot)
     return 0;
 }
 
+static int write_gain(LightTrack *f, const LightTrackGain *gain, char *why, size_t cap)
+{
+    LightTrackGain g;
+    for (int k = 0; light_track_get_gain(f, k, &g); k++)
+        if (g.slot == gain->slot) return 1;   /* the file has its own */
+    return light_track_set_gain(f, -1, gain, why, cap);
+}
+
 /* the track's gains that the file does not have yet; 1, or 0 with `why` */
 static int write_art(LightTrack *f, char *why, size_t cap)
 {
     for (size_t i = 0; i < sizeof GAINS / sizeof GAINS[0]; i++) {
-        if (strcmp(GAINS[i].track, f->track) != 0) continue;
-        LightTrackGain g;
-        int has = 0;
-        for (int k = 0; !has && light_track_get_gain(f, k, &g); k++) has = g.slot == GAINS[i].slot;
-        g.slot = GAINS[i].slot, g.gain = GAINS[i].gain, g.open = levels_open_road(f->track, GAINS[i].slot);
-        if (!has && !light_track_set_gain(f, -1, &g, why, cap)) return 0;
+        const LightTrackGain g = { .slot = GAINS[i].slot, .gain = GAINS[i].gain, .open = levels_open_road(f->track, GAINS[i].slot) };
+        if (strcmp(GAINS[i].track, f->track) == 0 && !write_gain(f, &g, why, cap)) return 0;
+    }
+    for (size_t i = 0; i < sizeof NIGHT_GAINS / sizeof NIGHT_GAINS[0]; i++) {
+        const LightTrackGain g = { .slot = NIGHT_GAINS[i].slot, .gain = NIGHT_GAINS[i].gain, .night = 1 };
+        if (strcmp(NIGHT_GAINS[i].track, f->track) == 0 && !write_gain(f, &g, why, cap)) return 0;
     }
     return 1;
 }
 
-/* the ratio of the table's row that shares the most nodes with the tunnel, 1 with none */
-static double ratio_of(const char *track, unsigned from, unsigned to)
+/* the ratio of the table's row that shares the most nodes with the tunnel, 1 with none; `night`: what the Light falls by at time N */
+static double ratio_of(const char *track, unsigned from, unsigned to, double *night)
 {
     double ratio = 1.0;
     unsigned most = 0;
+    *night = 1.0;
     for (size_t i = 0; i < sizeof RATIOS / sizeof RATIOS[0]; i++) {
         if (strcmp(RATIOS[i].track, track) != 0 || RATIOS[i].to < from || RATIOS[i].from > to) continue;
         const unsigned shared = (to < RATIOS[i].to ? to : RATIOS[i].to) - (from > RATIOS[i].from ? from : RATIOS[i].from) + 1;
-        if (shared > most) most = shared, ratio = RATIOS[i].ratio;
+        if (shared > most) most = shared, ratio = RATIOS[i].ratio, *night = RATIOS[i].night > 0.0 ? RATIOS[i].night : ratio;
     }
     return ratio;
 }
 
 /* one tunnel at one time: a look over the whole tunnel carries the lowered Light and lamps; looks over parts of it are lowered too and put after it, so that they still win there. 1, or 0 with `why`. */
-static int lower(LightTrack *f, int time, const LightTrackTunnel *t, double ratio, char *why, size_t cap)
+static int lower(LightTrack *f, int time, const LightTrackTunnel *t, double light_ratio, double ratio, char *why, size_t cap)
 {
     LightTrackLook usual = { 0 }, whole = { 0 }, part[LT_MAX_PER_TIME];
     int at = -1, parts = 0;
@@ -115,7 +131,7 @@ static int lower(LightTrack *f, int time, const LightTrackTunnel *t, double rati
     const double light = whole.has_light ? whole.light : usual.has_light ? usual.light : TRACK_LIGHT_DEFAULT_LOOK;
     const double lamps = whole.has_lamps ? whole.lamps : usual.has_lamps ? usual.lamps : 100.0;
     whole.has_nodes = 1, whole.from = t->from, whole.to = t->to;
-    if (!t->lit) whole.has_light = 1, whole.light = light * ratio;   /* a hall has no Light of its own */
+    if (!t->lit) whole.has_light = 1, whole.light = light * light_ratio;   /* a hall has no Light of its own */
     whole.has_lamps = 1, whole.lamps = lamps * ratio;
     for (int k = 0; k < parts; k++) {
         for (int i = 0; light_track_get_look(f, time, i, &v); i++) {
@@ -127,7 +143,7 @@ static int lower(LightTrack *f, int time, const LightTrackTunnel *t, double rati
     }
     if (!light_track_set_look(f, time, at, &whole, why, cap)) return 0;
     for (int k = 0; k < parts; k++) {
-        if (part[k].has_light) part[k].light *= ratio;
+        if (part[k].has_light) part[k].light *= light_ratio;
         if (part[k].has_lamps) part[k].lamps *= ratio;
         if (!light_track_set_look(f, time, -1, &part[k], why, cap)) return 0;
     }
@@ -142,10 +158,11 @@ int light_engine_file_convert(LightTrack *f, char *why, size_t cap)
     int lowered = 0, ok = write_art(f, why, cap);
     LightTrackTunnel t;
     for (int i = 0; ok && light_track_get_tunnel(f, i, &t); i++) {
-        const double ratio = ratio_of(f->track, t.from, t.to);
+        double night;
+        const double ratio = ratio_of(f->track, t.from, t.to, &night);
         if (ratio >= 1.0) continue;
         for (int time = 0; ok && time < LT_TIMES; time++)
-            if (light_track_has_time(f, time)) ok = lower(f, time, &t, ratio, why, cap);
+            if (light_track_has_time(f, time)) ok = lower(f, time, &t, time == LT_TIME_N ? night : ratio, ratio, why, cap);
         lowered++;
     }
     if (!ok) {

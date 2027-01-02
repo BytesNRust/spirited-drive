@@ -30,5 +30,5 @@ time C
 
 time N
   tunnel_look 76.8 ffffff walls 100
-  tunnel_look 1144 1175 69.12 lamps 90
-  tunnel_look 1464 1575 69.12 lamps 90
+  tunnel_look 1144 1175 23 lamps 90
+  tunnel_look 1464 1575 23 lamps 90
