@@ -563,6 +563,20 @@ static void test_hue_tables_avoid_a_turn_to_green(void)
     CHECK_EQ_INT(got[0][GREY], WARM);
 }
 
+/* City 3's tunnel at night, node 340: the tyre marks of the amber road want a dark brown and showed as olive grey patches; of the screen's own two nearest, the brown is the amber's */
+static void test_hue_tables_keep_a_dark_mark_in_the_amber(void)
+{
+    enum { MARK = 10, OLIVE = 11, BROWN = 12 };
+    uint8_t palette[768];
+    memset(palette, 0, sizeof palette);
+    const uint8_t mark[3] = { 48, 48, 48 }, olive[3] = { 97, 77, 32 }, brown[3] = { 81, 52, 28 };
+    memcpy(palette + 3 * MARK, mark, 3), memcpy(palette + 3 * OLIVE, olive, 3), memcpy(palette + 3 * BROWN, brown, 3);
+    static uint8_t got[MODERN_FOG_LEVELS][256];
+    const float light[3] = { 2.2059f, 2.2059f, 2.2059f }, amber[3] = { 1.0f, 0.6667f, 0.25f }, night[3] = { 0.40f, 0.44f, 0.52f };
+    modern_tunnel_tables_hue(palette, light, amber, night, got);   /* wanted, as shown: (42, 31, 14); the olive is (39, 34, 17), the brown (32, 23, 15) */
+    CHECK_EQ_INT(got[0][MARK], BROWN);
+}
+
 /* port (engine 2, a tunnel mouth's asphalt): a cell drawn over another by a weight at each corner keeps that share of its pixels, scattered with no pattern (the generated sky's blue noise); weight 0 leaves what was there, weight 1 is the whole
  * cell, and a replayed (recorded) cell is the same picture */
 static int mixed_px(const View *view, const QuadTarget *q, const FshEntry *t, const float mix[4], int y0, int y1)
@@ -653,6 +667,7 @@ int main(void)
     test_hue_tables_take_the_colour_at_full_light();
     test_hue_tables_match_as_shown();
     test_hue_tables_avoid_a_turn_to_green();
+    test_hue_tables_keep_a_dark_mark_in_the_amber();
     test_lit_warm();
     test_lit_steps();
     test_lit_darkness_out_of_range();

@@ -76,8 +76,8 @@ uint8_t headlight_pool_apply(uint8_t value, int gain);
 enum { CONE_HOLD_M = 12, CONE_REACH_M = 100, CONE_WIDTH_BASE = 10, CONE_WIDTH_PERCENT = 60, CONE_BACK_M = 8, CONE_GLOW_M = 14, CONE_GLOW_SHARE = 80 };
 int headlight_pool_lift_xz(const HeadlightPool *pool, double x, double z);
 
-/* port (the new light): the patch of pool->ahead: the same fan moved AHEAD_M along the nose, born over AHEAD_RISE_M from AHEAD_START_M, and the glow only AHEAD_GLOW_M round the car, at AHEAD_GLOW_SHARE of the beam: the road beside the car, not the walls. The walls beside the
- * car are not lit by its own lamps. A car's own light (headlight_pool_car_lift_xz) keeps the patch round the car, so the car is as light as it was. */
+/* port (the new light): the patch of pool->ahead: the same fan moved AHEAD_M along the nose, born over AHEAD_RISE_M from AHEAD_START_M, and the glow only AHEAD_GLOW_M round the car, at AHEAD_GLOW_SHARE of the beam: the road beside the
+ * car, not the walls: those are not lit by its own lamps. A car's own light (headlight_pool_car_lift_xz) keeps the patch round the car, so the car is as light as it was. */
 enum { AHEAD_M = 10, AHEAD_START_M = -4, AHEAD_RISE_M = 16, AHEAD_GLOW_M = 9, AHEAD_GLOW_SHARE = 128 };
 
 /* port (headlight_cone): one car's patch of light at a point in the car's own frame, metres: forward along its nose, lateral (either sign, symmetric), height above the ground. 0..256,

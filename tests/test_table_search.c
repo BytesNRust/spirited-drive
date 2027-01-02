@@ -100,7 +100,7 @@ static void one_round(int kind)
     modern_tunnel_tables_add_hue(palette, tint, cast, 0.0f, add, got), plain_light(palette, grey, cast, 1, add, 4, want);
     CHECK(memcmp(got, want, sizeof got) == 0);
     for (int k = 0; k < 3; k++) shown[k] = (rnd() >> 24) / 200.0f;   /* as the picture is shown, a channel all but out among them */
-    greener = 3;
+    greener = 6;
     modern_tunnel_tables_hue(palette, tint, cast, shown, got), plain_light(palette, tint, cast, 1, NULL, 2, want);
     for (int k = 0; k < 3; k++) shown[k] = 1.0f;
     greener = 0;
