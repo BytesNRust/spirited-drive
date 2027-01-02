@@ -130,7 +130,7 @@ static void value_step(TrackPage *p, int step)
         }
         break;
     case TP_WEATHER:
-        for (int i = 0, w = p->v.weather; i < WEATHER_COUNT; i++) {
+        for (int i = 0, w = track_page_weather_shown(&p->offer, p->v.weather); i < WEATHER_COUNT; i++) {
             w = track_select_weather_step(w, step);
             if (weather_taken(&p->offer, w)) {
                 p->v.weather = w;
