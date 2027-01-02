@@ -178,6 +178,8 @@ float track_node_light_lamp_at(const TrackNodeLight *light, const int idx[], int
 #define LAMP_CAR_ADD 0.6f
 #define LAMP_BAKE 1.0f       /* how far toward full light a lamp at 100 percent lifts the rows and the night's floor under it */
 int track_node_light_lamp_car(const TrackNodeLight *light, uint32_t node, double x, double z, float out[3]);
+/* the same, with a tunnel lamp never counted farther to the side of the car than `tunnel_across_max` metres (0: its true distance) */
+int track_node_light_lamp_car_within(const TrackNodeLight *light, uint32_t node, double x, double z, double tunnel_across_max, float out[3]);
 
 /* port (`lamp`): the light level `level` of an object at the ground point x, z (metres) beside node `node` (its terrain's mean, as track_node_light_node), raised to what the lamps' pool gives there. The rows' bake lifts the
  * terrain points of the node by the lamps' falloff at each point's own place (lamp_lift), and an object takes their mean: where the object's own place is lit more than that mean (a building nearer the lamp than the

@@ -721,10 +721,46 @@ static void test_engine_2_shades_a_car_by_its_place(void)
     track_node_light_free(&light);
 }
 
+/* a tunnel's lamps stand over the road: where the walls are far apart their place (the middle of the lit strips) is out of a car's reach, and engine 2 still
+ * gives the car their light as it passes each one; the road's own pools, a street lamp and engine 1 go by the true distance */
+static void test_engine_2_lights_a_car_under_a_wide_tunnels_lamps(void)
+{
+    TrackNodeLight light;
+    make_light(&light);
+    TrackNodeLightLamp lamp = { .node = 2, .x = 18.0f, .z = 0.0f, .reach = 12.0f, .rgb = { 1, 1, 1 }, .tunnel = 1, .along = { 0.0f, 1.0f }, .reach_along = 8.0f };
+    light.lamps = &lamp, light.lamp_n = 1, light.lamp_reach_nodes = 4, light.lamp_placed = 1;
+    float beside[3] = { 0.5f, 0.5f, 0.5f }, between[3] = { 0.5f, 0.5f, 0.5f }, old[3] = { 0.5f, 0.5f, 0.5f };
+    light_field_select(1);
+    CHECK(!light_field_lamp_car(&light, 2, 0.0, 0.0, old) && old[0] == 0.5f);
+    light_field_select(2);
+    CHECK(light_field_lamp_car(&light, 2, 0.0, 0.0, beside) && beside[0] > 0.5f);   /* level with the lamp */
+    light_field_lamp_car(&light, 2, 0.0, 7.0, between);
+    CHECK(between[0] < beside[0]);   /* past it: the light comes and goes */
+    float rgb[3];
+    const int only[1] = { 0 };
+    CHECK(light_field_lamp_at(&light, only, 1, 0.0, 0.0, rgb) == 0.0f);   /* the road's pool is not wider */
+    /* a lamp already near: as with the old light */
+    lamp.x = 5.0f;
+    float near_2[3] = { 0.5f, 0.5f, 0.5f }, near_1[3] = { 0.5f, 0.5f, 0.5f };
+    light_field_lamp_car(&light, 2, 0.0, 2.0, near_2);
+    light_field_select(1);
+    light_field_lamp_car(&light, 2, 0.0, 2.0, near_1);
+    CHECK(near_1[0] > 0.5f && memcmp(near_1, near_2, sizeof near_1) == 0);
+    /* a street lamp as far off gives nothing */
+    light_field_select(2);
+    lamp.x = 18.0f, lamp.tunnel = 0;
+    float street[3] = { 0.5f, 0.5f, 0.5f };
+    CHECK(!light_field_lamp_car(&light, 2, 0.0, 0.0, street) && street[0] == 0.5f);
+    light_field_select(1);
+    light.lamps = NULL, light.lamp_n = 0;
+    track_node_light_free(&light);
+}
+
 int main(void)
 {
     test_the_engine_asked_for();
     test_both_engines_answer_alike();
+    test_engine_2_lights_a_car_under_a_wide_tunnels_lamps();
     test_engine_2_gives_a_files_tunnel_its_fill();
     test_engine_2_lights_a_dark_tunnel_only_at_its_lamps();
     test_engine_2_draws_a_tunnel_with_one_look();

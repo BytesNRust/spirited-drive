@@ -387,7 +387,11 @@ int light_field_car_pool(const TrackNodeLight *light, uint32_t node, float out[3
 
 int light_field_lamp_car(const TrackNodeLight *light, uint32_t node, double x, double z, float out[3])
 {
-    return track_node_light_lamp_car(light, node, x, z, out);
+    /* port (light engine 2): a tunnel's lamp is placed in the middle of its side's lit strips, and where the walls stand far apart (City 3's wide stretch: 10 to
+     * 23 m from the car) that is out of its reach (12 m) though the ceiling's lights hang over the road: to the car it is never farther to the side than this, and
+     * the car's light comes and goes by 0.14 a lamp there, near the narrow stretch's 0.15 to 0.18 */
+    static const double TUNNEL_LAMP_CAR_ACROSS = 7.5;
+    return track_node_light_lamp_car_within(light, node, x, z, engine == 2 ? TUNNEL_LAMP_CAR_ACROSS : 0.0, out);
 }
 
 int light_field_lamps_near(const TrackNodeLight *light, const uint32_t node[4], int out[], int max) { return track_node_light_lamps_near(light, node, out, max); }
