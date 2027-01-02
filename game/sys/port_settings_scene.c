@@ -1,4 +1,5 @@
 /* The settings accessors for the scene: the screen, the weather and time, the fog and the lamps (port_settings.h; split from port_settings.c by responsibility). */
+#include "formats/track_piece.h"
 #include "game/sys/port_settings.h"
 #include "game/platform/platform.h"
 #include "game/race/session_rules.h"
@@ -36,15 +37,37 @@ int port_conditions_need_light(void)
     return host != NULL && (host->light_time != LIGHT_TIME_DAY || host->weather != WEATHER_CLEAR);
 }
 
+static int track_times, track_weathers;   /* the race's track's (track_piece.h bits), 0 none */
+
+void port_track_conditions_set(int times, int weathers) { track_times = times, track_weathers = weathers; }
+
+/* `light_time` when the track takes it, else the first it takes: day, dawn, dusk, night */
+static int track_time_of(int light_time)
+{
+    static const int BIT[] = { TRACK_TIME_DAY, TRACK_TIME_DAWN, TRACK_TIME_DUSK, TRACK_TIME_NIGHT };   /* by LIGHT_TIME_* */
+    if (track_times == 0 || !port_light_effects() || (track_times & BIT[light_time & 3]) != 0) return light_time;
+    for (int t = 0; t < 4; t++)
+        if ((track_times & BIT[t]) != 0) return t;
+    return light_time;
+}
+
+static int track_weather_of(int weather)
+{
+    if (track_weathers == 0 || !port_light_effects() || (track_weathers & 1 << weather) != 0) return weather;
+    for (int w = 0; w < WEATHER_COUNT; w++)
+        if ((track_weathers & 1 << w) != 0) return w;
+    return weather;
+}
+
 int port_weather(void)
 {
     const char *v = getenv("TNFS_WEATHER");
     const int w = v != NULL ? weather_named(v) : -1;
     if (w >= 0) return w;
-    if (conditions_on) return conditions_weather;   /* port (replay conditions): a replay's own */
+    if (conditions_on) return track_weather_of(conditions_weather);   /* port (replay conditions): a replay's own */
     const SessionRules *host = session_rules_active();   /* port (online): a link race runs the host's weather */
-    if (host != NULL) return host->weather;
-    return port_weather_held() ? WEATHER_CLEAR : port_settings_load().weather;   /* port: without the light effects every race is clear */
+    if (host != NULL) return track_weather_of(host->weather);
+    return port_weather_held() ? WEATHER_CLEAR : track_weather_of(port_settings_load().weather);   /* port: without the light effects every race is clear */
 }
 
 int port_render_scale(void)
@@ -54,20 +77,15 @@ int port_render_scale(void)
     return port_settings_load().render_scale;
 }
 
-static int night_track;
-
-void port_night_track_set(int on) { night_track = on != 0; }
-
 int port_light_time(void)
 {
     const char *v = port_env_alias("TNFS_LIGHT_TIME", "TNFS_PSX_TIME");
     const int t = v != NULL ? port_settings_light_time_named(v) : -1;
     const SessionRules *host = session_rules_active();   /* port (online): the host's time of day */
     if (t >= 0) return t;
-    if (night_track && port_light_effects()) return LIGHT_TIME_NIGHT;   /* over a replay's and a host's too */
-    if (conditions_on) return conditions_time;
-    if (host != NULL) return host->light_time;
-    return port_light_effects() ? port_settings_load().light_time : LIGHT_TIME_DAY;   /* port: without the light effects a race is by day, and its replay says so */
+    if (conditions_on) return track_time_of(conditions_time);
+    if (host != NULL) return track_time_of(host->light_time);
+    return port_light_effects() ? track_time_of(port_settings_load().light_time) : LIGHT_TIME_DAY;   /* port: without the light effects a race is by day, and its replay says so */
 }
 
 int port_fog_sample(void)

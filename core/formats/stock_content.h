@@ -27,6 +27,9 @@ int stock_track_of_id(const char *id);
  * the hidden track, which is never listed */
 const char *stock_car_name(int car);
 const char *stock_track_name(int track);
+/* the hours (TRACK_TIME_*, track_piece.h) and weathers (TRACK_WEATHER_*) a CD track takes, all of them for any other number: Lost Vegas is the night's alone */
+int stock_track_times(int track);
+int stock_track_weathers(int track);
 
 /* port (BYTES-486): facts about a race car the CD holds in no usable form: the year that version went on sale, the maker's country and the
  * category (street, sport, race, rally). NULL for anything else, Warrior included. */

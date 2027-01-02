@@ -46,6 +46,12 @@ static void test_spec_defaults_and_values(void)
     CHECK_EQ_INT(s.road, TRACK_ROAD_ASPHALT);
     CHECK_EQ_INT(s.edge, TRACK_EDGE_GRASS);
     CHECK_EQ_INT(s.times, TRACK_TIME_DAY);
+    CHECK_EQ_INT(s.times_given, 0);
+    CHECK_EQ_INT(s.weathers, TRACK_WEATHER_ALL);
+    m = card_of("id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\ntimes=day\nweathers=rain, storm\n");
+    CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);
+    CHECK_EQ_INT(s.times_given, 1);
+    CHECK_EQ_INT(s.weathers, TRACK_WEATHER_RAIN | TRACK_WEATHER_STORM);
     CHECK_EQ_INT(s.traits_from, TRACK_BASE_NONE);
     m = card_of("id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\nkind=stage\nsegments=3\nroad=dirt\nedge=water\ntimes=dawn, day,night\n");
     CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);
@@ -107,6 +113,8 @@ static void test_spec_refusals(void)
         { "times=day,day\n", "PIECE.TIMES", "times=day,day" },
         { "times=noon\n", "PIECE.TIMES", "times=noon" },
         { "times=day,\n", "PIECE.TIMES", "times=day," },
+        { "weathers=snow\n", "PIECE.WEATHERS", "weathers=snow" },
+        { "weathers=fog,fog\n", "PIECE.WEATHERS", "weathers=fog,fog" },
         { "showcase_tint=red\n", "PIECE.TINT", "showcase_tint=red" },
         { "showcase_tint=#12345\n", "PIECE.TINT", "showcase_tint=#12345" },
         { "showcase_tint=#12345G\n", "PIECE.TINT", "#RRGGBB" },

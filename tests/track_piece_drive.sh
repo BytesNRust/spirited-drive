@@ -48,6 +48,13 @@ rm "$work/nodawn/SIMDATA/NTRACKFM/DEMOST1_T01.FAM"
 run restomod --mods "$work/nodawn" --drive demo-stage --car 5 --racers 1 --node 200 --screenshot "$work/h.ppm" || fail "the piece without _T01 did not race: $(tail -3 "$work/err")"
 [ -s "$work/h.ppm" ] || fail "no frame from the piece without _T01"
 if grep -i "_T01\.fam" "$work/user_restomod/logs/spirited-drive.log" >"$work/t01"; then fail "a missing optional _T01 is logged: $(head -3 "$work/t01")"; fi
+# times= and weathers=: a saved hour or weather the track does not take gives its first (light effects on)
+cp -R "$work/piece" "$work/hours"
+printf 'times=night,day\nweathers=rain\n' >> "$work/hours/mod.ini"
+mkdir -p "$work/user_restomod"
+printf 'light_effects=1\nlight_time=dusk\nweather=clear\n' > "$work/user_restomod/restomod.cfg"
+run restomod --mods "$work/hours" --drive demo-stage --car 5 --racers 1 --node 5 --verbose --screenshot "$work/i.ppm" || fail "the piece with times= did not race: $(tail -3 "$work/err")"
+grep -q "race conditions: time 0, weather 2," "$work/user_restomod/logs/spirited-drive.log" || fail "times=night,day weathers=rain with dusk and clear saved: $(grep 'race conditions' "$work/user_restomod/logs/spirited-drive.log" | tail -1)"
 for profile in stock restored; do
     run "$profile" --mods "$work/piece" --drive demo-stage --car 5 --racers 1 --node 200 --screenshot "$work/d.ppm" && fail "$profile raced an added track"
 done

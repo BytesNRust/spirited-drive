@@ -100,7 +100,7 @@ typedef struct {
     char traffic[MOD_INI_FROM_MAX + 1], police[MOD_INI_FROM_MAX + 1], ground[MOD_INI_FROM_MAX + 1];
     char sound_gravel[MOD_INI_FROM_MAX + 1], sound_water[MOD_INI_FROM_MAX + 1], rally_dust[MOD_INI_FROM_MAX + 1];
     char start[MOD_INI_FROM_MAX + 1], run_off[MOD_INI_FROM_MAX + 1], splits[MOD_INI_FIGURE_MAX + 1];   /* port (P12): an added track's lines (track_piece.h) */
-    char length[MOD_INI_FIGURE_MAX + 1], laps[MOD_INI_FIGURE_MAX + 1], times[MOD_INI_TIMES_MAX + 1];
+    char length[MOD_INI_FIGURE_MAX + 1], laps[MOD_INI_FIGURE_MAX + 1], times[MOD_INI_TIMES_MAX + 1], weathers[MOD_INI_TIMES_MAX + 1];
     char category[MOD_INI_CATEGORY_MAX + 1];   /* "" when not given */
     char make[MOD_INI_MAKE_MAX + 1], model[MOD_INI_MAKE_MAX + 1], country[MOD_INI_MAKE_MAX + 1];   /* a car's make, model and country as written (2026-11-18: kept, not shown yet); "" when not given */
     char showcase_tint[MOD_INI_TINT_MAX + 1];   /* a track's showcase_tint=#RRGGBB as written (showcase_tint.h); "" when not given */

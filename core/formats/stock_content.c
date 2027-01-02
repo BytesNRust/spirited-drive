@@ -1,4 +1,5 @@
 /* port (dep59 step 4): see stock_content.h. */
+#include "formats/track_piece.h"
 #include "formats/stock_content.h"
 
 #include <stdio.h>
@@ -59,6 +60,19 @@ const char *stock_car_name(int car)
 const char *stock_track_name(int track)
 {
     return track >= 0 && track < STOCK_TRACK_COUNT ? TRACK_NAMES[track] : NULL;
+}
+
+/* by stock_track_name's order; 0 is all */
+static const struct { uint8_t times, weathers; } TRACK_CONDITIONS[STOCK_TRACK_COUNT] = { [8] = { TRACK_TIME_NIGHT, 0 } };
+
+int stock_track_times(int track)
+{
+    return track >= 0 && track < STOCK_TRACK_COUNT && TRACK_CONDITIONS[track].times != 0 ? TRACK_CONDITIONS[track].times : TRACK_TIME_ALL;
+}
+
+int stock_track_weathers(int track)
+{
+    return track >= 0 && track < STOCK_TRACK_COUNT && TRACK_CONDITIONS[track].weathers != 0 ? TRACK_CONDITIONS[track].weathers : TRACK_WEATHER_ALL;
 }
 
 /* data/car_facts.txt as bytes, made by CMake */

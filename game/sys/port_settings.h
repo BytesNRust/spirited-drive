@@ -274,8 +274,9 @@ enum { SKY_FILL_MODE_DEFAULT = 1 };
 int port_sky_fill_mode(void);
 /* The time of day (LIGHT_TIME_*): TNFS_LIGHT_TIME=dawn|day|dusk when set, else the mode's light_time. */
 int port_light_time(void);
-/* the race's track has one hour, the night (Lost Vegas and its clones): while on, port_light_time answers night under the light effects */
-void port_night_track_set(int on);
+/* the hours (TRACK_TIME_*) and weathers (TRACK_WEATHER_*, track_piece.h) the race's track takes, 0 for no limit: while set, port_light_time and
+ * port_weather answer the first the track takes in place of one it does not, under the light effects */
+void port_track_conditions_set(int times, int weathers);
 /* 1 when the masked lamp texels glow in low light (lamp_emissive.h): the Graphics Light Effects switch (port_light_effects), unless TNFS_EMISSIVE_LAMPS=0/1 is set. */
 int port_emissive_lamps(void);
 
