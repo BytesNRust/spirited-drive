@@ -6,6 +6,26 @@ texture_gain 27 1.49 open
 texture_gain 39 1.32 open
 time A
   sun 79 - -
+  brightness 56 56 71 p0,p1,p2,p6,p7
+  brightness 362 365 60 p0,p1,p2,p6,p7
+  brightness 407 410 60 p0,p1,p2,p6,p7
+  brightness 497 497 71 p0,p1,p2,p6,p7
+
+time B
+  brightness 56 56 71 p0,p1,p2,p6,p7
+  brightness 362 365 60 p0,p1,p2,p6,p7
+  brightness 407 410 60 p0,p1,p2,p6,p7
+  brightness 497 497 71 p0,p1,p2,p6,p7
 
 time C
   sun -67 - -
+  brightness 56 56 71 p0,p1,p2,p6,p7
+  brightness 362 365 60 p0,p1,p2,p6,p7
+  brightness 407 410 60 p0,p1,p2,p6,p7
+  brightness 497 497 71 p0,p1,p2,p6,p7
+
+time N
+  brightness 56 56 71 p0,p1,p2,p6,p7
+  brightness 362 365 60 p0,p1,p2,p6,p7
+  brightness 407 410 60 p0,p1,p2,p6,p7
+  brightness 497 497 71 p0,p1,p2,p6,p7

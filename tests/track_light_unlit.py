@@ -6,6 +6,7 @@ the ones that are open road must not be declared as a tunnel. The second light e
 With that engine CY1's short underpasses have at dawn the colour the generated sky gives the road outside (gen_sky.c): another one
 reads as an olive road. Their wall is as bright as with the old light.
 Under each of City's sign portals the road has a straight shadow at all four times, from barrier to barrier, as the portal stands.
+Under Rusty Springs' two stone arches and the two metal ones of its start straight the road has a shadow at all four times, straight across it.
 City's dark walls along the open road stay between the old light and their lit twins.
 usage: track_light_unlit.py SOURCE_DIR
 """
@@ -28,6 +29,7 @@ OPEN_WALLS = {
 }
 PORTALS = {'CY1': (21, 368, 704, 923, 1185, 1519, 1740), 'CY2': (1581, 1584, 1587), 'CY3': (229, 779, 2021)}
 TIMES = ('A', 'B', 'C', 'N')
+ARCHES = ((56, 56, 71), (362, 365, 60), (407, 410, 60), (497, 497, 71))   # TR1: first and last node, percent of the light left
 
 
 def colour_of(words):
@@ -100,6 +102,14 @@ def portals(source):
     return bad
 
 
+def arches(source):
+    """what is wrong in the shadows under Rusty Springs' arches with the second light engine: one line an arch and time"""
+    blocks = re.split(r'^time ([ABCN])$', pathlib.Path(source, 'data', 'track_light', 'TR1.engine2.txt').read_text(), flags=re.M)
+    by = dict(zip(blocks[1::2], blocks[2::2]))
+    return [f'TR1.engine2 {a}-{b}: no shadow under the arch at time {t}' for t in TIMES for a, b, percent in ARCHES
+            if by.get(t, '').splitlines().count(f'  brightness {a} {b} {percent} p0,p1,p2,p6,p7') != 1]
+
+
 def nights(source):
     """what is wrong in the second light engine's night of TR6's cave (its road lightened at night only) and CL2's tunnels (near the open road)"""
     tr6, cl2 = (pathlib.Path(source, 'data', 'track_light', f'{t}.engine2.txt').read_text() for t in ('TR6', 'CL2'))
@@ -111,6 +121,7 @@ def nights(source):
 
 def main(source):
     bad = nights(source) + underpasses(source) + open_walls(source) + portals(source)
+    bad += arches(source)
     for path in sorted(pathlib.Path(source, 'data', 'track_light').glob('*.txt')):
         track, text = path.name.split('.')[0], path.read_text()
         found = looks(text)
