@@ -54,12 +54,17 @@ int port_render_scale(void)
     return port_settings_load().render_scale;
 }
 
+static int night_track;
+
+void port_night_track_set(int on) { night_track = on != 0; }
+
 int port_light_time(void)
 {
     const char *v = port_env_alias("TNFS_LIGHT_TIME", "TNFS_PSX_TIME");
     const int t = v != NULL ? port_settings_light_time_named(v) : -1;
     const SessionRules *host = session_rules_active();   /* port (online): the host's time of day */
     if (t >= 0) return t;
+    if (night_track && port_light_effects()) return LIGHT_TIME_NIGHT;   /* over a replay's and a host's too */
     if (conditions_on) return conditions_time;
     if (host != NULL) return host->light_time;
     return port_light_effects() ? port_settings_load().light_time : LIGHT_TIME_DAY;   /* port: without the light effects a race is by day, and its replay says so */
