@@ -101,4 +101,8 @@ void light_synth_car_tunnel(const TrackNodeLight *light, uint32_t node, float ou
  * TRACK_NODE_LIGHT_TUNNEL_ROAD scaled up to TRACK_NODE_LIGHT_FULL inside the tunnel) and the lamp alternation kept soft: 1.0 under a lamp, LIGHT_SYNTH_LAMP_GAP_SMOOTH_PERCENT between two. The open road is 1. */
 void light_synth_car_tunnel_match(const TrackNodeLight *light, uint32_t node, int match, float mean, float out[3]);
 
+/* port (tunnel texture gain): what the car's ratio at `node` is multiplied by, for a road texture made lighter: `gain_at` of the node, and on a mouth's inner step of an open tunnel the part of the
+ * way from the outer step's gain to the tunnel's that its light has gone, so the car does not get brighter than outside going in */
+float light_synth_car_gain(const TrackNodeLight *light, uint32_t node, int match, float mean, float (*gain_at)(uint32_t node));
+
 #endif

@@ -152,6 +152,33 @@ static void open_tunnel_fixture(TrackNodeLight *light, uint8_t *tunnel, uint8_t 
     light->tone[3] = (TrackNodeLightTone){ .look = 3, .blend = 20, .share = 75, .own = 1, .light = (float)look, .cast = { 1.0f, 1.0f, 1.0f } };
 }
 
+/* a tunnel whose road texture is made lighter (`texture_gain`): the car's gain comes in with the tunnel's look over the mouth's steps, so the car goes from its level outside to its level inside with no
+ * rise between (it took the whole gain on the first step, where its light is still nearly the open road's: 0.99 -> 1.24 -> 0.71) */
+static float lit_tunnel_gain(uint32_t node) { return node >= 20 && node <= 40 ? 1.79f : 1.0f; }
+static float lit_everywhere_gain(uint32_t node) { return (void)node, 1.79f; }
+static void test_car_gain_comes_in_with_the_mouth(void)
+{
+    enum { N = 64 };
+    uint8_t tunnel[N], data[N * TRACK_NODE_LIGHT_POINTS], off[N], tone_id[N];
+    uint16_t tone_mask[N];
+    static const float MEAN[] = { 1.0f, 0.8f, 0.45f };
+    for (int m = 0; m < 3; m++) {
+        TrackNodeLight light;
+        open_tunnel_fixture(&light, tunnel, data, off, tone_id, tone_mask, 51.072 * MEAN[m], 0);
+        float prev = 1.0f, out[3];
+        for (uint32_t node = 18; node <= 30; node++) {
+            light_synth_car_tunnel_match(&light, node, 1, MEAN[m], out);
+            const float lit = out[0] * light_synth_car_gain(&light, node, 1, MEAN[m], lit_tunnel_gain);
+            CHECK(lit <= prev + 1e-4f);
+            if (node == 18 || node == 19) CHECK(lit == out[0]);   /* outside: no gain there */
+            if (node >= 23) CHECK(fabsf(lit - out[0] * 1.79f) < 1e-4f);   /* past the steps: the whole gain, as before */
+            CHECK(fabsf(light_synth_car_gain(&light, node, 1, MEAN[m], lit_everywhere_gain) - 1.79f) < 1e-4f);   /* the same texture on both sides: nothing to fade */
+            prev = lit;
+        }
+    }
+    CHECK(light_synth_car_gain(NULL, 20, 1, 1.0f, lit_tunnel_gain) == 1.79f);   /* no light: the node's own */
+}
+
 static const float SHARE = (float)LIGHT_SYNTH_CAR_LOOK_PER_128 / 128.0f;
 
 static void test_open_tunnel_car_is_the_world_look(void)
@@ -833,6 +860,7 @@ int main(void)
     test_car_ramp_in_shade_is_not_lifted();
     test_car_does_not_rise_at_the_mouth_node();
     test_open_tunnel_car_is_the_world_look();
+    test_car_gain_comes_in_with_the_mouth();
     test_open_tunnel_car_is_darker_than_the_road_and_alternates();
     test_open_tunnel_bytes_and_lane();
     test_wall_percent_of_a_light();
