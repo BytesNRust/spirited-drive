@@ -5,7 +5,7 @@
 <p align="center">
   <em>The Need for Speed</em> Special Edition (1996) on a new open-source engine.<br/>
   Keep it stock as it played in 1996, play it restored for a modern screen, or go full restomod.<br/>
-  Whichever you pick, the art stays dithered palette art, true to its SVGA look: the patina stays. Every picture is drawn pixel by pixel on the processor, as in 1996; your graphics card only puts it on the screen.
+  Whichever you pick, the art stays dithered palette art, true to its SVGA look: the patina stays.
 </p>
 
 <p align="center">
@@ -100,6 +100,8 @@ Keyboard, gamepad or steering wheel. A wheel gets force feedback, a steering cur
 ## How is this different from a recompilation or a patch?
 
 A recompilation or a compatibility patch still runs the 1996 program. Spirited Drive runs none of it: it is a new engine that plays the 1996 game's data, the way OpenTTD does for Transport Tycoon Deluxe or OpenMW for Morrowind. So the game can grow, the code is open under the GPL, mods load from a folder without touching your game files, and one codebase serves macOS, Windows and Linux. The original is still there, in Stock '96.
+
+Every picture is drawn pixel by pixel on the processor, as in 1996; your graphics card only puts it on the screen.
 
 ## Customize Spirited Drive: the garage door is open
 
