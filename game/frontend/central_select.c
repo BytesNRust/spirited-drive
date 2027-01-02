@@ -46,6 +46,21 @@ void central_cups_car(CentralRun *r, int direction)
     r->redraw = 1;
 }
 
+/* port (BYTES-1290): 1 when the card holds one of the original's class tournaments, whose class follows the track */
+static int original_entry(const ControlCentralState *st) { return st->cups->n > 0 && !st->cups->ops->cup(st->cups); }
+
+void central_cups_follow(CentralRun *r)
+{
+    ControlCentralState *st = r->st;
+    if (!original_entry(st)) return;
+    const int was = st->cups->at;
+    st->cups->ops->follow(st->cups, *st->track);
+    if (st->cups->at == was) return;
+    *st->opponent = 10;
+    st->was[WAS_OPPONENT] = CENTRAL_NO_ART;
+    r->redraw = 1;
+}
+
 void central_cups_fit(CentralRun *r)
 {
     ControlCentralState *st = r->st;
@@ -79,6 +94,16 @@ void central_track_step(CentralRun *r, int direction)
     ControlCentralState *st = r->st;
     if (!central_cups_on(st)) {
         (direction > 0 ? r->ops->track_forward : r->ops->track_backward)(r->ops->ctx);
+        return;
+    }
+    if (original_entry(st)) {   /* port (BYTES-1290): the whole carousel, past a track whose class is not offered */
+        for (int i = 0; i < TRACK_LIST_MAX; i++) {
+            (direction > 0 ? r->ops->track_forward : r->ops->track_backward)(r->ops->ctx);
+            if (*st->track < 0) *st->track = *st->lost_vegas != 0 ? 8 : 7;
+            if (st->cups->ops->follow(st->cups, *st->track)) break;
+        }
+        *st->opponent = 10;
+        st->was[WAS_OPPONENT] = CENTRAL_NO_ART;
         return;
     }
     int tracks[TOURNAMENT_ENTRY_TRACKS];

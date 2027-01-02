@@ -120,6 +120,7 @@ void central_after_follow(CentralRun *r)
     }
     /* port: a track from elsewhere (the track screen, a loaded game) or Tournament just picked: into the card's entry */
     /* a track the entry lists stays, a race already run among them; on entering the screen the card comes up on one still to run */
+    if (central_cups_on(st)) central_cups_follow(r);   /* BYTES-1290: the original's tournament goes with the track, not the track with it */
     if (central_cups_on(st) && (r->track_was == -1 || st->cups->refit || r->race_was != *st->race_type || (r->track_was != *st->track && !central_cups_lists(r, *st->track))))
         central_cups_fit(r), st->cups->refit = 0;
     else if (central_cups_on(st) && r->track_was != *st->track)

@@ -76,9 +76,12 @@ int central_cups_on(const ControlCentralState *st);
 /* port: the track and the car brought into the card's entry, after anything that may have left them out of it */
 int central_cups_lists(const CentralRun *r, int track);   /* 1 when the entry shown has `track` to select */
 void central_cups_fit(CentralRun *r);
+/* the card on one of the original's class tournaments takes the track's class (BYTES-1290) */
+void central_cups_follow(CentralRun *r);
 /* the car `direction` on among those the entry takes; 0: the one picked when it takes it */
 void central_cups_car(CentralRun *r, int direction);
-/* the track one on (`direction` 1) or back (-1): the card's entry's, else the original's step (track_forward / track_backward) */
+/* the track one on (`direction` 1) or back (-1): the entry's for a tournament of the port's, else the original's step (track_forward /
+ * track_backward) */
 void central_track_step(CentralRun *r, int direction);
 void central_opponent_up(CentralRun *r, int mouse);
 void central_opponent_down(CentralRun *r, int mouse);

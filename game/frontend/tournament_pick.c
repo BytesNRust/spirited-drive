@@ -168,9 +168,21 @@ static void show(TournamentCards *c, int at)
     c->progress = tournament_progress_load(c->entry[at].id);
 }
 
+static int follow(TournamentCards *c, int track)
+{
+    const int cls = tournament_pick_class(track);
+    for (int i = 0; i < c->n; i++)
+        if (c->entry[i].original && c->entry[i].cls == cls) {
+            if (i != c->at) show(c, i);
+            return 1;
+        }
+    return 0;
+}
+
 static const TournamentCardsOps OPS = {
     tournament_cards_step, tournament_cards_cup, tournament_cards_name, tournament_cards_tracks, tournament_pick_fit_track,
-    tournament_pick_track_step, tournament_cards_car, tournament_cards_ran, tournament_cards_id, tournament_cards_own_car };
+    tournament_pick_track_step, tournament_cards_car, tournament_cards_ran, tournament_cards_id,
+    tournament_cards_own_car, follow };
 
 void tournament_cards_open(TournamentCards *c, const Edition *edition, int track)
 {
