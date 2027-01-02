@@ -80,6 +80,11 @@ def underpasses(source):
     text = pathlib.Path(source, 'data', 'track_light', 'CY1.engine2.txt').read_text()
     found = looks(text)
     bad = [f'CY1.engine2 {a}-{b}: the dawn colour is not the sky\'s {sky}' for a, b in UNLIT['CY1'] if rgb(found[(a, b)]['A'][0]) != sky]
+    night = text[text.index('\ntime N'):].splitlines()   # by night as dark as CY2's, and their walls less lit than the road
+    for a, b in UNLIT['CY1']:
+        line = next((l.split() for l in night if l.startswith(f'  tunnel_look {a} {b} ')), [])
+        if line[3:4] != ['15.25'] or line[-2:] != ['walls', '70']:
+            bad.append(f'CY1.engine2 {a}-{b}: the night is not 15.25 with walls 70')
     return bad + ([] if CY1_WALL in text.splitlines() else [f'CY1.engine2: no line `{CY1_WALL}`'])
 
 
