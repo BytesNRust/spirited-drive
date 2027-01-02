@@ -21,6 +21,7 @@ float mouth_ratio_between(uint32_t tunnel_node, uint32_t other_node, int other_i
 /* port (engine 2): the asphalt's mix where a segment of the track and the next have different road textures: what to draw over a piece of the road near their boundary */
 typedef struct {
     const FshEntry *texture;   /* the other segment's, the same strip and variant */
+    const FshEntry *asphalt;   /* that texture as it is drawn: 0xff (not drawn) where it or the piece's own has a painted line, so each side's lines stay solid and end at the boundary */
     float weight[2];           /* the share of pixels it takes at the piece's two nodes: half at the boundary, none MOUTH_MIX_NODES away */
     uint32_t edge;             /* the node the two textures meet at */
     float light;               /* times the piece's light, it is seen as bright as the piece's own texture */

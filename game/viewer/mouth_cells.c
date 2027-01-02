@@ -51,14 +51,14 @@ static int mouth_corner_light(const TrackNodeLight *light, int light_here, uint3
 typedef struct {
     const QuadTarget *q;
     const View *view;
-    int transparent, in_tunnel;
+    int in_tunnel;
     const TrackNodeLight *light;
     const TunnelPiece *piece;
     const uint8_t *open_light;
 } Painted;
 
 /* the piece with one texture, its corners' darkness `dark_in`; `mix` the share of its pixels at each corner, NULL all */
-static void paint(const Painted *p, const FshEntry *texture, const uint8_t (*tables)[256], const int32_t uv[8], const float dark_in[4], const float *mix)
+static void paint(const Painted *p, const FshEntry *texture, int transparent, const uint8_t (*tables)[256], const int32_t uv[8], const float dark_in[4], const float *mix)
 {
     const int32_t *const pc[4] = { p->piece->cam[0], p->piece->cam[1], p->piece->cam[2], p->piece->cam[3] };
     float dark[4] = { dark_in[0], dark_in[1], dark_in[2], dark_in[3] };
@@ -74,7 +74,7 @@ static void paint(const Painted *p, const FshEntry *texture, const uint8_t (*tab
     } else if (!hue_polygon(&tables, &top, heat)) {
         top = NULL;
     }
-    modern_road_cell_lit_mix(p->q, p->view, texture, uv, pc, p->transparent, tables, dark, top, top != NULL ? heat : NULL, steps, mix);
+    modern_road_cell_lit_mix(p->q, p->view, texture, uv, pc, transparent, tables, dark, top, top != NULL ? heat : NULL, steps, mix);
 }
 
 int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *texture, const int32_t uv[8], const int32_t *const cam[4], int transparent, const uint8_t corner[4])
@@ -147,7 +147,7 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
             track_light_node[k] = S[along][k] ? to : from;
             track_light_xz[k][0] = piece.xz[k][0], track_light_xz[k][1] = piece.xz[k][1];
         }
-        const Painted painted = { q, view, transparent, in_tunnel, light, &piece, open_light };
+        const Painted painted = { q, view, in_tunnel, light, &piece, open_light };
         float over[4], weight[4];
         for (int k = 0; mixed && k < 4; k++) {
             /* a tunnel's first node: the corners of the open piece that ends on it are lit for the two textures to look the same there, so the other one is drawn to look as this one does; at any other boundary the two
@@ -157,14 +157,14 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
             over[k] = fmaxf(full - (full - piece.dark[k]) * gain, 0.0f);
             weight[k] = mix.weight[S[along][k]];
         }
-        paint(&painted, texture, tables, piece.uv, piece.dark, NULL);
-        if (mixed) {   /* port (engine 2): the asphalt of the other side of the boundary over this one's, by an ordered dither */
+        paint(&painted, texture, transparent, tables, piece.uv, piece.dark, NULL);
+        if (mixed) {   /* port (engine 2): the asphalt of the other side of the boundary over this one's, by an ordered dither; neither side's painted lines are in it */
             int32_t uv_over[8];
             for (int k = 0; k < 4; k++) {
                 uv_over[2 * k] = (int32_t)((int64_t)piece.uv[2 * k] * mix.texture->width / texture->width);
                 uv_over[2 * k + 1] = (int32_t)((int64_t)piece.uv[2 * k + 1] * mix.texture->height / texture->height);
             }
-            paint(&painted, mix.texture, mix_tables, uv_over, over, weight);
+            paint(&painted, mix.asphalt, 1, mix_tables, uv_over, over, weight);
         }
         for (int k = 0; k < 4; k++) track_light_node[k] = saved_node[k], track_light_xz[k][0] = xz[k][0], track_light_xz[k][1] = xz[k][1];
     }

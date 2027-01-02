@@ -3,16 +3,18 @@
 #include "viewer/mouth_ratio.h"
 
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "race/track_geometry.h"
 #include "race/track_shade.h"
+#include "raster/quad_pixel.h"
 
 static const Tri *mouth_tri;
 static const TrackArt *mouth_art;
 static TrackLightArt mouth_lines;
 
 void mouth_ratio_set_tri(const Tri *tri) { mouth_tri = tri; }
-void mouth_ratio_set_art(const TrackArt *art) { mouth_art = art; }
 
 void mouth_ratio_set_lines(const TrackLightArt *lines)
 {
@@ -71,6 +73,54 @@ static float drawn_lum(const FshEntry *t)
     return seen > 0 ? (float)(sum / (double)seen) : 0.0f;
 }
 
+/* the asphalts made for the mix, one for each pair of textures that meet; kept until the next track, as a recorded frame draws them by pointer */
+typedef struct Asphalt {
+    struct Asphalt *next;
+    const uint8_t *own, *other;   /* the payloads it was made of */
+    FshEntry bitmap;
+    uint8_t payload[];
+} Asphalt;
+static Asphalt *asphalts;
+
+void mouth_ratio_set_art(const TrackArt *art)
+{
+    while (asphalts != NULL) {
+        Asphalt *const next = asphalts->next;
+        free(asphalts);
+        asphalts = next;
+    }
+    mouth_art = art;
+}
+
+static float texel_lum(uint8_t texel)
+{
+    const uint8_t *const c = mouth_art->palette + 3 * (size_t)texel;
+    return 0.30f * (float)c[0] + 0.59f * (float)c[1] + 0.11f * (float)c[2];
+}
+
+#define PAINT_OVER_MEAN 1.5f   /* a painted line's texel is this much lighter than its texture's mean: the cities' asphalts reach 1.4 of it, their lines start at 1.6 */
+
+/* `other` with no texel (MAP_SKIP_TEXEL) where it or `own`, stretched to its size, has paint; `other` itself when there is no memory */
+static const FshEntry *asphalt_of(const FshEntry *own, float own_lum, const FshEntry *other, float other_lum)
+{
+    for (const Asphalt *a = asphalts; a != NULL; a = a->next)
+        if (a->own == own->payload && a->other == other->payload) return &a->bitmap;
+    const size_t w = other->width, h = other->height;
+    if (own->payload == NULL || other->payload == NULL || w == 0 || h == 0) return other;
+    Asphalt *const made = malloc(sizeof *made + w * h);
+    if (made == NULL) return other;
+    made->own = own->payload, made->other = other->payload;
+    for (size_t y = 0; y < h; y++)
+        for (size_t x = 0; x < w; x++) {
+            const uint8_t theirs = other->payload[y * w + x], mine = own->payload[y * own->height / h * own->width + x * own->width / w];
+            made->payload[y * w + x] = texel_lum(theirs) > PAINT_OVER_MEAN * other_lum || texel_lum(mine) > PAINT_OVER_MEAN * own_lum ? MAP_SKIP_TEXEL : theirs;
+        }
+    made->bitmap = *other;
+    made->bitmap.payload = made->payload, made->bitmap.payload_size = w * h;
+    made->next = asphalts, asphalts = made;
+    return &made->bitmap;
+}
+
 static float mix_weight(uint32_t node, uint32_t edge)
 {
     const float away = (float)(node > edge ? node - edge : edge - node);
@@ -94,7 +144,7 @@ int mouth_mix(const FshEntry *drawn, int strip, uint32_t segment_node, uint32_t 
         if (mine == NULL || &mine->bitmap != drawn) continue;
         if (other == NULL || other->transparent || other->bitmap.payload == drawn->payload) return 0;
         const float lum = drawn_lum(drawn), other_lum = drawn_lum(&other->bitmap);
-        *out = (MouthMix){ &other->bitmap, { w0, w1 }, edge, lum > 0.0f && other_lum > 0.0f ? lum / other_lum : 1.0f };
+        *out = (MouthMix){ &other->bitmap, asphalt_of(drawn, lum, &other->bitmap, other_lum), { w0, w1 }, edge, lum > 0.0f && other_lum > 0.0f ? lum / other_lum : 1.0f };
         return 1;
     }
     return 0;
