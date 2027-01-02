@@ -27,6 +27,7 @@ typedef struct {
     float heat[4];                  /* the warmth (0..1) at each corner, in cam's order */
     int warm_steps;                 /* port (`lamp`): 0 the warm tables are one, taken by the ordered dither; else `warm` holds that many tables' blocks, a pixel takes the one its heat rounds to (no dither) */
     float heat_lo, heat_hi;         /* the corners' least and greatest heat: a pixel past an edge (EDGE_GROW) of a sliver extrapolates far beyond them (to -54 and, past 1 / z = 0, millions on TR4) */
+    const float *mix;               /* port (a tunnel mouth's asphalt): the weight (0..1) at each corner, in cam's order: a pixel is drawn where it and the dither say (NULL: every pixel) */
 } Fill;
 
 static void uv_box(Fill *fill, const int32_t uv[8], int corners)
@@ -40,17 +41,17 @@ static void uv_box(Fill *fill, const int32_t uv[8], int corners)
 }
 
 typedef struct {
-    float x, y, z, u, v, l, h;
+    float x, y, z, u, v, l, h, m;
 } Vert;
 
 typedef struct {
-    float sx, sy, iz, uz, vz, lz, hz;
+    float sx, sy, iz, uz, vz, lz, hz, mz;
 } Screen;
 
 static Vert lerp(Vert a, Vert b, float t)
 {
     return (Vert){ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.u + (b.u - a.u) * t,
-                   a.v + (b.v - a.v) * t, a.l + (b.l - a.l) * t, a.h + (b.h - a.h) * t };
+                   a.v + (b.v - a.v) * t, a.l + (b.l - a.l) * t, a.h + (b.h - a.h) * t, a.m + (b.m - a.m) * t };
 }
 
 static int clip_near(const Vert *in, int count, float near_z, Vert *out)
@@ -314,6 +315,9 @@ static int dark_level(float d, int x, int y)
  * lamp's class at the corners, no polygon of its own class */
 static int warm_pixel(float h, int x, int y) { return h + BAYER[y & 3][x & 3] >= 1.0f; }
 
+/* whether a pixel of a cell drawn over another is drawn: the same dither moved by a pixel across and two down, so the pixels it takes are not always the ones the light's dither makes darker */
+static int mix_pixel(float m, int x, int y) { return m + BAYER[(y + 2) & 3][(x + 1) & 3] >= 1.0f; }
+
 /* The tables a pixel of heat h is drawn through: the lit ones; `warm` (one block) where the dither says; or, with `steps`, the block of the step h rounds to (1..steps; 0 the lit tables):
  * the pool grades in `steps` even steps with nothing random or ordered between them. */
 static inline const uint8_t (*warm_pick(const uint8_t (*lit)[256], const uint8_t (*warm)[256], int steps, float h, int x, int y))[256]
@@ -462,7 +466,7 @@ static Plane plane(const float c[3][2], float a0, float a1, float a2)
 
 /* one row's span: the pixels whose centres all three weights cover, its attributes stepped along it with one divide
  * per pixel for the perspective */
-static void span(const QuadTarget *q, int y, int x0, int x1, const float w[3][3], const float slack[3], const Plane at[5],
+static void span(const QuadTarget *q, int y, int x0, int x1, const float w[3][3], const float slack[3], const Plane at[6],
                  const Fill *fill)
 {
     const float py = y + 0.5f;
@@ -506,6 +510,8 @@ static void span(const QuadTarget *q, int y, int x0, int x1, const float w[3][3]
     const uint8_t (*warm)[256] = lit != NULL ? fill->warm : NULL;   /* port (lamp_pool_tint) */
     const int steps = fill->warm_steps;
     const float hz = at[4].base + at[4].dx * px + at[4].dy * py, hzdx = at[4].dx, heat_lo = fill->heat_lo, heat_hi = fill->heat_hi;
+    const int mixed = fill->mix != NULL;
+    const float mz = at[5].base + at[5].dx * px + at[5].dy * py, mzdx = at[5].dx;
     const Paint paint = fill->paint;   /* locals: the row's stores (chars) would make every pixel reload them */
     int x = xs;
 #if defined(__SSE2__) && !defined(__FMA__)
@@ -513,7 +519,7 @@ static void span(const QuadTarget *q, int y, int x0, int x1, const float w[3][3]
     /* four pixels at a time through the perspective: the same IEEE operations in the same order, so the same floats
      * (no fused multiply-add on this target), then each lane's texel as below */
     const __m128 abs_mask = _mm_castsi128_ps(_mm_set1_epi32(0x7fffffff)), one = _mm_set1_ps(1.0f);
-    for (; x + 3 <= xe; x += 4) {
+    for (; !mixed && x + 3 <= xe; x += 4) {   /* a mixed cell, a few pieces at a tunnel's mouth, is all tail */
         const __m128 k = _mm_add_ps(_mm_set1_ps((float)(x - xs)), _mm_setr_ps(0, 1, 2, 3));
         const __m128 rv = _mm_div_ps(one, _mm_max_ps(_mm_add_ps(_mm_set1_ps(iz), _mm_mul_ps(_mm_set1_ps(izdx), k)),
                                                      _mm_set1_ps(IZ_MIN)));
@@ -557,6 +563,7 @@ static void span(const QuadTarget *q, int y, int x0, int x1, const float w[3][3]
 #endif
     for (; x <= xe; x++) {
         const float k = (float)(x - xs), r = 1.0f / fmaxf(iz + izdx * k, IZ_MIN);
+        if (mixed && !mix_pixel((mz + mzdx * k) * r, x, y)) continue;
         float u = (uz + udx * k) * r, v = (vz + vdx * k) * r;
         if (filter) {
             /* a texel's span across and down the screen at this pixel: the filter only where it is over a pixel */
@@ -595,11 +602,12 @@ static void triangle(const QuadTarget *q, const Screen *p0, const Screen *p1, co
     w[1][2] = -(w[1][0] * p2->sx + w[1][1] * p2->sy);
     for (int k = 0; k < 3; k++) w[2][k] = (k == 2 ? 1.0f : 0.0f) - w[0][k] - w[1][k];
     const float c[3][2] = { { w[0][0], w[0][1] }, { w[1][0], w[1][1] }, { 0, 0 } };
-    Plane at[5] = { plane(c, p0->iz, p1->iz, p2->iz), plane(c, p0->uz, p1->uz, p2->uz),
-                    plane(c, p0->vz, p1->vz, p2->vz), plane(c, p0->lz, p1->lz, p2->lz), plane(c, p0->hz, p1->hz, p2->hz) };
-    const float a2[5] = { p2->iz, p2->uz, p2->vz, p2->lz, p2->hz }, a0[5] = { p0->iz, p0->uz, p0->vz, p0->lz, p0->hz },
-                a1[5] = { p1->iz, p1->uz, p1->vz, p1->lz, p1->hz };
-    for (int k = 0; k < 5; k++) at[k].base = a2[k] + w[0][2] * (a0[k] - a2[k]) + w[1][2] * (a1[k] - a2[k]);
+    Plane at[6] = { plane(c, p0->iz, p1->iz, p2->iz), plane(c, p0->uz, p1->uz, p2->uz),
+                    plane(c, p0->vz, p1->vz, p2->vz), plane(c, p0->lz, p1->lz, p2->lz), plane(c, p0->hz, p1->hz, p2->hz),
+                    plane(c, p0->mz, p1->mz, p2->mz) };
+    const float a2[6] = { p2->iz, p2->uz, p2->vz, p2->lz, p2->hz, p2->mz }, a0[6] = { p0->iz, p0->uz, p0->vz, p0->lz, p0->hz, p0->mz },
+                a1[6] = { p1->iz, p1->uz, p1->vz, p1->lz, p1->hz, p1->mz };
+    for (int k = 0; k < 6; k++) at[k].base = a2[k] + w[0][2] * (a0[k] - a2[k]) + w[1][2] * (a1[k] - a2[k]);
     /* a shade texel darkens what is under it: drawn twice where two polygons meet, a dark seam; those keep their edges */
     const int grow = fill->texture == NULL || fill->paint.mode != MAP_SHADE;
     float slack[3];
@@ -614,7 +622,7 @@ static void draw_clipped(const QuadTarget *q, const View *view, const int32_t uv
     Vert in[4], out[MAX_VERTS];
     for (int i = 0; i < corners; i++)
         in[i] = (Vert){ (float)cam[i][0], (float)cam[i][1], (float)cam[i][2], uv[2 * i] / 65536.0f,
-                        uv[2 * i + 1] / 65536.0f, fill->lit != NULL ? fill->dark[i] : 0, fill->lit != NULL && fill->warm != NULL ? fill->heat[i] : 0 };
+                        uv[2 * i + 1] / 65536.0f, fill->lit != NULL ? fill->dark[i] : 0, fill->lit != NULL && fill->warm != NULL ? fill->heat[i] : 0, fill->mix != NULL ? fill->mix[i] : 0 };
     const int n = clip_near(in, corners, (float)view->near_z, out);
     if (n < 3) return;
     Screen s[MAX_VERTS];
@@ -622,7 +630,7 @@ static void draw_clipped(const QuadTarget *q, const View *view, const int32_t uv
     for (int i = 0; i < n; i++) {
         const float iz = 1.0f / out[i].z;
         s[i] = (Screen){ view->centre_x + out[i].x * focal * iz, view->centre_y - out[i].y * focal * iz, iz,
-                         out[i].u * iz, out[i].v * iz, out[i].l * iz, out[i].h * iz };
+                         out[i].u * iz, out[i].v * iz, out[i].l * iz, out[i].h * iz, out[i].m * iz };
     }
     /* the fan's triangle i: its edge i..i+1 the polygon's, 0..i only for the first, i+1..0 only for the last */
     for (int i = 1; i + 1 < n; i++)
@@ -692,13 +700,13 @@ void modern_road_cell(const QuadTarget *q, const View *view, const FshEntry *tex
         keep(c, view, uv, cam, 4);
         return;
     }
-    Fill fill = { texture, { transparent ? MAP_TRANSPARENT : MAP_OPAQUE, NULL }, 0, 0, 0, 0, 0, NULL, { 0 }, NULL, { 0 }, 0, 0, 0 };
+    Fill fill = { texture, { transparent ? MAP_TRANSPARENT : MAP_OPAQUE, NULL }, 0, 0, 0, 0, 0, NULL, { 0 }, NULL, { 0 }, 0, 0, 0, NULL };
     uv_box(&fill, uv, 4);
     draw_clipped(q, view, uv, cam, 4, &fill);
 }
 
 /* port (baked light): a road cell whose corners carry a darkness, drawn through `tables` a pixel at a time (replay_lit keeps
- * the four floats in the last four words of the command) */
+ * the four floats in the last four words of the command; a mixed cell's weights in its a..d, colour 1) */
 static void replay_lit(const RasterCmd *c, const QuadTarget *whole, int32_t top, int32_t bottom)
 {
     QuadTarget band;
@@ -709,8 +717,11 @@ static void replay_lit(const RasterCmd *c, const QuadTarget *whole, int32_t top,
     memcpy(dark, c->v + 20, sizeof dark);
     memcpy(heat, c->v + 24, sizeof heat);
     memcpy(&warm, c->v + 28, sizeof warm);
+    const int32_t words[4] = { c->a, c->b, c->c, c->d };
+    float mix[4];
+    memcpy(mix, words, sizeof mix);
     if (raster_narrow(whole, top, bottom, &band))
-        modern_road_cell_lit_warm(&band, c->table, c->texture, c->v, cam, (int)c->mode, (const uint8_t (*)[256])c->shape, dark, warm, warm != NULL ? heat : NULL, c->v[30]);
+        modern_road_cell_lit_mix(&band, c->table, c->texture, c->v, cam, (int)c->mode, (const uint8_t (*)[256])c->shape, dark, warm, warm != NULL ? heat : NULL, c->v[30], c->colour ? mix : NULL);
 }
 
 void modern_road_cell_lit(const QuadTarget *q, const View *view, const FshEntry *texture, const int32_t uv[8],
@@ -722,6 +733,13 @@ void modern_road_cell_lit(const QuadTarget *q, const View *view, const FshEntry 
 void modern_road_cell_lit_warm(const QuadTarget *q, const View *view, const FshEntry *texture, const int32_t uv[8],
                                const int32_t *const cam[4], int transparent, const uint8_t (*tables)[256], const float dark[4],
                                const uint8_t (*warm)[256], const float heat[4], int steps)
+{
+    modern_road_cell_lit_mix(q, view, texture, uv, cam, transparent, tables, dark, warm, heat, steps, NULL);
+}
+
+void modern_road_cell_lit_mix(const QuadTarget *q, const View *view, const FshEntry *texture, const int32_t uv[8],
+                              const int32_t *const cam[4], int transparent, const uint8_t (*tables)[256], const float dark[4],
+                              const uint8_t (*warm)[256], const float heat[4], int steps, const float mix[4])
 {
     if (warm == NULL || heat == NULL) warm = NULL, heat = NULL;
     else if (heat[0] <= 0 && heat[1] <= 0 && heat[2] <= 0 && heat[3] <= 0) warm = NULL, heat = NULL;   /* no warmth anywhere on it: the lit tables, as without the pool */
@@ -735,10 +753,13 @@ void modern_road_cell_lit_warm(const QuadTarget *q, const View *view, const FshE
         else memset(c->v + 24, 0, 4 * sizeof *heat);
         memcpy(c->v + 28, &warm, sizeof warm);
         c->v[30] = warm != NULL ? steps : 0;
+        int32_t words[4] = { 0 };
+        if (mix != NULL) memcpy(words, mix, sizeof words);
+        c->colour = mix != NULL, c->a = words[0], c->b = words[1], c->c = words[2], c->d = words[3];
         return;
     }
     Fill fill = { texture, { transparent ? MAP_TRANSPARENT : MAP_OPAQUE, NULL }, 0, 0, 0, 0, 0, tables,
-                  { dark[0], dark[1], dark[2], dark[3] }, warm, { 0 }, warm != NULL ? steps : 0, 0, 0 };
+                  { dark[0], dark[1], dark[2], dark[3] }, warm, { 0 }, warm != NULL ? steps : 0, 0, 0, mix };
     if (warm != NULL) {
         memcpy(fill.heat, heat, sizeof fill.heat);
         fill.heat_lo = fminf(fminf(heat[0], heat[1]), fminf(heat[2], heat[3]));
@@ -752,7 +773,7 @@ void modern_polygon(const QuadTarget *q, const View *view, const FshEntry *textu
                     const int32_t *const cam[4], int corners, MapMode mode, const uint8_t *shade)
 {
     if (texture == NULL || (corners != 3 && corners != 4)) return;
-    Fill fill = { texture, { mode, shade }, 0, 0, 0, 0, 0, NULL, { 0 }, NULL, { 0 }, 0, 0, 0 };
+    Fill fill = { texture, { mode, shade }, 0, 0, 0, 0, 0, NULL, { 0 }, NULL, { 0 }, 0, 0, 0, NULL };
     if (!paint_valid(&fill.paint)) return;
     struct RasterRecorder *rec = raster_recorder_for(q);
     if (rec != NULL) {
@@ -776,7 +797,7 @@ void modern_flat(const QuadTarget *q, const View *view, uint8_t colour, const in
         keep(c, view, uv, cam, corners);
         return;
     }
-    const Fill fill = { NULL, { MAP_OPAQUE, NULL }, colour, 0, 0, 0, 0, NULL, { 0 }, NULL, { 0 }, 0, 0, 0 };
+    const Fill fill = { NULL, { MAP_OPAQUE, NULL }, colour, 0, 0, 0, 0, NULL, { 0 }, NULL, { 0 }, 0, 0, 0, NULL };
     draw_clipped(q, view, uv, cam, corners, &fill);
 }
 

@@ -15,6 +15,19 @@ void mouth_ratio_set_lines(const TrackLightArt *lines);
 /* a TrackNodeLightMouthRatio: node `tunnel_node`'s road over `outside_node`'s, both nodes of the TRI as given (the run's direction); 1 when a node has no texture */
 float mouth_ratio(void *user, uint32_t tunnel_node, uint32_t outside_node);
 
-#endif
 /* the same for a second node that may be a tunnel's own (past a tunnel's far end) */
 float mouth_ratio_between(uint32_t tunnel_node, uint32_t other_node, int other_in_tunnel);
+
+/* port (engine 2): the asphalt's mix where a segment of the track and the next have different road textures: what to draw over a piece of the road near their boundary */
+typedef struct {
+    const FshEntry *texture;   /* the other segment's, the same strip and variant */
+    float weight[2];           /* the share of pixels it takes at the piece's two nodes: half at the boundary, none MOUTH_MIX_NODES away */
+    uint32_t edge;             /* the node the two textures meet at */
+    float light;               /* times the piece's light, it is seen as bright as the piece's own texture */
+} MouthMix;
+enum { MOUTH_MIX_NODES = 2 };
+/* The mix of the piece from node `from` to node `to` (next to each other) of a road polygon drawn with `drawn`, strip `strip` (0..9 as TriSegment's textures) of the segment of `segment_node`. 0 when there is
+ * none: not the road's own strips, no boundary near, the same texture on both sides or a piece of another segment. */
+int mouth_mix(const FshEntry *drawn, int strip, uint32_t segment_node, uint32_t from, uint32_t to, MouthMix *out);
+
+#endif

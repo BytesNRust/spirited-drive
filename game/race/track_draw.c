@@ -11,6 +11,7 @@ double track_light_xz[4][2];
 int32_t track_light_world[4][3];
 int track_light_xz_ok;
 uint32_t track_light_node[4];
+int track_light_strip;
 uint32_t track_light_gradient_tones;
 
 unsigned outcode_shared(const ClipRect *clip, const int32_t *screen, int count)

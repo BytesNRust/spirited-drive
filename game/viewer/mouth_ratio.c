@@ -57,3 +57,45 @@ float mouth_ratio(void *user, uint32_t tunnel_node, uint32_t outside_node)
     (void)user;
     return mouth_ratio_between(tunnel_node, outside_node, 0);
 }
+
+/* a texture's mean luminance as the palette has it, from about a thousand of its texels (it is asked for every frame) */
+static float drawn_lum(const FshEntry *t)
+{
+    const size_t n = (size_t)t->width * (size_t)t->height, step = (n / 1024) | 1;
+    double sum = 0.0;
+    size_t seen = 0;
+    for (size_t i = 0; t->payload != NULL && i < n; i += step, seen++) {
+        const uint8_t *const c = mouth_art->palette + 3 * (size_t)t->payload[i];
+        sum += 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    }
+    return seen > 0 ? (float)(sum / (double)seen) : 0.0f;
+}
+
+static float mix_weight(uint32_t node, uint32_t edge)
+{
+    const float away = (float)(node > edge ? node - edge : edge - node);
+    return away < MOUTH_MIX_NODES ? 0.5f * (1.0f - away / MOUTH_MIX_NODES) : 0.0f;
+}
+
+int mouth_mix(const FshEntry *drawn, int strip, uint32_t segment_node, uint32_t from, uint32_t to, MouthMix *out)
+{
+    if (drawn == NULL || (strip != 0 && strip != 5) || mouth_tri == NULL || mouth_art == NULL || !mouth_art->has_palette || mouth_tri->node_count < 2 * TRI_NODES_PER_SEGMENT) return 0;
+    const uint32_t segments = mouth_tri->node_count / TRI_NODES_PER_SEGMENT, segment = segment_node / TRI_NODES_PER_SEGMENT, start = segment * TRI_NODES_PER_SEGMENT, end = start + TRI_NODES_PER_SEGMENT;
+    if (segment >= segments || from < start || to < start || from > end || to > end) return 0;
+    const int before = from + to < start + end;   /* the boundary it is nearest to */
+    const uint32_t edge = before ? start : end;
+    const float w0 = mix_weight(from, edge), w1 = mix_weight(to, edge);
+    if (w0 <= 0.0f && w1 <= 0.0f) return 0;
+    TrackSegment own, next;
+    if (track_decode_segment(mouth_tri, segment, &own) != TRI_OK || track_decode_segment(mouth_tri, (segment + (before ? segments - 1 : 1)) % segments, &next) != TRI_OK) return 0;
+    if (own.texture[strip] == next.texture[strip]) return 0;
+    for (int v = 0; v < TRACK_TEXTURE_VARIANTS; v++) {
+        const TrackTexture *const mine = track_art_texture(mouth_art, own.texture[strip] * TRACK_TEXTURE_VARIANTS + v), *const other = track_art_texture(mouth_art, next.texture[strip] * TRACK_TEXTURE_VARIANTS + v);
+        if (mine == NULL || &mine->bitmap != drawn) continue;
+        if (other == NULL || other->transparent || other->bitmap.payload == drawn->payload) return 0;
+        const float lum = drawn_lum(drawn), other_lum = drawn_lum(&other->bitmap);
+        *out = (MouthMix){ &other->bitmap, { w0, w1 }, edge, lum > 0.0f && other_lum > 0.0f ? lum / other_lum : 1.0f };
+        return 1;
+    }
+    return 0;
+}
