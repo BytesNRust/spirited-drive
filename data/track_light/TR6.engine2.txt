@@ -15,22 +15,22 @@ time A
   tunnel_look 33.7987 ffffff walls 100
   brightness 547 585 70 road
   brightness 322 546 27 road
-  tunnel_look 199 546 7.435714 lamps 22
+  tunnel_look 199 546 27 lamps 22
 
 time B
   tunnel_look 50.1961 ffffff walls 100
   brightness 547 585 70 road
   brightness 322 546 23 road
-  tunnel_look 199 546 11.043142 lamps 22
+  tunnel_look 199 546 40 lamps 22
 
 time C
   tunnel_look 31.6236 ffffff walls 100
   brightness 547 585 70 road
   brightness 322 546 27 road
-  tunnel_look 199 546 6.957192 lamps 22
+  tunnel_look 199 546 25 lamps 22
 
 time N
   tunnel_look 30.1176 ffffff walls 100
   brightness 547 585 70 road
   brightness 322 546 23 road
-  tunnel_look 199 546 30.1176 lamps 22
+  tunnel_look 199 546 36 lamps 22
