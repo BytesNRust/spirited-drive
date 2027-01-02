@@ -349,16 +349,32 @@ void central_opponent_art(CentralRun *r)
     }
 }
 
-static void race_art(CentralRun *r)
+/* port (BYTES-1291): 0 the CD's card; 1 '96 Tournament, 2 '26 Series, while the '26 Series is shown */
+static int race_series(const ControlCentralState *st)
+{
+    if (!central_cups_on(st) || st->cups->kind == TOURNAMENT_CARDS_ALL) return 0;
+    return st->cups->kind == TOURNAMENT_CARDS_CUPS ? 2 : 1;
+}
+
+void central_race_art(CentralRun *r)
 {
     ControlCentralState *st = r->st;
     char path[0x50];
-    if (st->was[WAS_RACE] != *st->race_type) {
+    const int series = race_series(st);
+    const int16_t shown = (int16_t)(*st->race_type + 16 * series);
+    if (st->was[WAS_RACE] != shown) {
         if (st->art[ART_RACE] != 0) r->ops->free(r->ops->ctx, st->art[ART_RACE]);
         const char *name = *st->race_type == 1 && *st->nomercy != 0 ? RACE_NAMES[4] : RACE_NAMES[*st->race_type];
         snprintf(path, sizeof path, "%scontrol/%s.qfs", st->paths, name);
         st->art[ART_RACE] = r->ops->load_bank(r->ops->ctx, path, 0);
-        st->was[WAS_RACE] = *st->race_type;
+        if (series != 0 && r->ops->load_race_card != NULL) {
+            const int32_t made = r->ops->load_race_card(r->ops->ctx, shape(r, ART_RACE, "0000"), series == 2, r->palette);
+            if (made != 0) {
+                r->ops->free(r->ops->ctx, st->art[ART_RACE]);
+                st->art[ART_RACE] = made;
+            }
+        }
+        st->was[WAS_RACE] = shown;
     }
     r->ops->blit(r->ops->ctx, shape(r, ART_RACE, "0000"));
 }
@@ -451,7 +467,7 @@ void central_draw(CentralRun *r)
         o->text_at(o->ctx, "view only", 0x20, 0x7a);
     }
     central_opponent_art(r);
-    race_art(r);
+    central_race_art(r);
     highlight(r);
     central_banner(r);   /* port: after the frame is blanked above, so a banner that goes leaves nothing */
     o->music(o->ctx);

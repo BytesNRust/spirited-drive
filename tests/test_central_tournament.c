@@ -46,6 +46,13 @@ static int32_t load_cup_card(void *ctx, const char *id, const char *name, const 
     snprintf(card_name, sizeof card_name, "%s", name);
     return no_picture ? 0 : ++art_ids;
 }
+static int race_cards, race_series = -1;
+static int32_t load_race_card(void *ctx, const uint8_t *card, int series, const uint8_t palette[768])
+{
+    (void)ctx, (void)card, (void)palette;
+    race_cards++, race_series = series;
+    return ++art_ids;
+}
 static void blit(void *ctx, const uint8_t *s) { (void)ctx, (void)s; }
 static void free_bank(void *ctx, int32_t bank) { (void)ctx, (void)bank; }
 static int32_t width(void *ctx, const char *text) { (void)ctx; return (int32_t)strlen(text) * 8; }
@@ -89,7 +96,7 @@ static void quiet(void *ctx) { (void)ctx; }
 static void move_to(void *ctx, int32_t x, int32_t y) { (void)ctx, (void)x, (void)y; }
 static void play(void *ctx, int32_t s) { (void)ctx, (void)s; }
 
-static const ControlCentralOps OPS = { .select = play, .in_rect = in_rect, .pointer_off = quiet, .pointer_move_to = move_to, .sound = play, .deadline_set = play, .load_bank = load_bank, .load_cup_card = load_cup_card, .shape = shape, .blit = blit, .blit_masked = blit, .free = free_bank,
+static const ControlCentralOps OPS = { .select = play, .in_rect = in_rect, .pointer_off = quiet, .pointer_move_to = move_to, .sound = play, .deadline_set = play, .load_bank = load_bank, .load_cup_card = load_cup_card, .load_race_card = load_race_card, .shape = shape, .blit = blit, .blit_masked = blit, .free = free_bank,
                                        .text_width = width, .text_select = select_style, .text_shadowed = shadowed, .car_flags = no_flags, .type_changed = no_flags, .track_forward = carousel_on,
                                        .track_backward = carousel_back, .ticks = none, .chat_waiting = none, .cup_marks = cup_marks, .card_overlay = card_overlay, .card_badges = card_badges,
                                        .cup_enter = cup_enter, .pre_race = pre_race, .pointer_click = quiet,
@@ -303,6 +310,28 @@ static void test_the_showcase_steps_every_car(void)
     CHECK_EQ_INT(player_car, 4);      /* the locked car, not the one left on the page */
 }
 
+/* BYTES-1291: the race type card is composed only while the '26 Series is shown, as '96 Tournament or '26 Series */
+static void test_the_race_card(void)
+{
+    start(1, 0);
+    race_cards = 0;
+    central_race_art(&r);
+    CHECK_EQ_INT(race_cards, 0);   /* no series: the CD's card */
+    cards.kind = TOURNAMENT_CARDS_CLASSES;
+    central_race_art(&r);
+    CHECK_EQ_INT(race_cards, 1);
+    CHECK_EQ_INT(race_series, 0);
+    central_race_art(&r);
+    CHECK_EQ_INT(race_cards, 1);   /* kept */
+    cards.kind = TOURNAMENT_CARDS_CUPS;
+    central_race_art(&r);
+    CHECK_EQ_INT(race_cards, 2);
+    CHECK_EQ_INT(race_series, 1);
+    restomod = 0;
+    central_race_art(&r);
+    CHECK_EQ_INT(race_cards, 2);
+}
+
 /* each of the game's own tournaments ships its picture, the rival card's size */
 static void test_the_pictures(void)
 {
@@ -391,6 +420,7 @@ int main(void)
     test_a_cup();
     test_entering();
     test_the_card();
+    test_the_race_card();
     test_the_pictures();
     test_the_marks();
     test_race_asks();

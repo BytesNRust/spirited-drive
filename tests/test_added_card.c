@@ -150,6 +150,60 @@ static void test_cup_card_dithered(void)
     free(bank), free(img.pixels);
 }
 
+/* the CD's race type card as its shape: a 16-byte header (238x66 at 100, 200) and a blue picture with a red word and its dark shadow */
+static uint8_t race_shape[16 + ADDED_RACE_W * ADDED_RACE_H];
+
+static void make_race_shape(void)
+{
+    race_shape[0] = 0x7b;
+    race_shape[4] = ADDED_RACE_W, race_shape[6] = ADDED_RACE_H;
+    race_shape[12] = 100, race_shape[14] = 200;
+    uint8_t *const px = race_shape + 16;
+    memset(px, 43, ADDED_RACE_W * ADDED_RACE_H);   /* blue */
+    for (int y = 52; y <= 59; y++)
+        for (int x = 10; x < 90; x += 2) px[y * ADDED_RACE_W + x] = 50, px[(y + 2) * ADDED_RACE_W + x + 2] = 40;   /* red, shadow black */
+}
+
+static int count(const uint8_t *px, int value)
+{
+    int n = 0;
+    for (int i = 0; i < ADDED_RACE_W * ADDED_RACE_H; i++) n += px[i] == value;
+    return n;
+}
+
+/* BYTES-1291: the original card with its word removed; the words given are written in its place */
+static void test_race_card(void)
+{
+    make_race_shape();
+    char why[160];
+    size_t size = 0;
+    int w, h, x, y;
+    uint8_t *bank = added_race_card_bank(race_shape, NULL, NULL, palette, usable, &size, why, sizeof why);
+    const uint8_t *px = card_of(bank, size, &w, &h, &x, &y);
+    CHECK(px != NULL);
+    if (px != NULL) {
+        CHECK(w == ADDED_RACE_W && h == ADDED_RACE_H && x == 100 && y == 200);
+        CHECK_EQ_INT(count(px, 43), ADDED_RACE_W * ADDED_RACE_H);   /* the sky alone: no red, no shadow */
+    }
+    free(bank);
+    static uint8_t ink[4 * 10];
+    memset(ink, 15, sizeof ink);
+    const AddedCardName name = { ink, 4, 10, 9 };
+    bank = added_race_card_bank(race_shape, NULL, &name, palette, usable, &size, why, sizeof why);
+    px = card_of(bank, size, &w, &h, &x, &y);
+    CHECK(px != NULL && px[ADDED_RACE_NAME_BASE * ADDED_RACE_W + ADDED_RACE_NAME_X] == 50);
+    free(bank);
+
+    PngImage img = rgba(ADDED_RACE_W, ADDED_RACE_H, 255);   /* a picture of our own in the card's place */
+    bank = added_race_card_bank(race_shape, &img, NULL, palette, usable, &size, why, sizeof why);
+    px = card_of(bank, size, &w, &h, &x, &y);
+    CHECK(px != NULL && x == 100 && y == 200 && px[0] == 41);
+    free(bank), free(img.pixels);
+
+    race_shape[4] = 200;   /* another card than the CD's */
+    CHECK(added_race_card_bank(race_shape, NULL, NULL, palette, usable, &size, why, sizeof why) == NULL);
+}
+
 int main(void)
 {
     static const uint8_t COLOURS[4][3] = { { 0, 0, 0 }, { 250, 0, 0 }, { 0, 250, 0 }, { 0, 0, 250 } };
@@ -269,5 +323,6 @@ int main(void)
     test_name_fit();
     test_name_drawn();
     test_cup_card_dithered();
+    test_race_card();
     return TEST_REPORT();
 }
