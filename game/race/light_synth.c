@@ -214,7 +214,7 @@ static void car_open_tunnel(const TrackNodeLight *light, uint32_t at, uint32_t n
 
 /* port (open tunnel): how lit the car is on the nearest outer step of the mouth `at` is a step of (the gradient's look-3 nodes on the open road, up to 8 away): its own ratio times the row's light at the
  * centre of the road, the number the car shows there. False when the mouth has no outer step (the steps then start from the open road's light, as before). */
-static int outer_car_level(const TrackNodeLight *light, uint32_t at, int match, float mean, float level[3])
+static int outer_car_level(const TrackNodeLight *light, uint32_t at, int match, float mean, float level[3], uint32_t *outer)
 {
     enum { REACH = 8 };
     for (uint32_t d = 1; d <= REACH && d < light->nodes; d++) {
@@ -227,6 +227,7 @@ static int outer_car_level(const TrackNodeLight *light, uint32_t at, int match, 
             car_open_tunnel(light, n, seen, match, mean, level);
             const float lane = light->car_row ? track_node_light_lane(light, seen, 0.0, 1.0, 1.0) : 1.0f;
             for (int k = 0; k < 3; k++) level[k] *= lane;
+            *outer = seen;
             return 1;
         }
     }
@@ -271,9 +272,10 @@ static void car_open_tunnel(const TrackNodeLight *light, uint32_t at, uint32_t n
      * went 0.49 -> 0.81 -> 0.24 on AL1 going in (our dip at the mouth). The road and the walls are not changed: they carry the same ratio on both sides. */
     if (id > 0 && id <= light->tone_count && light->tone[id - 1].look == 2) {
         float outer[3];
+        uint32_t outer_node;
         double look_percent;
         float look_cast[3];
-        if (outer_car_level(light, n, match, mean, outer) && track_node_light_zone_look_at(light, n, &look_percent, look_cast)) {
+        if (outer_car_level(light, n, match, mean, outer, &outer_node) && track_node_light_zone_look_at(light, n, &look_percent, look_cast)) {
             track_node_light_hue_back(hue_weight(light, n), look_cast);
             const float level = (outer[0] + outer[1] + outer[2]) / 3.0f, f = (float)light->tone[id - 1].blend / 100.0f;
             const float open = (mean > 0.0f ? mean * 100.0f : 100.0f) * (level < 1.0f ? level : 1.0f);   /* the blend's start: the outer step's level, not the open road's */
@@ -384,4 +386,22 @@ int light_synth_warm_look(int kind, int dark, float cast[3], int *percent)
     memcpy(cast, look->cast, sizeof look->cast);
     *percent = look->percent;
     return 1;
+}
+
+float light_synth_car_gain(const TrackNodeLight *light, uint32_t node, int match, float mean, float (*gain_at)(uint32_t node))
+{
+    const float own = gain_at(node);
+    if (light == NULL || !light->open_tunnel || light->tone_id == NULL || light->nodes == 0) return own;
+    const uint32_t n = track_node_light_old_node(light, node) % light->nodes;
+    const int id = light->tone_id[n];
+    if (id <= 0 || id > light->tone_count || light->tone[id - 1].look != 2) return own;
+    float outer[3], cast[3];
+    uint32_t outer_node;
+    double percent;
+    if (!outer_car_level(light, n, match, mean, outer, &outer_node) || !track_node_light_zone_look_at(light, n, &percent, cast)) return own;
+    /* the step's light is the outer level x (1 - f) + the tunnel's x f (car_open_tunnel): each part takes the gain of its own end */
+    const float level = (outer[0] + outer[1] + outer[2]) / 3.0f, f = (float)light->tone[id - 1].blend / 100.0f;
+    const float from = (level < 1.0f ? level : 1.0f) * (1.0f - f);
+    const float to = (float)(percent / 100.0) * (float)LIGHT_SYNTH_CAR_LOOK_PER_128 / 128.0f / (mean > 0.05f ? mean : 1.0f) * f;
+    return from + to > 0.0f ? (from * gain_at(outer_node) + to * own) / (from + to) : own;
 }

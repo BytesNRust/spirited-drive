@@ -389,7 +389,9 @@ static const float CANYON_SHADE_FACTOR = 0.70f;   /* port (canyon_shade): our pi
 static int ratio_of(int32_t node, float out[3])
 {
     const int found = ratio_of_light(node, out);
-    const float gain = found && node >= 0 ? drive_shade_gain((uint32_t)node) : 1.0f;   /* port (tunnel texture gain): a car keeps the light the road had before its texture was made lighter */
+    /* port (tunnel texture gain): a car keeps the light the road had before its texture was made lighter; engine 2's comes in over the mouth's steps */
+    const float mean = (lit_tint[0] + lit_tint[1] + lit_tint[2]) / 3.0f;
+    const float gain = !found || node < 0 ? 1.0f : light_field_engine() == 2 && synth_on ? light_synth_car_gain(light_effects, (uint32_t)node, port_light_effects(), mean, drive_shade_gain) : drive_shade_gain((uint32_t)node);
     for (int k = 0; gain != 1.0f && k < 3; k++) out[k] *= gain;
     return found;
 }
