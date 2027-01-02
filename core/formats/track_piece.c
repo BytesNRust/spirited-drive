@@ -191,6 +191,7 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
         out->times_given = set_of(card->times, TIMES, 4, &out->times) != 0;
         if (!out->times_given) report_add(r, "PIECE.TIMES", 0, "mod.ini: times=%s is not some of dawn, day, dusk and night, each once", card->times);
     }
+    if (strcmp(out->looks_like, "TR4") == 0) out->times = TRACK_TIME_NIGHT, out->times_given = 1;   /* Lost Vegas' clone is raced as it is */
     if (card->weathers[0] != '\0' && !set_of(card->weathers, WEATHERS, 4, &out->weathers))
         report_add(r, "PIECE.WEATHERS", 0, "mod.ini: weathers=%s is not some of clear, fog, rain and storm, each once", card->weathers);
     keys_of(card, out, r);

@@ -138,7 +138,7 @@ static int add_card(const Args *a, const char *stem, const char *from, const cha
     char looks[4] = "";
     for (int i = 0; i < 3 && from[i] != '\0'; ++i) looks[i] = (char)tolower((unsigned char)from[i]);
     const int n = snprintf(card, sizeof card, "id=%s\nname=%s\nversion=0.1\ntype=track\nstem=%s\nkind=%s\nsegments=%d\nroad=asphalt\nedge=grass\ntimes=%s\n%s\nlooks_like=%s\n",
-                           a->id, name, stem, track_kit_is_circuit(from) ? "circuit" : "stage", stages, dusk ? "dawn,day,dusk" : "day", last, looks);
+                           a->id, name, stem, track_kit_is_circuit(from) ? "circuit" : "stage", stages, strcmp(looks, "tr4") == 0 ? "night" : dusk ? "dawn,day,dusk,night" : "day,night", last, looks);
     if (n < 0 || (size_t)n >= sizeof card) { exchange_fail(err, "the card does not fit mod.ini's %d bytes", MOD_INI_MAX_SIZE); return 0; }
     ModInfo info;
     if (!mod_ini_parse((const uint8_t *)card, (size_t)n, &info, why, sizeof why)) { exchange_fail(err, "mod.ini: %s", why); return 0; }

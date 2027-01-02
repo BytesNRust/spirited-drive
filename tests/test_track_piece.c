@@ -92,6 +92,24 @@ static void test_spec_looks_like(void)
     report_free(&r);
 }
 
+/* Lost Vegas is raced at night, and so is a clone of it, whatever hours its card lists (an older clone's lists the day) */
+static void test_spec_a_lost_vegas_clone_is_the_nights(void)
+{
+    static const char *const KEYS[] = { "", "times=dawn,day,dusk\n" };
+    Report r;
+    report_init(&r);
+    for (size_t i = 0; i < 2; i++) {
+        char text[160];
+        snprintf(text, sizeof text, "id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\nkind=circuit\nlooks_like=tr4\n%s", KEYS[i]);
+        ModInfo m = card_of(text);
+        TrackPieceSpec s;
+        CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);
+        CHECK_EQ_INT(s.times, TRACK_TIME_NIGHT);
+        CHECK_EQ_INT(s.times_given, 1);
+    }
+    report_free(&r);
+}
+
 static void test_spec_refusals(void)
 {
     static const struct { const char *keys, *id, *text; } BAD[] = {
@@ -673,6 +691,7 @@ int main(void)
     test_stems();
     test_spec_defaults_and_values();
     test_spec_looks_like();
+    test_spec_a_lost_vegas_clone_is_the_nights();
     test_spec_refusals();
     test_paths_and_ownership();
     test_check_looks_for_every_file();
