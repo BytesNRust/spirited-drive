@@ -120,6 +120,20 @@ part_race() {
     log | grep -q "track screen: track .* is an added track" && fail "race: the track screen was asked for an added track"
 }
 
+# a piece with weathers=rain: the card says Rain under the light effects, and nothing of it without them (the race is clear then)
+part_conditions() {
+    for lit in 0 1; do
+        user_in
+        echo 'weathers=rain' >> "$work/user/mods/dune-run/mod.ini"
+        echo "light_effects=$lit" >> "$work/user/restomod.cfg"
+        add "$to_game_mode,$single,$(wait_for card=16)"
+        walk || { fail "conditions: the walk did not end (light_effects=$lit)"; return; }
+        said=$(log | grep -i "^mark:card=16.*rain")
+        [ "$lit" = 0 ] && [ -n "$said" ] && fail "conditions: without the light effects the card says rain: $said"
+        [ "$lit" = 1 ] && [ -z "$said" ] && fail "conditions: the card does not say rain: $(log | grep "^mark:card=" | head -3)"
+    done
+}
+
 part_card() {
     printf 'name=Solo\ncars=supra\ntracks=dune-run\n' > "$work/solo.ini"
     mkdir -p "$work/pics"
@@ -183,7 +197,7 @@ part_best_times() {
 
 for part in $parts; do
     case $part in
-    central|race|card|page|best_times|reverse|mirror) "part_$part" ;;
+    central|race|conditions|card|page|best_times|reverse|mirror) "part_$part" ;;
     *) echo "FAIL: no part $part" >&2; exit 2 ;;
     esac
 done

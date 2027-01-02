@@ -143,6 +143,11 @@ static void test_the_tracks_weathers(void)
     CHECK_EQ_INT(p.v.weather, WEATHER_RAIN);
     track_page_input(&p, RIGHT);
     CHECK_EQ_INT(p.v.weather, WEATHER_CLEAR);
+    /* clear saved, the row reads Rain: a step goes on from what it reads */
+    offer.weathers = TRACK_WEATHER_RAIN | TRACK_WEATHER_STORM;
+    track_page_open(&p, &offer, &(TrackPageValues){ 0, 0, LIGHT_TIME_DAY, WEATHER_CLEAR, 0, 0, 0 });
+    track_page_input(&p, RIGHT);
+    CHECK_EQ_INT(p.v.weather, WEATHER_STORM);
     offer.weathers = TRACK_WEATHER_RAIN;
     track_page_open(&p, &offer, &(TrackPageValues){ 0, 0, LIGHT_TIME_DAY, WEATHER_CLEAR, 0, 0, 0 });
     CHECK(!track_page_shown(&p, TP_WEATHER));
