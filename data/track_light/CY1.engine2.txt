@@ -67,10 +67,10 @@ time C
 
 time N
   tunnel_look 133.632 1/0.35/0.05 walls 100
-  tunnel_look 500 503 22.8 ffffff lamps 0
-  tunnel_look 508 511 22.8 ffffff lamps 0
-  tunnel_look 1460 1463 22.8 ffffff lamps 0
-  tunnel_look 1468 1471 22.8 ffffff lamps 0
+  tunnel_look 500 503 15.25 ffffff lamps 0 walls 70
+  tunnel_look 508 511 15.25 ffffff lamps 0 walls 70
+  tunnel_look 1460 1463 15.25 ffffff lamps 0 walls 70
+  tunnel_look 1468 1471 15.25 ffffff lamps 0 walls 70
   lamp 19 100
   lamp 29 100
   lamp 39 100
