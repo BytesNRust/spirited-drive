@@ -1,5 +1,6 @@
 // The Preview window (dep59 car editor E1): the textures of the open car as the race paints them (editor/car_preview.h), in the paint chosen from the card's own, made again
 // when a mask is edited or saved, the paint list or the chosen colour changes.
+#include "colour_edit.h"
 #include "status_bar.h"
 #include "panels.h"
 #include "help_marker.h"
@@ -209,7 +210,7 @@ void lights_header(App *a)
     ImGui::SameLine();
     if (ImGui::SmallButton("Reset##light")) night_settings_reset_light(&n);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("The light back to 100 %%.");
-    ImGui::ColorEdit3("Tint", n.tint, ImGuiColorEditFlags_NoInputs);
+    colour_edit("Tint", n.tint, ImGuiColorEditFlags_NoInputs);
     ImGui::SameLine();
     if (ImGui::SmallButton("Reset##tint")) night_settings_reset_tint(&n);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("The tint back to the neutral grey.");

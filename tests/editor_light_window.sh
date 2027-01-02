@@ -284,7 +284,7 @@ grep '^light:' "$work/tabs" | tail -1 | grep -q "sun 120 30 70$" || fail "the hi
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 --steps ui-rect:add_brightness > "$work/tabs2" 2>&1 &&
     fail "Brightness is drawn under the Sun tab"
 left fx_d
-# a cell that takes the default's colour is shaded, its picker is not: the swatch is dim, and the hue ring of the picker it opens has its full green
+# a cell that takes the default's colour is shaded, its picker is not: the swatch is dim, and the hue bar of the picker it opens has its full green
 mkdir -p "$work/light_pick/track_light"
 printf '# tnfs track light 2\ntrack AL1\ntunnel 10 20\ntunnel 60 71\n\ntime B\n  sun 150 50 55\n  tunnel_look 100 1/0.8/0.15\n' > "$work/light_pick/track_light/AL1.txt"
 pick() { "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light_pick" --ask light --window 1280x800 --frames 4 --steps "ui-click:time_B,ui-click:tab_tunnels,ui-click:show_colour,$1" --shot "$work/$2.png" > "$work/$2" 2>&1 || fail "the colour picker flow $2: $(tail -3 "$work/$2")"; }
@@ -324,6 +324,23 @@ if not 20 < px[0] < 190: print("the inherited cell's swatch is not shaded: %s" %
 if green(picker) - green(shaded) < 20: print("the picker is drawn faint: %d full green pixels, %d without it" % (green(picker), green(shaded))); ok = False
 sys.exit(0 if ok else 1)
 PY
+# the picker is a square with a hue bar. A hue chosen on white (or black) gives its full colour, where keeping the saturation of white would leave it white; on a grey the brightness
+# stays, on a colour the saturation too; the square's left edge still gives a grey
+hue() {   # NAME COLOUR STEP WANTED: the first tunnel takes the default row's COLOUR; its own one at day after STEP in the open picker
+    mkdir -p "$work/hue_$1/track_light"
+    printf '# tnfs track light 2\ntrack AL1\ntunnel 10 20\n\ntime B\n  sun 150 50 55\n  tunnel_look 100 %s\n' "$2" > "$work/hue_$1/track_light/AL1.txt"
+    "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/hue_$1" --ask light --window 1280x800 --frames 4 \
+        --steps "ui-click:time_B,ui-click:tab_tunnels,ui-click:show_colour,ui-click:tunnel0_day,$3,print-tunnels" > "$work/hue_$1.out" 2>&1 || fail "the picker flow $1: $(tail -3 "$work/hue_$1.out")"
+    grep -qE "^tunnel 0: .* colour $4( |$)" "$work/hue_$1.out" || fail "the picker, $1: wanted $4, got: $(grep '^tunnel 0' "$work/hue_$1.out")"
+}
+green_third=ui-vspan:picker_hue,0.3333,0.3333
+hue white ffffff $green_third '0[0-9a-f]ff0[0-9a-f]'
+hue black 000000 $green_third '0[0-9a-f]ff0[0-9a-f]'
+hue grey 808080 $green_third '0[0-9a-f]800[0-9a-f]'
+hue colour ff8080 $green_third '8[0-9a-f]ff8[0-9a-f]'
+hue edge ffffff ui-at:picker_shades,0 '(7[0-9a-f]|8[0-9a-f]){3}'
+hue drag ffffff ui-vspan:picker_hue,0.3333,0.6667 '0[0-9a-f]0[0-9a-f]ff'
+
 # the Colour column: a tunnel with no colour of its own shows the default row's (here written r/g/b, which a six-digit reading would turn white) and says so; a colour of its own has an x that gives it back
 mkdir -p "$work/light2/track_light"
 cat > "$work/light2/track_light/AL1.txt" <<'TXT'

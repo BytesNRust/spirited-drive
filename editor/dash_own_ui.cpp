@@ -1,4 +1,5 @@
 /* The car page's own dashboard: its section, and the window where the dials, wheel and mirror are placed on the picture. */
+#include "colour_edit.h"
 #include "panels.h"
 
 #include "app.h"
@@ -148,7 +149,7 @@ bool rev_bar(const Canvas &c, DashPoints &p)
 bool colour_pick(const char *label, uint8_t *rgb)
 {
     float v[3] = { rgb[0] / 255.0f, rgb[1] / 255.0f, rgb[2] / 255.0f };
-    if (ImGui::ColorEdit3(label, v, ImGuiColorEditFlags_NoInputs))
+    if (colour_edit(label, v, ImGuiColorEditFlags_NoInputs))
         for (int i = 0; i < 3; i++) rgb[i] = static_cast<uint8_t>(v[i] * 255.0f + 0.5f);
     return ImGui::IsItemDeactivatedAfterEdit();
 }
