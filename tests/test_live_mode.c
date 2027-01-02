@@ -330,6 +330,26 @@ static void texture_gains(const char *game, const char *data, const char *work, 
         frame_of(LIVE_TRI, NULL, 0, tri_bytes, tri_size, shm, &seen, rgb, cap, &w, &h);
         frame_of(LIVE_SETTLE, NULL, 0, NULL, 0, shm, &seen, rgb, cap, &w, &h);
         CHECK(same_window(rgb, want[2], w, h));
+        /* a track with other textures in the tunnel: two tracks sent before one settles leave nothing of the first (the third's bytes can stand where the first's did) */
+        uint8_t *const edited = read_all(tri_path, &tri_size), *const other = malloc(cap);
+        Tri tri;
+        CHECK(edited != NULL && tri_open(&tri, edited, tri_size) == TRI_OK);
+        if (edited != NULL && tri_open(&tri, edited, tri_size) == TRI_OK) {
+            for (uint32_t s = IN_TUNNEL / 4 - 1; s < IN_TUNNEL / 4 + 3 && s < tri.segment_count; s++) memset(tri_segment_textures(&tri, s), tri_segment_textures(&tri, 0)[0], 10);
+            frame_of(LIVE_TRI, NULL, 0, edited, tri_size, shm, &seen, rgb, cap, &w, &h);
+            frame_of(LIVE_SETTLE, NULL, 0, NULL, 0, shm, &seen, other, cap, &w, &h);
+            CHECK(!same_window(other, want[2], w, h));
+            for (int turn = 0; turn < 2; turn++) {
+                frame_of(LIVE_TRI, NULL, 0, tri_bytes, tri_size, shm, &seen, rgb, cap, &w, &h);
+                frame_of(LIVE_SETTLE, NULL, 0, NULL, 0, shm, &seen, rgb, cap, &w, &h);
+                CHECK(same_window(rgb, want[2], w, h));
+                frame_of(LIVE_TRI, NULL, 0, tri_bytes, tri_size, shm, &seen, rgb, cap, &w, &h);
+                frame_of(LIVE_TRI, NULL, 0, edited, tri_size, shm, &seen, rgb, cap, &w, &h);
+                frame_of(LIVE_SETTLE, NULL, 0, NULL, 0, shm, &seen, rgb, cap, &w, &h);
+                CHECK(same_window(rgb, other, w, h));
+            }
+        }
+        free(edited), free(other);
     }
     free(tri_bytes);
     command(LIVE_QUIT, NULL, 0);

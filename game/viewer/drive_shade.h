@@ -14,6 +14,8 @@ void drive_shade_set_lines(const TrackLightArt *lines);
 void drive_shade_apply(TrackArt *art, const Tri *tri, const TrackNodeLight *made, const uint8_t keep[256], const char *track);
 /* the file's light is being made again: the track's own texture bytes while it reads them (1), the copies' again after (0) */
 void drive_shade_suspend(int suspend);
+/* other bytes are in the track now (the live view's edited one): the painted textures kept are not its own. The copies stay in the art until drive_shade_apply makes them again */
+void drive_shade_track_replaced(void);
 /* the track is being freed */
 void drive_shade_forget(void);
 /* the gain of the road at a node: a car there takes its light times this */

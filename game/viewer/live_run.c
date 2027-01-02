@@ -13,6 +13,7 @@
 #include "sys/port_settings.h"
 #include "viewer/drive_light.h"
 #include "viewer/drive_session.h"
+#include "viewer/drive_shade.h"
 #include "viewer/ported_view.h"
 #include "viewer/drive_run_private.h"
 #include "viewer/view_pick.h"
@@ -201,6 +202,7 @@ static int take_tri(Live *live, const uint8_t *data, size_t size)
     }
     Track *const t = live->t;
     if (tri.node_count != t->tri.node_count) ported_view_set_light(NULL, NULL);
+    drive_shade_track_replaced();
     t->tri = tri;   /* in place: the race and the made light hold its address */
     if (t->tri_plain_file != NULL) t->tri_plain = tri;
     free(live->tri_bytes);
