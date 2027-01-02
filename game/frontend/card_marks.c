@@ -1,5 +1,7 @@
 /* port (dep56, dep64): see card_marks.h. */
 #include "game/frontend/card_marks.h"
+#include "formats/stock_content.h"
+#include "formats/track_piece.h"
 
 #include "game/race/weather.h"
 #include "game/sys/port_settings.h"
@@ -26,7 +28,7 @@ CardWords card_words_of(int track, int mirror, int reverse, int rally, int weath
     const int circuit = track_is_circuit(track),
               plain = track == LOST_VEGAS || track == HIDDEN;
     mirror = mirror && !plain, rally = rally && !plain, reverse = reverse && circuit, laps = circuit ? laps : 0;
-    if (track == LOST_VEGAS) light_time = LIGHT_TIME_NIGHT;   /* its only time (drive_light.c) */
+    if (stock_track_times(track) == TRACK_TIME_NIGHT) light_time = LIGHT_TIME_NIGHT;   /* its only time (stock_content.c) */
     CardWords w;
     memset(&w, 0, sizeof w);
     if (mirror) add(w.left, &w.left_count, "MIRROR");

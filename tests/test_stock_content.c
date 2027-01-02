@@ -1,6 +1,7 @@
 /* dep59 step 4: the stock cars' and tracks' ids an edition names them by (formats/stock_content.h): the eight race cars and Warrior by
  * their numbers in the menus, the ten tracks by theirs; each id back to its number, and no id for anything else. */
 #include "formats/stock_content.h"
+#include "formats/track_piece.h"
 #include "formats/edition_ini.h"
 #include "test.h"
 
@@ -97,8 +98,19 @@ static void test_car_facts(void)
     CHECK(stock_car_facts(-1) == NULL && stock_car_facts(8) == NULL && stock_car_facts(12) == NULL);
 }
 
+/* the hours and weathers each CD track takes: Lost Vegas the night alone */
+static void test_track_conditions(void)
+{
+    for (int t = 0; t < STOCK_TRACK_COUNT; t++) {
+        CHECK_EQ_INT(stock_track_times(t), t == 8 ? TRACK_TIME_NIGHT : TRACK_TIME_ALL);
+        CHECK_EQ_INT(stock_track_weathers(t), TRACK_WEATHER_ALL);
+    }
+    CHECK_EQ_INT(stock_track_times(-1), TRACK_TIME_ALL);
+}
+
 int main(void)
 {
+    test_track_conditions();
     test_car_facts();
     test_cars();
     test_tracks();

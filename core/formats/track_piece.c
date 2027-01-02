@@ -34,10 +34,9 @@ static int word_index(const char *value, const char *const names[], int dflt)
     return -1;
 }
 
-static int times_of(const char *text, int *out)
+/* a list of `count` names after commas, each once, into `out` as bits: the i-th name is 1 << i; 0 when the list is not that */
+static int set_of(const char *text, const char *const *names, int count, int *out)
 {
-    static const char *const NAMES[] = { "dawn", "day", "dusk", "night" };
-    static const int BITS[] = { TRACK_TIME_DAWN, TRACK_TIME_DAY, TRACK_TIME_DUSK, TRACK_TIME_NIGHT };
     int set = 0;
     for (const char *p = text;;) {
         const char *comma = strchr(p, ',');
@@ -46,10 +45,10 @@ static int times_of(const char *text, int *out)
         while (s < e && *s == ' ') s++;
         while (e > s && e[-1] == ' ') e--;
         int found = -1;
-        for (int i = 0; i < 4; i++)
-            if (strlen(NAMES[i]) == (size_t)(e - s) && memcmp(NAMES[i], s, (size_t)(e - s)) == 0) found = i;
-        if (found < 0 || (set & BITS[found])) return 0;   /* an unknown name, an empty entry, or one twice */
-        set |= BITS[found];
+        for (int i = 0; i < count; i++)
+            if (strlen(names[i]) == (size_t)(e - s) && memcmp(names[i], s, (size_t)(e - s)) == 0) found = i;
+        if (found < 0 || (set & 1 << found)) return 0;   /* an unknown name, an empty entry, or one twice */
+        set |= 1 << found;
         if (comma == NULL) break;
         p = comma + 1;
     }
@@ -157,7 +156,7 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
     static const char *const BASES[] = { "", "city", "coastal", "alpine", NULL };   /* TrackBase's order */
     const size_t fatal_before = report_fatal_count(r);
     memset(out, 0, sizeof *out);
-    out->segments = 1, out->times = TRACK_TIME_DAY;
+    out->segments = 1, out->times = TRACK_TIME_DAY, out->weathers = TRACK_WEATHER_ALL;
     if (card->type != MOD_TYPE_TRACK) report_add(r, "PIECE.TYPE", card->type, "mod.ini: type is not track");
     const int kind = word_index(card->kind, KINDS, TRACK_KIND_STAGE);
     if (kind < 0) report_add(r, "PIECE.KIND", 0, "mod.ini: kind=%s is not stage or circuit", card->kind);
@@ -186,8 +185,15 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
         else out->laps = (TrackLaps)laps;
     }
     looks_like(card, out, r);
-    if (card->times[0] != '\0' && !times_of(card->times, &out->times))
-        report_add(r, "PIECE.TIMES", 0, "mod.ini: times=%s is not some of dawn, day, dusk and night, each once", card->times);
+    static const char *const TIMES[] = { "dawn", "day", "dusk", "night" };   /* TRACK_TIME_*'s order */
+    static const char *const WEATHERS[] = { "clear", "fog", "rain", "storm" };   /* TRACK_WEATHER_*'s, WEATHER_*'s */
+    if (card->times[0] != '\0') {
+        out->times_given = set_of(card->times, TIMES, 4, &out->times) != 0;
+        if (!out->times_given) report_add(r, "PIECE.TIMES", 0, "mod.ini: times=%s is not some of dawn, day, dusk and night, each once", card->times);
+    }
+    if (strcmp(out->looks_like, "TR4") == 0) out->times = TRACK_TIME_NIGHT, out->times_given = 1;   /* Lost Vegas' clone is raced as it is */
+    if (card->weathers[0] != '\0' && !set_of(card->weathers, WEATHERS, 4, &out->weathers))
+        report_add(r, "PIECE.WEATHERS", 0, "mod.ini: weathers=%s is not some of clear, fog, rain and storm, each once", card->weathers);
     keys_of(card, out, r);
     if (card->police_car[0] != '\0') {
         if (track_police_list_ok(card->police_car)) snprintf(out->police_car, sizeof out->police_car, "%s", card->police_car);

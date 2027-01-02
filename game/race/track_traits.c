@@ -1,5 +1,7 @@
 /* port: see track_traits.h. */
 #include "formats/track_kit_paths.h"
+#include "formats/stock_content.h"
+#include "formats/track_piece.h"
 #include "game/race/track_traits.h"
 
 #include "game/race/race_sim.h"
@@ -31,7 +33,7 @@ TrackTraits track_traits_stock(int track, int variant)
     t.city_half_side = track == CITY && variant == THIRD_STAGE;
     t.mirror_low_sky = t.sound_gravel = track == BURNT_SIENNA;
     t.sound_water = track == TRANSTROPOLIS;
-    t.no_time_of_day = track == LOST_VEGAS;
+    t.no_time_of_day = stock_track_times(track) == TRACK_TIME_NIGHT;
     return t;
 }
 

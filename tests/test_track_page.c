@@ -15,7 +15,7 @@ enum { UP = TRACK_PAGE_KEY_UP, DOWN = TRACK_PAGE_KEY_DOWN, LEFT = TRACK_PAGE_KEY
 
 static TrackPage page(int times, int rally, int light, int weather_row)
 {
-    const TrackPageOffer offer = { times, rally, light, weather_row, 0, { 0 }, 0, 0, 0 };
+    const TrackPageOffer offer = { times, rally, light, weather_row, 0, { 0 }, 0, 0, 0, 0 };
     TrackPage p;
     track_page_open(&p, &offer, &(TrackPageValues){ 0, 0, LIGHT_TIME_DAY, WEATHER_CLEAR, 0, 0, 0 });
     return p;
@@ -118,7 +118,7 @@ static void test_the_rows_and_the_bottom_row(void)
 /* no light effects: the weather row is there, and neither the keys nor a click reach it */
 static void test_a_held_weather(void)
 {
-    const TrackPageOffer offer = { TRACK_TIME_DAY, 0, 0, 1, 0, { 0 }, 0, 0, 1 };
+    const TrackPageOffer offer = { TRACK_TIME_DAY, 0, 0, 1, 0, { 0 }, 0, 0, 1, 0 };
     TrackPage p;
     track_page_open(&p, &offer, &(TrackPageValues){ 0, 0, LIGHT_TIME_DAY, WEATHER_CLEAR, 0, 0, 0 });
     CHECK_EQ_INT(track_page_shown(&p, TP_WEATHER), 1);
@@ -131,6 +131,28 @@ static void test_a_held_weather(void)
 }
 
 /* a track with no daytime is made for its own: the race's time is one of its times */
+/* weathers= of a track: the row steps through them alone, and one leaves no row */
+static void test_the_tracks_weathers(void)
+{
+    TrackPageOffer offer = { TRACK_TIME_DAY, 0, 1, 1, 1, { 0 }, 0, 0, 0, 0 };
+    offer.weathers = TRACK_WEATHER_CLEAR | TRACK_WEATHER_RAIN;
+    TrackPage p;
+    track_page_open(&p, &offer, &(TrackPageValues){ 0, 0, LIGHT_TIME_DAY, WEATHER_CLEAR, 0, 0, 0 });
+    CHECK_EQ_INT(p.item, TP_WEATHER);
+    track_page_input(&p, RIGHT);
+    CHECK_EQ_INT(p.v.weather, WEATHER_RAIN);
+    track_page_input(&p, RIGHT);
+    CHECK_EQ_INT(p.v.weather, WEATHER_CLEAR);
+    /* clear saved, the row reads Rain: a step goes on from what it reads */
+    offer.weathers = TRACK_WEATHER_RAIN | TRACK_WEATHER_STORM;
+    track_page_open(&p, &offer, &(TrackPageValues){ 0, 0, LIGHT_TIME_DAY, WEATHER_CLEAR, 0, 0, 0 });
+    track_page_input(&p, RIGHT);
+    CHECK_EQ_INT(p.v.weather, WEATHER_STORM);
+    offer.weathers = TRACK_WEATHER_RAIN;
+    track_page_open(&p, &offer, &(TrackPageValues){ 0, 0, LIGHT_TIME_DAY, WEATHER_CLEAR, 0, 0, 0 });
+    CHECK(!track_page_shown(&p, TP_WEATHER));
+}
+
 static void test_a_track_made_for_a_time(void)
 {
     CHECK_EQ_INT(track_page_made_for(TRACK_TIME_DAY | TRACK_TIME_NIGHT, LIGHT_TIME_DAY), -1);
@@ -160,7 +182,7 @@ static void test_what_a_click_hits(void)
 /* M9: an added circuit's page has the Laps row over the switches: its card's three counts, in Restomod any other with Left and Right */
 static TrackPage circuit_page(int custom, int rally)
 {
-    const TrackPageOffer offer = { TRACK_TIME_DAY, rally, 1, 1, 0, { 2, 6, 12 }, custom, 0, 0 };
+    const TrackPageOffer offer = { TRACK_TIME_DAY, rally, 1, 1, 0, { 2, 6, 12 }, custom, 0, 0, 0 };
     TrackPage p;
     track_page_open(&p, &offer, &(TrackPageValues){ .light_time = LIGHT_TIME_DAY, .weather = WEATHER_CLEAR, .laps_choice = 1 });
     return p;
@@ -207,7 +229,7 @@ static void test_the_reverse_row(void)
 {
     TrackPage p = circuit_page(0, 1);
     CHECK(!track_page_shown(&p, TP_REVERSE));
-    const TrackPageOffer offer = { TRACK_TIME_DAY, 1, 1, 1, 0, { 2, 6, 12 }, 0, 1, 0 };
+    const TrackPageOffer offer = { TRACK_TIME_DAY, 1, 1, 1, 0, { 2, 6, 12 }, 0, 1, 0, 0 };
     track_page_open(&p, &offer, &(TrackPageValues){ .light_time = LIGHT_TIME_DAY, .weather = WEATHER_CLEAR });
     CHECK(track_page_shown(&p, TP_REVERSE));
     track_page_input(&p, DOWN);
@@ -278,7 +300,7 @@ static void test_the_description_scrolls(void)
 
 static void test_no_mirror_row_before_it_is_unlocked(void)
 {
-    const TrackPageOffer offer = { TRACK_TIME_DAY, 0, 1, 1, 1, { 0 }, 0, 0, 0 };
+    const TrackPageOffer offer = { TRACK_TIME_DAY, 0, 1, 1, 1, { 0 }, 0, 0, 0, 0 };
     TrackPage p;
     track_page_open(&p, &offer, &(TrackPageValues){ 0, 0, LIGHT_TIME_DAY, WEATHER_CLEAR, 0, 0, 0 });
     CHECK(!track_page_shown(&p, TP_MIRROR));
@@ -351,6 +373,7 @@ int main(void)
     test_a_time_the_track_does_not_take_is_stepped_to_one_it_does();
     test_the_rows_and_the_bottom_row();
     test_a_held_weather();
+    test_the_tracks_weathers();
     test_a_track_made_for_a_time();
     test_what_a_click_hits();
     test_the_row();

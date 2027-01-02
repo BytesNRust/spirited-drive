@@ -27,7 +27,9 @@ typedef enum {
 } TrackEdge;
 /* traits_from=: the CD's track an added one races as (studio M6); City, Coastal, Alpine are the race's tracks 0..2 */
 typedef enum { TRACK_BASE_NONE = 0, TRACK_BASE_CITY, TRACK_BASE_COASTAL, TRACK_BASE_ALPINE } TrackBase;
-enum { TRACK_TIME_DAWN = 1, TRACK_TIME_DAY = 2, TRACK_TIME_DUSK = 4, TRACK_TIME_NIGHT = 8 };   /* times= as a set of bits */
+enum { TRACK_TIME_DAWN = 1, TRACK_TIME_DAY = 2, TRACK_TIME_DUSK = 4, TRACK_TIME_NIGHT = 8, TRACK_TIME_ALL = 15 };   /* times= as a set of bits */
+/* weathers= as a set of bits, 1 << a WEATHER_* (weather.h) */
+enum { TRACK_WEATHER_CLEAR = 1, TRACK_WEATHER_FOG = 2, TRACK_WEATHER_RAIN = 4, TRACK_WEATHER_STORM = 8, TRACK_WEATHER_ALL = 15 };
 
 /* laps= of a circuit: the CD's two sets of lap counts, short 2, 6 and 12, long 4, 8 and 16 */
 typedef enum { TRACK_LAPS_LONG = 0, TRACK_LAPS_SHORT } TrackLaps;
@@ -53,6 +55,8 @@ typedef struct {
     TrackRoad road;
     TrackEdge edge;
     int times;   /* TRACK_TIME_* */
+    int weathers;   /* TRACK_WEATHER_*, all when not given */
+    uint8_t times_given;   /* 1 when the card says times=: a race takes no other (without it the player's setting stands) */
     TrackBase traits_from;
     TrackLaps laps;   /* a circuit's; long for a stage */
     char looks_like[4];   /* looks_like=, upper case: "AL", "CL" or "CY" (a stage), "TR1".."TR7" (a circuit), "" when not given. Looks only: not in the print */

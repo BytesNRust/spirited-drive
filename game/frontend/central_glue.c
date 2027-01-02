@@ -15,6 +15,7 @@
 #include "game/sys/text.h"
 #include "game/sys/track_pieces.h"
 #include "game/sys/track_registry.h"
+#include "game/frontend/track_page.h"
 #include "game/frontend/edition_rules.h"
 #include "game/frontend/net_return.h"
 #include "game/frontend/unlock_level.h"
@@ -447,6 +448,12 @@ static CardWords track_words_now(int *shown)
         c.weather = port_weather_held() && !cg_cup_lit() ? WEATHER_CLEAR : weather, c.light_time = time;
         const int laps = tournament_race_laps(tournament_cards_race(&cg_cards, s.track));
         if (laps != 0) c.laps = laps;
+    }
+    const TrackPiece *const added = track_registry_piece(s.track);
+    if (added != NULL) {   /* port: an added track's card says the hour and weather its race takes (times=, weathers=) */
+        const TrackPageOffer takes = { .times = added->spec.times, .weathers = added->spec.weathers };
+        if (added->spec.times_given) c.light_time = track_page_time_shown(&takes, c.light_time);
+        if (port_light_effects() || cg_cup_lit()) c.weather = track_page_weather_shown(&takes, c.weather);   /* without them the race is clear */
     }
     /* port (dep59 Lunar L5): Lunar's card says no rally (it is one), clear and by day; its mark names the entry, 10 */
     const int lunar = track_pick_of(s.track, s.variant_r, c.lunar) == STOCK_TRACK_LUNAR;

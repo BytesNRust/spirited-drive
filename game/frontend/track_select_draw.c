@@ -187,7 +187,7 @@ void ts_draw_screen(const TrackSelectInputs *in, const TrackSelectState *st, int
     draw_texts(in, st, bank, item, segment, ops);
     if (item < 8) {
         masked(bank, LIT[item], ops);
-    } else if (item == TIME_OF_DAY && track != LOST_VEGAS) {
+    } else if (item == TIME_OF_DAY && !ts_one_time(track)) {
         masked(bank, "timl", ops);
         time_masked(bank, TIME_LIT, st, track, ops);
     }
@@ -211,7 +211,7 @@ void ts_draw_change(const TrackSelectInputs *in, const TrackSelectState *st, int
     } else if (was == LAPS) {
         masked(bank, "lapd", ops);
         snprintf(text, sizeof text, "%d", ts_g16(st->config, TRACK_SELECT_LAPS));  /* and never drawn */
-    } else if (was == TIME_OF_DAY && track != LOST_VEGAS) {
+    } else if (was == TIME_OF_DAY && !ts_one_time(track)) {
         masked(bank, "timd", ops);
         time_masked(bank, TIME_DIM, st, track, ops);
     }
@@ -221,7 +221,7 @@ void ts_draw_change(const TrackSelectInputs *in, const TrackSelectState *st, int
     } else if (item < 8) {
         masked(bank, LIT[item], ops);
         if (item == LAPS) snprintf(text, sizeof text, "%d", ts_g16(st->config, TRACK_SELECT_LAPS));
-    } else if (item == TIME_OF_DAY && track != LOST_VEGAS) {
+    } else if (item == TIME_OF_DAY && !ts_one_time(track)) {
         masked(bank, "timl", ops);
         time_masked(bank, TIME_LIT, st, track, ops);
     }

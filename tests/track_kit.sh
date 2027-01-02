@@ -25,7 +25,7 @@ for f in README.txt mod.ini stage1/road/nodes.tsv stage1/road/scenery.tsv stage1
 done
 [ ! -e "$k/stage3" ] || fail "a third stage from nothing"
 [ ! -e "$k/stage1/art/mirror" ] && [ ! -e "$k/stage2/light.txt" ] || fail "the kit has files the track has not"
-for line in "id=my-road" "name=My Road" "type=track" "stem=MYROAD" "segments=2" "times=dawn,day,dusk" "traits_from=coastal"; do
+for line in "id=my-road" "name=My Road" "type=track" "stem=MYROAD" "segments=2" "times=dawn,day,dusk,night" "traits_from=coastal"; do
     grep -q "^$line\$" "$k/mod.ini" || fail "mod.ini has no $line: $(cat "$k/mod.ini")"
 done
 grep -q '^origin=clone$' "$k/studio/origin.ini" && grep -q '^base=CL$' "$k/studio/origin.ini" || fail "studio/origin.ini"

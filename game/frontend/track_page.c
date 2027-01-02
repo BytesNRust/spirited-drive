@@ -1,5 +1,6 @@
 /* port (dep59 step 5, T7d): see track_page.h. */
 #include "game/frontend/track_page.h"
+#include "game/race/weather.h"
 
 #include "formats/track_piece.h"
 #include "game/frontend/track_select.h"
@@ -19,6 +20,8 @@ static int time_bit(int light_time)
     return light_time == LIGHT_TIME_DAWN ? TRACK_TIME_DAWN : light_time == LIGHT_TIME_DUSK ? TRACK_TIME_DUSK
                                                                                             : light_time == LIGHT_TIME_NIGHT ? TRACK_TIME_NIGHT : TRACK_TIME_DAY;
 }
+
+static int weather_taken(const TrackPageOffer *offer, int weather) { return offer->weathers == 0 || (offer->weathers & 1 << weather) != 0; }
 
 static int time_taken(const TrackPageOffer *offer, int light_time) { return (offer->times & time_bit(light_time)) != 0; }
 
@@ -53,7 +56,7 @@ int track_page_shown(const TrackPage *p, int item)
     case TP_REVERSE: return p->offer.reverse != 0;
     case TP_RALLY: return p->offer.rally != 0;
     case TP_TIME: return p->offer.light_effects != 0 && times_count(&p->offer) > 1;
-    case TP_WEATHER: return p->offer.weather != 0;
+    case TP_WEATHER: return p->offer.weather != 0 && (p->offer.weathers == 0 || (p->offer.weathers & (p->offer.weathers - 1)) != 0);
     case TP_LAPS: return p->offer.laps_counts[0] != 0;
     default: return item >= TP_DONE && item <= TP_BEST;
     }
@@ -65,6 +68,14 @@ int track_page_time_shown(const TrackPageOffer *offer, int light_time)
     for (int t = 0; t < 4; t++)
         if (time_taken(offer, t)) return t;
     return LIGHT_TIME_DAY;
+}
+
+int track_page_weather_shown(const TrackPageOffer *offer, int weather)
+{
+    if (weather_taken(offer, weather)) return weather;
+    for (int w = 0; w < WEATHER_COUNT; w++)
+        if (weather_taken(offer, w)) return w;
+    return weather;
 }
 
 /* 1 when the keys can stop on the item: shown, and not a weather held clear */
@@ -118,7 +129,15 @@ static void value_step(TrackPage *p, int step)
             }
         }
         break;
-    case TP_WEATHER: p->v.weather = track_select_weather_step(p->v.weather, step); break;
+    case TP_WEATHER:
+        for (int i = 0, w = track_page_weather_shown(&p->offer, p->v.weather); i < WEATHER_COUNT; i++) {
+            w = track_select_weather_step(w, step);
+            if (weather_taken(&p->offer, w)) {
+                p->v.weather = w;
+                break;
+            }
+        }
+        break;
     default: break;
     }
 }

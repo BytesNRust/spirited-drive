@@ -29,7 +29,7 @@
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
 #include "formats/stock_content.h"
-#include "formats/night_tone.h"
+#include "formats/track_piece.h"
 #include "game/sys/track_pieces.h"
 #include "game/sys/track_registry.h"
 #include "game/sys/race_records_tracks.h"
@@ -694,6 +694,15 @@ static void drive_look_fill(TrackFamInputs *look, const char *data_root, const c
     }
 }
 
+/* the hours and weathers of the track `name` races: an added track's card's, else the CD track's whose look it takes */
+static void track_conditions_begin(const char *name)
+{
+    const TrackPiece *const added = track_registry_piece(track_traits_race_added(name));
+    const int look = race_sim_track_index(track_look_of(name));
+    port_track_conditions_set(added != NULL && added->spec.times_given ? added->spec.times : stock_track_times(look),
+                              added != NULL ? added->spec.weathers : stock_track_weathers(look));
+}
+
 int track_viewer_drive(const char *data_root, const char *name, int model, int racers, int race_type, uint32_t ticks,
                        const char *screenshot)
 {
@@ -714,7 +723,7 @@ int track_viewer_drive(const char *data_root, const char *name, int model, int r
     lit_noon = look.time_of_day == 1 && !drive_moon_look;
     lit_mirrored = look.variant_m != 0;
     if (moon_forced) port_conditions_force(1, LIGHT_TIME_DAY, WEATHER_CLEAR);
-    port_night_track_set(night_kind_of(track_look_of(name)) == NIGHT_TONE_VEGAS);
+    track_conditions_begin(name);
     const int records_outer = race_records_tracks_race() != NULL;   /* the menus' race for an added track holds its id past the drive (T7g) */
     {   /* port (dep59 step 5, T5): the moon's race and an added track's keep their records by the track's id (race_records_tracks.h) */
         const TrackPiece *const piece = track_registry_piece(track_traits_race_added(name));
@@ -740,7 +749,7 @@ int track_viewer_drive(const char *data_root, const char *name, int model, int r
     free_drive();
     track_viewer_free(&t);
     if (moon_forced) port_conditions_force(0, 0, 0);
-    port_night_track_set(0);
+    port_track_conditions_set(0, 0);
     if (!records_outer && !lunar_records_outlive_drive(moon_forced, drive_menus_on)) race_records_tracks_race_set(NULL);
     if (drive_link_on) drive_link.racing(NULL, NULL, NULL);
     drive_menus_on = 0, drive_link_on = 0;
