@@ -563,7 +563,7 @@ static void test_hue_tables_avoid_a_turn_to_green(void)
     CHECK_EQ_INT(got[0][GREY], WARM);
 }
 
-/* port (engine 2, a tunnel mouth's asphalt): a cell drawn over another by a weight at each corner keeps that share of its pixels, spread by an ordered dither; weight 0 leaves what was there, weight 1 is the whole
+/* port (engine 2, a tunnel mouth's asphalt): a cell drawn over another by a weight at each corner keeps that share of its pixels, scattered with no pattern (the generated sky's blue noise); weight 0 leaves what was there, weight 1 is the whole
  * cell, and a replayed (recorded) cell is the same picture */
 static int mixed_px(const View *view, const QuadTarget *q, const FshEntry *t, const float mix[4], int y0, int y1)
 {
@@ -600,6 +600,18 @@ static void test_lit_mix(void)
     CHECK(memcmp(screen, whole, sizeof whole) == 0);
     const int n = mixed_px(&view, &q, &t, half, 0, H);
     CHECK(n > all * 48 / 100 && n < all * 52 / 100);
+    int inside = 0, alone = 0, repeated = 0;   /* no chequer: few pixels differ from all four beside them (an ordered dither at a half: every one), and the pattern is not the one four pixels along */
+    for (int y = 1; y < H - 1; y++)
+        for (int x = 1; x < W - 5; x++) {
+            const int i = y * W + x;
+            if (whole[i] == UNTOUCHED || whole[i - 1] == UNTOUCHED || whole[i + 4] == UNTOUCHED || whole[i - W] == UNTOUCHED || whole[i + W] == UNTOUCHED) continue;
+            const int on = screen[i] != UNTOUCHED;
+            inside++;
+            alone += on != (screen[i - 1] != UNTOUCHED) && on != (screen[i + 1] != UNTOUCHED) && on != (screen[i - W] != UNTOUCHED) && on != (screen[i + W] != UNTOUCHED);
+            repeated += on == (screen[i + 4] != UNTOUCHED);
+        }
+    CHECK(inside > 10000 && alone * 100 < inside * 40);
+    CHECK(repeated * 100 < inside * 70);
     int other = 0;   /* and the ones it keeps are the whole cell's own */
     for (int i = 0; i < W * H; i++) other += screen[i] != UNTOUCHED && screen[i] != whole[i];
     CHECK_EQ_INT(other, 0);

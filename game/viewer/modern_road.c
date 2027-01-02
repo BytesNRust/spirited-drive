@@ -2,6 +2,7 @@
  * pushed onto it, projected in floating point (no pixel snapping) and textured perspective-correct (no affine
  * warp). The exe's path is 00425718's subdivision into the affine mapper (track_draw.c, quad.c). */
 #include "viewer/modern_road.h"
+#include "viewer/gen_sky_noise.h"
 
 #include "game/gfx/quad_pixel.h"
 #include "game/gfx/raster_record.h"
@@ -315,8 +316,8 @@ static int dark_level(float d, int x, int y)
  * lamp's class at the corners, no polygon of its own class */
 static int warm_pixel(float h, int x, int y) { return h + BAYER[y & 3][x & 3] >= 1.0f; }
 
-/* whether a pixel of a cell drawn over another is drawn: the same dither moved by a pixel across and two down, so the pixels it takes are not always the ones the light's dither makes darker */
-static int mix_pixel(float m, int x, int y) { return m + BAYER[(y + 2) & 3][(x + 1) & 3] >= 1.0f; }
+/* whether a pixel of a cell drawn over another is drawn: by the generated sky's blue noise, fixed to the screen. An ordered pattern reads as a chequer where the two textures differ */
+static int mix_pixel(float m, int x, int y) { return m + ((float)SCATTER[y & 63][x & 63] + 0.5f) / 256.0f >= 1.0f; }
 
 /* The tables a pixel of heat h is drawn through: the lit ones; `warm` (one block) where the dither says; or, with `steps`, the block of the step h rounds to (1..steps; 0 the lit tables):
  * the pool grades in `steps` even steps with nothing random or ordered between them. */

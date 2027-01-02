@@ -45,7 +45,7 @@ for name, what, left, right, first, last in (sys.argv[1], "the road", 1010, 1110
     dots = sum(all(lum(x, y) - lum(x + a, y + b) > 60 for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
                for y in range(h * 465 // 960, h * 512 // 960) for x in range(w * 760 // 1708, w * 1300 // 1708))
     print("%s's picture: %d dots of paint" % (what, dots))
-    smeared |= dots > 40
+    smeared |= dots > 25
     # and the two asphalts are as bright as each other where they mix: how far a pixel is from its two neighbours, by bands of ten rows (City 1's picture: in the other the car covers part of the lane)
     if name != sys.argv[1]:
         continue
@@ -54,7 +54,7 @@ for name, what, left, right, first, last in (sys.argv[1], "the road", 1010, 1110
         return sum(far) / len(far)
     most, at = max((chequer(y), y) for y in range(h * 480 // 960, h * last // 960, 10))
     print("%s's strongest chequer: %.1f (row %d)" % (what, most, at))
-    uneven |= most > 40
+    uneven |= most > 25
 if bad:
     sys.exit("FAIL: the asphalt changes on one line at the mouth")
 if uneven:

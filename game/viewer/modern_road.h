@@ -25,7 +25,7 @@ void modern_road_cell_lit_warm(const QuadTarget *q, const View *view, const FshE
                                const int32_t *const cam[4], int transparent, const uint8_t (*tables)[256], const float dark[4],
                                const uint8_t (*warm)[256], const float heat[4], int steps);
 
-/* port (engine 2, a tunnel mouth's asphalt): the same with a weight (0..1) at each corner, in cam's order: a pixel is drawn where its interpolated weight and the ordered dither say, and what was there stays
+/* port (engine 2, a tunnel mouth's asphalt): the same with a weight (0..1) at each corner, in cam's order: a pixel is drawn where its interpolated weight and a blue noise fixed to the screen say, and what was there stays
  * elsewhere, so a cell drawn over another mixes the two */
 void modern_road_cell_lit_mix(const QuadTarget *q, const View *view, const FshEntry *texture, const int32_t uv[8],
                               const int32_t *const cam[4], int transparent, const uint8_t (*tables)[256], const float dark[4],
