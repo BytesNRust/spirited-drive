@@ -137,7 +137,7 @@ static void test_the_gains_kept_low(void)
         { "track TR3\ntunnel 328 351\ntime B\n  tunnel_look 80\n", 22, 2, 6 },
         { "track CY2\ntunnel 592 767\ntime B\n  tunnel_look 80\n", 36, 1.25, 10 },
         { "track CY2\ntunnel 592 767\ntime B\n  tunnel_look 80\n", 37, 1.25, 10 },
-        { "track CY1\ntunnel 500 503\ntime B\n  tunnel_look 80\n", 18, 2.4, 10 },
+        { "track CY1\ntunnel 500 503\ntime B\n  tunnel_look 80\n", 18, 1.754, 10 },
         { "track CY1\ntunnel 500 503\ntime B\n  tunnel_look 80\n", 45, 2.29, 10 },
     };
     for (size_t k = 0; k < sizeof C / sizeof C[0]; k++) {
