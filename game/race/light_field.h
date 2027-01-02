@@ -58,7 +58,7 @@ uint8_t light_field_standing(const TrackNodeLight *light, uint32_t node, const d
 uint8_t light_field_object_lamp(const TrackNodeLight *light, uint32_t node, double x, double z, uint8_t level);
 float light_field_lane(const TrackNodeLight *light, uint32_t node, double side, double left_half, double right_half);
 /* The row's light 0..1 under a car at xz (metres) by `node`, as the road is drawn there: between the row's points at their own places, the ground beside the road too, and from the node's row to the
- * next one's. 0 (`lane` untouched) where engine 2 does not draw the track or does not know the points' places: the caller takes light_field_lane. */
+ * next one's. 0 (`lane` untouched) where engine 2 does not draw the track or does not know the points' places, and in a made tunnel: the caller takes light_field_lane. */
 int light_field_car_lane(const TrackNodeLight *light, uint32_t node, const double xz[2], float *lane);
 int light_field_car_pool(const TrackNodeLight *light, uint32_t node, float out[3]);
 int light_field_lamp_car(const TrackNodeLight *light, uint32_t node, double x, double z, float out[3]);
