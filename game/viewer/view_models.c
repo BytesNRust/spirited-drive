@@ -6,6 +6,7 @@
 #include "game/viewer/screen_layout.h"
 #include "game/viewer/weather_hooks.h"
 #include "viewer/body_shine.h"
+#include "viewer/shade_shown.h"
 #include "game/sys/port_extras.h"
 #include "viewer/sky_art_draw.h"
 #include "viewer/view_spray.h"
@@ -117,6 +118,12 @@ void ported_view_set_shadows(RaceState *race, const uint8_t *remap)
     shadow_race = race, shadow_remap = remap;
 }
 
+const uint8_t *world_shade(const uint8_t palette[768])
+{
+    const uint8_t *const shown = shadow_remap != NULL && light_effects != NULL && palette != NULL ? shade_shown(palette) : NULL;
+    return shown != NULL ? shown : shadow_remap;
+}
+
 void shadow_contact(void *ctx, Car *car)
 {
     (void)ctx;
@@ -140,7 +147,7 @@ SkidRing skid_ring(void)
 
 static SkidView skid_view(void)
 {
-    return (SkidView){ object_pixels.target, shadow_remap, &model_view, SKID_HIGH_RES, 0, view_viewport.render_scale,
+    return (SkidView){ object_pixels.target, world_shade(object_pixels.palette), &model_view, SKID_HIGH_RES, 0, view_viewport.render_scale,
                        skid_lens_zoom(view_viewport.fov, ported_view_tv_lens()) };
 }
 

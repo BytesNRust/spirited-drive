@@ -99,7 +99,7 @@ void cars_take_list(const TrackArt *art, const PortedCar *list, int count, QuadT
     }
     static uint8_t shade[256];
     if (shadow_remap == NULL) object_sink_shade(art->palette, shade);
-    object_pixels = (ObjectSink){ quad, art->palette, shadow_remap != NULL ? shadow_remap : shade, modern_view(view) };
+    object_pixels = (ObjectSink){ quad, art->palette, shadow_remap != NULL ? world_shade(art->palette) : shade, modern_view(view) };
 }
 
 /* The frame's recording by bands (with threads), the lamps' and the light's tables, and the rain's spray. */

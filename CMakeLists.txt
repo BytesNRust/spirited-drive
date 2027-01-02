@@ -1073,6 +1073,7 @@ add_executable(tnfs
     game/viewer/model_view.c
     game/viewer/object_sink.c
     game/viewer/body_shine.c
+    game/viewer/shade_shown.c
     game/viewer/soft_shadow.c
     game/viewer/ported_view.c
     game/viewer/view_lamps.c
@@ -2932,6 +2933,11 @@ foreach(name track_shade track_light_engine_file replay_vhs car_horn hud_place w
     target_compile_options(test_table_rows PRIVATE ${TNFS_WARNINGS})
     add_test(NAME table_rows COMMAND test_table_rows)
     # port: the light and fog tables' nearest-colour search equals a plain search of every usable colour
+    add_executable(test_shade_shown tests/test_shade_shown.c game/viewer/shade_shown.c game/viewer/modern_road.c)
+    target_include_directories(test_shade_shown PRIVATE game)
+    target_link_libraries(test_shade_shown PRIVATE tnfs_game)
+    target_compile_options(test_shade_shown PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME shade_shown COMMAND test_shade_shown)
     add_executable(test_table_search tests/test_table_search.c game/viewer/modern_road.c)
     target_include_directories(test_table_search PRIVATE game)
     target_link_libraries(test_table_search PRIVATE tnfs_game)

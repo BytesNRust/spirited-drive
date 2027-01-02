@@ -229,6 +229,18 @@ int modern_tables_as_shown(const float shown[3])
     return 1;
 }
 
+const float *modern_tables_shown(void) { return plain_as_shown ? plain_shown : NULL; }
+
+void modern_match_shown(const uint8_t palette[768], const float want[256][3], const float shown[3], uint8_t out[256])
+{
+    Candidates cand;
+    candidates_gather(&cand, palette, shown);
+    for (int c = 0; c < 256; c++) {
+        const float seen[3] = { want[c][0] * shown[0], want[c][1] * shown[1], want[c][2] * shown[2] };
+        out[c] = (uint8_t)candidates_nearest(&cand, seen, SHOWN_HUE);
+    }
+}
+
 /* light_tables' `cast_full`: 0 the cast from the second level on, 1 the first too (but see as_texture), 2 the first even when the tint is 1 */
 enum { CAST_AT_FULL = 2 };
 static void light_tables(const uint8_t palette[768], const float tint[3], const float cast[3], int cast_full, const float *add, HueWeight hue, const float shown[3], uint8_t out[MODERN_FOG_LEVELS][256])

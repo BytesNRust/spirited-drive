@@ -68,6 +68,10 @@ int modern_tables_patchable(const uint8_t before[768], const uint8_t after[768],
 /* port (engine 2): from now on the plain light and tunnel tables (and their `add` ones) are matched as the picture is shown, through the tint `shown`, and keep their hue, as modern_tunnel_tables_hue's are:
  * a grey road is not matched to a violet or a teal one of the car's. NULL: by the plain nearest colour. 1 when that is a change: the tables made before it are then to be made again */
 int modern_tables_as_shown(const float shown[3]);
+/* the tint asked for, NULL when none is */
+const float *modern_tables_shown(void);
+/* `out`: for each of the 256 colours `want` (the palette's scale) the usable entry of `palette` nearest as shown through `shown`, with the same hue weight */
+void modern_match_shown(const uint8_t palette[768], const float want[256][3], const float shown[3], uint8_t out[256]);
 
 /* The fog's tables for a palette (768 bytes, as the art's): level l the colour nearest each colour moved l /
  * (MODERN_FOG_LEVELS - 1) of the way to rgb (the palette's scale); 0xfe and 0xff, the mappers' markers, never chosen. */
