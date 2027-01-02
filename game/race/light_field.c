@@ -366,6 +366,7 @@ int light_field_car_lane(const TrackNodeLight *light, uint32_t node, const doubl
 {
     if (engine != 2 || light == NULL || light->data == NULL || !light->car_row || xz == NULL || lamps == NULL || lamp_ground == NULL || lamps->nodes < 2) return 0;
     const uint32_t size = lamps->nodes, n = node % size;
+    if (!light->open_tunnel && track_node_light_tunnel(light, n)) return 0;   /* a made tunnel: its look has the road's mean in it, the lane is over that mean (track_node_light_lane) */
     float lit = row_light(light, n, xz);
     for (int way = 1; way >= -1; way -= 2) {   /* toward the next node, or back to the one before */
         if (!lamps->ring && (way > 0 ? n + 1 >= size : n == 0)) continue;

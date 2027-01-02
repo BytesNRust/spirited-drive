@@ -708,6 +708,13 @@ static void test_engine_2_shades_a_car_by_its_place(void)
         CHECK(light_field_car_lane(&light, 1, (double[]){ side * 20.0, 6 }, &lane) && fabsf(lane - 135.0f / 255.0f) < 1e-3f);   /* past the foot: the foot's */
         row[foot] = 255;
     }
+    CHECK_EQ_INT(light_field_car_lane(&light, 3, (double[]){ 0, 18 }, &lane), 1);   /* a file's tunnel: its row */
+    light.open_tunnel = 0;   /* a made tunnel (an imported track): its look has the road's mean in it, so the lane is the difference across alone, which light_field_lane gives */
+    lane = -1.0f;
+    CHECK_EQ_INT(light_field_car_lane(&light, 3, (double[]){ 0, 18 }, &lane), 0);
+    CHECK(lane == -1.0f);
+    CHECK_EQ_INT(light_field_car_lane(&light, 0, (double[]){ 0, 0 }, &lane), 1);   /* its open road: by place */
+    light.open_tunnel = 1;
     light_field_set_lamps(NULL, NULL);
     CHECK_EQ_INT(light_field_car_lane(&light, 1, (double[]){ 0, 6 }, &lane), 0);   /* places not known */
     light_field_select(1);
