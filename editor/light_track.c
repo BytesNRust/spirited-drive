@@ -200,8 +200,9 @@ static const char *p_snow_map(const Words *w, LightTrackSnowMap *out)
 static const char *p_gain(const Words *w, LightTrackGain *out)
 {
     LightTrackGain v;
-    v.open = w->n == 4 && strcmp(w->w[3], "open") == 0;
-    if (w->n != 3 + v.open || !number(w->w[1], &v.slot) || v.slot >= LT_SNOW_SLOTS) return "texture_gain SLOT G (slots 0..143, gain 1..8)";
+    v.open = w->n > 3 && strcmp(w->w[3], "open") == 0;
+    v.night = w->n == 4 + v.open && strcmp(w->w[3 + v.open], "night") == 0;
+    if (w->n != 3 + v.open + v.night || !number(w->w[1], &v.slot) || v.slot >= LT_SNOW_SLOTS) return "texture_gain SLOT G (slots 0..143, gain 1..8)";
     char *end = NULL;
     v.gain = strtod(w->w[2], &end);
     if (end == w->w[2] || *end != '\0' || !(v.gain >= 1.0 && v.gain <= 8.0)) return "texture_gain SLOT G (slots 0..143, gain 1..8)";

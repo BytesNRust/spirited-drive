@@ -187,7 +187,7 @@ int light_track_set_gain(LightTrack *f, int i, const LightTrackGain *v, char *wh
 {
     if (v->slot >= LT_SNOW_SLOTS || !(v->gain >= 1.0 && v->gain <= 8.0)) return light_track_fail(why, cap, "a texture slot is 0..143 and its gain 1..8");
     char body[48];
-    snprintf(body, sizeof body, "texture_gain %u %.10g%s", v->slot, v->gain, v->open ? " open" : "");
+    snprintf(body, sizeof body, "texture_gain %u %.10g%s%s", v->slot, v->gain, v->open ? " open" : "", v->night ? " night" : "");
     return change(f, LT_TIME_FACTS, LT_GAIN, i, body, why, cap);
 }
 

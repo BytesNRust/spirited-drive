@@ -73,9 +73,9 @@ int track_light_tunnel_lamp_at(const TrackLightTweaks *tweaks, uint32_t node, do
 /* a time block's `sun AZ EL SHADOW`: degrees, degrees, percent of light left in full shadow; a part written `-` is not `has_*` (the generator's default) */
 typedef struct { int has, has_azimuth, has_elevation, has_shadow; double azimuth, elevation, shadow; int has_reach; double reach; } TrackLightSun;   /* reach: the units the terrain can shade from (a fourth word, 1..2000; the generator's 400 when not given) */
 enum { TRACK_LIGHT_TEXTURE_SLOTS = 144 };
-/* The second light engine's art lines of a track file (facts, before the first `time`): `texture_gain SLOT G` draws a texture that much lighter on the polygons of the `tunnel` stretches (hue kept), with `open` after it on the open road's too. A file without them changes nothing. */
+/* The second light engine's art lines of a track file (facts, before the first `time`): `texture_gain SLOT G` draws a texture that much lighter on the polygons of the `tunnel` stretches (hue kept), with `open` after it on the open road's too, with `night` last at time N only (the other times have no line for it). A file without them changes nothing. */
 typedef struct {
-    float texture_gain[TRACK_LIGHT_TEXTURE_SLOTS];   /* 1..8; 0: no line */
+    float texture_gain[TRACK_LIGHT_TEXTURE_SLOTS];   /* 1..8; 0: no line for this time */
     uint8_t texture_open[TRACK_LIGHT_TEXTURE_SLOTS];   /* 1: the line says `open` */
 } TrackLightArt;
 

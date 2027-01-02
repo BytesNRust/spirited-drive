@@ -703,18 +703,23 @@ static void art_lines(void)
     char why[LT_WHY];
     CHECK(parse(CY1, NODES, &f));
     CHECK(light_track_first_bad(&f) == 0);
-    const LightTrackGain six = { 6, 4.0, 0 }, seven = { 7, 1.5, 0 };
+    const LightTrackGain six = { 6, 4.0, 0, 0 }, seven = { 7, 1.5, 0, 0 };
     CHECK(light_track_set_gain(&f, -1, &six, why, sizeof why));
     CHECK(light_track_set_gain(&f, -1, &seven, why, sizeof why));
     char *t = text_of(&f);
     CHECK(strstr(t, "texture_gain 6 4\ntexture_gain 7 1.5\n") != NULL && strstr(t, "texture_gain 7 1.5\n") < strstr(t, "time A\n"));
     free(t);
     CHECK(!light_track_set_gain(&f, -1, &six, why, sizeof why));   /* a slot has one line */
-    CHECK(!light_track_set_gain(&f, -1, &(LightTrackGain){ 144, 2, 0 }, why, sizeof why));
-    CHECK(!light_track_set_gain(&f, 0, &(LightTrackGain){ 6, 8.5, 0 }, why, sizeof why));
+    CHECK(!light_track_set_gain(&f, -1, &(LightTrackGain){ 144, 2, 0, 0 }, why, sizeof why));
+    CHECK(!light_track_set_gain(&f, 0, &(LightTrackGain){ 6, 8.5, 0, 0 }, why, sizeof why));
     LightTrackGain g;
-    CHECK(light_track_set_gain(&f, 0, &(LightTrackGain){ 6, 3, 0 }, why, sizeof why) && light_track_get_gain(&f, 0, &g) && g.slot == 6 && g.gain == 3);
-    CHECK(light_track_set_gain(&f, 0, &(LightTrackGain){ 6, 3, 1 }, why, sizeof why) && light_track_get_gain(&f, 0, &g) && g.open == 1);   /* `open`: the open road too */
+    CHECK(light_track_set_gain(&f, 0, &(LightTrackGain){ 6, 3, 0, 0 }, why, sizeof why) && light_track_get_gain(&f, 0, &g) && g.slot == 6 && g.gain == 3);
+    CHECK(light_track_set_gain(&f, 0, &(LightTrackGain){ 6, 3, 1, 0 }, why, sizeof why) && light_track_get_gain(&f, 0, &g) && g.open == 1);   /* `open`: the open road too */
+    CHECK(light_track_set_gain(&f, 0, &(LightTrackGain){ .slot = 6, .gain = 3, .open = 1, .night = 1 }, why, sizeof why) && light_track_get_gain(&f, 0, &g) && g.open == 1 && g.night == 1);   /* `night`: at time N only */
+    CHECK(light_track_set_gain(&f, 0, &(LightTrackGain){ .slot = 6, .gain = 2.4, .night = 1 }, why, sizeof why) && light_track_get_gain(&f, 0, &g) && g.open == 0 && g.night == 1);
+    t = text_of(&f);
+    CHECK(strstr(t, "texture_gain 6 2.4 night\n") != NULL);
+    free(t);
     CHECK(light_track_remove(&f, LT_TIME_FACTS, LT_GAIN, 0, why, sizeof why) && light_track_count(&f, LT_TIME_FACTS, LT_GAIN) == 1);
     CHECK(light_track_first_bad(&f) == 0);
     light_track_free(&f);

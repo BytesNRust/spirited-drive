@@ -85,8 +85,17 @@ def open_walls(source):
     return [f'{track}.engine2: no line `{wall}`' for track, walls in OPEN_WALLS.items() for wall in walls if wall not in lines[track]]
 
 
+def nights(source):
+    """what is wrong in the second light engine's night of TR6's cave (its road lightened at night only) and CL2's tunnels (near the open road)"""
+    tr6, cl2 = (pathlib.Path(source, 'data', 'track_light', f'{t}.engine2.txt').read_text() for t in ('TR6', 'CL2'))
+    want = [('TR6', tr6.split('time A')[0], f'texture_gain {slot} 2.4 night') for slot in (9, 10, 21, 27, 28, 29, 30, 31)]
+    want += [('TR6', tr6.split('time N')[1], '  tunnel_look 199 546 30.1176 lamps 22')]
+    want += [('CL2', cl2.split('time N')[1], f'  tunnel_look {nodes} 23 lamps 90') for nodes in ('1144 1175', '1464 1575')]
+    return [f'{track}.engine2: no line `{line}`' for track, text, line in want if line not in text.splitlines()]
+
+
 def main(source):
-    bad = underpasses(source) + open_walls(source)
+    bad = nights(source) + underpasses(source) + open_walls(source)
     for path in sorted(pathlib.Path(source, 'data', 'track_light').glob('*.txt')):
         track, text = path.name.split('.')[0], path.read_text()
         found = looks(text)

@@ -129,11 +129,10 @@ static void test_the_open_road_gains_say_open(void)
     light_track_free(&f);
 }
 
-/* a road the light file keeps dark on purpose gets no gain, and the walls that showed blocks have a lower one */
+/* the walls that showed blocks have a lower gain */
 static void test_the_gains_kept_low(void)
 {
     static const struct { const char *text; unsigned slot; double gain; int count; } C[] = {
-        { "track TR6\ntunnel 199 546\ntime B\n  tunnel_look 80\n", 9, 0, 0 },
         { "track TR3\ntunnel 328 351\ntime B\n  tunnel_look 80\n", 22, 2, 6 },
         { "track CY2\ntunnel 592 767\ntime B\n  tunnel_look 80\n", 36, 1.25, 10 },
         { "track CY2\ntunnel 592 767\ntime B\n  tunnel_look 80\n", 37, 1.25, 10 },
@@ -156,8 +155,34 @@ static void test_the_gains_kept_low(void)
     }
 }
 
+/* TR6's cave is dark on purpose by day; at night its road is lightened and its Light is not lowered. CL2's tunnels are lowered more at night */
+static void test_the_nights_own(void)
+{
+    static const char tr6[] = "track TR6\ntunnel 199 546\ntime B\n  tunnel_look 50\ntime N\n  tunnel_look 30\n";
+    static const char cl2[] = "track CL2\ntunnel 1144 1175\ntime B\n  tunnel_look 80\ntime N\n  tunnel_look 76.8\n";
+    LightTrack f;
+    char why[LT_WHY];
+    LightTrackLook v;
+    LightTrackGain g;
+    CHECK(light_track_parse(tr6, strlen(tr6), 2000, &f, why, sizeof why));
+    CHECK_EQ_INT(light_engine_file_convert(&f, why, sizeof why), 1);
+    int seen = 0;
+    for (int i = 0; light_track_get_gain(&f, i, &g); i++, seen++) CHECK(g.night == 1 && g.open == 0 && near(g.gain, 2.4));
+    CHECK_EQ_INT(seen, 8);
+    CHECK(look_of(&f, LT_TIME_B, 199, 546, &v) && near(v.light, 50 * 0.22) && near(v.lamps, 22));
+    CHECK(look_of(&f, LT_TIME_N, 199, 546, &v) && near(v.light, 30) && near(v.lamps, 22));
+    light_track_free(&f);
+    CHECK(light_track_parse(cl2, strlen(cl2), 2000, &f, why, sizeof why));
+    CHECK_EQ_INT(light_engine_file_convert(&f, why, sizeof why), 1);
+    for (int i = 0; light_track_get_gain(&f, i, &g); i++) CHECK_EQ_INT(g.night, 0);
+    CHECK(look_of(&f, LT_TIME_B, 1144, 1175, &v) && near(v.light, 72));
+    CHECK(look_of(&f, LT_TIME_N, 1144, 1175, &v) && near(v.light, 23) && near(v.lamps, 90));
+    light_track_free(&f);
+}
+
 int main(void)
 {
+    test_the_nights_own();
     test_the_gains_kept_low();
     test_the_open_road_gains_say_open();
     test_the_art_lines_are_written();

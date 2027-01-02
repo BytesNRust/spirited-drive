@@ -262,6 +262,7 @@ int track_light_track_parse(const char *text, size_t size, const char *track, ch
     file.light.nodes = nodes;
     places.nodes = nodes;
     places.tunnel = calloc(nodes, 1);
+    uint8_t gained[TRACK_LIGHT_TEXTURE_SLOTS] = { 0 };   /* a slot has one texture_gain line, for the night or not */
     int line_no = 0, header = 0, in_block = 0, active = 0, blocks_seen = 0;
     TrackLightTweaks *cur = &file.tweaks;
     int halls[TRACK_LIGHT_MAX_BRIGHT][2], hall_count = 0, tunnel_facts = 0, ok = 0;
@@ -340,16 +341,17 @@ int track_light_track_parse(const char *text, size_t size, const char *track, ch
             } else if (strcmp(key, "texture_gain") == 0) {
                 char w[32], value[32];
                 unsigned slot;
-                if (!next_word(&rest, w, sizeof w) || !number(w, &slot) || slot >= TRACK_LIGHT_TEXTURE_SLOTS || !next_word(&rest, value, sizeof value) || file.art.texture_gain[slot] != 0.0f) goto bad;
-                char open[8];
-                if (next_word(&rest, open, sizeof open)) {
-                    if (strcmp(open, "open") != 0 || junk_follows(rest)) goto bad;
-                    file.art.texture_open[slot] = 1;
-                } else if (junk_follows(rest)) goto bad;
+                if (!next_word(&rest, w, sizeof w) || !number(w, &slot) || slot >= TRACK_LIGHT_TEXTURE_SLOTS || !next_word(&rest, value, sizeof value) || gained[slot]++) goto bad;
+                char last[8];
+                int is_open = 0, night = 0;
+                int more = next_word(&rest, last, sizeof last);
+                if (more && strcmp(last, "open") == 0) is_open = 1, more = next_word(&rest, last, sizeof last);
+                if (more && strcmp(last, "night") == 0) night = 1, more = 0;
+                if (more || junk_follows(rest)) goto bad;
                 char *end = NULL;
                 const double gain = strtod(value, &end);
                 if (end == value || *end != '\0' || !(gain >= 1.0 && gain <= 8.0)) goto bad;
-                file.art.texture_gain[slot] = (float)gain;
+                if (!night || letter == 'N') file.art.texture_gain[slot] = (float)gain, file.art.texture_open[slot] = (uint8_t)is_open;
             } else if (strcmp(key, "over_made") == 0) {
                 if (junk_follows(rest)) goto bad;
                 file.over_made = 1;
