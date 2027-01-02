@@ -9,7 +9,7 @@ tunnel 1468 1471 gradient 1
 texture_gain 6 1.79 open
 texture_gain 7 1.92 open
 texture_gain 10 1.43
-texture_gain 18 2.4 open
+texture_gain 18 1.754 open
 texture_gain 19 1.79
 texture_gain 20 1.79
 texture_gain 36 1.43

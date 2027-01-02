@@ -4,7 +4,7 @@ A range a file switches the lamps off in is off at all four times, and at night 
 it to the lit tunnel's default look (the orange of the lamps). The places below are known: the unlit ones must say so, and
 the ones that are open road must not be declared as a tunnel. The second light engine's files (*.engine2.txt) follow the same rules.
 With that engine CY1's short underpasses have at dawn the colour the generated sky gives the road outside (gen_sky.c): another one
-reads as an olive road. Their wall's texture is not lightened so much that it shows blotches.
+reads as an olive road. Their wall is as bright as with the old light.
 City's dark walls along the open road stay between the old light and their lit twins.
 usage: track_light_unlit.py SOURCE_DIR
 """
@@ -20,7 +20,7 @@ UNLIT = {
     'TR7': [(465, 470), (571, 609), (682, 695)],
 }
 OPEN = {'TR2': [(88, 102)], 'AL2': [(724, 812)]}
-CY1_WALL = 'texture_gain 18 2.4 open'
+CY1_WALL = 'texture_gain 18 1.754 open'
 OPEN_WALLS = {
     'CY1': ['texture_gain 39 2.5 open', 'texture_gain 45 2.29 open'],
     'CY2': ['texture_gain 18 1.52 open', 'texture_gain 39 1.7 open', 'texture_gain 40 1.88 open'],
