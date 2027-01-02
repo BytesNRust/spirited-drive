@@ -36,14 +36,17 @@ sun=0 frame old 'profile=restomod\n' 1
 sun=0 frame levelled 'profile=restomod\nlight_engine=2\n' 2
 mkdir -p "$work/plain/data/track_light"
 sed '/^texture_gain .* open$/d' "$repo/data/track_light/CY2.engine2.txt" > "$work/plain/data/track_light/CY2.engine2.txt"
-(cd "$work/plain" && sun=0 frame new 'profile=restomod\nlight_engine=2\n' 2)
+(cd "$work/plain" && sun=0 frame hues 'profile=restomod\nlight_engine=2\n' 2)
+# (the road's greys keep their hue with engine 2 only: the tables' are off here, so what is compared is the light)
+(cd "$work/plain" && export TNFS_ROAD_HUE=0 && sun=0 frame new 'profile=restomod\nlight_engine=2\n' 2)
 # (and but for the track's greys, which stay grey where the old light takes a coloured entry of the screen's: few pixels, each a near colour; a change of the light moves far more)
 python3 -I -c 'import sys
 a, b = (open(f, "rb").read().split(b"\n", 3)[3] for f in sys.argv[1:3])
 n = len(a) // 3; moved = [max(abs(a[i + k] - b[i + k]) for k in range(3)) for i in range(0, 3 * n, 3) if a[i:i + 3] != b[i:i + 3]]
 share = 100 * len(moved) / n; print("engine 2 with no sun: %.2f %% of the pixels differ, by %d at most" % (share, max(moved, default=0)))
 sys.exit(len(a) != len(b) or share > 1.5 or max(moved, default=0) > 24)' "$work/old.ppm" "$work/new.ppm" || { echo "engine 2 changes the picture"; exit 1; }
-if cmp -s "$work/new.ppm" "$work/levelled.ppm"; then echo "engine 2: the open road's dark textures are not levelled"; exit 1; fi
+if cmp -s "$work/new.ppm" "$work/hues.ppm"; then echo "engine 2: the road's greys do not keep their hue"; exit 1; fi
+if cmp -s "$work/hues.ppm" "$work/levelled.ppm"; then echo "engine 2: the open road's dark textures are not levelled"; exit 1; fi
 frame stock 'profile=stock\nlight_engine=2\n' 1 2
 # TR2's straight past the grandstand (80-110) is open road, though the track's own marks call 88-102 a tunnel: no node there has a tunnel's rows (a lit foot, both wall points above it 0), which would draw it with the lamps' colour
 for t in dawn day dusk night; do

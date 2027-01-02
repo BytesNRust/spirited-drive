@@ -112,7 +112,8 @@ static const HueWeight BY_DISTANCE = { 0, 0 };
 static const HueWeight LAMP_HUE = { 4, 0 };   /* i193 (the lamps' tables): CY1N node 1097, tunnel_tone 100: the pink share of the road 15.9 % at 2, 0.4 % at 4; 8 and more turn the pools olive-brown */
 /* the new light's tunnels, matched as shown. `any`: TR7 node 604 at dusk, greenish road left of the car 30 % at 0, 1 % at 2; 4 only flattens the asphalt's grain. `greener`: where the headlights' white light
  * meets a bluish grey texel a teal was still nearest (the same road, right of the car: 11 % at 0, none at 3; AL1 node 1602, left: 41 % and none); at 6 the dark tyre marks of an amber road are brown, not olive grey
- * (CY3 node 340 at night: 7.2 % of the road olive at 3, 1.1 % at 6, 0.7 % at 8 and 12), and the other tunnels stay as they were */
+ * (CY3 node 340 at night: 7.2 % of the road olive at 3, 1.1 % at 6, 0.7 % at 8 and 12), and the other tunnels stay as they were.
+ * The open road's too (modern_tables_as_shown): CL2 node 1073 by day, teal marks 17 % of the road by distance, 7 % at 3, 1 % at 6 */
 static const HueWeight SHOWN_HUE = { 2, 6 };
 
 /* the colours a table's colours may be changed to (the usable ones), gathered once for a table's whole run, by their red (then their entry) so a search looks at the ones near the wanted red only */
@@ -216,11 +217,24 @@ void modern_light_tables(const uint8_t palette[768], const float tint[3], uint8_
     modern_light_tables_cast(palette, tint, neutral, out);
 }
 
+static float plain_shown[3];   /* modern_tables_as_shown's tint, while plain_as_shown */
+static int plain_as_shown;
+
+int modern_tables_as_shown(const float shown[3])
+{
+    const int on = shown != NULL;
+    if (on == plain_as_shown && (!on || memcmp(plain_shown, shown, sizeof plain_shown) == 0)) return 0;
+    plain_as_shown = on;
+    if (on) memcpy(plain_shown, shown, sizeof plain_shown);
+    return 1;
+}
+
 /* light_tables' `cast_full`: 0 the cast from the second level on, 1 the first too (but see as_texture), 2 the first even when the tint is 1 */
 enum { CAST_AT_FULL = 2 };
 static void light_tables(const uint8_t palette[768], const float tint[3], const float cast[3], int cast_full, const float *add, HueWeight hue, const float shown[3], uint8_t out[MODERN_FOG_LEVELS][256])
 {
     enum { CHOICES = 0xfe };   /* 0xfe and 0xff mark shadow and see-through texels: they stay */
+    if (plain_as_shown && shown == AS_IT_IS && hue.any == 0) hue = SHOWN_HUE, shown = plain_shown;   /* modern_tables_as_shown */
     Candidates cand;
     candidates_gather(&cand, palette, shown);
     const uint8_t *emissive = palette_emissive();   /* port (emissive lamps): a lamp is not darkened */

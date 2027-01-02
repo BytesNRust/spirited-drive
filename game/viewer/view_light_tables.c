@@ -117,6 +117,17 @@ void light_tables_time(void)
     light_field_set_day(drive_light_day());
 }
 
+/* engine 2's plain tables keep the road's hue (modern_tables_as_shown). TNFS_ROAD_HUE=0 (dev only, for before / after pictures and tests/light_engine.sh) matches them by the plain nearest colour, as engine 1 */
+static int road_hue_on(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *env = getenv("TNFS_ROAD_HUE");
+        on = env == NULL || atoi(env) != 0;
+    }
+    return on;
+}
+
 void light_tables_prepare(const TrackArt *art)
 {
     float shown[3];
@@ -125,6 +136,7 @@ void light_tables_prepare(const TrackArt *art)
         memcpy(tone_shown, shown, sizeof shown);
         hue_tables_forget();   /* the new light's tables are matched as this tint shows them */
     }
+    if (modern_tables_as_shown(light_field_engine() == 2 && road_hue_on() ? shown : NULL)) light_made.made = 0;   /* engine 2: the road's greys keep their hue; another engine or tint: every table made again */
     light_tables_time();   /* port (tunnel hue): before the tables and the car ask */
     TrackNodeTunnelLook look;
     static TrackNodeLight table_view;   /* table_light's, all frame long */
