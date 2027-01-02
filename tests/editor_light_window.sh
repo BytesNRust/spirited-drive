@@ -531,6 +531,15 @@ engine_flow "$work/user" $shade,ui-click:shade_slot,ui-text:39,key:Return,ui-cli
 grep -qx 'texture_gain 39 2.5' "$e2" || fail "the added texture's gain is not in the file: $(grep texture_gain "$e2")"
 grep -q '^texture_gain 21 ' "$e2" && fail "the removed texture's gain is still in the file"
 [ "$(cksum < "$work/engine/track_light/AL1.txt")" = "$today" ] || fail "the Shade edits reached AL1.txt"
+# a file whose last gain is for the night only: a texture added after it is for every time, and the night's stays so when its number is typed
+last="$(grep -n '^texture_gain ' "$e2" | tail -1 | cut -d: -f1)"
+sed "${last}a\\
+texture_gain 40 2 night
+" "$e2" > "$work/e2.new" && mv "$work/e2.new" "$e2"
+nth="$(($(grep -c '^texture_gain ' "$e2") - 1))"
+engine_flow "$work/user" $shade,ui-rect:gain${nth}_marks,ui-click:gain$nth,ui-text:3,key:Return,ui-click:shade_slot,ui-text:41,key:Return,ui-click:shade_add,ui-click:save || fail "the Shade flow after a night gain: $(tail -3 "$work/eout")"
+grep -qx 'texture_gain 40 3 night' "$e2" || fail "the night gain lost its word or its number: $(grep texture_gain "$e2")"
+grep -qx 'texture_gain 41 2' "$e2" || fail "the texture added after a night gain: $(grep texture_gain "$e2")"
 fi
 [ "$failures" = 0 ] && echo "ok"
 exit "$failures"

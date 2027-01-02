@@ -212,6 +212,13 @@ static int take_tri(Live *live, const uint8_t *data, size_t size)
     return 1;
 }
 
+/* the light was made again: the tunnels' lighter textures too (the file's lines go by the time, and a track sent anew has the painted ones) */
+static void shade_again(Live *live)
+{
+    drive_light_shade_art(&live->t->art, &live->t->tri);
+    ported_view_forget_track();
+}
+
 /* what is under the pixel (x, y): a frame is drawn with the aim there */
 static int pick(Live *live, int x, int y)
 {
@@ -265,17 +272,17 @@ static int commands(Live *live, LiveStream *stream)
             }
             break;
         case LIVE_SETTLE:
-            drive_light_reload(), moved = 1;
+            drive_light_reload(), shade_again(live), moved = 1;
             break;
         case LIVE_LIGHT:
-            if (drive_light_set_text(c.data, c.size)) moved = 1;
+            if (drive_light_set_text(c.data, c.size)) shade_again(live), moved = 1;
             else {
                 printf("live:error light\n");
                 fflush(stdout);
             }
             break;
         case LIVE_TOD:
-            drive_relight(c.v[0] >= LIGHT_TIME_DAY && c.v[0] <= LIGHT_TIME_NIGHT ? c.v[0] : LIGHT_TIME_DAY), moved = 1;
+            drive_relight(c.v[0] >= LIGHT_TIME_DAY && c.v[0] <= LIGHT_TIME_NIGHT ? c.v[0] : LIGHT_TIME_DAY), shade_again(live), moved = 1;
             break;
         case LIVE_PICK:   /* of the view as the commands before it left it */
             if (!pick(live, c.v[0], c.v[1])) return -1;

@@ -9,7 +9,8 @@
 
 /* the light just made: its file's lines (engine 2's own file), or NULL */
 void drive_shade_set_lines(const TrackLightArt *lines);
-/* once the light is made and the race's palette is built: repoints the tunnels' segments of `tri` (its bytes are written) to lighter copies in `art` */
+/* once the light is made and the race's palette is built: repoints the tunnels' segments of `tri` (its bytes are written) to lighter copies in `art`.
+ * Again for the same art: the copies there are freed and made from the painted textures; the view must forget the track after it, its caches hold their bitmaps */
 void drive_shade_apply(TrackArt *art, const Tri *tri, const TrackNodeLight *made, const uint8_t keep[256], const char *track);
 /* the file's light is being made again: the track's own texture bytes while it reads them (1), the copies' again after (0) */
 void drive_shade_suspend(int suspend);
