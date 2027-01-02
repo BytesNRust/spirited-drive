@@ -76,6 +76,7 @@ const Limit limit_table[] = {
     { "PIECE.ROAD", "a track piece's road is asphalt or dirt", 0, "port (dep59 step 5): track_piece_check, race_state.c", 1, 0 },
     { "PIECE.EDGE", "a track piece's edge is grass, gravel, sand, snow, dirt or water", 0, "port (dep59 step 5): track_piece_check, race_state.c", 1, 0 },
     { "PIECE.TIMES", "a track piece's times are some of dawn, day, dusk and night, each once", 0, "port (dep59 step 5): track_piece_check", 1, 0 },
+    { "PIECE.WEATHERS", "a track piece's weathers are some of clear, fog, rain and storm, each once", 0, "port: track_piece_check", 1, 0 },
     { "PIECE.TINT", "a track piece's showcase_tint is #RRGGBB", 0, "port (dep59 step 5, T7d): track_piece_check", 1, 0 },
     { "PIECE.LOOKS_LIKE", "a track piece's looks_like is al, cl or cy for a stage track, tr1..tr7 for a circuit", 0, "port (studio clones): track_piece_check", 1, 0 },
     { "PIECE.TRAITS_FROM", "a track piece's traits_from is city, coastal or alpine, and a circuit has none", 0, "port (studio M6): track_piece_check", 1, 0 },

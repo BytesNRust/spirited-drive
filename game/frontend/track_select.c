@@ -3,6 +3,7 @@
 #include "game/frontend/tournament_car.h"
 #include "game/frontend/ui_kit.h"
 #include "formats/stock_content.h"
+#include "formats/track_piece.h"
 #include "game/audio/lunar_speech.h"
 #include "game/race/track_fam.h"
 #include "game/race/psx_lgs.h"
@@ -183,13 +184,16 @@ int ts_light_time_shown(const TrackSelectState *st)
     return st->plus && st->plus->light_time ? *st->plus->light_time : -1;
 }
 
+/* a track of one hour (Lost Vegas) has no time-of-day item */
+int ts_one_time(int track) { const int times = stock_track_times(track); return (times & (times - 1)) == 0; }
+
 int ts_no_time_of_day(const TrackSelectInputs *in, const TrackSelectState *st, int track)
 {
     if (lunar_on(st)) return 1;   /* port (dep59 Lunar L5): the moon by day */
-    if (st->plus && (st->plus->light_time || st->plus->cup)) return track == LOST_VEGAS;   /* port: the console version time follows a variant too */
+    if (st->plus && (st->plus->light_time || st->plus->cup)) return ts_one_time(track);   /* port: the console version time follows a variant too */
     if (st->plus)
         return !track_fam_time_offered(track, *st->plus->variant_m, *st->plus->variant_r, st->plus->variant_time);
-    return track == LOST_VEGAS || in->variant_m || in->variant_r;
+    return ts_one_time(track) || in->variant_m || in->variant_r;
 }
 
 int ts_weather_on(const TrackSelectState *st)
@@ -467,10 +471,10 @@ static int act(const TrackSelectInputs *in, TrackSelectState *st, DialogPointer 
     } else if (is_switch(item) && switch_turns(st, item)) {   /* port (dep56) */
         switch_toggle(st, item);
         *redraw = 1;
-    } else if (item == TIME_OF_DAY && track != LOST_VEGAS && st->plus && st->plus->light_time) {
+    } else if (item == TIME_OF_DAY && !ts_one_time(track) && st->plus && st->plus->light_time) {
         *st->plus->light_time = track_select_light_time_step(*st->plus->light_time, 1);
         *changed = 1;
-    } else if (item == TIME_OF_DAY && track != LOST_VEGAS) {
+    } else if (item == TIME_OF_DAY && !ts_one_time(track)) {
         int32_t *t = &st->time_of_day[track];
         *t = *t == 1 ? TIME_OTHER[track] : 1;
         *changed = 1;

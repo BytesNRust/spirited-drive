@@ -23,6 +23,7 @@ int ts_variant_of(const TrackSelectState *st);
 int ts_cup_race(const TrackSelectState *st, TrackSelectRace *out);
 int ts_cup_free(const TrackSelectState *st);
 int ts_light_time_shown(const TrackSelectState *st);
+int ts_one_time(int track);
 int ts_no_time_of_day(const TrackSelectInputs *in, const TrackSelectState *st, int track);
 int ts_weather_on(const TrackSelectState *st);
 int ts_switches_on(const TrackSelectState *st);

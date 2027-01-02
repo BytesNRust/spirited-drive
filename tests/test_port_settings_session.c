@@ -1,5 +1,6 @@
 /* The port's settings in a session: the host's rules over the player's own settings while one is set, the settings a race keeps, and the menu's changes between races. */
 #include "port_settings_fixture.h"
+#include "formats/track_piece.h"
 #include "game/frontend/link_rules.h"
 #include "game/frontend/race_settings.h"
 #include "game/race/race_net.h"
@@ -337,6 +338,22 @@ static void test_the_weather_follows_the_light_effects(void)
 }
 
 /* conditions somebody else fixed (a replay's, a link host's) that are not clear by day run under the light; a clear day keeps the player's look */
+/* the race's track takes some hours and weathers: a saved or fixed one it does not take gives its first */
+static void test_the_tracks_conditions_hold(void)
+{
+    port_conditions_force(1, LIGHT_TIME_DUSK, WEATHER_CLEAR);
+    port_track_conditions_set(TRACK_TIME_DAY | TRACK_TIME_NIGHT, TRACK_WEATHER_RAIN);
+    CHECK_EQ_INT(port_light_time(), LIGHT_TIME_DAY);
+    CHECK_EQ_INT(port_weather(), WEATHER_RAIN);
+    port_conditions_force(1, LIGHT_TIME_NIGHT, WEATHER_RAIN);
+    CHECK_EQ_INT(port_light_time(), LIGHT_TIME_NIGHT);
+    port_track_conditions_set(0, 0);
+    port_conditions_force(1, LIGHT_TIME_DUSK, WEATHER_CLEAR);
+    CHECK_EQ_INT(port_light_time(), LIGHT_TIME_DUSK);
+    CHECK_EQ_INT(port_weather(), WEATHER_CLEAR);
+    port_conditions_force(0, 0, 0);
+}
+
 static void test_fixed_conditions_bring_the_light(void)
 {
     unsetenv("TNFS_LIGHT_TIME"), unsetenv("TNFS_WEATHER"), unsetenv("TNFS_LIGHT_EFFECTS"), unsetenv("TNFS_PSX_LIGHT");
@@ -402,6 +419,7 @@ static void test_the_time_is_day_without_the_light(void)
 int main(void)
 {
     test_the_time_is_day_without_the_light();
+    test_the_tracks_conditions_hold();
     test_fixed_conditions_bring_the_light();
     test_a_host_without_the_light_sends_a_clear_day();
     test_the_weather_follows_the_light_effects();

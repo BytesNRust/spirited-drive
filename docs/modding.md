@@ -324,7 +324,7 @@ A `track` piece (`type=track` in its `mod.ini`) is an A-to-B track like Coastal 
 
 `--template SLOT` takes the files of one of the CD's tracks as the template (`tnfs-studio slot list track`) and reads them from `--data`: it needs the CD. `--generic ART.FAM` takes the port's own template (a road with a shoulder, a verge and a low fence on each side) and the art file you give it, made with `tnfs-studio fam build` (*Art for a generic track*, below); it needs `--piece`. Each command has `--help`.
 
-`track new` writes `mod.ini` with `id`, `name`, `version`, `type`, `stem`, `kind`, `segments`, `road` and `edge`, and `author` and `description` when you give `--author` and `--description` (a `# author=` or `# description=` line to fill in when you do not); add `length`, `times` and `showcase_tint` by hand. A second `track new --force` keeps the keys it does not write. Its `mod.ini` keys beside `id`, `name` and `version`:
+`track new` writes `mod.ini` with `id`, `name`, `version`, `type`, `stem`, `kind`, `segments`, `road` and `edge`, and `author` and `description` when you give `--author` and `--description` (a `# author=` or `# description=` line to fill in when you do not); add `length`, `times`, `weathers` and `showcase_tint` by hand. A second `track new --force` keeps the keys it does not write. Its `mod.ini` keys beside `id`, `name` and `version`:
 
 | Key | What it is | Rule |
 | --- | --- | --- |
@@ -344,6 +344,7 @@ A `track` piece (`type=track` in its `mod.ini`) is an A-to-B track like Coastal 
 | `splits` | where the four split times before the finish fall | optional; four rising percentages from 1 to 99 of what is raced (of the lap on a circuit), as `20,40,60,80`, which is what you get without it (`PIECE.KEYS`) |
 | `length` | the length its page shows, as written (`14.2 km`) | optional, up to 16 bytes |
 | `times` | the times of day it takes | optional; some of `dawn`, `day`, `dusk`, `night`, each once |
+| `weathers` | the weathers it takes | optional; some of `clear`, `fog`, `rain`, `storm`, each once; all without it |
 | `showcase_tint` | the tone of its page's background: the CD's sepia pages turned to this colour, each shade keeping its brightness | optional; `#RRGGBB` (hex digits, either case, nothing else); without it the page is sepia. `tnfs-studio mod pack` and the game refuse a value that is not `#RRGGBB` (`PIECE.TINT`) |
 | `author`, `description` | the maker's name and what the track is, shown on its page | optional; up to 48 and 400 characters of text, one line |
 | `licence` | the mod's licence, for sharing it | optional; up to 32 characters of printable ASCII. The catalogue takes `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`, `GPL-3.0-or-later` and `LicenseRef-third-party` (somebody else's content that came with no licence) |
@@ -353,7 +354,7 @@ A `track` piece (`type=track` in its `mod.ini`) is an A-to-B track like Coastal 
 
 A circuit's `.TRI` is a closed ring: its `circuit_segments` equals its segment count, a power of two, and the road ends where it began (`PIECE.RING` otherwise). The grid and the start line are its first node. In Control Central a circuit's card says its laps, and its page has a Laps row: the CD's three counts of its set, or in Restomod a count of your own (1 to 99). Where the way round (Reverse) is offered, its page has a Reverse row too: the race runs the ring backwards and keeps records of its own.
 
-**What the keys do.** `edge` sets the ground beside the road, the sound of gravel and of water and the dust of sand. `ground`, `sound_gravel`, `sound_water` and `rally_dust` change one of those alone, over `edge` and `traits_from`; `traffic` and `police` likewise change one of the two that `traits_from` gives together. `times`: without it a track offers the day alone; with several, its page shows a *Time of day* row that steps through the hours it lists.
+**What the keys do.** `edge` sets the ground beside the road, the sound of gravel and of water and the dust of sand. `ground`, `sound_gravel`, `sound_water` and `rally_dust` change one of those alone, over `edge` and `traits_from`; `traffic` and `police` likewise change one of the two that `traits_from` gives together. `times`: without it a track offers the day alone and its race keeps the hour saved on another track; with it the race takes one of the hours listed (the first of them, day first, when the saved one is not), and with several its page shows a *Time of day* row that steps through them. `weathers`: the same for the weather; with one alone, the page has no *Weather* row.
 
 **Pictures and its page.** `card.png` (exactly 208 x 127, the track's card on Control Central; any other size refuses the piece at install and in `validate`) is fitted to Control Central's palette, and the game draws the track's `name` over it unless `card_name=off`; without one the game draws a flat dark card. The track's own page shows the card, the `name`, `author`, `length`, `description` and the tone of `showcase_tint`, and an added track has its own Best Times page.
 
