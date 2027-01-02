@@ -5,6 +5,7 @@ it to the lit tunnel's default look (the orange of the lamps). The places below 
 the ones that are open road must not be declared as a tunnel. The second light engine's files (*.engine2.txt) follow the same rules.
 With that engine CY1's short underpasses have at dawn the colour the generated sky gives the road outside (gen_sky.c): another one
 reads as an olive road. Their wall's texture is not lightened so much that it shows blotches.
+City's dark walls along the open road stay between the old light and their lit twins.
 usage: track_light_unlit.py SOURCE_DIR
 """
 import pathlib
@@ -20,6 +21,10 @@ UNLIT = {
 }
 OPEN = {'TR2': [(88, 102)], 'AL2': [(724, 812)]}
 CY1_WALL = 'texture_gain 18 2.4 open'
+OPEN_WALLS = {
+    'CY1': ['texture_gain 39 2.5 open', 'texture_gain 45 2.29 open'],
+    'CY2': ['texture_gain 18 1.52 open', 'texture_gain 39 1.7 open', 'texture_gain 40 1.88 open'],
+}
 TIMES = ('A', 'B', 'C', 'N')
 
 
@@ -74,8 +79,14 @@ def underpasses(source):
     return bad + ([] if CY1_WALL in text.splitlines() else [f'CY1.engine2: no line `{CY1_WALL}`'])
 
 
+def open_walls(source):
+    """what is wrong in the gains of City's dark walls along the open road with the second light engine"""
+    lines = {track: pathlib.Path(source, 'data', 'track_light', f'{track}.engine2.txt').read_text().splitlines() for track in OPEN_WALLS}
+    return [f'{track}.engine2: no line `{wall}`' for track, walls in OPEN_WALLS.items() for wall in walls if wall not in lines[track]]
+
+
 def main(source):
-    bad = underpasses(source)
+    bad = underpasses(source) + open_walls(source)
     for path in sorted(pathlib.Path(source, 'data', 'track_light').glob('*.txt')):
         track, text = path.name.split('.')[0], path.read_text()
         found = looks(text)
