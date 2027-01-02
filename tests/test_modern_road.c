@@ -603,6 +603,24 @@ static void test_plain_tables_as_shown(void)
     CHECK_EQ_INT(tunnel[0][ROAD], VIOLET);
 }
 
+/* Coastal 2 by day (node 1073): a dark tyre mark wants (27, 24, 24) and the palette has no such grey: the nearest was a teal, then a brown, then a plum nearly black. The road's own grey is taken, lighter as it is */
+static void test_plain_tables_keep_a_dark_mark_grey(void)
+{
+    enum { MARK = 10, TEAL = 11, BROWN = 12, PLUM = 13 };
+    uint8_t palette[768];
+    memset(palette, 0, sizeof palette);
+    const uint8_t colours[4][3] = { { 40, 36, 36 }, { 24, 28, 32 }, { 40, 32, 28 }, { 16, 12, 16 } };
+    memcpy(palette + 3 * MARK, colours, sizeof colours);
+    static uint8_t got[MODERN_FOG_LEVELS][256];
+    const float tint[3] = { 0.665f, 0.667f, 0.667f }, white[3] = { 1, 1, 1 };
+    modern_light_tables(palette, tint, got);
+    CHECK_EQ_INT(got[0][MARK], TEAL);
+    modern_tables_as_shown(white);
+    modern_light_tables(palette, tint, got);
+    CHECK_EQ_INT(got[0][MARK], MARK);
+    modern_tables_as_shown(NULL);
+}
+
 /* port (engine 2, a tunnel mouth's asphalt): a cell drawn over another by a weight at each corner keeps that share of its pixels, scattered with no pattern (the generated sky's blue noise); weight 0 leaves what was there, weight 1 is the whole
  * cell, and a replayed (recorded) cell is the same picture */
 static int mixed_px(const View *view, const QuadTarget *q, const FshEntry *t, const float mix[4], int y0, int y1)
@@ -695,6 +713,7 @@ int main(void)
     test_hue_tables_avoid_a_turn_to_green();
     test_hue_tables_keep_a_dark_mark_in_the_amber();
     test_plain_tables_as_shown();
+    test_plain_tables_keep_a_dark_mark_grey();
     test_lit_warm();
     test_lit_steps();
     test_lit_darkness_out_of_range();
