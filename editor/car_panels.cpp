@@ -1,4 +1,5 @@
 // The start screen and the car's panels (panels.h): what Studio shows with nothing open, and what it shows of an open car (read only for now).
+#include "colour_edit.h"
 #include "panels.h"
 #include "help_marker.h"
 #include "ui_probe.h"
@@ -291,7 +292,7 @@ void colors_section(App *a, const CarEditProblem *problems, int count)
         const CarEditProblem *bad = problem_for(problems, count, CE_PAINTS, i);
         ImGui::PushID(ui_probe_row_id(1, i));
         float rgb[3] = { p.rgb[0] / 255.0f, p.rgb[1] / 255.0f, p.rgb[2] / 255.0f };
-        if (ImGui::ColorEdit3("##rgb", rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel)) {
+        if (colour_edit("##rgb", rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel)) {
             const uint8_t next[3] = { (uint8_t)(rgb[0] * 255.0f + 0.5f), (uint8_t)(rgb[1] * 255.0f + 0.5f), (uint8_t)(rgb[2] * 255.0f + 0.5f) };
             car_edit_paint_rgb(&a->edit, i, next);
         }

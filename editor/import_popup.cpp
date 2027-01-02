@@ -1,4 +1,5 @@
 // See import_popup.h.
+#include "colour_edit.h"
 #include "import_popup.h"
 #include "app_job.h"
 #include "import_nfs_tracks.h"
@@ -263,7 +264,7 @@ void interior_controls(App *a, const CarSource &c)
     ui_probe("nfs3_glass");
     if (g_glass == CAR_GLASS_COLOUR) {
         ImGui::SameLine();
-        ImGui::ColorEdit3("##glass_rgb", g_glass_rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
+        colour_edit("##glass_rgb", g_glass_rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
     } else if (g_glass == CAR_GLASS_PICTURE) {
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
         ImGui::InputText("##glass_png", a->glass_png, sizeof a->glass_png);

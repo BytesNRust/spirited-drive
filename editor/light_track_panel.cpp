@@ -2,6 +2,7 @@
 // Lamps, and the Retouches (Brightness and Tone, each over a node range and a strip of the row). Every edit goes through the model, which checks the whole file with the game's
 // rules: a refused value shows the rule in the window's error line and changes nothing. Called from light_panel.cpp. Here: the Sun, the Tunnels and the tab
 // bar; the Lamps, Brightness and Tone are in light_lines_panel.cpp, the Rows in light_rows_panel.cpp.
+#include "colour_edit.h"
 #include "panels.h"
 #include "light_track_ui.h"
 
@@ -88,7 +89,7 @@ bool swatch(const char *id, char *hex, size_t cap)
 {
     float rgb[3] = { 1, 1, 1 };
     hex_to_rgb(hex, rgb);
-    if (!ImGui::ColorEdit3(id, rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_PickerHueWheel)) return false;
+    if (!colour_edit(id, rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel)) return false;
     rgb_to_hex(rgb, hex, cap);
     return true;
 }
@@ -263,8 +264,8 @@ bool value_cell(LightTrackLook &v, int which, bool hall, bool open_time, const L
     float rgb[3] = { shown.rgb[0], shown.rgb[1], shown.rgb[2] };
     if (v.has_colour) light_track_colour_rgb(v.colour, rgb);   // its own, whatever form the file wrote (RRGGBB or r/g/b, with a strength)
     const bool taken = !v.has_colour;   // the default row's, not its own: shaded
-    const bool picked = ImGui::ColorEdit3("##value", rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_PickerHueWheel);
-    // shaded by a veil over the swatch: a faded Alpha round ColorEdit3 also draws its picker faint, which looks dead
+    const bool picked = colour_edit("##value", rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
+    // shaded by a veil over the swatch: a faded Alpha round colour_edit also draws its picker faint, which looks dead
     if (taken) ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), ImGui::GetColorU32(ImGuiCol_WindowBg, 0.55f));
     if (picked) {
         char hex[8];

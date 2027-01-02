@@ -1,4 +1,5 @@
 // The Model panel's keys, toolbar and controls (model_panel.cpp draws the picture and the window). Split out of model_panel.cpp; no behaviour change.
+#include "colour_edit.h"
 #include "model_panel_detail.h"
 #include "status_bar.h"
 #include "panels.h"
@@ -187,7 +188,7 @@ void backdrop_controls(App *a)
     float bottom[3] = { g.backdrop.bottom[0] / 255.0f, g.backdrop.bottom[1] / 255.0f, g.backdrop.bottom[2] / 255.0f };
     const ImGuiColorEditFlags flags = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel;
     ImGui::SameLine();
-    if (ImGui::ColorEdit3("##top", top, flags)) {
+    if (colour_edit("##top", top, flags)) {
         for (int k = 0; k < 3; ++k) g.backdrop.top[k] = static_cast<uint8_t>(lroundf(top[k] * 255.0f));
         if (g.backdrop.kind != CARD_BACKDROP_GRADIENT) memcpy(g.backdrop.bottom, g.backdrop.top, 3);
         g.back_dirty = true;
@@ -195,7 +196,7 @@ void backdrop_controls(App *a)
     if (ImGui::IsItemHovered()) ImGui::SetTooltip(g.backdrop.kind == CARD_BACKDROP_GRADIENT ? "The top colour" : g.backdrop.kind == CARD_BACKDROP_FILE ? "What shows through a transparent picture" : "The colour");
     if (g.backdrop.kind == CARD_BACKDROP_GRADIENT) {
         ImGui::SameLine();
-        if (ImGui::ColorEdit3("##bottom", bottom, flags)) {
+        if (colour_edit("##bottom", bottom, flags)) {
             for (int k = 0; k < 3; ++k) g.backdrop.bottom[k] = static_cast<uint8_t>(lroundf(bottom[k] * 255.0f));
             g.back_dirty = true;
         }
