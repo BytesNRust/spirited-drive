@@ -27,6 +27,13 @@ time A
   tunnel_look 1460 1463 51.072 0.90/0.74/0.72 lamps 0
   tunnel_look 1468 1471 51.072 0.90/0.74/0.72 lamps 0
   tunnel_look 1064 1172 98.9184 lamps 70
+  brightness 21 21 71 p0,p1,p2,p6,p7
+  brightness 368 368 71 p0,p1,p2,p6,p7
+  brightness 704 704 71 p0,p1,p2,p6,p7
+  brightness 923 923 71 p0,p1,p2,p6,p7
+  brightness 1185 1185 71 p0,p1,p2,p6,p7
+  brightness 1519 1519 71 p0,p1,p2,p6,p7
+  brightness 1740 1740 71 p0,p1,p2,p6,p7
 
 time B
   tunnel_look 115.2 ffffff lamps 66.67 reach 1 walls 100
@@ -34,9 +41,14 @@ time B
   tunnel_look 508 511 51.072 lamps 0
   tunnel_look 1460 1463 51.072 lamps 0
   tunnel_look 1468 1471 51.072 lamps 0
-  rows 705 705 180 180 180 212 173 162 180 180 233 219 166
-  rows 704 704 255 255 180 206 166 162 255 180 232 215 166
   tunnel_look 1064 1172 80.64 lamps 46.669
+  brightness 21 21 71 p0,p1,p2,p6,p7
+  brightness 368 368 71 p0,p1,p2,p6,p7
+  brightness 704 704 71 p0,p1,p2,p6,p7
+  brightness 923 923 71 p0,p1,p2,p6,p7
+  brightness 1185 1185 71 p0,p1,p2,p6,p7
+  brightness 1519 1519 71 p0,p1,p2,p6,p7
+  brightness 1740 1740 71 p0,p1,p2,p6,p7
 
 time C
   tunnel_look 129.5360 1.0000/0.6250/0.5227 walls 100
@@ -45,6 +57,13 @@ time C
   tunnel_look 1460 1463 51.072 1.0000/0.6250/0.5227 lamps 0
   tunnel_look 1468 1471 51.072 1.0000/0.6250/0.5227 lamps 0
   tunnel_look 1064 1172 90.6752 lamps 70
+  brightness 21 21 71 p0,p1,p2,p6,p7
+  brightness 368 368 71 p0,p1,p2,p6,p7
+  brightness 704 704 71 p0,p1,p2,p6,p7
+  brightness 923 923 71 p0,p1,p2,p6,p7
+  brightness 1185 1185 71 p0,p1,p2,p6,p7
+  brightness 1519 1519 71 p0,p1,p2,p6,p7
+  brightness 1740 1740 71 p0,p1,p2,p6,p7
 
 time N
   tunnel_look 133.632 1/0.35/0.05 walls 100
@@ -223,3 +242,10 @@ time N
   lamp 1806 100
   lamp 1816 100
   tunnel_look 1064 1172 93.5424 lamps 70
+  brightness 21 21 71 p0,p1,p2,p6,p7
+  brightness 368 368 71 p0,p1,p2,p6,p7
+  brightness 704 704 71 p0,p1,p2,p6,p7
+  brightness 923 923 71 p0,p1,p2,p6,p7
+  brightness 1185 1185 71 p0,p1,p2,p6,p7
+  brightness 1519 1519 71 p0,p1,p2,p6,p7
+  brightness 1740 1740 71 p0,p1,p2,p6,p7
