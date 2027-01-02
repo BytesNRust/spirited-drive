@@ -168,11 +168,11 @@ def main(manager, sign):
                 why = "".join(l for l in out.splitlines() if l.startswith("why: "))
                 if Server.refused:
                     retried.append(why)
-                    return run(*clicks, url=url, page=page, again=again)
+                    return run(*clicks, url=url, page=page, fails=fails, again=again)
                 if not again:
                     if not Server.planned:   # the case this script sets up with a planned refusal is not news
                         note("manager_catalogue ran a step again after a failed fetch: " + why)
-                    return run(*clicks, url=url, page=page, again=True)
+                    return run(*clicks, url=url, page=page, fails=fails, again=True)
             check(p.returncode == 0, "the Manager ended with %d (%s)" % (p.returncode, clicks), out)
             return out
 
@@ -270,14 +270,12 @@ def main(manager, sign):
         out = run()
 
         publish(serve, sign, 11, first, spoil=True)
-        Server.drop, Server.planned = 1, True   # a fetch that fails by itself is made again here too: it says nothing of the signature
+        Server.refuse = 1   # a failed fetch is made again here too: it says nothing of the signature
         out = run(fails=True)
-        Server.planned = False
         check(lines(out, "catalogue: ") == ["2026-12-13|offline"] and "could not be checked" in out, "a bad signature keeps the cached one", out)
         os.remove(os.path.join(player, "catalogue.cache"))
-        Server.drop, Server.planned = 1, True
+        Server.refuse = 1
         out = run(fails=True)
-        Server.planned = False
         check(lines(out, "catalogue: ") == ["|none"] and lines(out, "entry: ") == [] and "could not be checked" in out, "a bad signature shows nothing", out)
         server.shutdown()
     if failures:   # the first line a log shows: which checks failed, and the requests the server saw (the retry's log keeps only the test's name)
