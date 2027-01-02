@@ -79,7 +79,7 @@ static void map_track_bank(RacePalette *p, uint8_t *bank, const uint8_t *palette
 {
     if (bank == NULL) return;
     if (used != NULL) race_palette_bank_entries(bank, used);
-    else race_palette_remap_track_bank(p, bank, palette);
+    else race_palette_remap_world_bank(p, bank, palette, port_light_effects() && port_light_engine() == 2);   /* the new light's world: the old one and the original's stay the exe's */
 }
 
 static void remap_track_banks(RacePalette *p, const Chunk *c, const uint8_t *palette, uint8_t *used)

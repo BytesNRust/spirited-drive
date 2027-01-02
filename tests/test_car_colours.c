@@ -269,6 +269,38 @@ static void test_kept_entries_stay(void)
     CHECK_MEM(before, pal.screen_rgbx, sizeof before);
 }
 
+/* a grey of the track with no grey near it on the screen but a bluish entry: the exe's rule takes the bluish one, `greys` the nearest grey. A colour that is not a grey stays where it was, and so does a grey with no other near */
+static void test_a_tracks_grey_stays_grey(void)
+{
+    memset(&pal, 0, sizeof pal);
+    static const uint8_t entry[4][3] = { { 60, 69, 69 }, { 54, 54, 54 }, { 69, 69, 69 }, { 130, 138, 138 } };
+    for (int i = 0; i < 4; i++) memcpy(pal.screen_rgbx + 4 * (0x90 + i), entry[i], 3);
+    for (int i = 0; i < 256; i++) {
+        pal.enabled[i] = 1;
+        for (int c = 0; c < 3; c++) pal.screen[4 * i + c] = pal.screen_rgbx[4 * i + 2 - c];
+    }
+    uint8_t palette6[256 * 3] = { 0 };
+    memcpy(palette6 + 3, (const uint8_t[3]){ 15, 15, 15 }, 3);    /* 61: the road */
+    memcpy(palette6 + 6, (const uint8_t[3]){ 15, 17, 17 }, 3);    /* a bluish one */
+    memcpy(palette6 + 9, (const uint8_t[3]){ 33, 33, 33 }, 3);    /* 134: no grey within reach */
+    const uint8_t texels[4] = { 1, 2, 3, 0xff };
+    uint8_t *bank = make_bank(texels, 4, 4, 1);
+    const uint8_t *shown = bank + 0x30;
+    race_palette_remap_world_bank(&pal, bank, palette6, 0);
+    CHECK_MEM(((const uint8_t[4]){ 0x90, 0x90, 0x93, 0xff }), shown, 4);
+    bank = make_bank(texels, 4, 4, 1);
+    race_palette_remap_world_bank(&pal, bank, palette6, 1);
+    CHECK_MEM(((const uint8_t[4]){ 0x91, 0x90, 0x93, 0xff }), shown, 4);
+    pal.enabled[0x91] = 0;   /* an entry no search may pick: the next grey */
+    bank = make_bank(texels, 4, 4, 1);
+    race_palette_remap_world_bank(&pal, bank, palette6, 1);
+    CHECK_EQ_INT(shown[0], 0x92);
+    pal.enabled[0x92] = 0;   /* and with none near, the exe's */
+    bank = make_bank(texels, 4, 4, 1);
+    race_palette_remap_world_bank(&pal, bank, palette6, 1);
+    CHECK_EQ_INT(shown[0], 0x90);
+}
+
 /* the entries a mapped bank shows */
 static void test_bank_entries(void)
 {
@@ -345,6 +377,7 @@ int main(void)
     test_other_entries_are_not_touched();
     test_kept_entries_stay();
     test_bank_entries();
+    test_a_tracks_grey_stays_grey();
     test_the_shared_block_takes_the_cars_colours_as_they_come();
     const char *root = getenv("TNFS_DATA");
     char fallback[512] = "";

@@ -83,6 +83,10 @@ void race_palette_remap_bank(RacePalette *p, uint8_t *bank, const uint8_t *palet
  * no slot or police colours. */
 void race_palette_remap_track_bank(RacePalette *p, uint8_t *bank, const uint8_t *palette6);
 
+/* port: the same for a bank of the world. With `greys` a grey of the bank's palette that the exe's rule gives a coloured entry (a track's grey with no near one on the screen, as the player's car brings other
+ * greys: a road was bluish in one car and grey in another) goes to the nearest grey entry, when one is near; 0 is race_palette_remap_track_bank. */
+void race_palette_remap_world_bank(RacePalette *p, uint8_t *bank, const uint8_t *palette6, int greys);
+
 /* port (car colours): sets used[e] for each palette entry the texels of `bank` (a bank already mapped onto the screen palette) show. */
 void race_palette_bank_entries(const uint8_t *bank, uint8_t used[RACE_PALETTE_COLOURS]);
 
