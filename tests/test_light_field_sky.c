@@ -1,5 +1,6 @@
 /* The new light's sky layer (light_field_sky.h) on made-up rows: flat rows of 200, a tunnel on nodes 3..8 with a gradient of two nodes at each mouth. No game or CD data. */
 #include "game/race/light_field_sky.h"
+#include "game/race/headlight_pool.h"
 #include "game/race/psx_lgt.h"
 #include "test.h"
 
@@ -100,6 +101,28 @@ static void test_the_sky_fades_in_at_a_mouth(void)
     track_node_light_free(&light);
 }
 
+/* with headlights the open road beyond their beams is drawn at the night's floor: the sky inside a mouth is held down alike, or the road was brighter inside than outside and cut on a line */
+static void test_the_night_darkens_the_sky_inside_a_mouth_as_outside(void)
+{
+    TrackNodeLight light;
+    make_light(&light);
+    HeadlightPool none = { .count = 0, .ring = NODES };
+    light.pool = &none;
+    track_node_light_set_time_mean(0.5f);
+    const float fill = ROW / 255.0f * 0.4f;
+    for (int lift = 0; lift <= 128; lift += 128) {   /* the city's lifted night too */
+        light.night_lift = lift;
+        const float open = light_field_sky(&light, 1, 0);   /* open road, no beam on it */
+        CHECK(open < ROW / 255.0f * 0.5f);
+        near(light_field_sky(&light, 3, 0), 0.67f * open + 0.33f * fill);
+        near(light_field_sky(&light, 4, 0), 0.34f * open + 0.66f * fill);
+        near(light_field_sky(&light, 5, 0), fill);   /* deep inside nothing changes */
+    }
+    light.pool = NULL;
+    track_node_light_set_time_mean(1.0f);
+    track_node_light_free(&light);
+}
+
 /* a tunnel row's walls written 0 beyond a lit foot are no data, as the old light reads them: they hold the fill (not black), and at a mouth the foot's share of the sky, never full light */
 static void test_a_wall_with_no_data_holds_the_fill_and_the_foots_sky(void)
 {
@@ -124,6 +147,7 @@ int main(void)
     test_a_made_light_is_the_old_light();
     test_a_tunnel_holds_its_fill_at_any_hour();
     test_the_sky_fades_in_at_a_mouth();
+    test_the_night_darkens_the_sky_inside_a_mouth_as_outside();
     test_a_wall_with_no_data_holds_the_fill_and_the_foots_sky();
     return TEST_REPORT();
 }

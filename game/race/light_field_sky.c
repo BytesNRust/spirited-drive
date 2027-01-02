@@ -31,6 +31,8 @@ float light_field_sky(const TrackNodeLight *light, uint32_t node, int point)
         sky = track_node_light_byte(light, node, foot);
         fill = TRACK_NODE_LIGHT_FULL;
     }
-    const float seen = (share * (float)sky * track_node_light_time_mean() + (1.0f - share) * (float)fill * (float)(percent / 100.0)) / (float)TRACK_NODE_LIGHT_FULL;
+    /* with headlights at night the open road beyond their beams is drawn at the night's floor: what comes in by the mouth is that same dark sky's (the beam is added by light_field.c) */
+    const float night = (float)track_node_light_open_gain_floor(light, 0, 0) / 256.0f;
+    const float seen = (share * (float)sky * night * track_node_light_time_mean() + (1.0f - share) * (float)fill * (float)(percent / 100.0)) / (float)TRACK_NODE_LIGHT_FULL;
     return seen > 1.0f ? 1.0f : seen;
 }
