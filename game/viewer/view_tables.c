@@ -83,7 +83,7 @@ void ported_view_set_window_boards(const int scenery[], int n, uint8_t entry)
 void street_halo_sync(void) { street_halo_boards(street_bitmap, street_count, street_entry, window_entry); }
 
 
-/* port (track light file, `tone`): the tables of a scene tone, one set for the open road and one for a tunnel's polygons, each made when its first polygon asks (a track has 16 tones at most:
+/* port (track light file, `tone`): the tables of a scene tone, one set for the open road and one for a tunnel's polygons, each made when its first polygon asks (a track has TRACK_NODE_LIGHT_TONES at most:
  * 4 KB a set, about 2.5 ms to make) from what the table block below saved (the palette and the tints it was made with); the block drops them all when any of that changes */
 static uint8_t tone_tables[TRACK_NODE_LIGHT_TONES][3][MODERN_FOG_LEVELS][256];   /* [2]: the zone look at the full light (tone_get_unlit) */
 uint8_t tone_made[TRACK_NODE_LIGHT_TONES][3];

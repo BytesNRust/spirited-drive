@@ -251,6 +251,11 @@ static int sun(const char *rest, TrackLightSun *sun_out)
 
 int track_light_track_parse(const char *text, size_t size, const char *track, char letter, uint32_t nodes, TrackLightFile *out, int *bad_line)
 {
+    return track_light_track_parse_engine(text, size, track, 1, letter, nodes, out, bad_line);
+}
+
+int track_light_track_parse_engine(const char *text, size_t size, const char *track, int engine, char letter, uint32_t nodes, TrackLightFile *out, int *bad_line)
+{
     if (bad_line != NULL) *bad_line = 0;
     const int want = time_index(letter);
     if (text == NULL || track == NULL || out == NULL || nodes == 0 || want < 0) return 0;
@@ -393,7 +398,7 @@ int track_light_track_parse(const char *text, size_t size, const char *track, ch
     }
     (void)blocks_seen;
     if (!header) { line_no = 0; goto bad; }
-    if (!track_light_tweaks_finish(&file.tweaks, &line_no)) goto bad;
+    if (!track_light_tweaks_finish(&file.tweaks, engine, &line_no)) goto bad;
     if (tunnel_facts) file.light.tunnel = places.tunnel, places.tunnel = NULL;   /* a track with no tunnel has none: the rows decide, as with no places file's `present tunnel` */
     if (hall_count > 0) {   /* the halls are roofed: the wet grip takes them from here, the light from the zones */
         file.light.hall = calloc(nodes, 1);

@@ -663,7 +663,7 @@ static int make_light_from(const Tri *tri, const char *track, TrackNodeLight *ou
     const uint32_t nodes = tri != NULL ? tri->node_count : 0;
     const int files_on = port_settings_profile() == PROFILE_RESTOMOD && (off == NULL || off[0] != '0');
     int bad_line = 0;
-    const int from_track = held_text != NULL ? track_light_track_parse((const char *)held_text, held_size, track, light_letter, nodes, &file, &bad_line)
+    const int from_track = held_text != NULL ? track_light_track_parse_engine((const char *)held_text, held_size, track, light_field_engine(), light_letter, nodes, &file, &bad_line)
                                              : files_on && track_light_track_load_engine(track, light_field_engine(), light_letter, nodes, &file, path, sizeof path);   /* data/track_light/<TRACK>.txt: the one file of the track (engine 2: its own, when there is one) */
     if (from_track && run_reversed && !track_light_file_mirror(&file, nodes)) {   /* the file is in the track's own direction, the track runs the other way round */
         track_light_file_free(&file);
@@ -805,7 +805,7 @@ int drive_light_set_text(const uint8_t *text, size_t size)
     if (size > 0) {
         TrackLightFile file = { 0 };
         int bad_line = 0;
-        if (made_tri == NULL || !synth_on || !track_light_track_parse((const char *)text, size, made_track, light_letter, made_tri->node_count, &file, &bad_line)) return 0;
+        if (made_tri == NULL || !synth_on || !track_light_track_parse_engine((const char *)text, size, made_track, light_field_engine(), light_letter, made_tri->node_count, &file, &bad_line)) return 0;
         track_light_file_free(&file);
         copy = malloc(size);
         if (copy == NULL) return 0;

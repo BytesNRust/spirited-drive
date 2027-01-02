@@ -32,6 +32,7 @@ typedef struct { uint32_t from, to; uint16_t mask; uint8_t tone; } TrackLightTon
 typedef struct { uint32_t from, to; int lit; int has_light, has_colour; double light; float cast[3]; int line; int tone; int blend; int own; int share; } TrackLightZone;   /* blend 1..99: a step of a tunnel mouth's gradient (made at the end of a time's lines, not read), `light` and `cast` the tunnel's; 0 a zone; share > 0: a step on the open road beside the mouth (look 3), the percent of the way the road's light goes toward the tunnel road surface's */
 /* `tunnel_gradient A B N` (the track file's `tunnel A B gradient N`, a line of every block): the tunnel A..B's mouths fall off over N nodes, 1..TRACK_LIGHT_MAX_GRADIENT */
 typedef struct { uint32_t from, to; int nodes; } TrackLightGradient;
+enum { TRACK_LIGHT_LINE_TONES = 16 };   /* the slots the lines of a file can take (`tone` and the zones' looks), and with the first light engine the gradients' steps too; with the second the steps have all TRACK_NODE_LIGHT_TONES */
 enum { TRACK_LIGHT_MAX_GRADIENT = 8, TRACK_LIGHT_DEFAULT_GRADIENT = 3, TRACK_LIGHT_MAX_STEPS = 512 };
 /* a `lamp` line: the lamp's node, its light in percent (1..TRACK_LIGHT_MAX_LAMP_PERCENT), its radius in nodes, and its colour (the warm street lamp's when `coloured` is 0; else rgb mixed toward the warm by 100 - strength percent), and its STRIP (`mask`: bit k = row point k; 0 none: the lamp stands at a scenery post, else the node's centre) */
 typedef struct { uint32_t node; uint16_t percent; uint8_t radius; uint8_t coloured, strength; uint8_t rgb[3]; uint16_t mask; uint8_t inside; } TrackLightLamp;   /* `inside`, the line's last word: the lamp stands under a tunnel's roof (the new light does not cut it at the mouth) */
@@ -98,7 +99,7 @@ void track_light_file_free(TrackLightFile *file);
 /* for track_light_track.c: one line of a time's retouches (brightness, tone, lamp, tunnel_tone, tunnel, tunnel_lamp, of the old format's grammar) into `tweaks`, and the end of the lines (the zones' tone slots;
  * 0 and the zone's line in *bad_line when a slot does not fit) */
 int track_light_tweak_line(const char *line, uint32_t nodes, TrackLightTweaks *tweaks);
-int track_light_tweaks_finish(TrackLightTweaks *tweaks, int *bad_line);
+int track_light_tweaks_finish(TrackLightTweaks *tweaks, int engine, int *bad_line);
 
 enum { TRACK_LIGHT_MAX_PAINT = 255 };   /* a `paint` line's offsets are -255..255 */
 
