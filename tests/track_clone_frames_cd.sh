@@ -39,7 +39,11 @@ EOF
         shot "$light" "$k/build/piece" "my-$low" "$stage" "$node" "$work/$root-$light-clone.ppm" || continue
         cmp -s "$work/$root-$light-cd.ppm" "$work/$root-$light-clone.ppm" || fail "$root $light: the clone's frame is not the CD track's"
     done
-    if cmp -s "$work/$root-night-cd.ppm" "$work/$root-day-cd.ppm"; then fail "$root: the night frame is the day's, the night was not drawn"; fi
+    if [ "$root" = TR4 ]; then   # Lost Vegas is raced at night whatever is saved: its day frame is the night's, and only the override draws a day
+        cmp -s "$work/$root-night-cd.ppm" "$work/$root-day-cd.ppm" || fail "$root: with day saved the frame is not the night's"
+        (export TNFS_LIGHT_TIME=day && shot day "$work/none" "$root" 1 "$node" "$work/$root-forced-day.ppm") || fail "$root: the forced day did not race"
+        if cmp -s "$work/$root-night-cd.ppm" "$work/$root-forced-day.ppm"; then fail "$root: the night frame is the forced day's, the night was not drawn"; fi
+    elif cmp -s "$work/$root-night-cd.ppm" "$work/$root-day-cd.ppm"; then fail "$root: the night frame is the day's, the night was not drawn"; fi
 done
 [ "$failures" = 0 ] || exit 1
 echo ok
