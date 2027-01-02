@@ -15,9 +15,9 @@ texture_gain 20 1.79
 texture_gain 36 1.43
 texture_gain 37 1.43
 texture_gain 38 1.43
-texture_gain 45 4.17 open
+texture_gain 45 2.29 open
 
-texture_gain 39 4.55 open
+texture_gain 39 2.5 open
 texture_gain 40 1.35 open
 texture_gain 41 1.75 open
 time A
