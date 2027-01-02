@@ -122,6 +122,7 @@ static int city_made_scale(const char *track)
 static void city_fields(TrackNodeLight *l, const char *track)
 {
     l->shoulder_road = headlights_on;   /* shoulder_light */
+    l->shoulder_plain = port_light_engine() == 2;   /* the old light stays as it was */
     l->lamp_bright = headlights_on;   /* lamp_pool_bright: the lamps' pools stand out of the darker base */
     l->beam_on_top = city_night3;   /* the beam adds over the raised floor */
     l->lamp_local = city_night3;   /* local lamp pools */

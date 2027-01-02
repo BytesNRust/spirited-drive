@@ -244,6 +244,47 @@ static void test_pool_ignores_brightness(void)
     CHECK_EQ_INT(track_node_light_at_xz(&no_retouch, 1, 1, in_beam), want);
 }
 
+/* port (shoulder_plain, the second light engine): a `brightness` line anywhere in the file does not take the beam's light off the shoulder's far edge: a node no line touches is lit as with no line at all,
+ * a retouched one has the same pool, and so has a node of a mouth's gradient. Without it (the first engine) the edge is as it was */
+static void test_shoulder_light_with_brightness(void)
+{
+    uint8_t rows[3 * TRACK_NODE_LIGHT_POINTS], plain[3 * TRACK_NODE_LIGHT_POINTS], half[3 * TRACK_NODE_LIGHT_POINTS];
+    memset(rows, 60, sizeof rows);
+    for (int n = 0; n < 3; n++) rows[n * TRACK_NODE_LIGHT_POINTS + 0] = rows[n * TRACK_NODE_LIGHT_POINTS + 1] = rows[n * TRACK_NODE_LIGHT_POINTS + 6] = 140;   /* the road */
+    memcpy(plain, rows, sizeof plain);
+    for (size_t i = 0; i < sizeof half; i++) half[i] = (uint8_t)(rows[i] / 2);
+    HeadlightPool pool;
+    memset(&pool, 0, sizeof pool);
+    pool.cone = 1, pool.count = 1, pool.cone_hz[0] = 1.0;   /* a car at the origin facing +z */
+    const TrackNodeLight no_line = { .data = rows, .nodes = 3, .pool = &pool, .shoulder_road = 1 };
+    TrackNodeLight elsewhere = no_line;   /* the file's line is on another node: this one's rows are the plain ones */
+    elsewhere.data_plain = plain, elsewhere.shoulder_plain = 1;
+    TrackNodeLight first_engine = elsewhere;
+    first_engine.shoulder_plain = 0;
+    TrackNodeLight retouched = elsewhere;
+    retouched.data = half;
+    const double in_beam[2] = { 0.0, 8.0 };
+    const int points[2] = { 2, 7 };
+    for (int i = 0; i < 2; i++) {
+        const int p = points[i], want = track_node_light_at_xz(&no_line, 1, p, in_beam);
+        CHECK(want > track_node_light_at_xz(&first_engine, 1, p, in_beam) + 20);   /* the first engine: the edge's own row, as it was */
+        CHECK_EQ_INT(track_node_light_at_xz(&retouched, 1, p, in_beam), want);
+        for (int z = 0; z <= 150; z++) {   /* through the beam, its faint end and beyond it */
+            const double at[2] = { 0.0, (double)z };
+            CHECK_EQ_INT(track_node_light_at_xz(&elsewhere, 1, p, at), track_node_light_at_xz(&no_line, 1, p, at));
+        }
+    }
+    uint8_t tone_id[3] = { 1, 1, 1 };
+    uint16_t tone_mask[3] = { 0x7ff, 0x7ff, 0x7ff };
+    TrackNodeLight mouth = no_line, mouth_line = elsewhere;
+    mouth.tone_id = mouth_line.tone_id = tone_id, mouth.tone_mask = mouth_line.tone_mask = tone_mask, mouth.tone_count = mouth_line.tone_count = 1;
+    mouth.tone[0].look = mouth_line.tone[0].look = 3, mouth.tone[0].share = mouth_line.tone[0].share = 50;
+    for (int z = 0; z <= 150; z++) {
+        const double at[2] = { 0.0, (double)z };
+        CHECK_EQ_INT(track_node_light_at_xz(&mouth_line, 1, 7, at), track_node_light_at_xz(&mouth, 1, 7, at));
+    }
+}
+
 /* port (tunnel beam): a file's tunnel has one way of being lit: whatever its lamps, its bytes are its surfaces' light (the beam and the lamps are laid on the polygons as they are drawn) */
 static void test_a_file_tunnel_keeps_its_bytes_whatever_the_lamps(void)
 {
@@ -554,6 +595,7 @@ int main(void)
     test_reversed();
     test_shoulder_light();
     test_pool_ignores_brightness();
+    test_shoulder_light_with_brightness();
     test_a_file_tunnel_keeps_its_bytes_whatever_the_lamps();
     test_walls_per_tunnel();
     test_tunnel_takes_back_the_time_hue();

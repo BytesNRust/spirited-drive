@@ -414,6 +414,13 @@ static float time_mean = 1.0f;
 void track_node_light_set_time_mean(float mean) { time_mean = mean; }
 float track_node_light_time_mean(void) { return time_mean; }
 
+/* port (shoulder_light): what the road beside it adds to the shoulder's far edge (point 2 or 7) in `rows` under a beam of `lift` (of 256) */
+static int shoulder_lift(const TrackNodeLight *light, const uint8_t *rows, uint32_t node, int point, int lift)
+{
+    const int own = light_at_rows(light, rows, node, point), road = light_at_rows(light, rows, node, point == 2 ? 1 : 6);
+    return road > own ? (road - own) * (lift * lift / 256) / 256 : 0;   /* the beam's weight squared: the far, faint end of the cone leaves the row alone */
+}
+
 static uint8_t light_at_dark(const TrackNodeLight *light, uint32_t node, int point, const double *xz)
 {
     uint8_t v = light_at(light, node, point);
@@ -422,10 +429,8 @@ static uint8_t light_at_dark(const TrackNodeLight *light, uint32_t node, int poi
     if (light->open_tunnel && light->look_set && (track_node_light_tunnel(light, node) || (light->hall != NULL && light->nodes > 0 && light->hall[node % light->nodes]))) return v;
     const HeadlightPool *const pool = light->pool;
     const int lift = pool->cone && xz != NULL ? headlight_pool_lift_xz(pool, xz[0], xz[1]) : headlight_pool_beam(pool, node);   /* port (headlight_cone): the beam at the point itself */
-    if (light->shoulder_road && (point == 2 || point == 7) && !track_node_light_tunnel(light, node)) {   /* port (shoulder_light): where the beam is, the shoulder's far edge takes the road's light (the made rows leave it near black and the beam only scales the row's light); the more of the beam, the more of it, so far ground is as it was */
-        const int road = light_at(light, node, point == 2 ? 1 : 6);
-        if (road > v) v = (uint8_t)(v + (road - v) * (lift * lift / 256) / 256);   /* the beam's weight squared: the far, faint end of the cone leaves the row alone */
-    }
+    const int shoulder = light->shoulder_road && (point == 2 || point == 7) && !track_node_light_tunnel(light, node);
+    if (shoulder) v = (uint8_t)(v + shoulder_lift(light, light->data, node, point, lift));   /* port (shoulder_light): where the beam is, the shoulder's far edge takes the road's light (the made rows leave it near black and the beam only scales the row's light); the more of the beam, the more of it, so far ground is as it was */
     if (!track_node_light_tunnel(light, node) && !headlight_pool_tunnel(pool, node)) {
         const int base_dark = HEADLIGHT_FLOOR;
         int gain = headlight_pool_gain_at_lift(base_dark < 16 ? 16 : base_dark > 256 ? 256 : base_dark, lift);   /* the pool is as wide as the road and its shoulders: the ground beyond takes less of it */
@@ -443,7 +448,11 @@ static uint8_t light_at_dark(const TrackNodeLight *light, uint32_t node, int poi
         const int reach = floor + (gain - floor) * share / 256;
         uint8_t open = headlight_pool_apply(v, reach);
         if (reach > floor) {   /* port (pool_brightness): the pool's added light is the row's before the retouches and the mouth's outer steps, mostly; the dark around it keeps them */
-            const uint8_t vp = pool_row(light, node, point, v, 1);
+            uint8_t vp = pool_row(light, node, point, v, 1);
+            if (shoulder && light->shoulder_plain && light->data_plain != NULL) {   /* port (shoulder_plain): that row has not been lifted: without this any `brightness` line took the beam off the shoulder of the whole track */
+                const int lifted = vp + shoulder_lift(light, light->data_plain, node, point, lift);
+                vp = (uint8_t)(lifted > 255 ? 255 : lifted);
+            }
             const int dark = headlight_pool_apply(v, floor), lit = headlight_pool_apply(vp, reach), dark_vp = headlight_pool_apply(vp, floor);
             const int share_of_pool = (reach - floor) * 256 / (256 - floor);
             const int away = 256 - share_of_pool;   /* 0 in the pool's full light, 256 outside it; cubed, so the retouch's darkness fades in only well outside the lit patch (no seam at its edge) */
