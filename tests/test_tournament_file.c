@@ -89,17 +89,20 @@ static void test_the_games_own_races(void)
     for (int k = 0; k < 3; k++) CHECK_EQ_INT(t[2].race[k].time, TOURNAMENT_NIGHT);
 }
 
-/* BYTES-728: the '26 Series' class series, listed only with the Series shown (TNFS_SERIES): each class's tracks and cars, Lost Vegas in A */
+/* BYTES-728: the '26 Series' class series, listed only with the Series shown (TNFS_SERIES): each class's tracks, hours, weather and cars, Lost Vegas in A */
 static void test_the_class_series(void)
 {
     static const struct {
         const char *id, *name;
         int cars, car[3], tracks;
         const char *track[4];
+        int time[4], weather[4];
     } CLASS[] = {
-        { "class-c-series", "Street Series", 3, { 0, 1, 2 }, 2, { "city", "rusty" } },
-        { "class-b-series", "Sport Series", 3, { 3, 4, 5 }, 3, { "coastal", "autumn", "burnt" } },
-        { "class-a-series", "Exotic Series", 2, { 6, 7 }, 4, { "alpine", "vertigo", "transtropolis", "vegas" } },
+        { "class-c-series", "Rising Sun Cup", 3, { 0, 1, 2 }, 2, { "city", "rusty" }, { TOURNAMENT_DUSK, TOURNAMENT_DAY }, { TOURNAMENT_CLEAR, TOURNAMENT_CLEAR } },
+        { "class-b-series", "GT Cup", 3, { 3, 4, 5 }, 3, { "coastal", "autumn", "burnt" },
+          { TOURNAMENT_DAY, TOURNAMENT_DAY, TOURNAMENT_DUSK }, { TOURNAMENT_CLEAR, TOURNAMENT_RAIN, TOURNAMENT_CLEAR } },
+        { "class-a-series", "Exotics Cup", 2, { 6, 7 }, 4, { "alpine", "vertigo", "transtropolis", "vegas" },
+          { TOURNAMENT_DAWN, TOURNAMENT_DAY, TOURNAMENT_DAY, TOURNAMENT_NIGHT }, { TOURNAMENT_CLEAR, TOURNAMENT_STORM, TOURNAMENT_CLEAR, TOURNAMENT_CLEAR } },
     };
     setenv("TNFS_SERIES", "1", 1);
     char ids[LIST][MOD_INI_ID_MAX + 1];
@@ -113,7 +116,11 @@ static void test_the_class_series(void)
         CHECK(tournament_playable(&t, NULL, why, sizeof why));
         CHECK(strcmp(t.name, CLASS[i].name) == 0);
         CHECK_EQ_INT(t.races, CLASS[i].tracks);
-        for (int r = 0; r < t.races; r++) CHECK(strcmp(t.race[r].track, CLASS[i].track[r]) == 0);
+        for (int r = 0; r < t.races; r++) {
+            CHECK(strcmp(t.race[r].track, CLASS[i].track[r]) == 0);
+            CHECK_EQ_INT(t.race[r].time, CLASS[i].time[r]);
+            CHECK_EQ_INT(t.race[r].weather, CLASS[i].weather[r]);
+        }
         for (int car = 0, at = 0; car < 8; car++) {
             const int in = at < CLASS[i].cars && CLASS[i].car[at] == car;
             CHECK_EQ_INT(tournament_car_eligible(&t, car), in);

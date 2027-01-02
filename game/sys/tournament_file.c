@@ -15,7 +15,7 @@ enum { CARS = 8, CIRCUIT = 3, VEGAS = 8, HIDDEN = 9, SHORT_FIRST = 4, SHORT_LAPS
 /* the game's own, written as a player's file is */
 static const struct {
     const char *id, *text;
-    int series;   /* port (BYTES-728): a class series, listed with the '26 Series alone (TNFS_SERIES) until its art; its name is provisional */
+    int series;   /* port (BYTES-728): a class series, listed with the '26 Series alone (TNFS_SERIES) */
 } OWN[] = {
     { "circuit-masters", "name=Circuit Masters\norder=fixed\nrace=rusty time=dusk laps=8\nrace=autumn reverse laps=6\nrace=burnt mirror laps=6\n"
                          "race=vertigo weather=fog laps=6\nrace=transtropolis laps=6\n", 0 },
@@ -23,9 +23,9 @@ static const struct {
                           "race=vertigo rally laps=6\nrace=transtropolis rally laps=6\n", 0 },
     { "midnight-cup", "name=Midnight Cup\nrace=city time=night\nrace=coastal time=night\nrace=transtropolis time=night laps=6\n", 0 },
     /* the original's classes as ordinary series: each class's tracks and cars, Lost Vegas in A's */
-    { "class-c-series", "name=Street Series\ncars=rx7,nsx,supra\nrace=city\nrace=rusty\n", 1 },
-    { "class-b-series", "name=Sport Series\ncars=911,zr1,viper\nrace=coastal\nrace=autumn\nrace=burnt\n", 1 },
-    { "class-a-series", "name=Exotic Series\ncars=512tr,diablo\nrace=alpine\nrace=vertigo\nrace=transtropolis\nrace=vegas\n", 1 },
+    { "class-c-series", "name=Rising Sun Cup\ncars=rx7,nsx,supra\nrace=city time=dusk\nrace=rusty\n", 1 },
+    { "class-b-series", "name=GT Cup\ncars=911,zr1,viper\nrace=coastal\nrace=autumn weather=rain\nrace=burnt time=dusk\n", 1 },
+    { "class-a-series", "name=Exotics Cup\ncars=512tr,diablo\nrace=alpine time=dawn\nrace=vertigo weather=storm\nrace=transtropolis\nrace=vegas time=night\n", 1 },
 };
 enum { OWN_COUNT = sizeof OWN / sizeof OWN[0] };
 
