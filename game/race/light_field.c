@@ -341,6 +341,47 @@ float light_field_lane(const TrackNodeLight *light, uint32_t node, double side, 
     return track_node_light_lane(light, node, side, left_half, right_half);
 }
 
+/* the light of one node's row at xz: along its points from the centre out on the car's side, each at its own place (a wall's points stand over its foot: the last place out holds) */
+static float row_light(const TrackNodeLight *light, uint32_t node, const double xz[2])
+{
+    const float (*const row)[2] = lamp_ground + (size_t)node * TRACK_NODE_LIGHT_POINTS;
+    const double rx = row[1][0] - row[0][0], rz = row[1][1] - row[0][1], length = hypot(rx, rz);
+    const float centre = (float)track_node_light_car_point(light, node, 0);
+    if (length <= 0.0) return centre;
+    const double side = ((xz[0] - row[0][0]) * rx + (xz[1] - row[0][1]) * rz) / length, off = fabs(side);
+    const int first = side >= 0.0 ? 1 : 6, points = track_node_light_tunnel(light, node) ? 1 : 2;   /* the edge, and on the open road the ground to the foot of what stands there */
+    double from = 0.0;
+    float at = centre;
+    for (int p = first; p < first + points; p++) {
+        const double to = hypot(row[p][0] - row[0][0], row[p][1] - row[0][1]);
+        if (to <= from) break;
+        const float next = (float)track_node_light_car_point(light, node, p);
+        if (off < to) return at + (next - at) * (float)((off - from) / (to - from));
+        from = to, at = next;
+    }
+    return at;
+}
+
+int light_field_car_lane(const TrackNodeLight *light, uint32_t node, const double xz[2], float *lane)
+{
+    if (engine != 2 || light == NULL || light->data == NULL || !light->car_row || xz == NULL || lamps == NULL || lamp_ground == NULL || lamps->nodes < 2) return 0;
+    const uint32_t size = lamps->nodes, n = node % size;
+    float lit = row_light(light, n, xz);
+    for (int way = 1; way >= -1; way -= 2) {   /* toward the next node, or back to the one before */
+        if (!lamps->ring && (way > 0 ? n + 1 >= size : n == 0)) continue;
+        const uint32_t other = (n + (way > 0 ? 1 : size - 1)) % size;
+        const float *const a = lamp_ground[(size_t)n * TRACK_NODE_LIGHT_POINTS], *const b = lamp_ground[(size_t)other * TRACK_NODE_LIGHT_POINTS];
+        const double dx = b[0] - a[0], dz = b[1] - a[1], length2 = dx * dx + dz * dz;
+        const double along = length2 > 0.0 ? ((xz[0] - a[0]) * dx + (xz[1] - a[1]) * dz) / length2 : 0.0;
+        if (along <= 0.0) continue;
+        if (track_node_light_tunnel(light, n) == track_node_light_tunnel(light, other))   /* a tunnel's row is read apart from the open road's: its mouth has its own steps */
+            lit += (row_light(light, other, xz) - lit) * (float)fmin(along, 1.0);
+        break;
+    }
+    *lane = lit / (float)TRACK_NODE_LIGHT_FULL;
+    return 1;
+}
+
 int light_field_car_pool(const TrackNodeLight *light, uint32_t node, float out[3]) { return track_node_light_car_pool(light, node, out); }
 
 int light_field_lamp_car(const TrackNodeLight *light, uint32_t node, double x, double z, float out[3])

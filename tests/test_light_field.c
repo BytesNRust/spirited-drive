@@ -676,6 +676,44 @@ static void test_engine_2_takes_no_pool_where_the_sum_holds_the_lamps(void)
     track_node_light_free(&light);
 }
 
+/* engine 2: the car reads the row where it stands, as the road is drawn: either side alike, past the road's edge too, and from one node to the next with no step */
+static void test_engine_2_shades_a_car_by_its_place(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
+    static const float ACROSS[TRACK_NODE_LIGHT_POINTS] = { 0, 5, 12, 12, 12, 42, -5, -12, -12, -12, -60 };   /* the edges at 5 m, the walls' feet at 12 m */
+    for (int i = 0; i < NODES * TRACK_NODE_LIGHT_POINTS; i++) ground[i][0] = ACROSS[i % TRACK_NODE_LIGHT_POINTS], ground[i][1] = 6.0f * (float)(i / TRACK_NODE_LIGHT_POINTS);
+    LightFieldList none = { .count = 0, .nodes = NODES, .window = 4 };
+    for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) light.data[0 * TRACK_NODE_LIGHT_POINTS + p] = light.data[1 * TRACK_NODE_LIGHT_POINTS + p] = light.data[2 * TRACK_NODE_LIGHT_POINTS + p] = 255;
+    uint8_t *const row = light.data + 1 * TRACK_NODE_LIGHT_POINTS;
+    float lane = -1.0f;
+    light.car_row = 1;
+    light_field_set_lamps(&none, (const float(*)[2])ground);
+    light_field_select(1);
+    CHECK_EQ_INT(light_field_car_lane(&light, 1, (double[]){ 0, 6 }, &lane), 0);   /* the old light: as it was */
+    CHECK(lane == -1.0f);
+    light_field_select(2);
+    for (int side = -1; side <= 1; side += 2) {
+        const int edge = side > 0 ? 1 : 6, foot = side > 0 ? 2 : 7;
+        row[edge] = 100;
+        CHECK_EQ_INT(light_field_car_lane(&light, 1, (double[]){ side * 5.0, 6 }, &lane), 1);
+        CHECK(fabsf(lane - 100.0f / 255.0f) < 1e-3f);   /* on the edge: the edge's shade, left and right */
+        CHECK(light_field_car_lane(&light, 0, (double[]){ side * 5.0, 3 }, &lane) && fabsf(lane - 177.5f / 255.0f) < 1e-3f);   /* half way to the next node: half way to its light */
+        CHECK(light_field_car_lane(&light, 1, (double[]){ side * 5.0, 9 }, &lane) && fabsf(lane - 100.0f / 255.0f) < 1e-3f);   /* the next is a tunnel's: its row is not mixed in */
+        CHECK(light_field_car_lane(&light, 1, (double[]){ side * 5.0, 3 }, &lane) && fabsf(lane - 177.5f / 255.0f) < 1e-3f);   /* and behind the node */
+        CHECK(light_field_car_lane(&light, 1, (double[]){ 0, 6 }, &lane) && lane == 1.0f);
+        row[edge] = 255, row[foot] = 135;   /* a wall's shade on the ground beside the road */
+        CHECK(light_field_car_lane(&light, 1, (double[]){ side * 8.5, 6 }, &lane) && fabsf(lane - 195.0f / 255.0f) < 1e-3f);
+        CHECK(light_field_car_lane(&light, 1, (double[]){ side * 20.0, 6 }, &lane) && fabsf(lane - 135.0f / 255.0f) < 1e-3f);   /* past the foot: the foot's */
+        row[foot] = 255;
+    }
+    light_field_set_lamps(NULL, NULL);
+    CHECK_EQ_INT(light_field_car_lane(&light, 1, (double[]){ 0, 6 }, &lane), 0);   /* places not known */
+    light_field_select(1);
+    track_node_light_free(&light);
+}
+
 int main(void)
 {
     test_the_engine_asked_for();
@@ -693,6 +731,7 @@ int main(void)
     test_engine_2_the_dusk_comes_into_a_tunnel_in_its_colour();
     test_engine_2_a_mouths_steps_fade_into_the_tunnels_colour();
     test_engine_2_lights_the_shade_of_the_open_road();
+    test_engine_2_shades_a_car_by_its_place();
     test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light();
     test_engine_2_says_road_or_wall_by_the_world();
     test_engine_2_walls_over_100_leave_what_stands_alone();
