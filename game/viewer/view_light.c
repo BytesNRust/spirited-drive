@@ -209,6 +209,7 @@ static void feed_tunnel_pool(void)
     if (car == NULL || !drive_lamps_low(car->index)) return;
     pool->tunnel = road_tunnels(shadow_race, light_effects->nodes);
     pool->cone = port_headlight_cone();
+    pool->ahead = light_field_engine() == 2;   /* port (the new light) */
     pool->node_xz = pool->cone ? cone_node_xz(shadow_race, light_effects->nodes) : NULL;
     if (pool->cone) {
         pool->cone_x[0] = car->x / 65536.0, pool->cone_z[0] = car->z / 65536.0;
@@ -254,6 +255,7 @@ void headlights_update(void)
     if (of_ring != pool->ring) of_ring = pool->ring, memset(seen, 0, sizeof seen), memset(travel, 0, sizeof travel), told = 0;   /* another track */
     pool->tunnel = road_tunnels(shadow_race, light_effects->nodes);
     pool->cone = port_headlight_cone();
+    pool->ahead = light_field_engine() == 2;   /* port (the new light) */
     pool->node_xz = pool->cone ? cone_node_xz(shadow_race, light_effects->nodes) : NULL;
     const int32_t n = shadow_race->car_count < RACE_CARS ? shadow_race->car_count : RACE_CARS;
     /* port (More traffic): more cars than the original's nine: the player's and the nearest take the pool's places, not the first slots */

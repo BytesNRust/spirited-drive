@@ -182,9 +182,10 @@ static void test_the_local_weight(void)
     CHECK_EQ_INT(headlight_pool_lift_xz(&p, 10 + 0.6 * 20, -5 + 0.8 * 20), headlight_cone_weight_local(20, 0, 0));
 }
 
-static void test_the_cone_has_no_step(void)
+static void check_no_step(int ahead)
 {
-    const HeadlightPool p = cone_of(10, -5, 0.6, 0.8);
+    HeadlightPool p = cone_of(10, -5, 0.6, 0.8);
+    p.ahead = ahead;
     int worst = 0;
     for (double along = 0; along < 140; along += 0.5)                     /* walked along the axis and across it: no jump bigger than 16 of 256 per half metre */
         for (double lat = -50; lat < 50; lat += 0.5) {
@@ -207,6 +208,32 @@ static void test_the_cone_has_no_step(void)
         CHECK(l <= last);
         last = l;
     }
+}
+
+static void test_the_cone_has_no_step(void)
+{
+    check_no_step(0);
+    check_no_step(1);
+}
+
+/* the second light engine's patch: the same fan moved ahead of the car, so what stands beside the car is not lit, and a small glow left round it */
+static void test_the_patch_ahead_of_the_car(void)
+{
+    HeadlightPool old = cone_of(0, 0, 0, 1), p = old;
+    p.ahead = 1;
+    CHECK(headlight_pool_lift_xz(&old, 7, 0) > 40);                      /* the wall beside the car: lit by the old patch */
+    CHECK(headlight_pool_lift_xz(&p, 7, 0) <= 16);                       /* and next to nothing by this one */
+    CHECK(headlight_pool_lift_xz(&p, -7, 0) <= 16);
+    CHECK(headlight_pool_lift_xz(&p, 3, 0) >= 64);                       /* the road beside the car keeps some of it */
+    CHECK(headlight_pool_lift_xz(&p, 0, 0) >= 64);                       /* the small glow: the car is not cut out in black */
+    CHECK(headlight_pool_lift_xz(&p, 0, 0) <= 128);
+    CHECK_EQ_INT(headlight_pool_lift_xz(&p, 0, -9), 0);                  /* nothing behind it */
+    CHECK_EQ_INT(headlight_pool_lift_xz(&p, 0, 18), 256);                /* full ahead */
+    for (double along = 0; along < 18; along += 0.5)                     /* no dark gap between the glow and the fan */
+        CHECK(headlight_pool_lift_xz(&p, 0, along) >= 64);
+    for (double along = 20; along < 100; along += 5)                     /* and further ahead not less than the old one on the road, but for a hair of its width */
+        for (double lat = 0; lat < 4; lat += 1) CHECK(headlight_pool_lift_xz(&p, lat, along) >= headlight_pool_lift_xz(&old, lat, along) - 8);
+    CHECK_EQ_INT(headlight_pool_car_lift_xz(&p, 0, 0, 0), headlight_pool_car_lift_xz(&old, 0, 0, 0));   /* the car that carries the lamps is as light as before */
 }
 
 static void test_the_cone_of_several_cars_and_the_old_path(void)
@@ -419,6 +446,7 @@ int main(void)
     test_the_cone_follows_the_heading();
     test_the_local_weight();
     test_the_cone_has_no_step();
+    test_the_patch_ahead_of_the_car();
     test_the_cone_of_several_cars_and_the_old_path();
     test_the_light_bytes_with_the_cone();
     test_an_undrawn_car_just_behind_still_lights_the_road();

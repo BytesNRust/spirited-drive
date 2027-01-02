@@ -33,17 +33,18 @@ void headlight_car_order(const int32_t *node, int n, int first, int32_t ring, in
 /* one car's patch of light at a ground point: a fan ahead along the nose, brightest close to the car, full to CONE_HOLD_M and falling smoothly to nothing at CONE_REACH_M, with a half-width
  * that grows with the distance and fades across (a smoothstep from the axis, no plateau, no edge); and a faint glow round the car and just behind it (a disc of radius CONE_GLOW_M
  * at CONE_GLOW_SHARE of the beam). The best of the two. */
-int headlight_cone_weight_local(double forward_m, double lateral_m, double height_m)
+static int weight_local(double forward_m, double lateral_m, double height_m, int ahead)
 {
-    const double along = forward_m, across = fabs(lateral_m);
+    const double along = ahead ? forward_m - AHEAD_M : forward_m, across = fabs(lateral_m), glow = ahead ? AHEAD_GLOW_M : CONE_GLOW_M;
+    const double start = ahead ? AHEAD_START_M - AHEAD_M : -CONE_BACK_M, rise = ahead ? AHEAD_RISE_M : CONE_BACK_M;
     int best = 0;
     const double r = sqrt(forward_m * forward_m + lateral_m * lateral_m);
-    if (r < CONE_GLOW_M) best = CONE_GLOW_SHARE * (256 - smooth((int)(256.0 * r / CONE_GLOW_M))) / 256;
-    if (along > -CONE_BACK_M && along < CONE_REACH_M) {
+    if (r < glow) best = (ahead ? AHEAD_GLOW_SHARE : CONE_GLOW_SHARE) * (256 - smooth((int)(256.0 * r / glow))) / 256;
+    if (along > start && along < CONE_REACH_M) {
         int d = 256;
-        if (along < 0.0) d = smooth((int)(256.0 * (along + CONE_BACK_M) / CONE_BACK_M));   /* the fan is born just behind the nose: no edge across the car */
+        if (along < start + rise) d = smooth((int)(256.0 * (along - start) / rise));   /* the fan is born just behind the nose (ahead: at it): no edge across the car */
         if (along > CONE_HOLD_M) d = smooth(256 - (int)(256.0 * (along - CONE_HOLD_M) / (CONE_REACH_M - CONE_HOLD_M)));
-        const double half = CONE_WIDTH_BASE + (along > 0.0 ? along : 0.0) * CONE_WIDTH_PERCENT / 100.0;
+        const double half = CONE_WIDTH_BASE + (along > 0.0 || ahead ? along : 0.0) * CONE_WIDTH_PERCENT / 100.0;
         if (across < half) {
             const int l = d * (256 - smooth((int)(256.0 * across / half))) / 256;
             if (l > best) best = l;
@@ -55,16 +56,18 @@ int headlight_cone_weight_local(double forward_m, double lateral_m, double heigh
     return best;
 }
 
+int headlight_cone_weight_local(double forward_m, double lateral_m, double height_m) { return weight_local(forward_m, lateral_m, height_m, 0); }
+
 int headlight_car_lights(int drawn_lately, int32_t behind, int cone)
 {
     return drawn_lately || (cone && behind >= 0 && behind <= HEADLIGHT_UNDRAWN_NODES);
 }
 
 /* one car's patch of light at a ground point, in the car's own frame */
-static int cone_lift(const HeadlightPool *pool, int car, double x, double z)
+static int cone_lift(const HeadlightPool *pool, int car, double x, double z, int ahead)
 {
     const double dx = x - pool->cone_x[car], dz = z - pool->cone_z[car];
-    return headlight_cone_weight_local(dx * pool->cone_hx[car] + dz * pool->cone_hz[car], dx * pool->cone_hz[car] - dz * pool->cone_hx[car], 0.0);
+    return weight_local(dx * pool->cone_hx[car] + dz * pool->cone_hz[car], dx * pool->cone_hz[car] - dz * pool->cone_hx[car], 0.0, ahead);
 }
 
 int headlight_pool_car_lift_xz(const HeadlightPool *pool, int car, double x, double z)
@@ -72,8 +75,9 @@ int headlight_pool_car_lift_xz(const HeadlightPool *pool, int car, double x, dou
     if (pool == NULL) return 0;
     int own = 0, others = 0;
     for (int i = 0; i < pool->count && i < HEADLIGHT_MAX; i++) {
-        const int l = cone_lift(pool, i, x, z);
-        if (car >= 0 && pool->cone_car[i] == car) own = l > own ? l : own;
+        const int mine = car >= 0 && pool->cone_car[i] == car;
+        const int l = cone_lift(pool, i, x, z, pool->ahead && !mine);   /* its own patch round it, as it was */
+        if (mine) own = l > own ? l : own;
         else if (l > others) others = l;
     }
     if (car < 0) return own > others ? own : others;
@@ -86,7 +90,7 @@ int headlight_pool_lift_xz(const HeadlightPool *pool, double x, double z)
     int best = 0;
     if (pool == NULL) return 0;
     for (int i = 0; i < pool->count && i < HEADLIGHT_MAX; i++) {
-        const int l = cone_lift(pool, i, x, z);
+        const int l = cone_lift(pool, i, x, z, pool->ahead);
         if (l > best) best = l;
     }
     return best;

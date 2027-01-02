@@ -221,6 +221,45 @@ static void test_engine_2_adds_the_headlights_to_the_sum(void)
     track_node_light_free(&light);
 }
 
+/* the share of the room left (0..1) the headlights take on node 3, `ahead` metres in front of the car, in a tunnel seen at `seen` of full light */
+static float beam_share(double seen, float ahead)
+{
+    enum { POINT = 10 };   /* the lightest of the made-up rows: the Light stays under 100 */
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    light.wall_percent = light.wall_peak = 100;
+    light.look_cast[0] = light.look_cast[1] = light.look_cast[2] = 1.0f;
+    light.look_light = 100.0 * seen * TRACK_NODE_LIGHT_FULL / track_node_light_byte(&light, 3, POINT);
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
+    for (int i = 0; i < NODES * TRACK_NODE_LIGHT_POINTS; i++) ground[i][0] = 0.0f, ground[i][1] = ahead;
+    LightFieldList none = { .count = 0, .nodes = NODES, .window = 4 };
+    HeadlightPool pool = { .count = 1, .ring = NODES, .cone = 1 };
+    pool.cone_hz[0] = 1.0;
+    track_node_light_set_time_mean(1.0f);
+    light_field_set_lamps(&none, (const float(*)[2])ground);
+    const float unlit = light_field_at(&light, 3, POINT);
+    light.tunnel_pool = &pool;
+    const float lit = light_field_at(&light, 3, POINT);
+    light.tunnel_pool = NULL;
+    light_field_set_lamps(NULL, NULL);
+    track_node_light_free(&light);
+    return (lit - unlit) / ((float)TRACK_NODE_LIGHT_FULL - unlit);
+}
+
+/* in a lit tunnel the headlights' patch is smaller and weaker, so the tunnel's own colour shows; in a dark one it is whole */
+static void test_engine_2_the_headlights_patch_is_smaller_in_a_lit_tunnel(void)
+{
+    light_field_select(2);
+    const float dark = beam_share(0.02, 10.0f), dim = beam_share(0.2, 10.0f), lit = beam_share(0.4, 10.0f);
+    CHECK(dark > 0.9f);
+    CHECK(dim < dark - 0.05f);
+    CHECK(lit < dim - 0.05f);
+    CHECK(lit > 0.4f);                         /* weaker, not gone */
+    CHECK(beam_share(0.02, 80.0f) > 0.08f);      /* the far end of the patch: there in the dark one, */
+    CHECK(beam_share(0.4, 80.0f) < 0.02f);    /* not in the lit one: it is smaller too */
+    light_field_select(1);
+}
+
 /* at night the beam is as strong in a tunnel as on the open road, which it brings to the night's own light, not the day's */
 static void test_engine_2_the_headlights_at_night_are_the_open_roads(void)
 {
@@ -275,7 +314,7 @@ static void test_engine_2_the_headlights_at_dawn_stop_at_the_open_roads_light(vo
         const int unlit = light_field_at(&light, 3, 0);
         light.tunnel_pool = &pool;
         const int lit = light_field_at(&light, 3, 0), road = (int)(mean * TRACK_NODE_LIGHT_FULL + 0.5f);
-        const float beam = (float)headlight_pool_lift_xz(&pool, 0.0, 10.0) / 256.0f;
+        const float beam = (float)headlight_pool_lift_xz(&pool, 0.0, 10.0) / 256.0f - 0.5f * (float)unlit / TRACK_NODE_LIGHT_FULL;   /* less half of the tunnel's own light */
         CHECK(lit > unlit);
         CHECK(lit <= road);
         CHECK(fabsf((float)(lit - unlit) - beam * (float)(road - unlit)) <= 2.0f);   /* the beam's share of the room left under the road's light */
@@ -769,6 +808,7 @@ int main(void)
     test_engine_2_says_the_hue_of_a_tunnels_light();
     test_engine_2_adds_the_headlights_to_the_sum();
     test_engine_2_says_a_polygons_two_colours();
+    test_engine_2_the_headlights_patch_is_smaller_in_a_lit_tunnel();
     test_engine_2_the_headlights_at_night_are_the_open_roads();
     test_engine_2_the_headlights_at_dawn_stop_at_the_open_roads_light();
     test_engine_2_the_dusk_comes_into_a_tunnel_in_its_colour();

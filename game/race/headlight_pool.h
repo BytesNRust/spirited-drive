@@ -29,6 +29,7 @@ typedef struct {
     int count;
     uint32_t ring;                 /* the track's nodes: a node ahead wraps round it */
     int cone;                      /* port (headlight_cone): 1 the beam is each car's cone (below) in metres, not the nodes' pool; 0 the nodes' pool as it was */
+    int ahead;                     /* port (the new light): with the cone, 1 the patch starts at the car and lies ahead of the car, with a small glow round it (AHEAD_ below); 0 round the car as it was */
     double cone_x[HEADLIGHT_MAX], cone_z[HEADLIGHT_MAX];    /* each car's place on the ground, metres */
     int8_t cone_car[HEADLIGHT_MAX];                         /* the race slot of the car of each patch (headlight_pool_car_lift_xz tells a car its own patch from the others') */
     double cone_hx[HEADLIGHT_MAX], cone_hz[HEADLIGHT_MAX];  /* and its heading, a unit vector (the nose, not the track's direction) */
@@ -74,6 +75,10 @@ uint8_t headlight_pool_apply(uint8_t value, int gain);
  * across; and a faint glow (CONE_GLOW_SHARE of the beam, radius CONE_GLOW_M) round the car and behind it. Smooth in metres everywhere, so no row of the road shows it; the best of the cars. */
 enum { CONE_HOLD_M = 12, CONE_REACH_M = 100, CONE_WIDTH_BASE = 10, CONE_WIDTH_PERCENT = 60, CONE_BACK_M = 8, CONE_GLOW_M = 14, CONE_GLOW_SHARE = 80 };
 int headlight_pool_lift_xz(const HeadlightPool *pool, double x, double z);
+
+/* port (the new light): the patch of pool->ahead: the same fan moved AHEAD_M along the nose, born over AHEAD_RISE_M from AHEAD_START_M, and the glow only AHEAD_GLOW_M round the car, at AHEAD_GLOW_SHARE of the beam: the road beside the car, not the walls. The walls beside the
+ * car are not lit by its own lamps. A car's own light (headlight_pool_car_lift_xz) keeps the patch round the car, so the car is as light as it was. */
+enum { AHEAD_M = 10, AHEAD_START_M = -4, AHEAD_RISE_M = 16, AHEAD_GLOW_M = 9, AHEAD_GLOW_SHARE = 128 };
 
 /* port (headlight_cone): one car's patch of light at a point in the car's own frame, metres: forward along its nose, lateral (either sign, symmetric), height above the ground. 0..256,
  * pure (no track, node or world lookup). Height thins it: full to CONE_HEIGHT_FULL_M, none from CONE_HEIGHT_END_M. headlight_pool_lift_xz is this per car at ground level. */
