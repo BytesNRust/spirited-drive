@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="https://bytesnrust.com/assets/screens/readme/restomod-21x9-autumn-valley-viper-dash.jpg" width="100%" alt="The Viper's dashboard drawn out to an ultrawide screen: a straight on Autumn Valley between blue grandstands, a rival alongside." />
+  <img src="https://bytesnrust.com/assets/screens/readme/restomod-21x9-mountain-road-viper-cockpit.png" width="100%" alt="The Viper's cockpit drawn out to an ultrawide screen: a mountain road under a low sun, a red car and a white one ahead." />
 </p>
 
 <!-- CLIP 8-10 s: night rain, a 360 camera turn, one TV camera shot -->
@@ -44,12 +44,12 @@ Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of 
 
 <p align="center">
   <img src="https://bytesnrust.com/assets/screens/readme/restomod-16x9-city-night-viper.png" width="49%" alt="Restomod '26 in 16:9: a Viper at night in the city, headlights and street lamps on." />
-  <img src="https://bytesnrust.com/assets/screens/readme/restomod-16x9-alpine-911-rain.png" width="49%" alt="Restomod '26 in 16:9: a light blue Porsche 911 on the Alpine road in the rain." />
+  <img src="https://bytesnrust.com/assets/screens/readme/restomod-16x9-alpine-911-downpour.jpg" width="49%" alt="Restomod '26 in 16:9: a light blue Porsche 911 on the Alpine road in heavy rain." />
   <br /><em>Restomod '26: night, weather and new colours, on a wide screen.</em>
 </p>
 
 <p align="center">
-  <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-vertigo-ridge-tunnel.png" width="32%" alt="Stock '96 in 4:3: Vertigo Ridge by day, the same tunnel as the Restomod picture under World." />
+  <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-vertigo-ridge-tunnel.png" width="32%" alt="Stock '96 in 4:3: Vertigo Ridge by day, the road into a tunnel." />
   <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-alpine-911.png" width="32%" alt="Stock '96 in 4:3: a Porsche 911 in its standard colour on the Alpine road, with the original dashboard." />
   <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-car-showcase-diablo.png" width="32%" alt="Stock '96 in 4:3: the original Car Showcase of the Lamborghini Diablo VT." />
   <br /><em>Stock '96: the same road and the same 911 as the game shipped, in 4:3.</em>
@@ -68,7 +68,7 @@ The game it could have been with a few more years of development, all drawn the 
 ### World
 
 <p align="center">
-  <img src="https://bytesnrust.com/assets/screens/readme/restomod-21x9-vertigo-ridge-dawn-rain.png" width="100%" alt="Restomod '26 on an ultrawide screen: a yellow car races towards the lit tunnel of Vertigo Ridge at dawn, in the rain, a rival throwing up spray ahead of it." />
+  <img src="https://bytesnrust.com/assets/screens/readme/restomod-21x9-coast-road-dusk.png" width="100%" alt="Restomod '26 on an ultrawide screen: a yellow car on the coast road under an orange evening sky, palm trees along the beach." />
 </p>
 
 Rain, storms with lightning and thunder, fog, and snow in the mountains. Four times of day, each with its own light and the sun's shadows across the road. At night, headlight beams, halos on street lamps, lit tunnels and reflectors that catch your beams. A sharper picture too: 2x or 3x render scale, correct perspective and view distance up to Ultra.
