@@ -24,7 +24,7 @@ shot CY2 765 "$work/user2" "$work/lanes.ppm" &
 wait
 python3 -I - "$work/day.ppm" "$work/lanes.ppm" << 'PY'
 import sys
-bad = smeared = 0
+bad = smeared = uneven = 0
 # the road beside the car, then the outer lane: the largest step between the means of the four rows above and the four below
 for name, what, left, right, first, last in (sys.argv[1], "the road", 1010, 1110, 470, 560), (sys.argv[2], "the outer lane", 900, 950, 480, 570):
     try:
@@ -46,8 +46,19 @@ for name, what, left, right, first, last in (sys.argv[1], "the road", 1010, 1110
                for y in range(h * 465 // 960, h * 512 // 960) for x in range(w * 760 // 1708, w * 1300 // 1708))
     print("%s's picture: %d dots of paint" % (what, dots))
     smeared |= dots > 40
+    # and the two asphalts are as bright as each other where they mix: how far a pixel is from its two neighbours, by bands of ten rows (City 1's picture: in the other the car covers part of the lane)
+    if name != sys.argv[1]:
+        continue
+    def chequer(top):
+        far = [abs(2 * px[(y * w + x) * 3 + 1] - px[(y * w + x - 1) * 3 + 1] - px[(y * w + x + 1) * 3 + 1]) for y in range(top, top + 10) for x in range(x0, x1)]
+        return sum(far) / len(far)
+    most, at = max((chequer(y), y) for y in range(h * 480 // 960, h * last // 960, 10))
+    print("%s's strongest chequer: %.1f (row %d)" % (what, most, at))
+    uneven |= most > 40
 if bad:
     sys.exit("FAIL: the asphalt changes on one line at the mouth")
+if uneven:
+    sys.exit("FAIL: a light and a dark asphalt are mixed pixel by pixel at the mouth")
 sys.exit("FAIL: the road's painted lines are dithered at the mouth" if smeared else 0)
 PY
 status=$?

@@ -114,5 +114,19 @@ int main(void)
         CHECK(mouth_mix(&art.slots[0x11][0].bitmap, 0, 4, 5, 6, &mix));
         CHECK(mix.asphalt == made);   /* made once, not for every piece of every frame */
     }
+    {
+        /* where a boundary's two sides are lit alike (a tunnel's far end) the two asphalts are brought to one brightness at the boundary, each its own again two nodes away: a dither of a light and a dark one is a chequer */
+        float own, other, back, forth;
+        mouth_mix_gains(0.5f, 0.0f, &own, &other);   /* the other texture is twice as bright */
+        CHECK(fabsf(own - 1.0f) < 0.001f && fabsf(other - 0.5f) < 0.001f);
+        mouth_mix_gains(0.5f, 0.5f, &own, &other);   /* the brighter one comes down to the darker: there may be no light left to bring that one up */
+        CHECK(fabsf(own - 1.0f) < 0.001f && fabsf(other - 0.5f) < 0.001f);
+        mouth_mix_gains(2.0f, 0.5f, &back, &forth);   /* the same boundary from its other side */
+        CHECK(fabsf(back - other) < 0.001f && fabsf(forth - own) < 0.001f);
+        mouth_mix_gains(2.0f, 0.25f, &own, &other);   /* half way there, and the two still alike */
+        CHECK(fabsf(own - 0.75f) < 0.001f && fabsf(other - 1.5f) < 0.001f);
+        mouth_mix_gains(2.0f, 0.0f, &own, &other);
+        CHECK(fabsf(own - 1.0f) < 0.001f);
+    }
     return TEST_REPORT();
 }
