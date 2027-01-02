@@ -301,6 +301,29 @@ static void test_a_tracks_grey_stays_grey(void)
     CHECK_EQ_INT(shown[0], 0x90);
 }
 
+/* Alpine 3 with the Diablo: the sunlit road's grey (65) took a clear blue, the nearest greys being 13 and 16 off. The stronger the colour a grey would take, the farther the grey it may have instead; a faint one (Autumn Valley's
+ * dark patches, turned by 8) still is kept rather than lost in a grey as far */
+static void test_a_strong_colour_reaches_a_farther_grey(void)
+{
+    memset(&pal, 0, sizeof pal);
+    for (int e = 0; e < 256; e++) pal.enabled[e] = 1, memset(pal.screen_rgbx + 4 * e, 255, 3);
+    memcpy(pal.screen_rgbx + 4 * 0x20, (const uint8_t[3]){ 56, 56, 77 }, 3);
+    memcpy(pal.screen_rgbx + 4 * 0x21, (const uint8_t[3]){ 52, 52, 52 }, 3);
+    memcpy(pal.screen_rgbx + 4 * 0x22, (const uint8_t[3]){ 81, 81, 81 }, 3);
+    memcpy(pal.screen_rgbx + 4 * 0x30, (const uint8_t[3]){ 158, 158, 166 }, 3);
+    memcpy(pal.screen_rgbx + 4 * 0x31, (const uint8_t[3]){ 174, 174, 174 }, 3);
+    for (int i = 0; i < 4 * 256; i++) pal.screen[i] = pal.screen_rgbx[(i & ~3) + (i % 4 == 3 ? 3 : 2 - i % 4)];
+    uint8_t palette6[768];
+    memset(palette6, 0, sizeof palette6);
+    memcpy(palette6 + 3, (const uint8_t[3]){ 16, 16, 16 }, 3);   /* 65 */
+    memcpy(palette6 + 6, (const uint8_t[3]){ 40, 40, 40 }, 3);   /* 162 */
+    const uint8_t colours[2] = { 1, 2 };
+    uint8_t *bank = make_bank(colours, 2, 16, 16);
+    race_palette_remap_world_bank(&pal, bank, palette6, 1);
+    CHECK_EQ_INT(pal.table[1], 0x21);
+    CHECK_EQ_INT(pal.table[2], 0x30);
+}
+
 /* the entries a mapped bank shows */
 static void test_bank_entries(void)
 {
@@ -378,6 +401,7 @@ int main(void)
     test_kept_entries_stay();
     test_bank_entries();
     test_a_tracks_grey_stays_grey();
+    test_a_strong_colour_reaches_a_farther_grey();
     test_the_shared_block_takes_the_cars_colours_as_they_come();
     const char *root = getenv("TNFS_DATA");
     char fallback[512] = "";
