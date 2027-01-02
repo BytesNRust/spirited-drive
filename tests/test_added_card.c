@@ -191,7 +191,9 @@ static void test_race_card(void)
     const AddedCardName name = { ink, 4, 10, 9 };
     bank = added_race_card_bank(race_shape, NULL, &name, palette, usable, &size, why, sizeof why);
     px = card_of(bank, size, &w, &h, &x, &y);
-    CHECK(px != NULL && px[ADDED_RACE_NAME_BASE * ADDED_RACE_W + ADDED_RACE_NAME_X] == 50);
+    /* the same left margin as the names on the screen's other cards */
+    CHECK(px != NULL && px[ADDED_RACE_NAME_BASE * ADDED_RACE_W + ADDED_CARD_NAME_X] == 50);
+    CHECK(px != NULL && px[ADDED_RACE_NAME_BASE * ADDED_RACE_W + ADDED_CARD_NAME_X - 1] == 43);
     free(bank);
 
     PngImage img = rgba(ADDED_RACE_W, ADDED_RACE_H, 255);   /* a picture of our own in the card's place */

@@ -52,7 +52,7 @@ uint8_t *added_cup_card_bank(const PngImage *img, const AddedCardName *name, con
 /* port (BYTES-1291): the race type card of Tournament while the '26 Series is shown: the CD's "0000" (`card`, its header and 238x66
  * pixels) with its painted word removed and `name` written in its place or, when `img` (238x66) is given, that picture with `name` on
  * it, dithered; NULL with the reason in `why` when `card` or `img` is another size or memory ran out */
-enum { ADDED_RACE_W = 238, ADDED_RACE_H = 66, ADDED_RACE_NAME_BASE = 59, ADDED_RACE_NAME_X = 2 };
+enum { ADDED_RACE_W = 238, ADDED_RACE_H = 66, ADDED_RACE_NAME_BASE = 59, ADDED_RACE_NAME_X = ADDED_CARD_NAME_X };
 uint8_t *added_race_card_bank(const uint8_t *card, const PngImage *img, const AddedCardName *name, const uint8_t palette[768],
                               const uint8_t usable[256], size_t *size, char *why, size_t why_cap);
 
