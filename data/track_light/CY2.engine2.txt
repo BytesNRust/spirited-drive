@@ -1278,6 +1278,9 @@ time A
   rows 1755 1757 255 255 203 100 129 173 140 203 200 200 143
   rows 1758 1759 255 255 203 100 129 173 255 203 200 200 143
   tunnel_look 592 767 64.785725 1.0000/0.7604/0.3438 lamps 71
+  brightness 1581 1581 71 p0,p1,p2,p6,p7
+  brightness 1584 1584 71 p0,p1,p2,p6,p7
+  brightness 1587 1587 71 p0,p1,p2,p6,p7
 
 time B
   tunnel_look 89.6 ffffff lamps 66.67 reach 1 walls 100
@@ -2522,6 +2525,9 @@ time B
   rows 1751 1753 255 255 245 100 100 162 255 245 200 228 166
   rows 1754 1754 255 255 245 100 100 162 255 245 201 228 166
   rows 1755 1759 255 255 245 100 100 162 255 245 200 228 166
+  brightness 1581 1581 71 p0,p1,p2,p6,p7
+  brightness 1584 1584 71 p0,p1,p2,p6,p7
+  brightness 1587 1587 71 p0,p1,p2,p6,p7
 
 time C
   tunnel_look 89.3968 1.0000/0.6250/0.5227 reach 1 walls 100
@@ -3662,6 +3668,9 @@ time C
   rows 1754 1754 140 140 113 100 100 142 203 205 200 255 175
   rows 1755 1759 140 140 205 108 100 142 203 205 255 255 175
   tunnel_look 592 767 63.471728 1.0000/0.6250/0.5227 lamps 71
+  brightness 1581 1581 71 p0,p1,p2,p6,p7
+  brightness 1584 1584 71 p0,p1,p2,p6,p7
+  brightness 1587 1587 71 p0,p1,p2,p6,p7
 
 time N
   tunnel_look 51.2 1/0.68/0.28 reach 1 walls 100
@@ -3833,3 +3842,6 @@ time N
   lamp 1618 100
   lamp 1628 100
   tunnel_look 592 767 36.352 ffe033 lamps 71
+  brightness 1581 1581 71 p0,p1,p2,p6,p7
+  brightness 1584 1584 71 p0,p1,p2,p6,p7
+  brightness 1587 1587 71 p0,p1,p2,p6,p7

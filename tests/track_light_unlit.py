@@ -5,6 +5,7 @@ it to the lit tunnel's default look (the orange of the lamps). The places below 
 the ones that are open road must not be declared as a tunnel. The second light engine's files (*.engine2.txt) follow the same rules.
 With that engine CY1's short underpasses have at dawn the colour the generated sky gives the road outside (gen_sky.c): another one
 reads as an olive road. Their wall is as bright as with the old light.
+Under each of City's sign portals the road has a straight shadow at all four times, from barrier to barrier, as the portal stands.
 City's dark walls along the open road stay between the old light and their lit twins.
 usage: track_light_unlit.py SOURCE_DIR
 """
@@ -25,6 +26,7 @@ OPEN_WALLS = {
     'CY1': ['texture_gain 39 2.5 open', 'texture_gain 45 2.29 open'],
     'CY2': ['texture_gain 18 1.52 open', 'texture_gain 39 1.7 open', 'texture_gain 40 1.88 open'],
 }
+PORTALS = {'CY1': (21, 368, 704, 923, 1185, 1519, 1740), 'CY2': (1581, 1584, 1587), 'CY3': (229, 779, 2021)}
 TIMES = ('A', 'B', 'C', 'N')
 
 
@@ -85,6 +87,19 @@ def open_walls(source):
     return [f'{track}.engine2: no line `{wall}`' for track, walls in OPEN_WALLS.items() for wall in walls if wall not in lines[track]]
 
 
+def portals(source):
+    """what is wrong in the shadows under City's sign portals with the second light engine: one line a portal and time, and no old slanted one"""
+    bad = []
+    for track, nodes in PORTALS.items():
+        blocks = re.split(r'^time ([ABCN])$', pathlib.Path(source, 'data', 'track_light', f'{track}.engine2.txt').read_text(), flags=re.M)
+        by = dict(zip(blocks[1::2], blocks[2::2]))
+        bad += [f'{track}.engine2 {n}: no straight shadow under the portal at time {t}' for t in TIMES for n in nodes
+                if by.get(t, '').splitlines().count(f'  brightness {n} {n} 71 p0,p1,p2,p6,p7') != 1]
+    if re.search(r'^\s*rows 70[45] ', pathlib.Path(source, 'data', 'track_light', 'CY1.engine2.txt').read_text(), re.M):
+        bad.append('CY1.engine2 704-705: the slanted shadow is still there')
+    return bad
+
+
 def nights(source):
     """what is wrong in the second light engine's night of TR6's cave (its road lightened at night only) and CL2's tunnels (near the open road)"""
     tr6, cl2 = (pathlib.Path(source, 'data', 'track_light', f'{t}.engine2.txt').read_text() for t in ('TR6', 'CL2'))
@@ -95,7 +110,7 @@ def nights(source):
 
 
 def main(source):
-    bad = nights(source) + underpasses(source) + open_walls(source)
+    bad = nights(source) + underpasses(source) + open_walls(source) + portals(source)
     for path in sorted(pathlib.Path(source, 'data', 'track_light').glob('*.txt')):
         track, text = path.name.split('.')[0], path.read_text()
         found = looks(text)

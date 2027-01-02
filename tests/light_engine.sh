@@ -22,7 +22,11 @@ frame new 'profile=restomod\nlight_engine=2\n' 2
 grep -qh "light field: [1-9][0-9]* fixed lights" "$work"/user/logs/spirited-drive*.log || { echo "engine 2: no list of the fixed lights"; exit 1; }
 frame old 'profile=restomod\n' 1
 if grep -qh "light field: .* fixed lights" "$work"/user/logs/spirited-drive*.log; then echo "engine 1 makes a list of lights"; exit 1; fi
-frame new 'profile=restomod\nlight_engine=2\n' 2
+# (the shadows under the sign portals are only in its own file, `brightness` lines: they are left out here)
+mkdir -p "$work/bare/data/track_light"
+grep -q '^  brightness 1581 1581 ' "$repo/data/track_light/CY2.engine2.txt" || { echo "CY2 has no portal shadow to leave out"; exit 1; }
+sed '/^  brightness 158[147] /d' "$repo/data/track_light/CY2.engine2.txt" > "$work/bare/data/track_light/CY2.engine2.txt"
+(cd "$work/bare" && frame new 'profile=restomod\nlight_engine=2\n' 2)
 # engine 2 lights the upright points of the open road itself (the sky and the sun): nothing else of the rows changes
 awk 'NR == FNR { for (i = 3; i <= NF; i++) old[$2, i] = $i; next }
      { for (i = 3; i <= NF; i++) if (old[$2, i] != $i) { p = i - 3; if (i == NF || $NF == 1 || p == 0 || p == 1 || p == 6) bad++; else walls++ } }
