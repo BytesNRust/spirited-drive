@@ -118,6 +118,18 @@ static void point_light(const TrackNodeLight *light, uint32_t node, int point, c
     light_at_place(light, node, point, known ? at[0] : 0.0, known ? at[1] : 0.0, known, rgb);
 }
 
+enum { MOUTH_HUE_NODES = 3 };
+/* how much of its own colour the light of a tunnel's node has, 0..1: over a mouth's gradient it comes in from none at the node that touches the open road, whose pieces have none of it (with the first step's own
+ * share there it began on a line across the road) */
+static float mouth_hue(const TrackNodeLight *light, uint32_t node)
+{
+    if (light->nodes == 0 || light_field_sky_share(light, node) <= 0.0f) return 1.0f;
+    const uint32_t at = node % light->nodes;
+    for (uint32_t in = 0; in < MOUTH_HUE_NODES && in + 1 < light->nodes; in++)
+        if (!track_node_light_tunnel(light, (at + in + 1) % light->nodes) || !track_node_light_tunnel(light, (at + light->nodes - in - 1) % light->nodes)) return (float)in / MOUTH_HUE_NODES;
+    return 1.0f;
+}
+
 int light_field_hue(const TrackNodeLight *light, uint32_t node, double x, double z, float hue[3])
 {
     if (!own_light(light) || !track_node_light_tunnel(light, node)) return 0;
@@ -127,6 +139,14 @@ int light_field_hue(const TrackNodeLight *light, uint32_t node, double x, double
     if (top <= 0.0f) node_cast(light, node, hue);
     else
         for (int k = 0; k < 3; k++) hue[k] = rgb[k] / top;
+    const float own = mouth_hue(light, node);
+    if (own >= 1.0f) return 1;
+    float open[3];
+    track_node_light_sky_colour(open);
+    const float sky = fmaxf(open[0], fmaxf(open[1], open[2]));
+    for (int k = 0; k < 3; k++) hue[k] = own * hue[k] + (1.0f - own) * (sky > 0.0f ? open[k] / sky : 1.0f);
+    const float most = fmaxf(hue[0], fmaxf(hue[1], hue[2]));
+    for (int k = 0; k < 3; k++) hue[k] /= most;
     return 1;
 }
 

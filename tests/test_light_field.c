@@ -368,6 +368,7 @@ static void test_engine_2_a_mouths_steps_fade_into_the_tunnels_colour(void)
 {
     TrackNodeLight light;
     make_file_tunnel(&light);
+    light.tunnel[1] = light.tunnel[4] = light.tunnel[5] = 1;   /* node 3 is not the one by the open road */
     track_node_light_set_time_mean(1.0f);
     light.look_cast[0] = 1.0f, light.look_cast[1] = 0.8f, light.look_cast[2] = 0.2f;
     light_field_select(2);
@@ -389,6 +390,33 @@ static void test_engine_2_a_mouths_steps_fade_into_the_tunnels_colour(void)
     light.tone[0].look = 3;   /* the step outside the mouth is the open road's */
     CHECK(!light_field_polygon_hue(&light, 1, nodes, xz, hue));
     light.tone_id[3] = 0;
+    light_field_select(1);
+    track_node_light_free(&light);
+}
+
+/* the open road's pieces have none of the tunnel's colour, so the step that touches them has none either: the colour comes in from there, with no line across the road */
+static void test_engine_2_a_mouths_first_node_has_the_open_roads_colour(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);   /* node 2 is the first of a tunnel, node 1 the open road */
+    light.tunnel[4] = light.tunnel[5] = light.tunnel[0] = 1;
+    light.tone_id[3] = light.tone_id[4] = 1;
+    track_node_light_set_time_mean(1.0f);
+    light.look_cast[0] = 1.0f, light.look_cast[1] = 0.8f, light.look_cast[2] = 0.2f;
+    memcpy(light.tone[0].cast, light.look_cast, sizeof light.look_cast);
+    light_field_select(2);
+    light_field_set_lamps(NULL, NULL);
+    float hue[3];
+    CHECK(light_field_hue(&light, 2, 0.0, 0.0, hue));
+    for (int k = 0; k < 3; k++) CHECK(fabsf(hue[k] - 1.0f) < 0.01f);
+    CHECK(light_field_hue(&light, 3, 0.0, 0.0, hue));   /* and it comes in over the next ones */
+    const float second = hue[2];
+    CHECK(second < 0.97f);
+    CHECK(light_field_hue(&light, 4, 0.0, 0.0, hue));
+    CHECK(hue[2] < second - 0.05f);
+    light.tone_id[2] = 0;   /* a tunnel with no gradient is cut straight, its colour too */
+    CHECK(light_field_hue(&light, 2, 0.0, 0.0, hue));
+    CHECK(hue[2] < 0.3f);
     light_field_select(1);
     track_node_light_free(&light);
 }
@@ -813,6 +841,7 @@ int main(void)
     test_engine_2_the_headlights_at_dawn_stop_at_the_open_roads_light();
     test_engine_2_the_dusk_comes_into_a_tunnel_in_its_colour();
     test_engine_2_a_mouths_steps_fade_into_the_tunnels_colour();
+    test_engine_2_a_mouths_first_node_has_the_open_roads_colour();
     test_engine_2_lights_the_shade_of_the_open_road();
     test_engine_2_shades_a_car_by_its_place();
     test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light();
