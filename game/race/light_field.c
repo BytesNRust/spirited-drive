@@ -55,19 +55,20 @@ static const HeadlightPool *pools(const TrackNodeLight *light) { return light->p
 int light_field_beam_in_points(const TrackNodeLight *light) { return own_light(light) && pools(light) != NULL && pools(light)->cone; }
 
 /* port (the new light, phase 4): the cars' headlights as lights of the same sum, white but for a half of the tunnel's colour by day, in the cone's shape.
+ * `road` is the open road's full light in the units of `rgb`: outside the night a beam brings the place towards it and no further, so a tunnel never shines over the road outside it at dawn.
  * At night a beam brings the open road to the night's own light (its tint), and a tunnel's road takes the same: towards full light it was up to twice as strong inside as outside. Without the cone (no Perspective Correction) the beam stays the drawing's (tunnel_beam). */
 #define DAY_BEAM_OWN 0.5f
-static void headlights_add(const TrackNodeLight *light, double x, double z, float rgb[3])
+static void headlights_add(const TrackNodeLight *light, double x, double z, float road, float rgb[3])
 {
     const HeadlightPool *const pool = pools(light);
     if (pool == NULL || !pool->cone || pool->count <= 0) return;
     const float beam = (float)headlight_pool_lift_xz(pool, x, z) / 256.0f;
-    const float strength = light->pool != NULL ? track_node_light_time_mean() : 1.0f;
+    const float strength = light->pool != NULL ? track_node_light_time_mean() : 1.0f, full = light->pool != NULL ? 1.0f : road;
     /* by day half of the beam's colour is the place's own, the other half white: a white beam there cut the asphalt into grey and brown, a polygon each */
     const float top = fmaxf(rgb[0], fmaxf(rgb[1], rgb[2])), own = by_day && top > 0.0f ? DAY_BEAM_OWN : 0.0f;
     for (int k = 0; k < 3; k++) {
         const float white = own > 0.0f ? 1.0f - own + own * rgb[k] / top : 1.0f;
-        rgb[k] += fmaxf(white - fminf(rgb[k], 1.0f), 0.0f) * beam * strength;
+        rgb[k] += fmaxf(white * full - fminf(rgb[k], 1.0f), 0.0f) * beam * strength;
     }
 }
 
@@ -97,7 +98,7 @@ static void light_at_place(const TrackNodeLight *light, uint32_t node, int point
     for (int k = 0; k < 3; k++) rgb[k] = sky * (share + (1.0f - share) * cast[k]);
     if (!placed) return;
     if (lamps != NULL && lamps->nodes != 0) light_field_list_add(lamps, node, (float)x, (float)z, lamp_open(light, node, share), rgb);
-    headlights_add(light, x, z, rgb);
+    headlights_add(light, x, z, track_node_light_time_mean(), rgb);
 }
 
 /* the same at the place xz, or at the point's own ground place when NULL */
@@ -127,7 +128,7 @@ int light_field_hue(const TrackNodeLight *light, uint32_t node, double x, double
 int light_field_polygon_hue(const TrackNodeLight *light, int tone, const uint32_t node[4], const double xz[4][2], float hue[3])
 {
     float sum[3] = { 0.0f, 0.0f, 0.0f }, one[3];
-    if (tone > 0 && tone <= light->tone_count && light->tone[tone - 1].look >= 2) return 0;   /* a mouth's gradient step */
+    if (tone > 0 && tone <= light->tone_count && light->tone[tone - 1].look == 3) return 0;   /* a mouth's step outside it: the open road's (one inside fades its colour with the sky's share) */
     int said = 0;
     for (int i = 0; i < 4; i++) {
         if (!light_field_hue(light, node[i], xz[i][0], xz[i][1], one)) continue;
@@ -202,7 +203,7 @@ static uint8_t shade_byte(const TrackNodeLight *light, const double *xz, uint8_t
     if (light->pool != NULL || light->tunnel_pool == NULL || xz == NULL || !light_field_beam_in_points(light)) return old;
     float rgb[3] = { (float)old / TRACK_NODE_LIGHT_FULL, 0.0f, 0.0f };
     rgb[1] = rgb[2] = rgb[0];
-    headlights_add(light, xz[0], xz[1], rgb);
+    headlights_add(light, xz[0], xz[1], 1.0f, rgb);   /* a byte of the road's: its tables bring it to the time's light */
     const double byte = (double)rgb[0] * TRACK_NODE_LIGHT_FULL;
     return (uint8_t)(byte >= 255.0 ? 255 : byte + 0.5);
 }

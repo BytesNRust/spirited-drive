@@ -252,6 +252,71 @@ static void test_engine_2_the_headlights_at_night_are_the_open_roads(void)
     track_node_light_free(&light);
 }
 
+/* at dawn and dusk the beam brings a tunnel no further than the open road outside it is seen at: towards full light the dark inside shone brighter than the road */
+static void test_engine_2_the_headlights_at_dawn_stop_at_the_open_roads_light(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    light.wall_percent = light.wall_peak = 100;
+    light.look_cast[0] = light.look_cast[1] = light.look_cast[2] = 1.0f;
+    light.look_light = 10.0;
+    light.tone_id[2] = light.tone_id[1] = 0;
+    static float ground[NODES * TRACK_NODE_LIGHT_POINTS][2];
+    for (int i = 0; i < NODES * TRACK_NODE_LIGHT_POINTS; i++) ground[i][0] = 0.0f, ground[i][1] = 10.0f;   /* 10 m ahead of the car */
+    LightFieldList none = { .count = 0, .nodes = NODES, .window = 4 };
+    HeadlightPool pool = { .count = 1, .ring = NODES, .cone = 1 };
+    pool.cone_hz[0] = 1.0;
+    light_field_select(2);
+    light_field_set_lamps(&none, (const float(*)[2])ground);
+    for (int dawn = 0; dawn < 2; dawn++) {
+        const float mean = dawn ? 0.5f : 1.0f;
+        track_node_light_set_time_mean(mean);
+        light.tunnel_pool = NULL;
+        const int unlit = light_field_at(&light, 3, 0);
+        light.tunnel_pool = &pool;
+        const int lit = light_field_at(&light, 3, 0), road = (int)(mean * TRACK_NODE_LIGHT_FULL + 0.5f);
+        const float beam = (float)headlight_pool_lift_xz(&pool, 0.0, 10.0) / 256.0f;
+        CHECK(lit > unlit);
+        CHECK(lit <= road);
+        CHECK(fabsf((float)(lit - unlit) - beam * (float)(road - unlit)) <= 2.0f);   /* the beam's share of the room left under the road's light */
+    }
+    light.tunnel_pool = NULL;
+    track_node_light_set_time_mean(1.0f);
+    light_field_select(1);
+    light_field_set_lamps(NULL, NULL);
+    track_node_light_free(&light);
+}
+
+/* a mouth's steps take the tunnel's colour in by as much as the sky goes out: in the tunnel's whole colour at the road's own light the first ones were a yellow band */
+static void test_engine_2_a_mouths_steps_fade_into_the_tunnels_colour(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    track_node_light_set_time_mean(1.0f);
+    light.look_cast[0] = 1.0f, light.look_cast[1] = 0.8f, light.look_cast[2] = 0.2f;
+    light_field_select(2);
+    light_field_set_lamps(NULL, NULL);
+    const uint32_t nodes[4] = { 3, 3, 3, 3 };
+    const double xz[4][2] = { { 0, 0 }, { 10, 0 }, { 10, 4 }, { 0, 4 } };
+    light.tone_count = 1, light.tone_id[3] = 1;
+    light.tone[0] = (TrackNodeLightTone){ .look = 2, .cast = { 1.0f, 0.8f, 0.2f }, .light = (float)light.look_light };
+    float last = 1.0f, hue[3];
+    for (int blend = 25; blend <= 100; blend += 25) {
+        light.tone[0].blend = (uint8_t)blend;
+        CHECK(light_field_polygon_hue(&light, 1, nodes, xz, hue));
+        CHECK(hue[0] == 1.0f);
+        CHECK(hue[2] < last - 0.05f);
+        last = hue[2];
+        if (blend == 25) CHECK(hue[2] > 0.7f);   /* the step by the open road is nearly the road's colour */
+    }
+    CHECK(fabsf(last - 0.2f) < 0.01f);
+    light.tone[0].look = 3;   /* the step outside the mouth is the open road's */
+    CHECK(!light_field_polygon_hue(&light, 1, nodes, xz, hue));
+    light.tone_id[3] = 0;
+    light_field_select(1);
+    track_node_light_free(&light);
+}
+
 /* the pool is in any dark place, as strong as the place is dark: by day, dawn and dusk a shaded point of the open road takes the beam's share of
  * the room left, a fully lit one has no room, and the night's pools stay the old light's */
 static void test_engine_2_lights_the_shade_of_the_open_road(void)
@@ -421,7 +486,7 @@ static void test_engine_2_says_the_hue_of_a_tunnels_light(void)
     CHECK(!light_field_polygon_hue(&light, 0, open, xz, hue));
     const TrackNodeLightTone kept = light.tone[0];
     const int count = light.tone_count;
-    light.tone[0].look = 2, light.tone_count = 1;   /* a mouth's gradient step: part open road, its own tables */
+    light.tone[0].look = 3, light.tone_count = 1;   /* a mouth's step outside it: the open road's, its own tables */
     CHECK(!light_field_polygon_hue(&light, 1, nodes, xz, hue));
     light.tone[0].look = 1;   /* a zone's own look is the tunnel's */
     CHECK(light_field_polygon_hue(&light, 1, nodes, xz, hue));
@@ -588,6 +653,8 @@ int main(void)
     test_engine_2_adds_the_headlights_to_the_sum();
     test_engine_2_says_a_polygons_two_colours();
     test_engine_2_the_headlights_at_night_are_the_open_roads();
+    test_engine_2_the_headlights_at_dawn_stop_at_the_open_roads_light();
+    test_engine_2_a_mouths_steps_fade_into_the_tunnels_colour();
     test_engine_2_lights_the_shade_of_the_open_road();
     test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light();
     test_engine_2_says_road_or_wall_by_the_world();
