@@ -287,6 +287,43 @@ static void test_engine_2_the_headlights_at_dawn_stop_at_the_open_roads_light(vo
     track_node_light_free(&light);
 }
 
+static float mix(const LightFieldHues *h, int corner, int k) { return h->from[k] + (h->to[k] - h->from[k]) * h->weight[corner]; }
+
+/* at dusk the sky and the beam have the open road's own colour in a tunnel, as its tables (which give the hour's hue back) show it: in white a mouth was a grey band on an orange road */
+static void test_engine_2_the_dusk_comes_into_a_tunnel_in_its_colour(void)
+{
+    TrackNodeLight light;
+    make_file_tunnel(&light);
+    light.look_cast[0] = light.look_cast[1] = light.look_cast[2] = 1.0f;
+    light.look_light = 10.0;
+    light.tone_id[2] = light.tone_id[1] = 0;
+    const float dusk[3] = { 0.8f, 0.5f, 0.35f }, day[3] = { 1.0f, 1.0f, 1.0f };
+    LightFieldList none = { .count = 0, .nodes = NODES, .window = 4 };
+    HeadlightPool pool = { .count = 1, .ring = NODES, .cone = 1 };
+    pool.cone_hz[0] = 1.0;
+    light_field_select(2);
+    light_field_set_lamps(&none, NULL);
+    track_node_light_set_time_tint(dusk, 0);
+    light.tunnel_pool = &pool;
+    float hue[3];
+    CHECK(light_field_hue(&light, 3, 0.0, 10.0, hue));   /* under the whole beam: the road's colour */
+    for (int k = 0; k < 3; k++) CHECK(fabsf(hue[k] - dusk[k] / dusk[0]) < 0.02f);
+    LightFieldHues two;
+    const uint32_t nodes[4] = { 3, 3, 3, 3 };
+    CHECK(light_field_polygon_hues(&light, 0, nodes, (const double[4][2]){ { 0, 10 }, { 0, 10 }, { 0, -50 }, { 0, -50 } }, &two));
+    for (int k = 0; k < 3; k++) CHECK(fabsf(mix(&two, 0, k) - dusk[k] / dusk[0]) < 0.02f);   /* and drawn so, not in white */
+    light.tunnel_pool = NULL;
+    light.tone_count = 1, light.tone_id[3] = 1;
+    light.tone[0] = (TrackNodeLightTone){ .look = 2, .blend = 0, .cast = { 1.0f, 1.0f, 1.0f }, .light = (float)light.look_light };
+    CHECK(light_field_hue(&light, 3, 0.0, 10.0, hue));   /* all sky */
+    for (int k = 0; k < 3; k++) CHECK(fabsf(hue[k] - dusk[k] / dusk[0]) < 0.02f);
+    light.tone_id[3] = 0;
+    track_node_light_set_time_tint(day, 0);
+    light_field_select(1);
+    light_field_set_lamps(NULL, NULL);
+    track_node_light_free(&light);
+}
+
 /* a mouth's steps take the tunnel's colour in by as much as the sky goes out: in the tunnel's whole colour at the road's own light the first ones were a yellow band */
 static void test_engine_2_a_mouths_steps_fade_into_the_tunnels_colour(void)
 {
@@ -405,7 +442,6 @@ static void test_engine_2_an_open_air_lamp_reaches_two_nodes_in(void)
     track_node_light_free(&light);
 }
 
-static float mix(const LightFieldHues *h, int corner, int k) { return h->from[k] + (h->to[k] - h->from[k]) * h->weight[corner]; }
 
 /* a polygon's two colours and each corner's weight between them: two polygons that share an edge have the same colour along it */
 static void test_engine_2_says_a_polygons_two_colours(void)
@@ -654,6 +690,7 @@ int main(void)
     test_engine_2_says_a_polygons_two_colours();
     test_engine_2_the_headlights_at_night_are_the_open_roads();
     test_engine_2_the_headlights_at_dawn_stop_at_the_open_roads_light();
+    test_engine_2_the_dusk_comes_into_a_tunnel_in_its_colour();
     test_engine_2_a_mouths_steps_fade_into_the_tunnels_colour();
     test_engine_2_lights_the_shade_of_the_open_road();
     test_engine_2_leaves_what_stands_outside_the_road_in_the_old_light();

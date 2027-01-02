@@ -186,6 +186,11 @@ void track_node_light_hue_back(float weight, float cast[3])
     for (int k = 0; k < 3; k++) cast[k] *= 1.0f + (hue_back[k] - 1.0f) * weight;
 }
 
+void track_node_light_sky_colour(float out[3])
+{
+    for (int k = 0; k < 3; k++) out[k] = 1.0f / hue_back[k];
+}
+
 void track_node_light_tunnel_look(const TrackNodeLight *light, const float shown[3], const float lit_tint[3], int lamp_count, TrackNodeTunnelLook *out)
 {
     static const float TUNNEL_CAST[3] = { 1.0f, 0.8f, 0.15f }, NO_CAST[3] = { 1, 1, 1 };

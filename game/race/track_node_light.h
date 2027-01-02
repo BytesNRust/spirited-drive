@@ -134,6 +134,8 @@ float track_node_light_time_mean(void);
 void track_node_light_set_time_tint(const float shown[3], int night);
 /* `cast` times those factors, `weight` of the way (a mouth's step, a car half in): 0 none, 1 all */
 void track_node_light_hue_back(float weight, float cast[3]);
+/* the colour of the open road's light as the tables that give the time's hue back show it (1 1 1 by day, and at night, which keeps its hue): its mean is the time's */
+void track_node_light_sky_colour(float out[3]);
 
 /* A file tunnel's mouths (open_tunnel): the open road's outer gradient steps darken toward the tunnel's road texture, which is darker data than the open road's. `ratio(user, tunnel_node, outside_node)` is the tunnel's
  * road texture's brightness over the open road's at one mouth (the nodes are the light's own); clamped to (0, 1]. The open node e out from the mouth, of N outer steps, has its row scaled by 1 - (1 - ratio) * (N + 1 - e) / (N + 1),
