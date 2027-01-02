@@ -86,7 +86,9 @@ def underpasses(source):
 def open_walls(source):
     """what is wrong in the gains of City's dark walls along the open road with the second light engine"""
     lines = {track: pathlib.Path(source, 'data', 'track_light', f'{track}.engine2.txt').read_text().splitlines() for track in OPEN_WALLS}
-    return [f'{track}.engine2: no line `{wall}`' for track, walls in OPEN_WALLS.items() for wall in walls if wall not in lines[track]]
+    bad = [f'{track}.engine2: no line `{wall}`' for track, walls in OPEN_WALLS.items() for wall in walls if wall not in lines[track]]
+    low = pathlib.Path(source, 'data', 'track_light', 'CY3.engine2.txt').read_text()   # CY3's low wall with pillars is as dark as the plain one beside it
+    return bad + (['CY3.engine2: the low wall (texture 30) is lightened'] if re.search(r'^\s*texture_gain 30 ', low, re.M) else [])
 
 
 def portals(source):
