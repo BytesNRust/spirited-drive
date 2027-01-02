@@ -3653,6 +3653,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(light_prime_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 PROCESSORS 2)   # each node's two drives run side by side
         add_test(NAME lamp_hue_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/lamp_hue_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(lamp_hue_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+        add_test(NAME vegas_night_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/vegas_night_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # Lost Vegas races at night whatever time of day is saved
+        set_tests_properties(vegas_night_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         add_test(NAME intro_pointer_hidden COMMAND sh ${CMAKE_SOURCE_DIR}/tests/intro_pointer_hidden.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # the game's pointer is not on the intro's movies
         set_tests_properties(intro_pointer_hidden PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         foreach(part night day)   # the night and the day halves of the same script, side by side
