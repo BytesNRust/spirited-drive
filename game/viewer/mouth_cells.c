@@ -163,7 +163,7 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
             over[k] = fmaxf(full - lit * gain, 0.0f);
         }
         paint(&painted, texture, transparent, tables, piece.uv, piece.dark, NULL);
-        if (mixed) {   /* port (engine 2): the asphalt of the other side of the boundary over this one's, by an ordered dither; neither side's painted lines are in it */
+        if (mixed) {   /* port (engine 2): the asphalt of the other side of the boundary over this one's, scattered by a blue noise; neither side's painted lines are in it */
             int32_t uv_over[8];
             for (int k = 0; k < 4; k++) {
                 uv_over[2 * k] = (int32_t)((int64_t)piece.uv[2 * k] * mix.texture->width / texture->width);
