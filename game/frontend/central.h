@@ -152,6 +152,9 @@ typedef struct ControlCentralOps {
     /* port: the picture of one of the port's tournaments for the tournament card (the rival card's place), as load_added_card's bank; 0 when
      * it has none, and the CD's card is drawn. NULL: the CD's card. */
     int32_t (*load_cup_card)(void *ctx, const char *id, const char *name, const uint8_t palette[768]);
+    /* port (BYTES-1291): the Tournament race type card while the '26 Series is shown, from the CD's "0000" (`card`): '96 Tournament
+     * (`series` 0) or '26 Series (1); 0 when it cannot be made, the CD's card then */
+    int32_t (*load_race_card)(void *ctx, const uint8_t *card, int series, const uint8_t palette[768]);
     /* port: the words at the foot of the tournament card for one of the port's: the best place at `left`, the race it is at at `right`, on the
      * row `bottom`. NULL: none. */
     void (*cup_marks)(void *ctx, int32_t left, int32_t right, int32_t bottom);

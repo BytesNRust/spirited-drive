@@ -141,6 +141,70 @@ uint8_t *added_card_bank_named(const PngImage *img, int rival, int from_card, co
     return card_bank(img, rival, from_card, name, picture_palette_dither, palette, usable, size, why, why_cap);
 }
 
+/* port (BYTES-1291): the CD's race type cards carry their words in the picture, red over a dark shadow, at the foot's left */
+enum { WORD_LEFT = 0, WORD_RIGHT = 130, WORD_TOP = 46, WORD_REACH = 3 };
+
+static int word_red(const uint8_t *p) { return p[0] >= 90 && p[0] > 2 * p[1] && p[0] > 2 * p[2]; }
+
+/* `rgba` (ADDED_RACE_W x ADDED_RACE_H) without the word: every red pixel of the foot's left and what stands within WORD_REACH of one
+ * (its shadow), each filled from the picture above and below it in its column */
+static void remove_word(uint8_t *rgba)
+{
+    enum { W = ADDED_RACE_W, H = ADDED_RACE_H };
+    uint8_t gone[W * H] = { 0 };
+    for (int y = WORD_TOP; y < H; y++)
+        for (int x = WORD_LEFT; x < WORD_RIGHT; x++) {
+            if (!word_red(rgba + 4 * (y * W + x))) continue;
+            for (int v = y - WORD_REACH; v <= y + WORD_REACH; v++)
+                for (int u = x - WORD_REACH; u <= x + WORD_REACH; u++)
+                    if (u >= 0 && v >= 0 && u < W && v < H) gone[v * W + u] = 1;
+        }
+    for (int x = 0; x < W; x++)
+        for (int y = 0; y < H; y++) {
+            if (!gone[y * W + x]) continue;
+            int end = y;
+            while (end < H && gone[end * W + x]) end++;
+            const uint8_t *const above = y > 0 ? rgba + 4 * ((y - 1) * W + x) : NULL;
+            const uint8_t *const below = end < H ? rgba + 4 * (end * W + x) : NULL;
+            for (int v = y; v < end; v++) {
+                const uint8_t *const from = above == NULL ? below : below == NULL ? above : v - y < end - v ? above : below;
+                if (from != NULL) memcpy(rgba + 4 * (v * W + x), from, 4);
+            }
+            y = end;
+        }
+}
+
+static void map_nearest(const uint8_t *rgba, int w, int h, const uint8_t palette[768], const uint8_t usable[256], uint8_t *out)
+{
+    picture_palette_nearest(rgba, w * h, palette, usable, out);
+}
+
+uint8_t *added_race_card_bank(const uint8_t *card, const PngImage *img, const AddedCardName *name, const uint8_t palette[768],
+                              const uint8_t usable[256], size_t *size, char *why, size_t why_cap)
+{
+    enum { W = ADDED_RACE_W, H = ADDED_RACE_H, HEADER = 16 };
+    *size = 0;
+    if (card == NULL || (card[4] | card[5] << 8) != W || (card[6] | card[7] << 8) != H) {
+        snprintf(why, why_cap, "the race type card is not %dx%d", W, H);
+        return NULL;
+    }
+    if (img != NULL && (img->pixels == NULL || (int)img->width != W || (int)img->height != H)) {
+        snprintf(why, why_cap, "the picture is %ux%u, not %dx%d", img->width, img->height, W, H);
+        return NULL;
+    }
+    uint8_t *rgba = img != NULL ? rgba_of(img, 0, 0, W, H) : malloc((size_t)W * H * 4);
+    if (rgba != NULL && img == NULL) {
+        for (int i = 0; i < W * H; i++) memcpy(rgba + 4 * i, palette + 3 * card[HEADER + i], 3), rgba[4 * i + 3] = 255;
+        remove_word(rgba);
+    }
+    if (rgba != NULL) added_card_draw_name_at(rgba, W, H, name, ADDED_RACE_NAME_BASE, ADDED_RACE_NAME_X);
+    /* the CD's own pixels stay their colours (nearest); a picture of ours is dithered */
+    uint8_t *bank = bank_of(rgba, W, H, (card[12] | card[13] << 8) & 0xfff, (card[14] | card[15] << 8) & 0xfff,
+                            img != NULL ? picture_palette_dither : map_nearest, palette, usable, size, why, why_cap);
+    free(rgba);
+    return bank;
+}
+
 /* the flat card a track or a tournament without a picture has: dark grey inside a 2 px lighter frame */
 static uint8_t *flat_rgba(int w, int h)
 {

@@ -60,6 +60,7 @@ void central_car_art(CentralRun *r);
 /* the track card: the CD's picture for the track, or an added track's own (load_track_card), with the card's top corners */
 void central_track_art(CentralRun *r);
 void central_opponent_art(CentralRun *r);
+void central_race_art(CentralRun *r);   /* the race type's card */
 void central_changed(CentralRun *r);               /* 00434b69..00434c88 */
 void central_cheats(CentralRun *r);                /* 00434cdf..00434ff8 */
 int central_select(CentralRun *r);                 /* 00435120..004360bc; 1 to return the frame's result */

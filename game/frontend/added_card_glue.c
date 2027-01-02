@@ -119,15 +119,20 @@ int32_t cg_load_added_card(void *ctx, int car, int rival, const uint8_t palette[
 }
 
 /* `data` (freed here) as a tournament's picture; 0, with a log line, when it is not one */
-static int cup_png(const char *id, uint8_t *data, size_t size, PngImage *img)
+static int png_of_size(const char *id, uint8_t *data, size_t size, int w, int h, PngImage *img)
 {
     enum { MOST = 1024 * 1024 };
     const int read = data != NULL && size <= MOST && png_read(data, size, img) == PNG_OK;
     platform_free_file(data);
-    if (read && img->width == ADDED_RIVAL_W && img->height == ADDED_RIVAL_H) return 1;
+    if (read && (int)img->width == w && (int)img->height == h) return 1;
     if (read) png_free(img->pixels);
-    port_log("tournament: %s: its picture is not a %dx%d PNG of at most 1 MiB\n", id, ADDED_RIVAL_W, ADDED_RIVAL_H);
+    port_log("tournament: %s: its picture is not a %dx%d PNG of at most 1 MiB\n", id, w, h);
     return 0;
+}
+
+static int cup_png(const char *id, uint8_t *data, size_t size, PngImage *img)
+{
+    return png_of_size(id, data, size, ADDED_RIVAL_W, ADDED_RIVAL_H, img);
 }
 
 /* the player's picture of a tournament of theirs: <player folder>/tournaments/<id>.png */
@@ -141,8 +146,8 @@ static int players_cup_picture(const char *id, PngImage *img)
     return cup_png(id, data, size, img);
 }
 
-/* one of the game's pictures (data/tournament_cards/<id>.png) */
-static int shipped_cup_picture(const char *id, PngImage *img)
+/* one of the game's pictures (data/tournament_cards/<id>.png), `w` x `h` */
+static int shipped_picture(const char *id, int w, int h, PngImage *img)
 {
     char relative[64], found[DATA_PATH_CANDIDATES][DATA_PATH_MAX];
     snprintf(relative, sizeof relative, "tournament_cards/%s.png", id);
@@ -151,10 +156,12 @@ static int shipped_cup_picture(const char *id, PngImage *img)
         if (found[i][0] == '\0' || !data_path_exists(found[i])) continue;
         size_t size = 0;
         uint8_t *const data = platform_read_file(found[i], &size);
-        if (cup_png(id, data, size, img)) return 1;
+        if (png_of_size(id, data, size, w, h, img)) return 1;
     }
     return 0;
 }
+
+static int shipped_cup_picture(const char *id, PngImage *img) { return shipped_picture(id, ADDED_RIVAL_W, ADDED_RIVAL_H, img); }
 
 /* a tournament's card (the rival card's size): the player's picture, else the game's, else the flat card; its name over it */
 int32_t cg_load_cup_card(void *ctx, const char *id, const char *name, const uint8_t palette[768])
@@ -215,4 +222,33 @@ int32_t cg_load_track_card(void *ctx, int track, const uint8_t palette[768])
         return 0;
     }
     return ea_bank_put(bank, size, "an added track's card");
+}
+
+/* port (BYTES-1291): the Tournament race type card while the '26 Series is shown: '96 Tournament on the CD's own, '26 Series on our
+ * picture (data/tournament_cards/series-26.png) */
+int32_t cg_load_race_card(void *ctx, const uint8_t *card, int series, const uint8_t palette[768])
+{
+    (void)ctx;
+    PngImage img = { 0 };
+    int have = 0;
+    if (series) {
+        have = shipped_picture("series-26", ADDED_RACE_W, ADDED_RACE_H, &img);
+        if (!have) return 0;
+    }
+    uint8_t usable[256];
+    memset(usable, 1, sizeof usable);
+    usable[POINTER_COLOUR] = usable[SEE_THROUGH] = 0;   /* the screen's own */
+    char why[160], text[MOD_INI_NAME_MAX + 4];
+    size_t size = 0;
+    AddedCardName letters;
+    uint8_t *mask = NULL;
+    const int named = added_card_name_letters(series ? "'26 Series" : "'96 Tournament", 1, &letters, &mask, text, (int)sizeof text);
+    uint8_t *const bank = added_race_card_bank(card, have ? &img : NULL, named ? &letters : NULL, palette, usable, &size, why, sizeof why);
+    if (have) png_free(img.pixels);
+    free(mask);
+    if (bank == NULL) {
+        port_log("race type card: %s\n", why);
+        return 0;
+    }
+    return ea_bank_put(bank, size, "a race type card");
 }
