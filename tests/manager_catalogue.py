@@ -162,7 +162,9 @@ def main(manager, sign):
             out = p.stdout + p.stderr
             # a fetch that should have worked and did not: the cached entries stay up, so the run is made again. The refusal this script asks for
             # spends nothing; a fetch that failed by itself (a loaded CI Mac) is retried once, said
-            if url == base and not fails and any(l.startswith("catalogue: ") and l.endswith("|offline") for l in out.splitlines()):
+            # a run that is to end on a bad signature (fails) has to have got that far: a fetch that failed first is made again like any other
+            unread = any(l.startswith("catalogue: ") and l.endswith(("|offline", "|none")) for l in out.splitlines())
+            if url == base and unread and not (fails and "could not be checked" in out):
                 why = "".join(l for l in out.splitlines() if l.startswith("why: "))
                 if Server.refused:
                     retried.append(why)
@@ -268,11 +270,15 @@ def main(manager, sign):
         out = run()
 
         publish(serve, sign, 11, first, spoil=True)
+        Server.drop, Server.planned = 1, True   # a fetch that fails by itself is made again here too: it says nothing of the signature
         out = run(fails=True)
+        Server.planned = False
         check(lines(out, "catalogue: ") == ["2026-12-13|offline"] and "could not be checked" in out, "a bad signature keeps the cached one", out)
         os.remove(os.path.join(player, "catalogue.cache"))
+        Server.drop, Server.planned = 1, True
         out = run(fails=True)
-        check(lines(out, "catalogue: ") == ["|none"] and lines(out, "entry: ") == [], "a bad signature shows nothing", out)
+        Server.planned = False
+        check(lines(out, "catalogue: ") == ["|none"] and lines(out, "entry: ") == [] and "could not be checked" in out, "a bad signature shows nothing", out)
         server.shutdown()
     if failures:   # the first line a log shows: which checks failed, and the requests the server saw (the retry's log keeps only the test's name)
         report(failures, Server.seen)
