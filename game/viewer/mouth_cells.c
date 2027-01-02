@@ -12,11 +12,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* the point of a row (0..10) whose light is a at node na and b at node nb: the strip the polygon's long side runs along; -1 when none */
-static int strip_point(const TrackNodeLight *light, uint32_t na, uint32_t nb, uint8_t a, uint8_t b)
+/* the point of a row (0..10) whose light is a at node na and b at node nb: the strip the polygon's long side runs along; -1 when none. Engine 2: the corners may hold the headlights' light at their own places
+ * (`xa`, `xb`), which the node's own place has not: by night no strip of the open road was found, and a mouth had neither its gradient nor its mixed asphalt outside the tunnel */
+static int strip_point(const TrackNodeLight *light, uint32_t na, uint32_t nb, uint8_t a, uint8_t b, const double xa[2], const double xb[2])
 {
     for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++)
         if (light_field_at(light, na, p) == a && light_field_at(light, nb, p) == b) return p;
+    for (int p = 0; light_field_engine() == 2 && p < TRACK_NODE_LIGHT_POINTS; p++)
+        if (light_field_at_xz(light, na, p, xa) == a && light_field_at_xz(light, nb, p, xb) == b) return p;
     return -1;
 }
 
@@ -98,13 +101,13 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
     if (steps == 0) return 0;
     /* the long sides P and Q (tunnel_cells_piece's ends): their corners' rows */
     static const int ENDS[2][2][2] = { { { 0, 1 }, { 3, 2 } }, { { 0, 3 }, { 1, 2 } } };
-    const int pp = strip_point(light, node_a, node_b, corner[ENDS[along][0][0]], corner[ENDS[along][0][1]]);
-    const int pq = strip_point(light, node_a, node_b, corner[ENDS[along][1][0]], corner[ENDS[along][1][1]]);
+    const double xz[4][2] = { { track_light_xz[0][0], track_light_xz[0][1] }, { track_light_xz[1][0], track_light_xz[1][1] }, { track_light_xz[2][0], track_light_xz[2][1] },
+                              { track_light_xz[3][0], track_light_xz[3][1] } };
+    const int pp = strip_point(light, node_a, node_b, corner[ENDS[along][0][0]], corner[ENDS[along][0][1]], xz[ENDS[along][0][0]], xz[ENDS[along][0][1]]);
+    const int pq = strip_point(light, node_a, node_b, corner[ENDS[along][1][0]], corner[ENDS[along][1][1]], xz[ENDS[along][1][0]], xz[ENDS[along][1][1]]);
     if (pp < 0 || pq < 0) return 0;
     static const int S[2][4] = { { 0, 1, 1, 0 }, { 0, 0, 1, 1 } };
     static const int T[2][4] = { { 0, 0, 1, 1 }, { 0, 1, 1, 0 } };
-    const double xz[4][2] = { { track_light_xz[0][0], track_light_xz[0][1] }, { track_light_xz[1][0], track_light_xz[1][1] }, { track_light_xz[2][0], track_light_xz[2][1] },
-                              { track_light_xz[3][0], track_light_xz[3][1] } };
     const int saved_tunnel = track_light_tunnel;
     const uint32_t saved_node[4] = { track_light_node[0], track_light_node[1], track_light_node[2], track_light_node[3] };
     const int base_all = saved_tunnel & 7;
