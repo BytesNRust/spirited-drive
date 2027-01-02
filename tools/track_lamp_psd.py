@@ -3,7 +3,7 @@
 
 Each mask becomes one PSD at the texture's size, 8-bit RGB, with two layers, as tools/track_mask_psd.py writes them:
   texture  the track's texture (locked)
-  mask     the PNG's marks at layer opacity 50%: yellow (255, 255, 0) a lamp, white a reflective texel, transparent the rest
+  mask     the PNG's marks at layer opacity 50%: yellow (255, 255, 0) a lamp, green (0, 255, 0) a lit area, white a reflective texel, transparent the rest
 tools/track_mask_from_psd.py reads the mask layer back into the same PNG (yellow stays a lamp). The yellow is the masks' palette's (tnfs-mascaras.aco's) lamp colour.
 
 usage: track_lamp_psd.py <textures dir> <masks dir> <output dir> TRACK/slot_NN ...
@@ -26,10 +26,11 @@ _spec.loader.exec_module(_reader)
 
 LAMP = 248     # car_mask_psd.py's class drawn yellow (255, 255, 0)
 WHITE = 255    # its class drawn white
+LIT = 192      # its class drawn green (0, 255, 0): a lit area
 
 
 def classes_of(mask):
-    """The writer's classes for a mask PNG (any mode): a lamp's yellow 248, a reflective texel 255, the rest 0, by track_mask_from_psd.py's reading of a texel."""
+    """The writer's classes for a mask PNG (any mode): a lamp's yellow 248, a lit area's green 192, a reflective texel 255, the rest 0, by track_mask_from_psd.py's reading of a texel."""
     rgba = mask.convert("RGBA")
     out = Image.new("L", rgba.size, 0)
     px, dst = rgba.load(), out.load()
@@ -38,6 +39,8 @@ def classes_of(mask):
             r, g, b, a = px[x, y]
             if _reader.texel_lamp(r, g, b, a):
                 dst[x, y] = LAMP
+            elif _reader.texel_lit(r, g, b, a):
+                dst[x, y] = LIT
             elif _reader.texel_reflective(r, g, b, a):
                 dst[x, y] = WHITE
     return out

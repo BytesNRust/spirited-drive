@@ -3,7 +3,7 @@
 filled from the mask PNG the game uses today (data/track_masks/<TRACK>/<name>.png: the auto-draft guess), so the PSD becomes a real source that reproduces that PNG.
 Every other layer of the PSD is copied byte for byte (tools/psd_edit.py). A PSD whose mask is painted is not touched. It writes in place and only looks in <TRACK>/art-source/masks, a workspace's copies: the painted art/ folder (flat <TRACK>/<name>.psd) is never read as a target.
 
-The filled layer is what track_mask_from_psd.py reads back: white opaque for a reflective texel, yellow (255, 255, 0) opaque for a lamp's mark, transparent elsewhere; the layer's own
+The filled layer is what track_mask_from_psd.py reads back: white opaque for a reflective texel, yellow (255, 255, 0) opaque for a lamp's mark, green (0, 255, 0) for a lit area, transparent elsewhere; the layer's own
 opacity (50% in the PSDs track_mask_psd.py writes) stays as it was.
 
 usage: track_mask_fill_psd.py <workspace tracks dir (<TRACK>/art-source/masks/<name>.psd)> <data/track_masks> [--check]
@@ -43,12 +43,14 @@ def painted(layer, width, height):
 
 
 def planes_from_png(path):
-    """{channel id: bytes} of the layer to write for a data PNG: white reflective, yellow lamp, transparent rest."""
+    """{channel id: bytes} of the layer to write for a data PNG: white reflective, yellow lamp, green lit area, transparent rest."""
     image = Image.open(path).convert("RGBA")
     r, g, b, a = ([], [], [], [])
     for pr, pg, pb, pa in image.getdata():
         if pa != 0 and pr >= 128 and pg >= 128 and pb < 128:
             px = (255, 255, 0, 255)
+        elif pa != 0 and pr < 128 and pg >= 128 and pb < 128:
+            px = (0, 255, 0, 255)
         elif pa != 0 and pr >= 128:
             px = (255, 255, 255, 255)
         else:

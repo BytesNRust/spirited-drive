@@ -706,6 +706,7 @@ add_library(tnfs_game_logic STATIC
     game/race/tunnel_lamps.c
     game/race/light_field_list.c
     game/race/window_lights.c
+    game/race/lit_areas.c
     game/race/reflector.c
     game/race/spray_tint.c
     game/race/wiper.c
@@ -1558,7 +1559,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_tweak_pipes PRIVATE editor tests)
     target_link_libraries(test_editor_tweak_pipes PRIVATE tnfs_editor_core tnfs_game)
     target_compile_options(test_editor_tweak_pipes PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_track_masks tests/test_editor_track_masks.c)   # an original track's masks: PSD -> PNG, the states, never overwrite a hand-edited PNG
+    add_executable(test_editor_track_masks tests/test_editor_track_masks.c editor/tweak_pack.c)   # an original track's masks: PSD -> PNG, the states, never overwrite a hand-edited PNG; the lit mark in a tweak package
     target_include_directories(test_editor_track_masks PRIVATE editor tests)
     target_link_libraries(test_editor_track_masks PRIVATE tnfs_editor_core tnfs_game)   # tnfs_core with it
     target_compile_options(test_editor_track_masks PRIVATE ${TNFS_WARNINGS})
@@ -3655,6 +3656,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(light_prime_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 PROCESSORS 2)   # each node's two drives run side by side
         add_test(NAME lamp_hue_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/lamp_hue_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(lamp_hue_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+        add_test(NAME lit_area_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/lit_area_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # a green mask mark keeps its light at night
+        set_tests_properties(lit_area_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         add_test(NAME intro_pointer_hidden COMMAND sh ${CMAKE_SOURCE_DIR}/tests/intro_pointer_hidden.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # the game's pointer is not on the intro's movies
         set_tests_properties(intro_pointer_hidden PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         foreach(part night day)   # the night and the day halves of the same script, side by side

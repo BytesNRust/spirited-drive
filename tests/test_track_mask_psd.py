@@ -43,6 +43,9 @@ check("half opaque", reader.texel_reflective(255, 255, 255, 128), True)
 # the lamps' yellow (track_mask.c: a lamp's mark, not reflective): read as a lamp, kept yellow in the PNG; orange paint stays reflective
 check("yellow is a lamp", reader.texel_lamp(255, 255, 0, 255), True)
 check("yellow is not reflective", reader.texel_reflective(255, 255, 0, 255), False)
+check("green is a lit area", (reader.texel_lit(0, 255, 0, 255), reader.texel_reflective(0, 255, 0, 255), reader.texel_lamp(0, 255, 0, 255)), (True, False, False))
+check("a greenish paint is reflective", (reader.texel_lit(65, 255, 0, 255), reader.texel_reflective(65, 255, 0, 255)), (False, True))
+check("a faint green is nothing", (reader.texel_lit(0, 255, 0, 127), reader.texel_reflective(0, 255, 0, 127)), (False, False))
 check("a soft yellow is a lamp", reader.texel_lamp(200, 210, 40, 255), True)
 check("orange is no lamp", (reader.texel_lamp(255, 128, 0, 255), reader.texel_reflective(255, 128, 0, 255)), (False, True))
 check("white is no lamp", reader.texel_lamp(255, 255, 255, 255), False)
@@ -181,6 +184,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:   # Windows
     check("main --all", writer.main(["x", drafts, out3, "--all"]), 0)
     check("--all: CL1 every texture", sorted(os.listdir(os.path.join(out3, "CL1"))), ["scenery_02.psd", "scenery_15.psd"])
     check("the guess PNG is the texture's size, grey", (Image.open(os.path.join(pngs, "CL1", "scenery_02.png")).size, Image.open(os.path.join(pngs, "CL1", "scenery_02.png")).mode), ((6, 4), "L"))
+def _saved(image, path):
+    image.save(path)
+    return path
+
+
 # a lamp mask's PSD (tools/track_lamp_psd.py): the texture under its mask, the yellow and white as the PNG has them, and back to the same PNG
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:   # Windows keeps a PSD Pillow still has open: the folder stays, the checks are done
     texture = Image.new("RGBA", (5, 4), (40, 50, 60, 255))
@@ -188,6 +196,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:   # Windows
     mask.putpixel((1, 1), (255, 255, 0, 255))
     mask.putpixel((2, 1), (255, 255, 0, 255))
     mask.putpixel((3, 2), (255, 255, 255, 255))
+    mask.putpixel((4, 3), (0, 255, 0, 255))
+    check("lamp psd: green is the writer's green class", lamp_writer.classes_of(mask).getpixel((4, 3)), 192)
+    fill_size, fill_planes = load("track_mask_fill_psd").planes_from_png(_saved(mask, os.path.join(tmp, "fill.png")))
+    check("fill: green stays green", tuple(fill_planes[c][3 * 5 + 4] for c in (0, 1, 2, -1)), (0, 255, 0, 255))
     os.makedirs(os.path.join(tmp, "tex", "CY9")), os.makedirs(os.path.join(tmp, "masks", "CY9"))
     texture.save(os.path.join(tmp, "tex", "CY9", "slot_38.rgb.png"))
     mask.save(os.path.join(tmp, "masks", "CY9", "slot_38.png"))

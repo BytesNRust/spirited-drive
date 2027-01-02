@@ -66,6 +66,7 @@ void mask_row(App *a, int i)
     if (r.state == TM_NONE) ImGui::TextDisabled("-");
     else ImGui::Text("%d", r.reflective);
     if (r.lamps > 0) ImGui::SameLine(0, 4), ImGui::TextColored(ImVec4(1.0f, 0.9f, 0.0f, 1.0f), "+%d lamp", r.lamps);
+    if (r.lit > 0) ImGui::SameLine(0, 4), ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.3f, 1.0f), "+%d lit", r.lit);
     ImGui::TableNextColumn();
     ImGui::TextColored(state_colour(r.state), "%s", track_mask_state_text(r.state));
     if (r.note[0] != '\0' && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", r.note);

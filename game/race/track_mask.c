@@ -16,14 +16,15 @@ enum { MAX_SIDE = 4096, REFLECTIVE_FROM = 128, MAX_MASKS = TRACK_TEXTURE_SLOTS +
 
 typedef struct {
     const TrackTexture *texture;
-    uint8_t *mask;
+    uint8_t *mask;   /* NULL when not kept (a rally's road) */
+    uint8_t *lit;    /* NULL when nothing is green */
 } Entry;
 
 static Entry masks[MAX_MASKS];
 static int mask_count;
 
-/* a texel's marks: `reflective` (out) red 128 or more, `lamp` (out, NULL when not asked) the yellow of a lamp (red and green 128 or more, blue below 128), which is not reflective */
-static int parse_marks(const uint8_t *png, size_t len, int width, int height, uint8_t *reflective, uint8_t *lamp)
+/* a texel's marks: `reflective` (out) red 128 or more; `lamp` and `lit` (out, NULL when not asked) the yellow of a lamp, which is not reflective, and the green of a lit area */
+static int parse_marks(const uint8_t *png, size_t len, int width, int height, uint8_t *reflective, uint8_t *lamp, uint8_t *lit)
 {
     if (png == NULL || reflective == NULL || width <= 0 || height <= 0 || width > MAX_SIDE || height > MAX_SIDE) return 0;
     PngImage img;
@@ -37,16 +38,18 @@ static int parse_marks(const uint8_t *png, size_t len, int width, int height, ui
             const int yellow = opaque && track_mask_yellow(c);
             reflective[out] = (uint8_t)(opaque && c[0] >= REFLECTIVE_FROM && !yellow);
             if (lamp != NULL) lamp[out] = (uint8_t)yellow;
+            if (lit != NULL) lit[out] = (uint8_t)(opaque && track_mask_green(c));
         }
     }
     png_free(img.pixels);
     return 1;
 }
 
-int track_mask_parse(const uint8_t *png, size_t len, int width, int height, uint8_t *out) { return parse_marks(png, len, width, height, out, NULL); }
+int track_mask_parse(const uint8_t *png, size_t len, int width, int height, uint8_t *out) { return parse_marks(png, len, width, height, out, NULL, NULL); }
+int track_mask_parse_lit(const uint8_t *png, size_t len, int width, int height, uint8_t *out, uint8_t *lit) { return parse_marks(png, len, width, height, out, NULL, lit); }
 
-/* the mask file's reflective mask, and with `lamp` not NULL its yellow marks (a malloc'd width x height of 0 / 1, set when a file is found) */
-static uint8_t *load_marks(const char *track, const char *name, int width, int height, uint8_t **lamp)
+/* the mask file's reflective mask; with `lamp` not NULL its yellow marks and with `lit` not NULL its green ones (each a malloc'd width x height of 0 / 1, set when a file is found) */
+static uint8_t *load_marks(const char *track, const char *name, int width, int height, uint8_t **lamp, uint8_t **lit)
 {
     if (track == NULL || name == NULL || width <= 0 || height <= 0) return NULL;
     const char *env = getenv("TNFS_TRACK_MASKS");
@@ -68,22 +71,25 @@ static uint8_t *load_marks(const char *track, const char *name, int width, int h
         uint8_t *file = platform_read_file(path, &size);
         if (file == NULL) continue;
         uint8_t *mask = malloc((size_t)width * (size_t)height), *marks = lamp != NULL ? malloc((size_t)width * (size_t)height) : NULL;
-        const int ok = mask != NULL && (lamp == NULL || marks != NULL) && parse_marks(file, size, width, height, mask, marks);
+        uint8_t *green = lit != NULL ? malloc((size_t)width * (size_t)height) : NULL;
+        const int ok = mask != NULL && (lamp == NULL || marks != NULL) && (lit == NULL || green != NULL) && parse_marks(file, size, width, height, mask, marks, green);
         platform_free_file(file);
         if (ok) {
             if (r <= 1) port_log("track mask: %s\n", path);   /* a dev override's or a mod's: what a bug report needs */
             else port_log_detail("track mask: %s\n", path);   /* the port's own data: a detail */
             if (lamp != NULL) *lamp = marks;
+            if (lit != NULL) *lit = green;
             return mask;
         }
         port_log("track mask: cannot read %s: not a %dx%d mask PNG\n", path, width, height);   /* there, but not a mask: said, then the next folder */
         free(mask);
         free(marks);
+        free(green);
     }
     return NULL;
 }
 
-uint8_t *track_mask_load(const char *track, const char *name, int width, int height) { return load_marks(track, name, width, height, NULL); }
+uint8_t *track_mask_load(const char *track, const char *name, int width, int height) { return load_marks(track, name, width, height, NULL, NULL); }
 
 /* port (the lamps' marks): the lamps the yellow of the last track's slot masks name, one for each slot that has any */
 static TunnelLampTexture marked[MAX_MARKED];
@@ -163,16 +169,19 @@ void track_lamp_marks_refresh(void)
 static void keep(const char *track, const char *name, const TrackTexture *t, int slot, int reflective)
 {
     if (!t->present || t->bitmap.width <= 0 || t->bitmap.height <= 0) return;
-    uint8_t *lamp = NULL;
-    uint8_t *mask = load_marks(track, name, t->bitmap.width, t->bitmap.height, slot >= 0 ? &lamp : NULL);
-    if (mask != NULL && reflective && mask_count < MAX_MASKS) masks[mask_count++] = (Entry){ t, mask };
-    else free(mask);
+    uint8_t *lamp = NULL, *lit = NULL;
+    uint8_t *mask = load_marks(track, name, t->bitmap.width, t->bitmap.height, slot >= 0 ? &lamp : NULL, &lit);
+    const size_t n = (size_t)t->bitmap.width * (size_t)t->bitmap.height;
+    if (lit != NULL && memchr(lit, 1, n) == NULL) free(lit), lit = NULL;
+    if (mask != NULL && !reflective) free(mask), mask = NULL;
+    if ((mask != NULL || lit != NULL) && mask_count < MAX_MASKS) masks[mask_count++] = (Entry){ t, mask, lit };
+    else free(mask), free(lit);
     if (lamp != NULL) mark_lamp(slot, t, lamp);   /* it keeps the yellow */
 }
 
 int track_masks_set_race(const char *track, const TrackArt *art, int rally)
 {
-    for (int i = 0; i < mask_count; i++) free(masks[i].mask);
+    for (int i = 0; i < mask_count; i++) free(masks[i].mask), free(masks[i].lit);
     mask_count = 0;
     drop_marks();
     if (track == NULL || art == NULL) return 0;
@@ -186,7 +195,9 @@ int track_masks_set_race(const char *track, const TrackArt *art, int rally)
         snprintf(name, sizeof name, "scenery_%02d", s);
         keep(track, name, &art->scenery[s], -1, 1);
     }
-    return mask_count;
+    int reflective = 0;
+    for (int i = 0; i < mask_count; i++) reflective += masks[i].mask != NULL;
+    return reflective;
 }
 
 int track_masks_set(const char *track, const TrackArt *art) { return track_masks_set_race(track, art, 0); }
@@ -196,6 +207,20 @@ const uint8_t *track_mask_for(const TrackTexture *t)
     for (int i = 0; t != NULL && i < mask_count; i++)
         if (masks[i].texture == t) return masks[i].mask;
     return NULL;
+}
+
+const uint8_t *track_lit_for(const TrackTexture *t)
+{
+    for (int i = 0; t != NULL && i < mask_count; i++)
+        if (masks[i].texture == t) return masks[i].lit;
+    return NULL;
+}
+
+int track_has_lit(void)
+{
+    for (int i = 0; i < mask_count; i++)
+        if (masks[i].lit != NULL) return 1;
+    return 0;
 }
 
 static int same_track(const char *a, const char *b)

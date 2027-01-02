@@ -22,6 +22,8 @@
 #include "game/race/tunnel_lamps.h"
 #include "game/race/finish_gate_light.h"
 #include "game/race/window_lights.h"
+#include "game/race/lit_areas.h"
+#include "game/race/track_mask.h"
 #include "game/race/terrain_light.h"
 #include "game/race/light_synth.h"
 #include "game/race/track_light_file.h"
@@ -161,9 +163,23 @@ static int brighter(const uint8_t palette[768], int a, int b)
 static int street_entries(void) { return street_lamp_on ? STREET_LAMP_ENTRIES : 0; }
 static int window_entries(void) { return window_board_count > 0 || dark_board_count > 0 || sign_board_count > 0 ? WINDOW_ENTRIES : 0; }
 
+/* port (lit areas): the green-marked texels' entries, at night and where there are tunnel lamps; they sit before the street lamp's and the windows' */
+static int lit_entries(void) { return track_has_lit() && (drive_light_night() || night_lamp_count > 0) ? LIT_AREA_ENTRIES : 0; }
+
 int drive_light_street_lamp_entries(void)
 {
-    return street_entries() + window_entries();
+    return street_entries() + window_entries() + lit_entries();
+}
+
+static void lit_night(TrackArt *art)
+{
+    const int extras = lit_entries() + street_entries() + window_entries();
+    if (lit_entries() == 0 || lamp_pool_count < extras || art == NULL) return;
+    const uint8_t *const entry = lamp_pool + lamp_pool_count - extras;
+    int used = 0;
+    const size_t texels = lit_areas_apply(art, art->palette, entry, &used);
+    for (int k = 0; k < used; k++) drive_palette_write(entry[k], art->palette + 3 * entry[k]);
+    port_log("lit_areas: %zu texels in %d entries of their own\n", texels, used);
 }
 
 /* the street lamp's colours (the lens bright, the halo's core and rim warmer and dimmer), in the last pool entries after the tunnels' colours */
@@ -230,7 +246,8 @@ static void windows_night(TrackArt *art)
 
 void drive_light_lamps_night(TrackArt *art)
 {
-    const int street = street_entries() + window_entries();   /* the pool's last entries are the extras' */
+    const int street = drive_light_street_lamp_entries();   /* the pool's last entries are the extras' */
+    lit_night(art);
     street_lamps_night(art);
     windows_night(art);
     view_lamps_set_remapped(NULL);

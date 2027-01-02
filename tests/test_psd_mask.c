@@ -206,6 +206,19 @@ static void test_track(void)
     marks = NULL;
     CHECK(psd_track_mask_bytes(f.p, f.n, &marks, &lamp, &w, &h, why, sizeof why) && marks != NULL && marks[2] == 0 && marks[3] == TRACK_MASK_REFLECTIVE && psd_track_marks_count(marks, 4) == 1, "bounds: %s", why);
     free(marks); free(f.p);
+    /* green is the lit area's mark: it keeps its light at night. Not a lamp (the PNG is RGBA for either); a greenish paint that is not green stays reflective */
+    static const uint8_t G[5][4] = { { 0, 255, 0, 255 }, { 64, 192, 64, 255 }, { 65, 255, 0, 255 }, { 0, 191, 0, 255 }, { 0, 255, 0, 127 } };
+    const int lit_want[5] = { TRACK_MASK_LIT, TRACK_MASK_LIT, TRACK_MASK_REFLECTIVE, TRACK_MASK_REFLECTIVE, TRACK_MASK_NONE };
+    uint8_t green[5 * 4];
+    memcpy(green, G, sizeof green);
+    FxLayer lit[1] = { { "mask", NULL, 0, 0, 0, 5, 1, green, 0, 1, 0 } };
+    f = fx_psd(5, 1, lit, 1, 8, 3, 1);
+    marks = NULL, lamp = -1;
+    CHECK(psd_track_mask_bytes(f.p, f.n, &marks, &lamp, &w, &h, why, sizeof why) && marks != NULL, "lit: %s", why);
+    for (int x = 0; marks != NULL && x < 5; ++x) CHECK(marks[x] == lit_want[x], "lit texel %d is %d, not %d", x, marks[x], lit_want[x]);
+    CHECK(lamp == 1, "a lit area needs the colour PNG, as a lamp does");
+    free(marks); free(f.p);
+
     FxLayer other[1] = { { "texture", NULL, 0, 0, 0, 4, 1, white, 0, 1, 0 } };
     f = fx_psd(4, 1, other, 1, 8, 3, 1);
     marks = NULL;

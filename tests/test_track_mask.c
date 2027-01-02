@@ -2,6 +2,7 @@
  * by nearest neighbour, an indexed PNG reads as an RGBA one, what is not a PNG is refused, the lookup finds <root>/<TRACK>/slot_<NN>.png and scenery_<NN>.png (a dev override,
  * a mod's, the program's data), and track_masks_set hands each texture its own mask by its address (none for the ones without a file). No pixel of the game is used. */
 #include "formats/png.h"
+#include "game/race/lit_areas.h"
 #include "game/race/track_mask.h"
 #include "game/sys/data_path.h"
 #include "game/sys/port_log.h"
@@ -262,6 +263,121 @@ static void test_yellow_is_not_reflective(void)
 }
 
 /* the lamps the yellow of a road slot's mask names: the slot, the bounding box of the yellow texels, the palette entries under them (the most used first); rally or not; the table is the fallback */
+/* a green mark is a lit area: its own plane, not reflective and not a lamp */
+static void test_registry_keeps_lit_areas(void)
+{
+    static TrackArt art;
+    memset(&art, 0, sizeof art);
+    uint8_t pixels[2 * 2];
+    art.slots[3][0] = texture(2, 2, pixels);
+    art.scenery[5] = texture(2, 2, pixels);
+    art.scenery[6] = texture(2, 2, pixels);
+    const uint8_t green[4 * 4] = { 0, 255, 0, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 255, 0, 255 };
+    const uint8_t white[4 * 4] = { 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255 };
+    write_rgba(ROOT "/env", "TLIT", "slot_03.png", green, 2, 2);
+    write_rgba(ROOT "/env", "TLIT", "scenery_05.png", green, 2, 2);
+    write_rgba(ROOT "/env", "TLIT", "scenery_06.png", white, 2, 2);
+    setenv("TNFS_TRACK_MASKS", ROOT "/env", 1);
+    CHECK_EQ_INT(track_masks_set_race("TLIT", &art, 1), 2);   /* a rally: the boards' reflective masks, not the road's */
+    static const uint8_t WANT[4] = { 1, 0, 0, 1 };
+    CHECK(track_has_lit());
+    const uint8_t *road = track_lit_for(&art.slots[3][0]), *board = track_lit_for(&art.scenery[5]);
+    CHECK(road != NULL && board != NULL);
+    if (road != NULL && board != NULL) {
+        CHECK_MEM(road, WANT, sizeof WANT);
+        CHECK_MEM(board, WANT, sizeof WANT);
+    }
+    CHECK(track_lit_for(&art.scenery[6]) == NULL);   /* nothing green */
+    CHECK_EQ_INT(track_masks_set("TNONE", &art), 0);
+    CHECK(!track_has_lit() && track_lit_for(&art.scenery[5]) == NULL);
+    unsetenv("TNFS_TRACK_MASKS");
+}
+
+static void set_rgb(uint8_t palette[768], int i, int r, int g, int b) { palette[3 * i] = (uint8_t)r, palette[3 * i + 1] = (uint8_t)g, palette[3 * i + 2] = (uint8_t)b; }
+
+/* the colours of the green-marked texels, picked into few palette entries and painted back */
+static void test_lit_colours(void)
+{
+    uint8_t palette[768] = { 0 };
+    set_rgb(palette, 10, 240, 240, 240);   /* white */
+    set_rgb(palette, 11, 230, 230, 230);   /* almost white */
+    set_rgb(palette, 12, 0, 0, 200);       /* blue */
+    set_rgb(palette, 13, 200, 0, 0);       /* red, not marked */
+    uint8_t pixels[9] = { 10, 10, 10, 11, 11, 12, 13, 0xFF, 0xFE };
+    static const uint8_t LIT[9] = { 1, 1, 1, 1, 1, 1, 0, 1, 1 };
+    unsigned count[256] = { 0 };
+    lit_areas_count(pixels, LIT, 9, count);
+    CHECK_EQ_INT(count[10], 3);
+    CHECK_EQ_INT(count[11], 2);
+    CHECK_EQ_INT(count[12], 1);
+    CHECK_EQ_INT(count[13] + count[0xFE] + count[0xFF], 0);
+
+    uint8_t picked[LIT_AREA_ENTRIES] = { 0 }, nearest[256] = { 0 };
+    CHECK_EQ_INT(lit_areas_pick(count, palette, LIT_AREA_ENTRIES, picked, nearest), 3);   /* as many as there are colours */
+    CHECK_EQ_INT(picked[0], 10);                                                          /* the most shown */
+    CHECK_EQ_INT(lit_areas_pick(count, palette, 2, picked, nearest), 2);
+    CHECK_EQ_INT(picked[0], 10);
+    CHECK_EQ_INT(picked[1], 12);   /* the blue text, not the second white */
+    CHECK_EQ_INT(nearest[11], 0);
+    CHECK_EQ_INT(nearest[12], 1);
+
+    static const uint8_t ENTRY[2] = { 100, 101 };
+    CHECK_EQ_INT((int)lit_areas_paint(pixels, LIT, 9, count, nearest, ENTRY), 6);
+    static const uint8_t WANT[9] = { 100, 100, 100, 100, 100, 101, 13, 0xFF, 0xFE };
+    CHECK_MEM(pixels, WANT, sizeof WANT);
+
+    unsigned nothing[256] = { 0 };
+    CHECK_EQ_INT(lit_areas_pick(nothing, palette, LIT_AREA_ENTRIES, picked, nearest), 0);
+}
+
+/* the whole step: the masks' green texels of a slot (every variant) and a board move to the given entries, with their colours, and nothing else changes */
+static void test_lit_areas_repaint_the_art(void)
+{
+    static TrackArt art;
+    memset(&art, 0, sizeof art);
+    static uint8_t road[2 * 2], small[1], board[2 * 2];
+    memcpy(road, (const uint8_t[]){ 20, 20, 30, 30 }, 4);
+    small[0] = 20;
+    memcpy(board, (const uint8_t[]){ 30, 31, 20, 31 }, 4);
+    art.slots[3][0] = texture(2, 2, road);
+    art.slots[3][1] = texture(1, 1, small);
+    art.scenery[5] = texture(2, 2, board);
+    const uint8_t first[4 * 4] = { 0, 255, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   /* texel 0 */
+    const uint8_t top[4 * 4] = { 0, 255, 0, 255, 0, 255, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0 };   /* the top row */
+    write_rgba(ROOT "/env", "TAPP", "slot_03.png", first, 2, 2);
+    write_rgba(ROOT "/env", "TAPP", "scenery_05.png", top, 2, 2);
+    setenv("TNFS_TRACK_MASKS", ROOT "/env", 1);
+    track_masks_set("TAPP", &art);
+    static uint8_t palette[768];
+    palette[3 * 20] = 200, palette[3 * 30 + 1] = 180, palette[3 * 31 + 2] = 160;
+    static const uint8_t ENTRY[LIT_AREA_ENTRIES] = { 100, 101, 102, 103 };
+    int used = -1;
+    CHECK_EQ_INT((int)lit_areas_apply(&art, palette, ENTRY, &used), 4);   /* one texel of the slot, one of its variant, two of the board */
+    CHECK_EQ_INT(used, 3);
+    CHECK_EQ_INT(road[0], 100);   /* colour 20, the most shown */
+    CHECK(road[1] == 20 && road[2] == 30);
+    CHECK_EQ_INT(small[0], 100);
+    CHECK_EQ_INT(palette[3 * road[0]], 200);
+    CHECK_EQ_INT(palette[3 * board[0] + 1], 180);
+    CHECK_EQ_INT(palette[3 * board[1] + 2], 160);
+    CHECK(board[2] == 20 && board[3] == 31);
+    unsetenv("TNFS_TRACK_MASKS");
+    track_masks_set(NULL, NULL);
+}
+
+static void test_green_is_lit(void)
+{
+    const uint8_t rgba[5 * 4] = { 0, 255, 0, 255, 255, 255, 255, 255, 255, 255, 0, 255, 0, 255, 0, 0, 0, 255, 255, 255 };   /* green, white, yellow, see-through green, cyan */
+    uint8_t *png = NULL, reflective[5], lit[5];
+    size_t len = 0;
+    CHECK_EQ_INT(png_write_rgba(rgba, 5, 1, &png, &len), PNG_OK);
+    CHECK(track_mask_parse_lit(png, len, 5, 1, reflective, lit));
+    const uint8_t want_lit[5] = { 1, 0, 0, 0, 0 }, want_reflective[5] = { 0, 1, 0, 0, 0 };
+    CHECK_MEM(lit, want_lit, sizeof want_lit);
+    CHECK_MEM(reflective, want_reflective, sizeof want_reflective);
+    png_free(png);
+}
+
 static void test_yellow_marks_make_lamps(void)
 {
     static TrackArt art;
@@ -357,6 +473,10 @@ int main(void)
     test_registry();
     test_a_rally_keeps_no_road_masks();
     test_yellow_is_not_reflective();
+    test_green_is_lit();
+    test_registry_keeps_lit_areas();
+    test_lit_colours();
+    test_lit_areas_repaint_the_art();
     test_yellow_marks_make_lamps();
     test_marks_follow_the_remapped_texels();
     return TEST_REPORT();

@@ -14,6 +14,7 @@
 #include "formats/psd_mask.h"
 #include "psd_fixture.h"
 #include "track_masks.h"
+#include "tweak.h"
 
 static int g_fail;
 #define CHECK(c, ...) do { if (!(c)) { ++g_fail; fprintf(stderr, "FAIL line %d: ", __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
@@ -96,6 +97,23 @@ static int read_png(const char *rel, uint8_t marks[4], int *rgba)
     return 1;
 }
 
+static int read_rgba(const char *rel, uint8_t out[16])
+{
+    char path[512];
+    path_of(path, sizeof path, rel);
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return 0;
+    static uint8_t buf[1 << 16];
+    const size_t n = fread(buf, 1, sizeof buf, f);
+    fclose(f);
+    PngImage img;
+    if (png_read(buf, n, &img) != PNG_OK) return 0;
+    const int ok = !img.indexed && img.width == 4 && img.height == 1;
+    if (ok) memcpy(out, img.pixels, 16);
+    png_free(img.pixels);
+    return ok;
+}
+
 static int writable(const char *rel)
 {
     char path[512];
@@ -125,6 +143,50 @@ static void paint_png(const char *rel, const uint8_t grey[4])
 }
 
 /* A stage of a whole track's kit (core/formats/track_kit_paths.h): the PNGs the build takes are stage<n>/masks, and their PSDs stay in stage<n>/art-source/textures with the textures, never in the piece */
+/* a green mark (a lit area) goes from the PSD to the PNG, is counted apart, survives a PNG carried into a PSD, and a tweak package takes it */
+static void test_lit(void)
+{
+    static const uint8_t LIT[16] = { 0, 255, 0, 255, 255, 255, 255, 255, 255, 255, 0, 255, 0, 0, 0, 0 };   /* texel 0 lit, 1 reflective, 2 a lamp */
+    char why[200] = "", p[400], was[sizeof g_dir];
+    memcpy(was, g_dir, sizeof was);
+    snprintf(g_dir, sizeof g_dir, "%s/lit", was);
+    mkdir(g_dir, 0777);
+    for (const char *d = "art-source"; d != NULL; d = strcmp(d, "art-source") == 0 ? "art-source/masks" : NULL) {
+        path_of(p, sizeof p, d);
+        mkdir(p, 0777);
+    }
+    psd("slot_01", LIT);
+    TrackMasks m;
+    int written = 0;
+    CHECK(track_masks_scan(g_dir, NULL, 0, &m, why, sizeof why) && row(&m, "slot_01")->lit == 1 && row(&m, "slot_01")->reflective == 1 && row(&m, "slot_01")->lamps == 1, "counted apart: %s", why);
+    CHECK(track_masks_generate(g_dir, &m, &written, why, sizeof why) && written == 1, "made: %s", why);
+    static const uint8_t WANT[16] = { 0, 255, 0, 255, 255, 255, 255, 255, 255, 255, 0, 255, 0, 0, 0, 0 };
+    uint8_t got[16] = { 0 };
+    CHECK(read_rgba("art-generated/track_masks/slot_01.png", got) && memcmp(got, WANT, sizeof WANT) == 0, "green stays green in the PNG: %d %d %d", got[0], got[1], got[2]);
+    CHECK(track_masks_scan(g_dir, NULL, 0, &m, why, sizeof why) && row(&m, "slot_01")->state == TM_OK && row(&m, "slot_01")->lit == 1, "in sync");
+
+    path_of(p, sizeof p, "art-source/masks/slot_01.psd");
+    remove(p);
+    static const uint8_t TEXTURE[16] = { 10, 20, 30, 255, 10, 20, 30, 255, 10, 20, 30, 255, 10, 20, 30, 255 };
+    CHECK(track_masks_carry(g_dir, "slot_01", TEXTURE, 4, 1, 0, why, sizeof why), "carry: %s", why);
+    CHECK(read_rgba("art-generated/track_masks/slot_01.png", got) && memcmp(got, WANT, sizeof WANT) == 0, "and through a PSD made from the PNG");
+
+    path_of(p, sizeof p, "pack");
+    mkdir(p, 0777);
+    path_of(p, sizeof p, "pack/track_masks");
+    mkdir(p, 0777);
+    path_of(p, sizeof p, "pack/track_masks/CL1");
+    mkdir(p, 0777);
+    uint8_t *png = NULL;
+    size_t len = 0;
+    CHECK(png_write_rgba(WANT, 4, 1, &png, &len) == PNG_OK, "png");
+    put_bytes("pack/track_masks/CL1/slot_01.png", png, len);
+    png_free(png);
+    path_of(p, sizeof p, "pack");
+    CHECK(tweak_check_masks(p, why, sizeof why), "a package with a lit mark: %s", why);
+    memcpy(g_dir, was, sizeof was);
+}
+
 static void kit_stage(void)
 {
     char kit[400], stage[440], p[600], why[200] = "";
@@ -351,6 +413,7 @@ int main(void)
     snprintf(other, sizeof other, "%s/art-source", g_dir);
     CHECK(!track_masks_scan("/nonexistent/folder", NULL, 0, &m, why, sizeof why), "a folder with no masks");
 
+    test_lit();
     kit_stage();
     printf("test_editor_track_masks: %s\n", g_fail == 0 ? "ok" : "FAILED");
     return g_fail != 0;

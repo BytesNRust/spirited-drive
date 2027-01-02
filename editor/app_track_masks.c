@@ -307,6 +307,7 @@ int app_track_mask_select(App *a, int i)
             uint8_t *p = tex + ((size_t)y * (size_t)tw + (size_t)x) * 4;
             if (m == TRACK_MASK_REFLECTIVE) p[0] = (uint8_t)((p[0] + 2 * 0) / 3), p[1] = (uint8_t)((p[1] + 2 * 230) / 3), p[2] = (uint8_t)((p[2] + 2 * 210) / 3), p[3] = 255;
             else if (m == TRACK_MASK_LAMP) p[0] = 255, p[1] = 230, p[2] = 0, p[3] = 255;
+            else if (m == TRACK_MASK_LIT) p[0] = 0, p[1] = 230, p[2] = 0, p[3] = 255;
         }
     free(marks);
     a->tmask_rgba = tex, a->tmask_w = tw, a->tmask_h = th, a->tmask_sel = i;

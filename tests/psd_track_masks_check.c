@@ -66,7 +66,8 @@ static void check(const char *psd, const char *png, const char *label)
             if (img.indexed) { const uint8_t *p = img.palette + img.pixels[i] * 3; rgba[0] = p[0], rgba[1] = p[1], rgba[2] = p[2], rgba[3] = 255; px = rgba; }
             else px = img.pixels + i * 4;
             if (px[3] != 0 && px[0] >= 128) want = (px[1] >= 128 && px[2] < 128) ? TRACK_MASK_LAMP : TRACK_MASK_REFLECTIVE;
-            lamps += marks[i] == TRACK_MASK_LAMP;
+            if (px[3] != 0 && px[0] < 128 && px[1] >= 128 && px[2] < 128) want = TRACK_MASK_LIT;
+            lamps += marks[i] == TRACK_MASK_LAMP || marks[i] == TRACK_MASK_LIT;
             if (marks[i] != want && bad++ == 0) first = i;
         }
         if (bad != 0) { ++g_diffs; printf("DIFF %s: %zu texels differ, first at x=%zu y=%zu (C %d, PNG class %d)\n", label, bad, first % w, first / w, marks[first], marks[first] == 0 ? 1 : 0); }

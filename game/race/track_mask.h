@@ -17,9 +17,14 @@
  * more and it is not transparent (an indexed image's palette colour, opaque). Returns 0 for data that is not a readable PNG or a zero size. */
 int track_mask_parse(const uint8_t *png, size_t len, int width, int height, uint8_t *out);
 
+/* The same, with the lit areas too: `lit` (width x height bytes) is 1 for a green texel (track_mask_green), which keeps its light at night and is not reflective. */
+int track_mask_parse_lit(const uint8_t *png, size_t len, int width, int height, uint8_t *out, uint8_t *lit);
+
 /* The mask file `name` ("slot_07", "scenery_02") of `track` ("CL1") for a texture of width x height texels, from the first place that has it; malloc'd, width x height bytes; NULL
  * when there is none or it does not read. */
 uint8_t *track_mask_load(const char *track, const char *name, int width, int height);
+/* a lit area's mark: the green of a mask texel (`rgb`) */
+static inline int track_mask_green(const uint8_t *rgb) { return rgb[0] < 128 && rgb[1] >= 128 && rgb[2] < 128; }
 /* a lamp's mark: the yellow of a mask texel (`rgb`) */
 static inline int track_mask_yellow(const uint8_t *rgb) { return rgb[0] >= 128 && rgb[1] >= 128 && rgb[2] < 128; }
 
@@ -34,6 +39,11 @@ int track_masks_set_race(const char *track, const TrackArt *art, int rally);
 /* The mask of a texture of the track last given to track_masks_set (a slot's variant 0 as `&art->slots[s][0]`, or a scenery board `&art->scenery[i]`): bitmap.width x bitmap.height
  * bytes, 1 reflective, 0 not; NULL when it has no mask (or `t` is NULL). */
 const uint8_t *track_mask_for(const TrackTexture *t);
+
+/* The lit areas (green marks) of such a texture, the same way; NULL when it has none. A rally keeps them on the road too. */
+const uint8_t *track_lit_for(const TrackTexture *t);
+/* 1 when any texture of the track has a lit area. */
+int track_has_lit(void);
 
 /* port (lamp marks): a lamp is YELLOW in a road texture's mask (slot_<NN>.png): red and green 128 or more, blue below 128, opaque. The lamp's texture is the slot, its place in the texture the bounding
  * box of the yellow texels, its colours the palette entries those texels show (the most used first, at most TUNNEL_LAMP_TEXTURE_COLOURS). A yellow texel is not reflective (red stays so, and white). Yellow in a scenery

@@ -17,10 +17,10 @@ int psd_car_mask(const char *psd_path, uint8_t **grey, uint32_t *w, uint32_t *h,
  * buffers are malloc'd. */
 int psd_dash_mask(const char *psd_path, uint8_t **classes, uint8_t **color_rgba, uint32_t *w, uint32_t *h, char *why, size_t why_cap);
 
-/* A track texture's PSD (tools/track_mask_from_psd.py): the layer "mask"; `*marks` is width x height bytes, TRACK_MASK_NONE / TRACK_MASK_REFLECTIVE / TRACK_MASK_LAMP. A texel
- * is a lamp's mark when it is opaque enough (alpha 128 or more) and yellow (red and green 192 or more, blue 64 or less), else reflective when alpha is 128 or more and its brightest
- * channel 64 or more. `*has_lamp` is 1 when any texel is a lamp (the script writes the PNG as RGBA then, grey otherwise). */
-enum { TRACK_MASK_NONE = 0, TRACK_MASK_REFLECTIVE = 1, TRACK_MASK_LAMP = 2 };
+/* A track texture's PSD (tools/track_mask_from_psd.py): the layer "mask"; `*marks` is width x height bytes, TRACK_MASK_NONE / TRACK_MASK_REFLECTIVE / TRACK_MASK_LAMP / TRACK_MASK_LIT. A texel
+ * is a lamp's mark when it is opaque enough (alpha 128 or more) and yellow (red and green 192 or more, blue 64 or less), a lit area's when it is green (green 192 or more, red and blue 64 or less), else reflective when alpha is 128 or more and its brightest
+ * channel 64 or more. `*has_lamp` is 1 when any texel is a lamp or a lit area (the script writes the PNG as RGBA then, grey otherwise). */
+enum { TRACK_MASK_NONE = 0, TRACK_MASK_REFLECTIVE = 1, TRACK_MASK_LAMP = 2, TRACK_MASK_LIT = 3 };
 /* how many texels of `marks` (n of them) are marked, reflective or lamp: 0 means the mask layer is empty (nothing painted: the PSD is not a source for the PNG) */
 size_t psd_track_marks_count(const uint8_t *marks, size_t n);
 int psd_track_mask(const char *psd_path, uint8_t **marks, int *has_lamp, uint32_t *w, uint32_t *h, char *why, size_t why_cap);
