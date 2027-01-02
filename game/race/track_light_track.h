@@ -21,6 +21,8 @@
  * time's tweaks, its `rows` overrides (light.data and row_set, both nodes long) and its sun; 0 when the file is for another track (*bad_line 0) or a line is bad (its number in *bad_line). `out` is untouched
  * unless 1. */
 int track_light_track_parse(const char *text, size_t size, const char *track, char letter, uint32_t nodes, TrackLightFile *out, int *bad_line);
+/* the same for a light engine (1 above): with the second the tunnel mouths' gradient steps have more slots (TRACK_NODE_LIGHT_TONES, not TRACK_LIGHT_LINE_TONES) */
+int track_light_track_parse_engine(const char *text, size_t size, const char *track, int engine, char letter, uint32_t nodes, TrackLightFile *out, int *bad_line);
 
 /* where the track file `<TRACK>.txt` is (a mod's first, then the data folders), 1 when there is one; and its parse for a time, as track_light_load is for the old files */
 int track_light_track_find(const char *track, char *out, size_t out_size);

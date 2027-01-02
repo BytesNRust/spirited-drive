@@ -39,7 +39,7 @@ static int parse_old(const char *text, size_t size, TrackLightFile *f, int *bad)
             f->tweaks.zones[f->tweaks.zone_count - 1].line = line_no;   /* the zone's line, as the track file's parse says it */
         }
     }
-    if (ok && !track_light_tweaks_finish(&f->tweaks, bad)) ok = 0;
+    if (ok && !track_light_tweaks_finish(&f->tweaks, 1, bad)) ok = 0;
     if (!ok) track_light_file_free(f);
     return ok;
 }

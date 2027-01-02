@@ -185,7 +185,7 @@ static int zone_slots(TrackLightTweaks *tweaks, int *bad_line)
         for (int t = 0; t < tweaks->tone_count; t++)
             if (memcmp(&tweaks->tones[t], &slot, sizeof slot) == 0) id = t;
         if (id < 0) {
-            if (tweaks->tone_count >= TRACK_NODE_LIGHT_TONES) {
+            if (tweaks->tone_count >= TRACK_LIGHT_LINE_TONES) {
                 *bad_line = z->line;
                 return 0;
             }
@@ -211,13 +211,51 @@ static void tunnel_look_at(const TrackLightTweaks *tweaks, uint32_t node, double
     }
 }
 
-/* the gradients' steps: for each tunnel with a gradient of N nodes, the node d inside a mouth (d = 0 .. N - 1, from whichever end is nearer: the same at both mouths) is step d + 1 of N + 1, its blend
- * (d + 1) / (N + 1) of the way from the open road to the tunnel's look (the open road's nodes before the mouth keep its light: their slots only mark them for the asphalt darkening); a short tunnel meets in the middle. Slots are numbered by blend, the shallowest first, so a polygon across two steps takes the lower id.
- * When the 512 steps or the 16 slots do not fit there is no gradient at all (the straight cut): a file is not refused for it, the tones it has were written first. */
-static int gradient_steps(TrackLightTweaks *tweaks, int *bad_line)
+/* the steps' tone slots, numbered by blend, the shallowest first, `room` of them in all with the ones taken before: 0 and none taken when they do not fit */
+static int step_slots(TrackLightTweaks *tweaks, int room)
 {
     const int tones_before = tweaks->tone_count;
-    (void)bad_line;
+    for (int blend = 1; blend < 100; blend++)
+        for (int i = 0; i < tweaks->step_count; i++) {
+            TrackLightZone *const s = &tweaks->steps[i];
+            if (s->blend != blend) continue;
+            TrackNodeLightTone slot;
+            memset(&slot, 0, sizeof slot);
+            slot.rgb[0] = slot.rgb[1] = slot.rgb[2] = 255, slot.look = s->share > 0 ? 3 : 2, slot.share = (uint8_t)s->share, slot.own = (uint8_t)s->own, slot.blend = (uint8_t)blend, slot.light = (float)s->light;
+            memcpy(slot.cast, s->cast, sizeof slot.cast);
+            int id = -1;
+            for (int t = 0; t < tweaks->tone_count; t++)
+                if (memcmp(&tweaks->tones[t], &slot, sizeof slot) == 0) id = t;
+            if (id < 0) {
+                if (tweaks->tone_count >= room) {
+                    tweaks->tone_count = tones_before;
+                    return 0;
+                }
+                id = tweaks->tone_count;
+                tweaks->tones[tweaks->tone_count++] = slot;
+            }
+            s->tone = id;
+        }
+    return 1;
+}
+
+/* the steps on the open road beside the mouths with the time's look, so the tunnels share them: they only mark the node (1 % of a look) */
+static void share_open_steps(TrackLightTweaks *tweaks)
+{
+    for (int i = 0; i < tweaks->step_count; i++) {
+        TrackLightZone *const s = &tweaks->steps[i];
+        if (s->share <= 0) continue;
+        s->light = tweaks->look_has_light ? tweaks->look_light : TRACK_LIGHT_DEFAULT_LOOK, s->own = 0;
+        for (int k = 0; k < 3; k++) s->cast[k] = tweaks->look_has_colour ? tweaks->look_cast[k] : 1.0f;
+    }
+}
+
+/* the gradients' steps: for each tunnel with a gradient of N nodes, the node d inside a mouth (d = 0 .. N - 1, from whichever end is nearer: the same at both mouths) is step d + 1 of N + 1, its blend
+ * (d + 1) / (N + 1) of the way from the open road to the tunnel's look (the open road's nodes before the mouth keep its light: their slots only mark them for the asphalt darkening); a short tunnel meets in the middle. Slots are numbered by blend, the shallowest first, so a polygon across two steps takes the lower id.
+ * The slots are the 16 of the lines with the first light engine and all there are with the second, which has the tunnels share their steps on the open road when that is not enough.
+ * When the 512 steps or the slots do not fit there is no gradient at all (the straight cut): a file is not refused for it, the tones it has were written first. */
+static void gradient_steps(TrackLightTweaks *tweaks, int engine)
+{
     tweaks->step_count = 0;
     for (int g = 0; g < tweaks->gradient_count; g++) {
         const TrackLightGradient *const gr = &tweaks->gradients[g];
@@ -249,28 +287,13 @@ static int gradient_steps(TrackLightTweaks *tweaks, int *bad_line)
                 tunnel_look_at(tweaks, end == 0 ? gr->from : gr->to, &s->light, s->cast, &s->own);
             }
     }
-    for (int blend = 1; blend < 100; blend++)
-        for (int i = 0; i < tweaks->step_count; i++) {
-            TrackLightZone *const s = &tweaks->steps[i];
-            if (s->blend != blend) continue;
-            TrackNodeLightTone slot;
-            memset(&slot, 0, sizeof slot);
-            slot.rgb[0] = slot.rgb[1] = slot.rgb[2] = 255, slot.look = s->share > 0 ? 3 : 2, slot.share = (uint8_t)s->share, slot.own = (uint8_t)s->own, slot.blend = (uint8_t)blend, slot.light = (float)s->light;
-            memcpy(slot.cast, s->cast, sizeof slot.cast);
-            int id = -1;
-            for (int t = 0; t < tweaks->tone_count; t++)
-                if (memcmp(&tweaks->tones[t], &slot, sizeof slot) == 0) id = t;
-            if (id < 0) {
-                if (tweaks->tone_count >= TRACK_NODE_LIGHT_TONES) goto cut;
-                id = tweaks->tone_count;
-                tweaks->tones[tweaks->tone_count++] = slot;
-            }
-            s->tone = id;
-        }
-    return 1;
+    if (step_slots(tweaks, engine == 2 ? TRACK_NODE_LIGHT_TONES : TRACK_LIGHT_LINE_TONES)) return;
+    if (engine == 2) {
+        share_open_steps(tweaks);
+        if (step_slots(tweaks, TRACK_NODE_LIGHT_TONES)) return;
+    }
 cut:
-    tweaks->tone_count = tones_before, tweaks->step_count = 0;
-    return 1;
+    tweaks->step_count = 0;
 }
 
 static int parse_uint(const char *token, unsigned *out)
@@ -400,7 +423,7 @@ static int parse_line(const char *line, uint32_t nodes, TrackLightTweaks *tweaks
         for (int i = 0; i < tweaks->tone_count; i++)
             if (memcmp(&tweaks->tones[i], &tone, sizeof tone) == 0) id = i;
         if (id < 0) {
-            if (tweaks->tone_count >= TRACK_NODE_LIGHT_TONES) return 0;   /* a 17th distinct tone */
+            if (tweaks->tone_count >= TRACK_LIGHT_LINE_TONES) return 0;   /* a 17th distinct tone */
             id = tweaks->tone_count;
             tweaks->tones[tweaks->tone_count++] = tone;
         }
@@ -424,9 +447,11 @@ int track_light_tweak_line(const char *line, uint32_t nodes, TrackLightTweaks *t
     return parse_line(line, nodes, tweaks);
 }
 
-int track_light_tweaks_finish(TrackLightTweaks *tweaks, int *bad_line)
+int track_light_tweaks_finish(TrackLightTweaks *tweaks, int engine, int *bad_line)
 {
-    return zone_slots(tweaks, bad_line) && gradient_steps(tweaks, bad_line);
+    if (!zone_slots(tweaks, bad_line)) return 0;
+    gradient_steps(tweaks, engine);
+    return 1;
 }
 
 /* `sun AZIMUTH ELEVATION SHADOW`: degrees, degrees, percent; a word may be `-` for the generator's own. One a file. */

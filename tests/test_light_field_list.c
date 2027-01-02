@@ -16,7 +16,7 @@ static void read_lines(const char *const *lines, int ring)
     memset(&file, 0, sizeof file);
     for (; *lines != NULL; lines++) CHECK(track_light_tweak_line(*lines, NODES, &file));
     int bad = 0;
-    CHECK(track_light_tweaks_finish(&file, &bad));
+    CHECK(track_light_tweaks_finish(&file, 1, &bad));
     track_node_light_free(&light);
     light.nodes = NODES;
     light.data = calloc(NODES, TRACK_NODE_LIGHT_POINTS);

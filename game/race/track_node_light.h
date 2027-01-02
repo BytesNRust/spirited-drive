@@ -18,8 +18,8 @@ enum { TRACK_NODE_LIGHT_POINTS = 11, TRACK_NODE_LIGHT_FULL = 255, TRACK_NODE_LIG
 enum { TRACK_NODE_LIGHT_BEAM_TUNNEL = 180 };   /* port: the light out of 255 the console version headlight beam gives a tunnel's walls and road and a lit hall's, at night (the exe's TUNNEL_BEAM is 150) */
 enum { TRACK_NODE_LIGHT_SNOW_SLOTS = 144 };   /* TRACK_TEXTURE_SLOTS (track_art.h), checked in track_light_file.c */
 
-/* port (track light file, `tone`): a scene tone a track's stretch takes: a colour and how strongly (0..100) the stretch's polygons are seen through it. At most TRACK_NODE_LIGHT_TONES distinct ones a track. */
-enum { TRACK_NODE_LIGHT_TONES = 16, TRACK_NODE_LIGHT_TONE_BASE_BITS = 3 };   /* a vertex class's scene tone field is 5 bits: 1..16 the tones */
+/* port (track light file, `tone`): a scene tone a track's stretch takes: a colour and how strongly (0..100) the stretch's polygons are seen through it. At most TRACK_NODE_LIGHT_TONES distinct ones a track, a tunnel mouth's gradient steps among them. */
+enum { TRACK_NODE_LIGHT_TONES = 31, TRACK_NODE_LIGHT_TONE_BASE_BITS = 3 };   /* a vertex class's scene tone field is 5 bits: 1..31 the tones */
 
 /* port (track light file, `lamp`): a street lamp as light: where it stands, how far it reaches and the colour it adds (the colour already times its percent / 100: 1 is a lamp at 100 percent) */
 typedef struct { uint32_t node; float x, z, reach; float rgb[3]; int tunnel; float along[2], reach_along; uint16_t strip; float car_reach_scale; uint8_t inside; } TrackNodeLightLamp;   /* tunnel: a tunnel's or cavern's lamp (tunnel_lamps.h): it lights the tunnel's polygons too, over their own light, and bakes nothing into the rows. strip: the points of the row the lamp stands across (a `lamp` line's STRIP; 0 none). reach_along > 0: its pool is an ellipse, that reach along the road (`along`, the road's direction, a unit vector) and `reach` across it (the walls); 0 round. car_reach_scale > 0: the car takes this lamp that many times as far as the road does (both axes) */

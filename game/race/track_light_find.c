@@ -49,7 +49,7 @@ int track_light_track_load_engine(const char *track, int engine, char letter, ui
     uint8_t *file = platform_read_file(found, &size);
     if (file == NULL) return 0;
     int bad = 0;
-    const int ok = track_light_track_parse((const char *)file, size, track, letter, nodes, out, &bad);
+    const int ok = track_light_track_parse_engine((const char *)file, size, track, engine, letter, nodes, out, &bad);
     platform_free_file(file);
     if (path != NULL && path_size > 0) snprintf(path, path_size, "%s", found);
     if (!ok) {

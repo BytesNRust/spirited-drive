@@ -733,8 +733,53 @@ static void test_a_tunnel_mouth_gradient(void)
     for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; i++) CHECK(!parse(BAD[i], 'A', &file, &bad) && bad > 0);
 }
 
+/* a track with many tunnels of looks of their own (City 2, Transtropolis): with the second engine every mouth keeps its gradient; with the first the steps past the 16 slots are a straight cut, as before */
+static void many_tunnels(char *text, size_t cap, int tunnels, int gradient)
+{
+    snprintf(text, cap, "track CY1\n");
+    for (int i = 0; i < tunnels; i++) snprintf(text + strlen(text), cap - strlen(text), "tunnel %d %d gradient %d\n", 100 + 40 * i, 119 + 40 * i, gradient);
+    snprintf(text + strlen(text), cap - strlen(text), "time A\n  tunnel_look 90\n");
+    for (int i = 0; i < tunnels; i++) snprintf(text + strlen(text), cap - strlen(text), "  tunnel_look %d %d %d\n", 100 + 40 * i, 119 + 40 * i, 50 + i);
+}
+
+static void test_the_second_engine_keeps_every_gradient(void)
+{
+    static const struct { int tunnels, gradient; } CASES[] = { { 6, 1 }, { 5, 3 } };   /* 18 slots; 35, which fit only with the open road's steps shared */
+    for (size_t c = 0; c < sizeof CASES / sizeof CASES[0]; c++) {
+        const int tunnels = CASES[c].tunnels, gradient = CASES[c].gradient;
+        char text[2048];
+        int bad = 0;
+        TrackLightFile file;
+        many_tunnels(text, sizeof text, tunnels, gradient);
+        CHECK(parse(text, 'A', &file, &bad));
+        CHECK(file.tweaks.step_count == 0 && file.tweaks.tone_count == tunnels);
+        track_light_file_free(&file);
+        memset(&file, 0, sizeof file);
+        CHECK(track_light_track_parse_engine(text, strlen(text), "CY1", 2, 'A', NODES, &file, &bad));
+        CHECK_EQ_INT(file.tweaks.step_count, tunnels * gradient * 4);
+        CHECK(file.tweaks.tone_count <= TRACK_NODE_LIGHT_TONES);
+        track_light_apply(&file.tweaks, &file.light, 0, 0);
+        for (int i = 0; i < tunnels; i++)
+            for (int d = 0; d < gradient; d++) {
+                const TrackNodeLight *const l = &file.light;
+                const int in = l->tone_id[100 + 40 * i + d], out = l->tone_id[99 + 40 * i - d];
+                CHECK(in > 0 && in <= l->tone_count && l->tone[in - 1].look == 2 && l->tone[in - 1].light == (float)(50 + i) && l->tone[in - 1].blend == (d + 1) * 100 / (gradient + 1));
+                CHECK(out > 0 && out <= l->tone_count && l->tone[out - 1].look == 3 && l->tone[out - 1].share == (gradient - d) * 100 / (gradient + 1));
+                CHECK(in > 0 && l->tone_id[119 + 40 * i - d] == in && (track_node_light_gradient_ids(l) >> in & 1u));
+            }
+        track_light_file_free(&file);
+    }
+    /* the lines' own slots are 16 with either engine */
+    char full[2048] = "track CY1\ntime A\n";
+    int bad = 0;
+    TrackLightFile file = { 0 };
+    for (int i = 1; i <= 17; i++) snprintf(full + strlen(full), sizeof full - strlen(full), "  tone 50 60 %02x0000:50\n", i);
+    CHECK(!track_light_track_parse_engine(full, strlen(full), "CY1", 2, 'A', NODES, &file, &bad) && bad == 2 + 17);
+}
+
 int main(void)
 {
+    test_the_second_engine_keeps_every_gradient();
     test_the_art_lines();
     test_over_the_made_light();
     test_mouth_darken();
