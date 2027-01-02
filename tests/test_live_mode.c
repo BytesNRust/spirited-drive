@@ -249,6 +249,101 @@ static void light_commands(const char *game, const char *data, const char *work,
     free(dusk), free(ruled), free(rgb), free(day);
 }
 
+/* the same rows of two frames, as the mean difference of a channel (0..255) */
+static double window_distance(const uint8_t *a, const uint8_t *b, int w, int h)
+{
+    const size_t row = (size_t)w * 3, scale = (size_t)h / 480, from = 32 * scale * row, to = 416 * scale * row;
+    double sum = 0;
+    for (size_t i = from; i < to; i++) sum += a[i] > b[i] ? a[i] - b[i] : b[i] - a[i];
+    return to > from ? sum / (double)(to - from) : 0;
+}
+
+/* the picture of the road at `node` in a view started with such a folder (the light text is the second engine's file); `cfg` says the time */
+static void road_at_start(const char *game, const char *data, const char *user, const char *mods, const char *name, const LiveShm *shm, int32_t node, uint8_t *rgb, size_t cap, int *w, int *h)
+{
+    char line[512] = "";
+    uint32_t seen = 0;
+    live_frame_init(shm->data);
+    const pid_t child = start(game, data, user, mods, name);
+    CHECK(reply(line, sizeof line));
+    CHECK_EQ_INT(live_frame_read(shm->data, &seen, rgb, cap, w, h), 1);
+    frame_of(LIVE_CHASE, (const int32_t[2]){ node, 0 }, 2, NULL, 0, shm, &seen, rgb, cap, w, h);
+    command(LIVE_QUIT, NULL, 0);
+    close(to_game);
+    while (reply(line, sizeof line)) {}
+    fclose(from_game);
+    CHECK(waitpid(child, NULL, 0) == child);
+}
+
+/* the second light engine: a tunnel's lighter textures follow the time told, the light text given and a track sent again */
+static void texture_gains(const char *game, const char *data, const char *work, const char *name, const LiveShm *shm)
+{
+    enum { IN_TUNNEL = 1838, CASES = 3 };
+    static const char GAINS[] = "track AL1\ntunnel 1836 1847 gradient 1\ntexture_gain 21 6 night\ntexture_gain 22 6 night\ntexture_gain 23 6 night\ntexture_gain 25 6 night\ntexture_gain 27 6 night\n"
+                                "time A\n  tunnel_look 60\ntime N\n  tunnel_look 60\n";
+    static const char MORE[] = "track AL1\ntunnel 1836 1847 gradient 1\ntexture_gain 21 6\ntexture_gain 22 6\ntexture_gain 23 6\ntexture_gain 25 6\ntexture_gain 27 6\n"
+                               "time A\n  tunnel_look 60\ntime N\n  tunnel_look 60\n";
+    static const struct { const char *tag, *cfg, *light; } OF[CASES] = {
+        { "gain-day", "render_scale=1\nlight_engine=2\nlight_time=day\n", GAINS },
+        { "gain-night", "render_scale=1\nlight_engine=2\nlight_time=night\n", GAINS },
+        { "gain-more", "render_scale=1\nlight_engine=2\nlight_time=day\n", MORE },
+    };
+    const size_t cap = (size_t)LIVE_FRAME_W * LIVE_FRAME_H * 3;
+    uint8_t *want[CASES], *const rgb = malloc(cap);
+    char user[CASES][1100], mods[1200], line[512];
+    int w = 0, h = 0;
+    CHECK_EQ_INT(setenv("TNFS_LIGHT_EFFECTS", "1", 1), 0);
+    for (int i = 0; i < CASES; i++) {
+        char from[1400], to[1400];
+        player(user[i], sizeof user[i], work, OF[i].tag, OF[i].cfg, OF[i].light);
+        snprintf(mods, sizeof mods, "%s/mods", user[i]);
+        snprintf(from, sizeof from, "%s/track_light/AL1.txt", mods);
+        snprintf(to, sizeof to, "%s/track_light/AL1.engine2.txt", mods);
+        CHECK_EQ_INT(rename(from, to), 0);
+        want[i] = malloc(cap);
+        road_at_start(game, data, user[i], mods, name, shm, IN_TUNNEL, want[i], cap, &w, &h);
+    }
+    CHECK(window_distance(want[0], want[1], w, h) > 10);
+    CHECK(!same_window(want[0], want[2], w, h));   /* the gain is seen from here */
+    uint32_t seen = 0;
+    snprintf(mods, sizeof mods, "%s/mods", user[0]);
+    live_frame_init(shm->data);
+    const pid_t child = start(game, data, user[0], mods, name);
+    CHECK(reply(line, sizeof line));
+    frame_of(LIVE_CHASE, (const int32_t[2]){ IN_TUNNEL, 0 }, 2, NULL, 0, shm, &seen, rgb, cap, &w, &h);
+    CHECK(same_window(rgb, want[0], w, h));
+    for (int turn = 0; turn < 2; turn++) {   /* twice: the copies are made from the painted textures, not from copies */
+        frame_of(LIVE_TOD, (const int32_t[1]){ 3 }, 1, NULL, 0, shm, &seen, rgb, cap, &w, &h);
+        CHECK(window_distance(rgb, want[1], w, h) < 1);   /* a view told it is night differs from one started at night by a step of the palette here and there, with no gain in the file too */
+        frame_of(LIVE_TOD, (const int32_t[1]){ 0 }, 1, NULL, 0, shm, &seen, rgb, cap, &w, &h);
+        CHECK(same_window(rgb, want[0], w, h));
+    }
+    frame_of(LIVE_LIGHT, NULL, 0, (const uint8_t *)MORE, strlen(MORE), shm, &seen, rgb, cap, &w, &h);
+    CHECK(same_window(rgb, want[2], w, h));
+    /* the track sent again brings its painted textures: the copies are made again when it settles */
+    char tri_path[1024];
+    snprintf(tri_path, sizeof tri_path, "%s/SIMDATA/MISC/AL1.TRI", data);
+    size_t tri_size = 0;
+    uint8_t *const tri_bytes = read_all(tri_path, &tri_size);
+    CHECK(tri_bytes != NULL);
+    if (tri_bytes != NULL) {
+        frame_of(LIVE_TRI, NULL, 0, tri_bytes, tri_size, shm, &seen, rgb, cap, &w, &h);
+        frame_of(LIVE_SETTLE, NULL, 0, NULL, 0, shm, &seen, rgb, cap, &w, &h);
+        CHECK(same_window(rgb, want[2], w, h));
+    }
+    free(tri_bytes);
+    command(LIVE_QUIT, NULL, 0);
+    close(to_game);
+    while (reply(line, sizeof line)) {}
+    fclose(from_game);
+    int status = -1;
+    CHECK(waitpid(child, &status, 0) == child);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    CHECK_EQ_INT(unsetenv("TNFS_LIGHT_EFFECTS"), 0);
+    for (int i = 0; i < CASES; i++) free(want[i]);
+    free(rgb);
+}
+
 /* the player's render scale 3 would be 2562 x 1440, over the shared frame's size: the view is drawn at 2 */
 static void big_scale(const char *game, const char *data, const char *user, const char *name, const LiveShm *shm)
 {
@@ -413,6 +508,7 @@ int main(int argc, char **argv)
     CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
     fclose(from_game);
     light_commands(game, data, work, name, &shm);
+    texture_gains(game, data, work, name, &shm);
     big_scale(game, data, user, name, &shm);
     live_shm_close(&shm);
     free(rgb), free(first);

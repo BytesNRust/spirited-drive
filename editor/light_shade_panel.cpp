@@ -38,13 +38,13 @@ bool thumb(unsigned slot, bool button)
 void add_gain(App *a, unsigned slot)
 {
     LightTrack &f = file_of(a);
-    LightTrackGain g;
+    LightTrackGain g = {};
     for (int i = 0; light_track_get_gain(&f, i, &g); ++i)
         if (g.slot == slot) {
             refused(a, "that texture already has a gain");
             return;
         }
-    g.slot = slot, g.gain = NEW_GAIN, g.open = 0;
+    g.slot = slot, g.gain = NEW_GAIN, g.open = 0, g.night = 0;
     char why[LT_WHY] = "";
     if (light_track_set_gain(&f, -1, &g, why, sizeof why)) edited(a);
     else refused(a, why);
@@ -77,7 +77,7 @@ void gain_rows(App *a)
     LightTrack &f = file_of(a);
     ImGui::TextUnformatted("Textures brightened in tunnels");
     ImGui::SameLine();
-    help_marker("The new light engine lights a tunnel's textures itself. One that was painted too dark can be brightened here: 1 is as painted, up to 8. It counts inside tunnels only, at every time of day.");
+    help_marker("The new light engine lights a tunnel's textures itself. One that was painted too dark can be brightened here: 1 is as painted, up to 8. It counts inside tunnels, at every time of day; a line marked night counts at night only, and one marked open on the open road too.");
     LightTrackGain g;
     for (int i = 0; light_track_get_gain(&f, i, &g); ++i) {
         ImGui::PushID(i);
@@ -97,6 +97,12 @@ void gain_rows(App *a)
             char why[LT_WHY] = "";
             if (light_track_set_gain(&f, i, &g, why, sizeof why)) edited(a);
             else refused(a, why);
+        }
+        if (g.night || g.open) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("%s%s%s", g.open ? "open" : "", g.open && g.night ? ", " : "", g.night ? "night" : "");
+            snprintf(probe, sizeof probe, "gain%d_marks", i);
+            ui_probe(probe);
         }
         ImGui::SameLine();
         const bool gone = ImGui::SmallButton("Remove");
