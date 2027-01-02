@@ -309,6 +309,7 @@ static void draw_polygon(Pass *p, const TrackSegmentEntry *e, const uint8_t *rec
 {
     const TrackFenceInputs in = lit_inputs();
     track_light_set(&in, e->first, poly->corner);
+    track_light_strip = track_wall_strip(poly->strip);
     view_pick_id_road(&in, e->first, poly->corner, track_wall_strip(poly->strip));
     lit_on();
     polygon_body(p, e, record, poly, near_style, band);

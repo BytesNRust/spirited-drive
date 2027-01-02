@@ -47,6 +47,36 @@ static int mouth_corner_light(const TrackNodeLight *light, int light_here, uint3
     return (int)((shown < most ? shown : most) + 0.5);
 }
 
+/* what a piece's textures are drawn with */
+typedef struct {
+    const QuadTarget *q;
+    const View *view;
+    int transparent, in_tunnel;
+    const TrackNodeLight *light;
+    const TunnelPiece *piece;
+    const uint8_t *open_light;
+} Painted;
+
+/* the piece with one texture, its corners' darkness `dark_in`; `mix` the share of its pixels at each corner, NULL all */
+static void paint(const Painted *p, const FshEntry *texture, const uint8_t (*tables)[256], const int32_t uv[8], const float dark_in[4], const float *mix)
+{
+    const int32_t *const pc[4] = { p->piece->cam[0], p->piece->cam[1], p->piece->cam[2], p->piece->cam[3] };
+    float dark[4] = { dark_in[0], dark_in[1], dark_in[2], dark_in[3] };
+    beam_open_light = p->open_light;
+    tunnel_beam(&tables, dark);
+    beam_open_light = NULL;
+    float heat[4];
+    const uint8_t (*top)[256] = NULL;
+    int steps = 0;
+    if (lamp_takes(tables) && lamp_polygon(heat, &top)) {   /* port (`lamp`): the street lamps' light reaches the mouth over the step's own tables */
+        if (!p->in_tunnel) light_field_pool_heat(p->light, track_light_node, heat);   /* an open piece's corners on the tunnel's node: the sum already holds the lamps */
+        steps = LAMP_STEPS;
+    } else if (!hue_polygon(&tables, &top, heat)) {
+        top = NULL;
+    }
+    modern_road_cell_lit_mix(p->q, p->view, texture, uv, pc, p->transparent, tables, dark, top, top != NULL ? heat : NULL, steps, mix);
+}
+
 int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *texture, const int32_t uv[8], const int32_t *const cam[4], int transparent, const uint8_t corner[4])
 {
     static int outer_off = -1;   /* read once: a getenv for every polygon of the road was a steady cost */
@@ -110,25 +140,32 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
             piece.dark[k] = (float)((255.0 - (double)light_here / (double)gained) * (MODERN_FOG_LEVELS - 1) / 255.0);
         }
         track_light_tunnel = (in_tunnel ? 1 : base_all >= 2 ? base_all : 0) | id << 3;
-        const int32_t *const pc[4] = { piece.cam[0], piece.cam[1], piece.cam[2], piece.cam[3] };
-        const uint8_t (*tables)[256] = lit_tables_for(texture);
+        MouthMix mix;
+        const int mixed = light_field_engine() == 2 && mouth_mix(texture, track_light_strip, lo, from, to, &mix);
+        const uint8_t (*const tables)[256] = lit_tables_for(texture), (*const mix_tables)[256] = mixed ? lit_tables_for(mix.texture) : NULL;   /* the whole polygon's: before the piece's own nodes */
         for (int k = 0; k < 4; k++) {   /* port (tunnel beam, walls): as a tunnel's other pieces, at this piece's own corners */
             track_light_node[k] = S[along][k] ? to : from;
             track_light_xz[k][0] = piece.xz[k][0], track_light_xz[k][1] = piece.xz[k][1];
         }
-        beam_open_light = open_light;
-        tunnel_beam(&tables, piece.dark);
-        beam_open_light = NULL;
-        float heat[4];
-        const uint8_t (*top)[256] = NULL;
-        const int pooled = lamp_takes(tables) && lamp_polygon(heat, &top);
-        if (pooled && !in_tunnel) light_field_pool_heat(light, track_light_node, heat);   /* an open piece's corners on the tunnel's node: the sum already holds the lamps */
-        if (pooled)   /* port (`lamp`): the street lamps' light reaches the mouth over the step's own tables */
-            modern_road_cell_lit_warm(q, view, texture, piece.uv, pc, transparent, tables, piece.dark, top, heat, LAMP_STEPS);
-        else if (hue_polygon(&tables, &top, heat))
-            modern_road_cell_lit_warm(q, view, texture, piece.uv, pc, transparent, tables, piece.dark, top, heat, 0);
-        else
-            modern_road_cell_lit(q, view, texture, piece.uv, pc, transparent, tables, piece.dark);
+        const Painted painted = { q, view, transparent, in_tunnel, light, &piece, open_light };
+        float over[4], weight[4];
+        for (int k = 0; mixed && k < 4; k++) {
+            /* a tunnel's first node: the corners of the open piece that ends on it are lit for the two textures to look the same there, so the other one is drawn to look as this one does; at any other boundary the two
+             * are lit alike */
+            const float gain = track_node_light_tunnel(light, mix.edge) && !track_node_light_tunnel(light, mix.edge + light->nodes - 1) ? mix.light : 1.0f;
+            const float full = (float)(MODERN_FOG_LEVELS - 1);
+            over[k] = fmaxf(full - (full - piece.dark[k]) * gain, 0.0f);
+            weight[k] = mix.weight[S[along][k]];
+        }
+        paint(&painted, texture, tables, piece.uv, piece.dark, NULL);
+        if (mixed) {   /* port (engine 2): the asphalt of the other side of the boundary over this one's, by an ordered dither */
+            int32_t uv_over[8];
+            for (int k = 0; k < 4; k++) {
+                uv_over[2 * k] = (int32_t)((int64_t)piece.uv[2 * k] * mix.texture->width / texture->width);
+                uv_over[2 * k + 1] = (int32_t)((int64_t)piece.uv[2 * k + 1] * mix.texture->height / texture->height);
+            }
+            paint(&painted, mix.texture, mix_tables, uv_over, over, weight);
+        }
         for (int k = 0; k < 4; k++) track_light_node[k] = saved_node[k], track_light_xz[k][0] = xz[k][0], track_light_xz[k][1] = xz[k][1];
     }
     track_light_tunnel = saved_tunnel;

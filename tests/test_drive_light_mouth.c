@@ -60,5 +60,31 @@ int main(void)
         mouth_ratio_set_lines(NULL);
         CHECK(fabsf(mouth_ratio(NULL, 5, 2) - 0.5f) < 0.01f);
     }
+    {
+        /* a mouth's asphalt: where the next segment's road is another texture, a piece near their boundary takes that texture by a weight, half at the boundary and none two nodes away */
+        const FshEntry *const mine = &art.slots[0x11][0].bitmap;
+        MouthMix mix;
+        CHECK(mouth_mix(mine, 0, 4, 4, 5, &mix));
+        CHECK(mix.texture == &art.slots[0x10][0].bitmap);
+        CHECK(mix.edge == 4);
+        CHECK(fabsf(mix.weight[0] - 0.5f) < 0.001f && fabsf(mix.weight[1] - 0.25f) < 0.001f);
+        CHECK(fabsf(mix.light - 0.5f) < 0.01f);   /* 100 over 200: the other texture is drawn at half the light to be seen as bright */
+        CHECK(mouth_mix(mine, 5, 4, 7, 8, &mix));   /* the other end */
+        CHECK(mix.texture == &art.slots[0x12][0].bitmap && mix.edge == 8);
+        CHECK(fabsf(mix.weight[0] - 0.25f) < 0.001f && fabsf(mix.weight[1] - 0.5f) < 0.001f);
+        CHECK(fabsf(mix.light - 2.0f) < 0.01f);
+        CHECK(mouth_mix(mine, 0, 4, 8, 7, &mix));   /* drawn from the far node: each weight is its own node's */
+        CHECK(fabsf(mix.weight[0] - 0.5f) < 0.001f && fabsf(mix.weight[1] - 0.25f) < 0.001f);
+        CHECK(!mouth_mix(mine, 1, 4, 4, 5, &mix));   /* only the road's own strips */
+        CHECK(!mouth_mix(&art.slots[0x12][0].bitmap, 0, 4, 4, 5, &mix));   /* a texture that is not that segment's */
+        CHECK(!mouth_mix(mine, 0, 4, 8, 9, &mix));   /* a piece past the segment */
+        /* the same texture on both sides: nothing to mix; the lap's first segment follows its last */
+        const TrackTexture kept = art.slots[0x10][0];
+        art.slots[0x10][0] = art.slots[0x11][0];
+        CHECK(!mouth_mix(mine, 0, 4, 4, 5, &mix));
+        art.slots[0x10][0] = kept;
+        CHECK(mouth_mix(&art.slots[0x10][0].bitmap, 0, 0, 0, 1, &mix));
+        CHECK(mix.texture == &art.slots[0x12][0].bitmap);
+    }
     return TEST_REPORT();
 }

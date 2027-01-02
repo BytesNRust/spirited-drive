@@ -33,6 +33,7 @@ extern double track_light_xz[4][2];
 extern int track_light_xz_ok;
 extern int32_t track_light_world[4][3];   /* and whole, height too (16.16): road or wall (light_field_road) */
 extern uint32_t track_light_gradient_tones;   /* bit id: the scene tone ids that are a tunnel mouth's gradient steps (track_node_light_gradient_ids); 0 none */
+extern int track_light_strip;   /* and the strip of the road it is of, 0..9 as TriSegment's textures (valid with track_light_xz_ok) */
 extern uint32_t track_light_node[4];   /* and their nodes (valid with track_light_xz_ok, TRACK_NODE_LIGHT_NO_NODE when the pass has none) */
 
 typedef struct {

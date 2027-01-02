@@ -5,6 +5,7 @@
 #include "game/race/track_draw.h"
 #include "viewer/modern_road.h"
 #include "race/weather.h"
+#include "raster/raster_record.h"
 #include "test.h"
 
 #include <stdlib.h>
@@ -562,9 +563,78 @@ static void test_hue_tables_avoid_a_turn_to_green(void)
     CHECK_EQ_INT(got[0][GREY], WARM);
 }
 
+/* port (engine 2, a tunnel mouth's asphalt): a cell drawn over another by a weight at each corner keeps that share of its pixels, spread by an ordered dither; weight 0 leaves what was there, weight 1 is the whole
+ * cell, and a replayed (recorded) cell is the same picture */
+static int mixed_px(const View *view, const QuadTarget *q, const FshEntry *t, const float mix[4], int y0, int y1)
+{
+    static int32_t c[4][3];
+    const int32_t corners[4][3] = { { -20, -10, 200 }, { 20, -10, 200 }, { 20, -10, 20 }, { -20, -10, 20 } };
+    memcpy(c, corners, sizeof c);
+    const int32_t *const cam[4] = { c[0], c[1], c[2], c[3] };
+    const int32_t uv[8] = { 0, 255 << 16, 255 << 16, 255 << 16, 255 << 16, 0, 0, 0 };
+    const float dark[4] = { 2.0f, 9.0f, 9.0f, 2.0f };
+    memset(screen, UNTOUCHED, sizeof screen);
+    modern_road_cell_lit_mix(q, view, t, uv, cam, 0, lit_tab, dark, NULL, NULL, 0, mix);
+    int n = 0;
+    for (int i = y0 * W; i < y1 * W; i++) n += screen[i] != UNTOUCHED;
+    return n;
+}
+
+static void test_lit_mix(void)
+{
+    for (int l = 0; l < 16; l++)
+        for (int c = 0; c < 256; c++) lit_tab[l][c] = (uint8_t)(10 + (c + l) % 200);
+    static View view;
+    view_init(&view, 0, 0, W, H, 90, 90);
+    const FshEntry t = texture();
+    const float dark[4] = { 2.0f, 9.0f, 9.0f, 2.0f }, zero[4] = { 0, 0, 0, 0 }, one[4] = { 1, 1, 1, 1 }, half[4] = { 0.5f, 0.5f, 0.5f, 0.5f }, ramp[4] = { 0, 0, 0.5f, 0.5f };
+    const QuadTarget q = { screen, W, 0, 0, W, H };
+    static uint8_t whole[W * H], direct[W * H];
+    memset(screen, UNTOUCHED, sizeof screen);
+    draw_lit(&view, &q, &t, dark, NULL), memcpy(whole, screen, sizeof whole);
+    int all = 0;
+    for (int i = 0; i < W * H; i++) all += whole[i] != UNTOUCHED;
+    CHECK(all > 10000);
+    CHECK_EQ_INT(mixed_px(&view, &q, &t, zero, 0, H), 0);
+    CHECK_EQ_INT(mixed_px(&view, &q, &t, one, 0, H), all);
+    CHECK(memcmp(screen, whole, sizeof whole) == 0);
+    const int n = mixed_px(&view, &q, &t, half, 0, H);
+    CHECK(n > all * 48 / 100 && n < all * 52 / 100);
+    int other = 0;   /* and the ones it keeps are the whole cell's own */
+    for (int i = 0; i < W * H; i++) other += screen[i] != UNTOUCHED && screen[i] != whole[i];
+    CHECK_EQ_INT(other, 0);
+    /* a ramp: none at the far edge (the top rows), about half at the near one */
+    mixed_px(&view, &q, &t, ramp, 0, H);
+    int top = -1, bottom = 0, far_kept = 0, far_all = 0, near_kept = 0, near_all = 0;
+    for (int i = 0; i < W * H; i++)
+        if (whole[i] != UNTOUCHED) bottom = i / W;
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            if (whole[y * W + x] == UNTOUCHED) continue;
+            if (top < 0) top = y;
+            if (y < top + 3) far_all++, far_kept += screen[y * W + x] != UNTOUCHED;
+            if (y > bottom - 12) near_all++, near_kept += screen[y * W + x] != UNTOUCHED;
+        }
+    CHECK(far_all > 0 && far_kept * 10 < far_all);
+    CHECK(near_all > 0 && near_kept * 100 > near_all * 38 && near_kept * 100 < near_all * 55);
+    /* recorded and replayed */
+    memcpy(direct, screen, sizeof direct);
+    struct RasterRecorder *const rec = calloc(1, sizeof *rec);
+    CHECK(rec != NULL);
+    if (rec == NULL) return;
+    raster_record_begin(rec, screen);
+    mixed_px(&view, &q, &t, ramp, 0, H);
+    CHECK(rec->count == 1);
+    raster_active = NULL;   /* as raster_record_end, which would also draw it: the bands here are the test's own */
+    raster_record_replay(rec, 0, H / 2), raster_record_replay(rec, H / 2, H);
+    CHECK(memcmp(screen, direct, sizeof direct) == 0);
+    free(rec);
+}
+
 int main(void)
 {
     exe_tables_for_test();
+    test_lit_mix();
     test_fog_curve_table_is_within_a_level();
     test_light_tables_add();
     test_lamp_tables_keep_the_hue();
