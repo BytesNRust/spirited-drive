@@ -153,12 +153,14 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
         const Painted painted = { q, view, in_tunnel, light, &piece, open_light };
         float over[4], weight[4];
         for (int k = 0; mixed && k < 4; k++) {
-            /* a tunnel's first node: the corners of the open piece that ends on it are lit for the two textures to look the same there, so the other one is drawn to look as this one does; at any other boundary the two
-             * are lit alike */
-            const float gain = track_node_light_tunnel(light, mix.edge) && !track_node_light_tunnel(light, mix.edge + light->nodes - 1) ? mix.light : 1.0f;
-            const float full = (float)(MODERN_FOG_LEVELS - 1);
-            over[k] = fmaxf(full - (full - piece.dark[k]) * gain, 0.0f);
             weight[k] = mix.weight[S[along][k]];
+            /* a tunnel's first node: the corners of the open piece that ends on it are lit for the two textures to look the same there, so the other one is drawn to look as this one does; at any other boundary the two
+             * are lit alike, and both are brought to one brightness there */
+            float own = 1.0f, gain = mix.light;
+            if (!track_node_light_tunnel(light, mix.edge) || track_node_light_tunnel(light, mix.edge + light->nodes - 1)) mouth_mix_gains(mix.light, weight[k], &own, &gain);
+            const float full = (float)(MODERN_FOG_LEVELS - 1), lit = full - piece.dark[k];
+            piece.dark[k] = full - lit * own;
+            over[k] = fmaxf(full - lit * gain, 0.0f);
         }
         paint(&painted, texture, transparent, tables, piece.uv, piece.dark, NULL);
         if (mixed) {   /* port (engine 2): the asphalt of the other side of the boundary over this one's, by an ordered dither; neither side's painted lines are in it */

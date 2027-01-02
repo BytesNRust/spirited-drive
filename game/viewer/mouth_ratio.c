@@ -149,3 +149,10 @@ int mouth_mix(const FshEntry *drawn, int strip, uint32_t segment_node, uint32_t 
     }
     return 0;
 }
+
+void mouth_mix_gains(float light, float weight, float *own, float *other)
+{
+    const float met = fminf(1.0f, 1.0f / light);   /* the piece's own at the boundary */
+    *own = 1.0f + (met - 1.0f) * fminf(2.0f * weight, 1.0f);
+    *other = *own * light;
+}

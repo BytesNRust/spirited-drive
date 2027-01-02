@@ -30,5 +30,8 @@ enum { MOUTH_MIX_NODES = 2 };
 /* The mix of the piece from node `from` to node `to` (next to each other) of a road polygon drawn with `drawn`, strip `strip` (0..9 as TriSegment's textures) of the segment of `segment_node`. 0 when there is
  * none: not the road's lanes (strips 0 and 5, and 1 and 6 beside them: a wide road's outer ones), no boundary near, the same texture on both sides or a piece of another segment. */
 int mouth_mix(const FshEntry *drawn, int strip, uint32_t segment_node, uint32_t from, uint32_t to, MouthMix *out);
+/* The light of a mix's two textures where the boundary's sides are lit alike: times the piece's light, `own` for the piece's texture and `other` for the one over it, the two seen as bright. At the boundary (`weight` a
+ * half) the brighter of them is down to the darker, from either side; two nodes away (`weight` 0) the piece's has its own light. `light` is MouthMix's. */
+void mouth_mix_gains(float light, float weight, float *own, float *other);
 
 #endif
