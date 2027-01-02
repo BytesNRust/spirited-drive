@@ -90,5 +90,29 @@ int main(void)
         CHECK(mouth_mix(&art.slots[0x10][0].bitmap, 0, 0, 0, 1, &mix));
         CHECK(mix.texture == &art.slots[0x12][0].bitmap);
     }
+    {
+        /* painted lines: only the asphalt is mixed. Palette 3 and 4 two asphalts, 5 the paint; this side's line is column 1, the other's column 6 and twice the size */
+        enum { W = 8, H = 4 };
+        static uint8_t mine[W * H], over[4 * W * H];
+        for (int i = 3; i < 6; i++) art.palette[3 * i] = art.palette[3 * i + 1] = art.palette[3 * i + 2] = (uint8_t)(i == 3 ? 80 : i == 4 ? 60 : 200);
+        for (int i = 0; i < W * H; i++) mine[i] = i % W == 1 ? 5 : 3;
+        for (int i = 0; i < 4 * W * H; i++) over[i] = i % (2 * W) / 2 == 6 ? 5 : 4;
+        art.slots[0x11][0].bitmap = (FshEntry){ .width = W, .height = H, .payload = mine };
+        art.slots[0x10][0].bitmap = (FshEntry){ .width = 2 * W, .height = 2 * H, .payload = over };
+        mouth_ratio_set_art(&art);
+        MouthMix mix;
+        CHECK(mouth_mix(&art.slots[0x11][0].bitmap, 0, 4, 4, 5, &mix));
+        CHECK(mix.texture == &art.slots[0x10][0].bitmap);
+        CHECK(mix.asphalt != NULL && mix.asphalt->width == 2 * W && mix.asphalt->height == 2 * H);
+        int bad = 0;
+        for (int i = 0; mix.asphalt != NULL && i < 4 * W * H; i++) {
+            const int column = i % (2 * W) / 2;
+            bad += mix.asphalt->payload[i] != (column == 1 || column == 6 ? 0xff : 4);   /* neither side's line is drawn over, nor drawn: 0xff leaves the pixel */
+        }
+        CHECK_EQ_INT(bad, 0);
+        const FshEntry *const made = mix.asphalt;
+        CHECK(mouth_mix(&art.slots[0x11][0].bitmap, 0, 4, 5, 6, &mix));
+        CHECK(mix.asphalt == made);   /* made once, not for every piece of every frame */
+    }
     return TEST_REPORT();
 }
